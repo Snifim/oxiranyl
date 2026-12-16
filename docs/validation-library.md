@@ -28,3 +28,13 @@ For the offline checks run `python tests/verify_phase1.py`, `node --test tests/*
 - [EMDB OpenAPI schema](https://www.ebi.ac.uk/emdb/api/schema) and [archive](https://ftp.ebi.ac.uk/pub/databases/emdb/structures/)
 - [Zenodo records API](https://developers.zenodo.org/), [PubChem PUG REST](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest) and [AlphaFold OpenAPI](https://alphafold.ebi.ac.uk/api/openapi.json)
 - [3Dmol.js viewer](https://3dmol.org/doc/GLViewer.html) and [volume data](https://3dmol.org/doc/VolumeData.html)
+
+## Mac 0.4.1 software checks
+
+On 15 December 2026 the Apple M5 running macOS 27.0.1 displayed the two-atom V3000 fixture through Finder and the packaged WebKit library. The mixed SDF selector switched between a single bond and a double bond. A malformed file was rejected and the following valid input opened. The six bundled-worker tests in `tests/verify_mac_properties.py` cover synthetic descriptors, original bytes including line endings, opposite tetrahedral tags at identical coordinates, charge, isotope, mixed SDF, expanded CDXML and negative controls. These checks do not cover every ChemDraw export or establish a molecule’s identity.
+
+For display verification, the two [pinned input archives](../chemflow/public-inputs.json) matched their SHA-256 checksums. The [offline label check](../native/verify_labels.py) matched all 2,229 packed 1IEP protein atoms and 47,550 packed 8P0T protein atoms to the original coordinate records. The initial 8P0T comparison stopped on an author numbering mismatch. Using the label chain and sequence fields used by the saved model resolved it. Regenerating the table produced identical bytes. Synthetic controls checked a 1 Å separation, a 90° angle, selection source mismatch and collision avoidance.
+
+The native tests passed in three groups of 21 standard tests, two hardware controls and one isolated report-pipe test. Maximum absolute CPU versus Metal field difference was 0.000002385 over 175,616 synthetic samples. On-screen SAR and BBB checks used a 980-point window. The initial Properties screenshot exposed split numeric values, corrected with measured columns and verified in the revised view.
+
+The label filter describes proximity in a saved frame. Sampling, biological effects, affinity and thermodynamics remain outside these checks. Independent Glass review remains pending.

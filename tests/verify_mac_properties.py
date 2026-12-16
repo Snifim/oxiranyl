@@ -11,11 +11,11 @@ from zipfile import ZipFile
 
 
 class MacWorker(unittest.TestCase):
-    def run_job(self, action, data, name="Untitled.MOL"):
+    def run_job(self, action, data, name="Untitled.MOL", index=None):
         result = subprocess.run(
             [resources/"library/python/bin/python3.12", "-I", "-B", "-X", "utf8",
              resources/"properties/worker.py"],
-            input=json.dumps(dict(action=action, name=name,
+            input=json.dumps(dict(action=action, name=name, index=index,
                                   bytes=base64.b64encode(data).decode())).encode(),
             capture_output=True, timeout=40, check=True)
         return json.loads(result.stdout)
@@ -64,13 +64,30 @@ class MacWorker(unittest.TestCase):
         self.assertEqual(labels[1]["charge"], -1)
         double = self.run_job("preview", raw.replace(b"1 1 1 2", b"1 2 1 2"))
         self.assertEqual(double["records"][0]["bonds"][0][2], 2)
-        stereo = raw.replace(b"1 1 1 2", b"1 1 1 2 CFG=1")
-        self.assertIn(b"CFG=1", stereo)
-        with ZipFile(io.BytesIO(base64.b64decode(self.run_job("bundle", stereo)["zip"]))) as archive:
-            self.assertEqual(archive.read("source.mol"), stereo)
         for bad in [raw.replace(b"2 O", b"2 *"), raw.replace(b"COUNTS 2", b"COUNTS 3"),
                     raw.replace(b"M  END", b""), raw.replace(b"1 1 1 2", b"1 1 1 3")]:
             self.assertIn("error", self.run_job("preview", bad))
+
+    def test_mirror_drawings_keep_distinct_stereo(self):
+        base = Path("examples/synthetic-v3000.mol").read_text().replace("COUNTS 2 1", "COUNTS 5 4")
+        base = base.replace("2 O 1.4 0 0 0", """2 F 1 0 0 0
+M  V30 3 Cl 0 1 0 0
+M  V30 4 Br -1 0 0 0
+M  V30 5 I 0 -1 0 0""")
+        base = base.replace("1 1 1 2", """1 1 1 2 CFG={cfg}
+M  V30 2 1 1 3
+M  V30 3 1 1 4
+M  V30 4 1 1 5""")
+        raw = "".join(base.format(cfg=k)+"$$$$\n" for k in (1, 3)).encode()
+        left, right = [self.run_job("preview", raw, "mirror.sdf", i) for i in range(2)]
+        a, b = left["records"]
+        self.assertEqual(a["xyz"], b["xyz"])
+        self.assertEqual({r["labels"][0]["stereo"] for r in (a, b)},
+                         {"CHI_TETRAHEDRAL_CW", "CHI_TETRAHEDRAL_CCW"})
+        self.assertNotEqual(left["drawing"], right["drawing"])
+        bundle = self.run_job("bundle", raw, "mirror.sdf")
+        with ZipFile(io.BytesIO(base64.b64decode(bundle["zip"]))) as archive:
+            self.assertEqual(archive.read("source.sdf"), raw)
 
     def test_expanded_cdxml(self):
         raw = b'''<CDXML BondLength="14.4"><page id="1"><fragment id="2">

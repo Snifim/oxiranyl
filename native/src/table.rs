@@ -20,7 +20,13 @@ pub fn show(
     let mut widths: Vec<_> = headers.iter().map(|h| width(h, &normal)).collect();
     let mut tails = vec![0.0_f32; widths.len()];
     let mut heads = tails.clone();
-    let split = |s: &str| s.find(['.', ' ', '%']).unwrap_or(s.len());
+    let split = |s: &str| {
+        if id == "properties" {
+            s.len()
+        } else {
+            s.find(['.', ' ', '%']).unwrap_or(s.len())
+        }
+    };
     for row in rows {
         widths[0] = widths[0].max(width(&row[0], &normal));
         for (i, s) in row.iter().enumerate().skip(1) {

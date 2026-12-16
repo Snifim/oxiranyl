@@ -198,7 +198,6 @@ impl App {
             s.visuals.widgets.noninteractive.bg_stroke = egui::Stroke::NONE;
             s.visuals.widgets.inactive.weak_bg_fill = if dark { Color32::from_gray(48) } else { Color32::from_gray(241) };
             s.visuals.widgets.hovered.weak_bg_fill = if dark { Color32::from_gray(59) } else { Color32::from_gray(232) };
-            s.wrap_mode = Some(egui::TextWrapMode::Wrap);
             s.text_styles.get_mut(&egui::TextStyle::Heading).unwrap().size = 16.;
             s.text_styles.get_mut(&egui::TextStyle::Small).unwrap().size = 12.;
             for t in [egui::TextStyle::Body, egui::TextStyle::Button] {
@@ -913,7 +912,8 @@ impl App {
             return;
         }
         let record = &self.records[self.record];
-        ui.label(format!("{} atoms   ·   {} bonds", record.xyz.len(), record.bonds.len()));
+        ui.label(format!("{} atoms   ·   {} {}", record.xyz.len(), record.bonds.len(),
+            if record.bonds.len()==1 {"bond"} else {"bonds"}));
         if ui
             .add_enabled(!self.jobs.busy(), primary_button(ui, "Calculate properties"))
             .clicked()
@@ -938,16 +938,24 @@ impl App {
             ui.colored_label(appearance::error(ui.visuals().dark_mode), reason);
         }
         if let Some(values) = rec["values"].as_object() {
-            egui::Grid::new("props")
-                .striped(true)
-                .spacing([22., 10.])
-                .show(ui, |ui| {
-                    for (name, val) in values {
-                        ui.label(name.replace('_', " "));
-                        ui.monospace(val.to_string().trim_matches('"'));
-                        ui.end_row();
-                    }
-                });
+            let rows = values.iter().map(|(key,val)| {
+                let label = match key.as_str() {
+                    "formula" => "Formula",
+                    "formal_charge" => "Formal charge",
+                    "molar_mass_g_mol" => "Molar mass (g/mol)",
+                    "clogp" => "cLogP",
+                    "tpsa_A2" => "Polar surface area (Å²)",
+                    "hba" => "Hydrogen bond acceptors",
+                    "hbd" => "Hydrogen bond donors",
+                    "rotatable_bonds" => "Rotatable bonds",
+                    other => other,
+                };
+                vec![label.to_owned(), val.to_string().trim_matches('"').to_owned()]
+            }).collect::<Vec<_>>();
+            ui.scope(|ui| {
+                ui.set_width(ui.available_width().min(475.));
+                table::show(ui,"properties",&["Descriptor","Value"],&rows,None);
+            });
         }
         if let Some(key) = rec["lab_key"].as_str() {
             let lab = &obj["lab_references"][key];

@@ -21,6 +21,8 @@ Use **Hide sidebar** to give the viewer more space. Narrow windows use **Navigat
 
 Failed imports leave the previous structure visible with an error. Check the filename before continuing. Expand abbreviations or query groups at the source. Avoid converting to V2000 if that loses information. The command-line inspector and standalone viewer retain narrower format support.
 
+![An untitled V3000 file with a 2D drawing and the supplied coordinates](figures/mac-v3000.jpg)
+
 ## Inspect a saved pocket
 
 1. Choose a saved study and pose, then **Binding Analysis** or **Pocket labels**. The displayed distance is the minimum heavy-atom separation from that pose. 1IEP uses author numbering. 8P0T uses PDB label chains and sequence numbers, which can differ from author numbering.
@@ -28,6 +30,8 @@ Failed imports leave the previous structure visible with an error. Check the fil
 3. Click a residue name to center and highlight it. Click a marker in **Pin** mode or use **Pin** and **Hide** in the inspector. **Backbone** and **Side chains** control atom markers. **Isolate pocket** hides the bulk protein. **Water / metal** appears only when the verified source includes supported sites. Marker overlays can show atoms behind the cutaway. Use **Recenter** to reset the view.
 4. Select **Distance** and pick two atom markers, or **Angle** and pick three with the vertex second. Check the atom names in the inspector. Changing poses clears measurements. Distances are in Å and angles in degrees.
 5. Pin residues, enter a name and **Save** a JSON selection. **Restore** checks the public coordinate archive hash and residue IDs. It restores pins and radius on the current pose. Record the study and pose separately. Pins outside the radius are retained.
+
+![Nearby residue labels on a saved 1IEP pose in Binding Analysis](figures/mac-pocket.jpg)
 
 ## 1. See the thermal cloud
 

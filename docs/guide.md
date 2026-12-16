@@ -1,6 +1,6 @@
 # Oxiranyl guide
 
-**Mac 0.3** · [Illustrated guide to Thermal Cloud, Structure Library, map previews and offline files](structure-library.md)
+**Mac 0.4.1** · [Illustrated guide to ChemDraw import, saved pockets, Thermal Cloud, Structure Library and offline files](structure-library.md)
 
 Open **Oxiranyl.cmd** for the [native desktop edition](native.md). In **Docking**, use the menu above the title to choose a study. **CP-17 · Experimental** opens the deposited adduct. Choose **Thr1 close-up** for the active site. In the prediction view, enable **Show comparison** to superimpose the experimental model. **Compute** identifies the renderer and offers synthetic checks.
 

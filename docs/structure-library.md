@@ -1,4 +1,4 @@
-# Oxiranyl 0.6.1 · Mac user guide
+# Oxiranyl 0.6.2 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
@@ -79,6 +79,16 @@ Use **Save JSON** before closing or clearing the study. This file includes model
 
 **Compare actual poses.** In custom results, select a pose and choose **Set reference pose**. Select another pose and toggle **Overlay reference**. The thinner drawing stays in the original coordinate frame. To compare a change after a live study, save the results first, then **Edit ligand in Workspace** and apply a copy. Return to results, choose **Compare another ligand…** and review the replacement before continuing. The model, prepared receptor and box carry over. Use **Use Workspace record** to select the copy. A new run requires separate review and confirmation. Matching model and receptor hashes are required for the overlay. The app does not infer an atom mapping or animate a path between docking results.
 
+## Compare CP-17 with PyMOL
+
+Choose **Docking → Switch study → CP-17 · Tv20S · 8P0T**. If an analogue is selected, choose **Edit molecule → Restore CP-17**. Open **PyMOL check** in the inspector. Click a seed to switch the orange pose and toggle **Overlay deposited X5C** to show the experimental reference. **Save comparison…** exports the measurements and input hashes.
+
+![The Mac comparison shows 44 shared atoms, the three RMSD values and the chemical identity warning](figures/mac-cp17-check.jpg)
+
+In **Tutorial Study**, open **CP-17 comparison.pse** in PyMOL and select any of its three scenes. Orange is the saved prediction. Magenta is the deposited X5C reference. The scenes are for viewing only.
+
+All three saved noncovalent poses miss the 2 Å criterion. PyMOL measured those same poses without fitting. It did not perform a second search. No covalent search ran because the deposited element count differs from that expected for CP-17 plus the threonine residue. See **Validation** for details.
+
 ## Inspect a saved pocket
 
 1. Choose a saved study and pose, then **Binding Analysis** or **Pocket labels**. The displayed distance is the minimum heavy-atom separation from that pose. 1IEP uses author numbering. 8P0T uses PDB label chains and sequence numbers, which can differ from author numbering.
@@ -153,7 +163,7 @@ The viewer shows the map by itself in a local frame. It does not fit a model int
 - **Transfer interrupted.** Open Downloads and choose **Retry**. A valid remote version identifier and HTTP range support permit resume. Otherwise the transfer restarts. Partial files can occupy disk space. Transfer percentage and ETA need a known size.
 - **Large map.** The preview streams the file and limits each displayed axis to 112 samples. It supports real-valued MRC modes 0, 1, 2 and 6. Coordinate previews are limited to 32 MiB after decompression. Only GZIP decompression is supported. General ZIP and TAR extraction is outside this release.
 - **Viewer unavailable.** Use the packaged Mac app for the bundled viewer. For the browser edition, follow the source installation notes. Use the original file if the viewer does not recognize a representation.
-- **New docking unavailable.** Use the packaged 0.6.1 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
+- **New docking unavailable.** Use the packaged 0.6.2 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
 
 ## 6. Reproducible figures
 

@@ -1,0 +1,44 @@
+# CP-17 pose recovery in PyMOL and Oxiranyl
+
+**16 December 2026 · Mac readback complete · Covalent study blocked**
+
+PyMOL 3.1.9 measured the three saved noncovalent Vina leaders against the experimental 8P0T model. Each misses the prespecified 2 Å geometric cutoff. The two programs agree on the miss. PyMOL did not run a second search.
+
+| Saved seed | Oxiranyl RMSD (Å) | PyMOL RMSD (Å) |
+|---|---:|---:|
+| 17003 | 4.2217 | 4.221662 |
+| 17001 | 4.9091 | 4.909055 |
+| 17002 | 5.6648 | 5.664762 |
+
+## How to inspect it
+
+In Oxiranyl, choose **Docking → Switch study → CP-17 · Tv20S · 8P0T → PyMOL check**. Restore the parent if a saved analogue is selected. Select a seed, toggle **Overlay deposited X5C**, or choose **Save comparison…** to keep the JSON summary. The overlay uses the original protein coordinates. The parent can no longer be overlaid on an identical copy of itself.
+
+![CP-17 check on Apple Silicon](figures/mac-cp17-check.jpg)
+
+The local **CP-17 comparison.pse** opens in PyMOL. Select any of its three named scenes. Orange sticks show one saved leader and magenta sticks show X5C. The grey cartoon provides local protein context. The saved poses contain display connectivity only. This session is unsuitable for chemical preparation. The Mac app displays the verified snapshot without requiring a PyMOL installation.
+
+## Which question did the check answer?
+
+The [comparison protocol](../benchmarks/cp17-check.md) uses the [original scaffold](tv-redocking.md). PyMOL loaded the public [8P0T model](https://www.rcsb.org/structure/8P0T) independently, and all 57 X5C heavy-atom positions agreed with the app snapshot within 0.000012 Å. The chain was DA in label notation and L in author notation. Each pose was compared on 44 unchanged heavy atoms, in the protein frame, with the two allowed phenyl assignments. A translation control measured 3.000000 Å. The extra digits describe numerical agreement only.
+
+The predictions and correspondence are shared inputs. This checks the viewer and the distance calculation. The results cannot distinguish a sampling error from a scoring error, a preparation problem or the effects of different chemical states. No PyMOL docking plugin was tested.
+
+## Why the covalent pilot stopped
+
+The [free CP-17 record](https://pubchem.ncbi.nlm.nih.gov/compound/135382622) and the [threonine record](https://pubchem.ncbi.nlm.nih.gov/compound/6288) supply 44 carbon atoms in total. For the proposed addition model the in-chain threonine contributes four carbons, one nitrogen and two oxygens, including the backbone carbonyl. Hydrogens and the terminal leaving group of free threonine are excluded from this heavy-atom check.
+
+| Inventory | C | N | O |
+|---|---:|---:|---:|
+| Free CP-17 | 40 | 5 | 5 |
+| In-chain threonine | 4 | 1 | 2 |
+| Expected sum under that assumption | 44 | 6 | 7 |
+| Deposited X5C and its dictionary | 45 | 6 | 6 |
+
+The total heavy-atom count matches. The elements do not. The [X5C dictionary](https://files.rcsb.org/ligands/download/X5C.cif) and the coordinate file agree, so switching viewers cannot resolve this discrepancy. The [8P0T validation report](https://files.rcsb.org/pub/pdb/validation_reports/p0/8p0t/8p0t_validation.xml.gz) lists residue inclusion 0.7193 and Q-score 0.533 for this component. Those summaries do not identify the disputed element. We read the [EMD-17337 metadata](https://www.ebi.ac.uk/emdb/EMD-17337) and the archive validation summary. We did not reinterpret local density or assign a corrected structure. The [original paper](https://doi.org/10.1038/s41467-024-53022-w) describes the complex. No authoritative reconciliation was found in the material reviewed.
+
+The discrepancy is a stop condition under the [project's chemical identity and covalent model criteria](validation.md). It does not prove the deposit is wrong or establish why earlier noncovalent runs missed. No new covalent engine was enabled and no new search ran. The next decision needs an authoritative reconciliation of the linked component, independent product and density review, and a signed-off atom correspondence. The deposited geometry must stay separate from any future prediction and any imposed anchor must be excluded from pose-recovery claims.
+
+## Reproducibility
+
+The [read-only script](../benchmarks/cp17_check.py) takes the pinned 8p0t.cif.gz, a directory containing X5C.cif and report.xml.gz, and a new output directory. It uses the PyMOL Python environment, never submits structures and produces a new comparison.json and scene file. The [result record](../benchmarks/cp17-pymol.json) lists source hashes and controls. Only the report and code are versioned. The binary session stays local. Public records were checked on 16 December 2026. Independent review remains pending.

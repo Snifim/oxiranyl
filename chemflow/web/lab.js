@@ -131,6 +131,16 @@ const evidence=[
     sources:[['PyMOL','https://pymol.org/'],['Vina FAQ','https://autodock-vina.readthedocs.io/en/latest/faq.html']]
   },
   {
+    title:"CP-17 · PyMOL comparison",
+    status:"Reference identity unresolved",
+    metric:"0 of 3",
+    unit:"saved poses recovered",
+    text:"PyMOL 3.1.9 measured 4.22, 4.91 and 5.66 Å on the same saved noncovalent poses. The 44 shared atoms were compared without fitting. A 3 Å translation returned 3 Å. No independent docking was performed.",
+    detail:"Free CP-17 has 40 carbons. The threonine residue contributes four. Both the 8P0T model and the X5C dictionary contain 45 carbons. The deposited component also contains one fewer oxygen than the combined inventory under the assumed addition model.",
+    comparison:"This discrepancy blocks covalent pose validation. It does not identify the cause of the earlier noncovalent misses. No structure was repaired and no new covalent pose was calculated.",
+    sources:[["8P0T", "https://www.rcsb.org/structure/8P0T"], ["X5C dictionary", "https://files.rcsb.org/ligands/download/X5C.cif"], ["Free CP-17", "https://pubchem.ncbi.nlm.nih.gov/compound/135382622"], ["Threonine", "https://pubchem.ncbi.nlm.nih.gov/compound/6288"]]
+  },
+  {
     title:'Tv20S · CP-17',status:'Pose recovery failed',metric:'0 of 3',unit:'search leaders passed',
     text:'The best-scoring pose missed the 8P0T scaffold by 4.22 Å. The other leaders were 4.91 and 5.66 Å away. The preset criterion required ≤2 Å and no heavy-atom pair below 2 Å in at least two runs.',
     detail:'Free CP-17 was generated independently. The known β5 pocket came from the bound structure. The receptor omitted the catalytic Thr incorporated in X5C. We compared 44 shared atoms without a ligand fit, allowing a phenyl flip. The four edits lack experimental analogue poses. Their scores cannot establish potency or selectivity.',

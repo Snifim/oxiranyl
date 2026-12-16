@@ -1,5 +1,6 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod appearance;
+mod cp17;
 mod bbb;
 mod variant;
 mod document;
@@ -142,6 +143,7 @@ struct App {
     guide: bool,
     draft: usize,
     compare_parent: bool,
+    cp_check: bool,
     d: Data,
     v: View,
     tab: usize,
@@ -231,6 +233,7 @@ impl App {
             guide: false,
             draft: 0,
             compare_parent: false,
+            cp_check: false,
             v: View::new(render::Renderer::new(state)),
             tab: usize::from(std::env::args_os().any(|s| s == "--workspace")),
             system: if thermal { 2 } else if jobs::extended_reader() && std::env::args_os().any(|s| s == "--new-study") { 4 } else { 0 },
@@ -455,6 +458,7 @@ impl App {
                 }
                 if old!=self.system{
                     self.heatmap=false;
+                    self.cp_check=false;
                     if self.system==4 {
                         self.pocket.active=false;
                         self.inspector=true;
@@ -495,11 +499,26 @@ impl App {
         let mut reference = None;
         if self.system <= 2 {
             ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut self.heatmap, false, "Pose list");
+                let parent = self.system == 0 && self.edit == 0;
+                if ui.selectable_label(!self.heatmap && !(parent && self.cp_check), "Pose list").clicked() {
+                    self.heatmap = false;
+                    self.cp_check = false;
+                }
                 if ui.selectable_value(&mut self.heatmap, true, "Pose heatmap").clicked() {
                     self.pocket.active = false;
+                    self.cp_check = false;
+                }
+                if parent && ui.selectable_label(self.cp_check, "PyMOL check").clicked() {
+                    self.heatmap = false;
+                    self.cp_check = true;
+                    self.v.overlay = true;
+                    self.compare_parent = false;
                 }
             });
+            if self.system == 0 && self.edit == 0 && self.cp_check && !self.heatmap {
+                cp17::show(ui, &self.d.cp, &self.d.tv, &mut self.pose, &mut self.v.overlay, &mut self.jobs.status);
+                return;
+            }
             if self.heatmap {
                 let rows = orientations::rows(&self.d, self.system, EDITS[self.edit]);
                 ui.horizontal_wrapped(|ui| {
@@ -547,18 +566,20 @@ impl App {
                 if !self.heatmap {
                     pose_rows(ui, list(&v["runs"]), &mut self.pose, Some("RMSD"));
                 }
-                ui.checkbox(&mut self.v.overlay, "Show comparison");
-                ui.horizontal_wrapped(|ui| {
-                    ui.label("Compare with");
-                    appearance::dropdown(ui, "comparison", 153., if self.compare_parent {
-                            "Original CP-17"
-                        } else {
-                            "8P0T · bound"
-                        }, |ui| {
+                if self.edit == 0 {
+                    self.compare_parent = false;
+                    ui.checkbox(&mut self.v.overlay, "Overlay deposited X5C");
+                } else {
+                    ui.checkbox(&mut self.v.overlay, "Show comparison");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Compare with");
+                        let target = if self.compare_parent { "Original CP-17" } else { "8P0T · bound" };
+                        appearance::dropdown(ui, "comparison", 153., target, |ui| {
                             ui.selectable_value(&mut self.compare_parent, false, "8P0T · bound");
                             ui.selectable_value(&mut self.compare_parent, true, "Original CP-17");
                         });
-                });
+                    });
+                }
                 ui.collapsing("Edit molecule", |ui| {
                     ui.horizontal_wrapped(|ui| {
                         for (i, text) in ["Parent", "− C", "+ C", "+ O", "+ F"].iter().enumerate()
@@ -703,7 +724,7 @@ impl App {
                     ui.label(format!("{label}    {:.2} Å", r.xyz[i].distance(r.xyz[j])));
                 }
                 ui.add_enabled(self.v.style != 2, egui::Checkbox::new(&mut self.v.guides, "Highlight covalent bonds"));
-                small(ui,"Solid violet bonds follow the deposited six-membered ring. This is a structural reference.");
+                small(ui,"Violet bonds follow the deposited ring. X5C has an unresolved element mismatch with CP-17 plus threonine. Covalent validation is on hold.");
             }
         };
         ui.add_space(4.);
@@ -813,7 +834,7 @@ impl App {
                     center = r.bounds().0;
                     r
                 } else {
-                    overlay = Some(if self.system == 0 && self.compare_parent {
+                    overlay = Some(if self.system == 0 && self.edit != 0 && self.compare_parent {
                         let v = &self.d.cp["variants"][EDITS[self.edit]];
                         let parent = &self.d.cp["variants"]["parent"];
                         let matched = list(&parent["runs"])

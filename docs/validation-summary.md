@@ -14,6 +14,18 @@ In custom Results, open Run details and comparison. A file comparison can show w
 
 [PyMOL](https://pymol.org/) · [Vina FAQ](https://autodock-vina.readthedocs.io/en/latest/faq.html)
 
+## CP-17 · PyMOL comparison
+
+**Reference identity unresolved** · 0 of 3 saved poses recovered
+
+PyMOL 3.1.9 measured 4.22, 4.91 and 5.66 Å on the same saved noncovalent poses. The 44 shared atoms were compared without fitting. A 3 Å translation returned 3 Å. No independent docking was performed.
+
+Free CP-17 has 40 carbons. The threonine residue contributes four. Both the 8P0T model and the X5C dictionary contain 45 carbons. The deposited component also contains one fewer oxygen than the combined inventory under the assumed addition model.
+
+This discrepancy blocks covalent pose validation. It does not identify the cause of the earlier noncovalent misses. No structure was repaired and no new covalent pose was calculated.
+
+[8P0T](https://www.rcsb.org/structure/8P0T) · [X5C dictionary](https://files.rcsb.org/ligands/download/X5C.cif) · [Free CP-17](https://pubchem.ncbi.nlm.nih.gov/compound/135382622) · [Threonine](https://pubchem.ncbi.nlm.nih.gov/compound/6288)
+
 ## Tv20S · CP-17
 
 **Pose recovery failed** · 0 of 3 search leaders passed

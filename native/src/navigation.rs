@@ -180,6 +180,7 @@ impl App {
                         if ui.button(*s).clicked() {
                             self.open_tab(0);
                             self.system = i;
+                            self.cp_check = false;
                             self.pose = 0;
                             self.trial = 0;
                             self.v.overlay = false;

@@ -2,6 +2,7 @@
 use super::{egui, orientations::Scope, App};
 #[derive(Default)]
 pub struct Capture {
+    cp17: bool,
     header: bool,
     layout: bool,
     update: bool,
@@ -20,7 +21,8 @@ impl Capture {
         let release = std::env::args_os().any(|s| s == "--check-041");
         let study = std::env::args_os().any(|s| s == "--check-050");
         let header = std::env::args_os().any(|s| s == "--check-061");
-        let layout = header || std::env::args_os().any(|s| s == "--check-052");
+        let cp17 = std::env::args_os().any(|s| s == "--check-062");
+        let layout = cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
         (update
             || layout
@@ -29,6 +31,7 @@ impl Capture {
             || workspace
             || std::env::args_os().any(|s| s == "--check-thermal"))
         .then_some(Self {
+            cp17,
             header,
             update,
             layout,
@@ -90,8 +93,10 @@ impl App {
         }
         if state.layout && state.step == 0 && state.frames == 0 {
             self.tab = 0;
-            self.system = if state.header { 0 } else { 3 };
-            self.pocket.active = !state.header;
+            self.system = if state.header || state.cp17 { 0 } else { 3 };
+            self.pocket.active = !state.header && !state.cp17;
+            self.cp_check = state.cp17;
+            self.v.overlay = state.cp17;
             ctx.set_theme(egui::Theme::Dark);
         }
         if state.pending {
@@ -103,7 +108,9 @@ impl App {
             });
             if let Some(frame) = frame {
                 use std::io::Write;
-                let name = if state.header {
+                let name = if state.cp17 {
+                    ["cp17-match", "cp17-second", "cp17-third"][state.step]
+                } else if state.header {
                     ["title", "empty-dark", "empty-light", "compact-title", "tutorial-result"][state.step]
                 } else if state.update {
                     [
@@ -149,7 +156,15 @@ impl App {
                 state.step += 1;
                 state.pending = false;
                 state.frames = 0;
-                if state.header {
+                if state.cp17 {
+                    if state.step == 3 {
+                        self.capture = None;
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        return;
+                    }
+                    self.pose = state.step;
+                    if state.step == 2 { ctx.set_theme(egui::Theme::Light); }
+                } else if state.header {
                     match state.step {
                         1 => self.tab = 3,
                         2 => ctx.set_theme(egui::Theme::Light),

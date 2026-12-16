@@ -1,0 +1,75 @@
+{
+  "archiveFit": {
+    "inclusion": 0.7193,
+    "qScore": 0.533
+  },
+  "atoms": 44,
+  "author": "L",
+  "component": "DA",
+  "controls": [
+    {
+      "passes": false,
+      "pymol": 4.221662,
+      "saved": 4.2217,
+      "savedClashes": 0,
+      "seed": 17003
+    },
+    {
+      "passes": false,
+      "pymol": 4.909055,
+      "saved": 4.9091,
+      "savedClashes": 0,
+      "seed": 17001
+    },
+    {
+      "passes": false,
+      "pymol": 5.664762,
+      "saved": 5.6648,
+      "savedClashes": 0,
+      "seed": 17002
+    }
+  ],
+  "covalent": {
+    "deposited": {
+      "C": 45,
+      "N": 6,
+      "O": 6
+    },
+    "difference": {
+      "C": 1,
+      "N": 0,
+      "O": -1
+    },
+    "expected": {
+      "C": 44,
+      "N": 6,
+      "O": 7
+    },
+    "parent": {
+      "C": 40,
+      "N": 5,
+      "O": 5
+    },
+    "residue": {
+      "C": 4,
+      "N": 1,
+      "O": 2
+    },
+    "searchExecuted": false,
+    "status": "identity conflict"
+  },
+  "entry": "8P0T",
+  "fitted": false,
+  "independentSearch": false,
+  "inputs": {
+    "8p0t.cif.gz": "1c5b22afdff4d377d8c1f734cd66e517ea7be48fbd9c9f1f43cde60ba13e1346",
+    "X5C.cif": "68c544cacec9377583c1c29dfbee7db86ba095746426d90723d60023d37e0bf6",
+    "report.xml.gz": "9dce2fb146149c618d1e9f9dd6e4572e5f6ed7eb210a697ce48b8b0eded9d5fd",
+    "tv-results.json": "9424c7a27eeb041a48b3ce92f6fff3ec17187c18484d9ff957e0b1257fc653c1",
+    "tv20s.json": "48a7abe5a2a6266972683ddce1f6637f8f7b74a13ec2c13ac2658bb04b270fe2"
+  },
+  "pymolVersion": "3.1.9",
+  "referenceMaxDeviation": 1.165e-05,
+  "schema": "oxiranyl-cp17-readback/1",
+  "shiftControl": 3.0
+}

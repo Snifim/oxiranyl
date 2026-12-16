@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+The [GOLD feature comparison and implementation plan](docs/gold-gap-analysis.md) maps the 0.7.1 Mac study workflow to the CCDC guide, including proposed acceptance tests for all eight tutorials. Open the [offline reader](docs/gold-review-071.html) in a browser from your checkout to filter by status or implementation phase.
+
 In **0.7.1**, open **Docking → Layers** to adjust the protein in the right inspector. Surface and ribbon opacities stay set when you switch representations. [Cutaway and Slice](docs/structure-library.md#see-the-pocket-in-3d) follow trackpad scrolling and can fit the selected ligand. See the [Mac viewer checks](docs/viewer-071.md).
 
 The [0.7.0 dashboard and validation record](docs/validation-070.md) cover pose recovery and the offline external panel. Start with **Validation → External panel → Try synthetic panel** on a packaged Mac. In Docking, use **Both → Layers** for independent opacity controls and slices, **Overlays** for matching ligand poses and **Pocket labels → Contact types** for distance cues. The [illustrated guide](docs/structure-library.md#preview-a-local-ligand-edit) shows isolated ligand relaxation in the pocket frame.

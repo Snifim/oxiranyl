@@ -1,0 +1,459 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oxiranyl · GOLD feature review</title>
+<style>
+:root{color-scheme:light;--bg:#fafaf9;--card:#fff;--ink:#222421;--muted:#626461;--line:#dedfda;--soft:#eeefed;--good:#20604e;--warn:#85530a;--stop:#9c3435;--focus:#525f69}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#181918;--card:#212220;--ink:#f0f0ee;--muted:#b9bbb6;--line:#363836;--soft:#303230;--good:#8adbb8;--warn:#f4c275;--stop:#f59994;--focus:#bdc9cc}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.58 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{max-width:1260px;margin:auto;padding:28px clamp(18px,4.5vw,62px) 80px}
+header,.mast,.tools,nav,.meta{display:flex;align-items:center}
+header{justify-content:space-between;padding-bottom:23px;color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}
+.mast{gap:11px;font-weight:600;color:var(--ink);font-size:15px}.mast svg{width:29px;height:29px}
+h1{font-size:clamp(32px,4.5vw,56px);line-height:1.06;letter-spacing:-.045em;font-weight:650;margin:30px 0 12px}
+h2{font-size:26px;letter-spacing:-.025em;line-height:1.2;margin:32px 0 16px}
+h3{font-size:19px;line-height:1.25;letter-spacing:-.015em;margin:22px 0 12px}
+p{margin:0 0 17px}
+.intro{max-width:800px;font-size:17px;color:var(--muted);margin-bottom:26px}
+nav{gap:4px;flex-wrap:wrap;margin:0 0 18px;border-bottom:1px solid var(--line);padding-bottom:16px}
+nav a,button,select,input{min-height:38px;font:inherit;font-size:14px;border-radius:10px;padding:8px 14px;color:var(--ink);text-decoration:none;cursor:pointer;line-height:1.4;border:1px solid transparent;background:transparent}
+nav a[aria-current="page"]{background:var(--ink);color:var(--bg);font-weight:550}
+nav a:not([aria-current="page"]):hover,button:hover{background:var(--soft)}
+a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--muted)}
+a:hover{text-decoration-color:var(--ink)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.tools{gap:8px;flex-wrap:wrap;margin:20px 0 12px}
+input,select{background:var(--card);border:1px solid var(--line);height:40px}
+input{flex:1 0 200px;min-width:0;cursor:text}
+select{padding-right:8px}button{border:1px solid var(--line)}
+#count,.key,footer{font-size:13px;color:var(--muted)}
+.key{margin-top:10px;margin-bottom:18px}
+#count{font-weight:600;display:inline-block;color:var(--ink);margin-right:10px}
+#list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:clip}
+article,.thead{display:grid;grid-template-columns:1.05fr 1.24fr 1.5fr;gap:26px;padding:20px 24px}
+.thead{background:var(--soft);font-size:13px;font-weight:600;color:var(--muted);padding-block:12px}
+article{border-top:1px solid var(--line);font-size:14.5px;line-height:1.5}
+article h3{font-size:16.5px;margin:0 0 9px}
+article p{margin:0}
+.meta{gap:7px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.badge{padding:2px 8px;background:var(--soft);color:var(--ink);border-radius:10px;font-weight:550}
+.Present{color:var(--good)}.Missing{color:var(--warn)}.Blocked{color:var(--stop)}
+.description{color:var(--muted)}
+.read{margin:25px auto;max-width:880px;font-size:16px;overflow-wrap:anywhere}
+.read code{font: .9em ui-monospace,monospace;background:var(--soft);border-radius:4px;padding:1px 3px}
+.read li{margin-bottom:11px}
+.read ul,.read ol{padding-left:23px}
+.wraptable{overflow:auto;border-radius:13px;border:1px solid var(--line);margin:22px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:left;background:var(--card)}
+td,th{padding:13px 15px;vertical-align:top;min-width:140px}td{border-top:1px solid var(--line)}th{background:var(--soft)}
+td:first-child{font-weight:550}
+footer{border-top:1px solid var(--line);padding-top:24px;margin-top:36px}
+#empty{padding:24px;margin:0}
+[hidden]{display:none!important}
+@media(max-width:820px){
+  .thead{display:none}article{grid-template-columns:1fr;gap:10px;padding:19px}
+  article:first-of-type{border-top:0}.description:before{content:'Today · ';font-weight:600}
+  .proposal:before{content:'Proposal · ';font-weight:600}article p{display:inline}
+  .mast{font-size:14px}header{font-size:12px}nav a{padding:7px 10px}
+}
+@media(max-width:570px){.date{display:none}input{flex-basis:100%}.tools select{flex:1;min-width:90px;padding:6px}button{padding:6px}.intro{font-size:15px}}
+@media print{nav,.tools,#empty{display:none!important}section[hidden],article[hidden]{display:block!important}main{padding:0}article,tr{break-inside:avoid}.wraptable{overflow:visible}td,th{min-width:0}#count{display:none}}
+</style></head>
+<body><main>
+<header><div class="mast"><svg viewBox="0 0 36 36" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M18 3l13 7.5v15L18 33 5 25.5v-15Z M5 10.5l13 8v14M18 18.5l13-8"/><circle cx="18" cy="18.5" r="3.5" fill="currentColor"/></svg>Oxiranyl 0.7.1</div><div>Apple Silicon <span class="date"> · 16 December 2026</span></div></header>
+<h1>GOLD feature review</h1>
+<p class="intro">Can a new study explain which poses were found, which ranked first and how much evidence supports them? Compare 57 capabilities and explore a staged plan for Oxiranyl.</p>
+<nav aria-label="Sections">
+<a href="#overview">Key findings</a><a href="#features">Feature comparison</a><a href="#plan">Implementation plan</a><a href="#checks">Tests &amp; sources</a>
+</nav>
+<section id="overview" class="read" hidden><p>Start with the question a researcher asks after a run. <strong>Did the search return a credible pose, and did it rank that pose first?</strong> A score and a rotating structure cannot answer both parts. Preserve every returned pose, its input identity and its original rank. Then show how often independent searches recover each distinct binding mode.</p>
+<p>The comparison covers all 284 pages of the <a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf">CCDC GOLD User Guide, 2026.3</a>, including the contents, 26 numbered sections, eight exercises and five appendices. The baseline is the <a href="https://github.com/Snifim/oxiranyl/tree/2d04b619181e781ace7989c7ceb2ade2df7a42c6">0.7.1 source at 2d04b61</a>. This is a source and documentation review. It makes no performance comparison between engines.</p>
+<h2>What matters most</h2>
+<ul>
+<li><strong>Before a study</strong>, show what the prepared receptor contains, which ligand state will enter the search, and where the selected site falls. At present the box starts at the full model center. A recorded exclusion count cannot establish that the relevant components survived preparation.</li>
+<li><strong>During a study</strong>, distinguish a single search with several returned poses from independent searches. The <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/chemflow/custom.py">Mac worker</a> currently uses one rigid receptor, one rebuilt ligand, a cubic box and a fixed Vina 1.2.7 invocation. Its five possible output modes all come from that one invocation.</li>
+<li><strong>After a study</strong>, let the researcher compare alternative binding modes, identify missing or uncertain interactions, inspect clashes and compare ranks against a reviewed reference. Without that reference, report repeatability and geometry. Leave pose accuracy unassessed.</li>
+<li><strong>For direct GOLD comparisons</strong>, start with read-only result import. Keep each engine&#39;s raw scores, ranking direction and model preparation separate. Use matched structures and independent geometric checks for comparison.</li>
+</ul>
+<h3>Why ranking comes first</h3>
+<p>In <a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=262">GOLD tutorial 7, page 262</a>, the leader lies 7.287 Å from the reference. A pose ranked seventh lies 0.803 Å away. The search found a near-reference pose and the ranking placed it below six others. A top-five report would have hidden that observation. These numbers describe this example alone.</p>
+<p>Oxiranyl&#39;s <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/docs/validation-070.md">archived controls</a> illustrate a different limitation. All six 1IEP leaders passed the original criteria and all 26 returned poses were audited. For CP-17 only three leaders were retained, and all missed. We cannot tell whether an unretained pose was closer. The <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/docs/cp17-comparison.md#070-identity-follow-up">X5C identity question</a> also prevents a defensible covalent comparison.</p>
+</section>
+<section id="features">
+<div class="tools">
+<input type="search" id="search" aria-label="Search features" placeholder="Search topics, such as poses or water">
+<select id="status" aria-label="Current status"><option value="">All statuses</option><option value="Present">Present (3)</option><option value="Partial">Partial (36)</option><option value="Missing">Missing (17)</option><option value="Blocked">Blocked (1)</option></select>
+<select id="phase" aria-label="Delivery phase"><option value="">All phases</option><option value="First">First (20)</option><option value="Next">Next (12)</option><option value="Later">Later (12)</option><option value="Specialist">Specialist (13)</option></select>
+<button type="button" id="reset">Reset</button>
+</div>
+<p class="key"><span id="count" aria-live="polite"></span>Partial includes narrower tools and saved examples. Section links open the CCDC manual.</p>
+<div id="list"><div class="thead"><span>Capability &amp; guide section</span><span>Oxiranyl today</span><span>Proposed implementation</span></div>
+<article data-phase="Specialist" data-status="Partial"><div class="feature"><h3>Software access and versions</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=8">§1 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Specialist</span></div></div><div class="description"><p>Compute lists the local tools and Vina version. No GOLD connection is present.</p>
+</div><div class="proposal"><p>Detect a separately licensed installation only on request. Keep the base app usable offline and explain unavailable providers.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Engine selection</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=9">§2 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>The wizard identifies the engine, but its search workflow is tied to Vina.</p>
+</div><div class="proposal"><p>Define a small capability list per provider with supported preparation, scoring and output types. Display the active provider on each result.</p>
+</div></article><article data-phase="First" data-status="Present"><div class="feature"><h3>Guided setup</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=10">§3 &nbsp;↗</a><span class="badge Present">Present</span><span>First</span></div></div><div class="description"><p>Protein, ligand, box, review and results pages.</p>
+</div><div class="proposal"><p>Keep the wizard. Add a persistent readiness summary with links back to the affected step.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Receptor inventory</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=14">§4.1 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>PDB and mmCIF import, model choice and heavy-atom checks. Hetero records are counted and skipped.</p>
+</div><div class="proposal"><p>Capture all components before filtering. Show source, included, excluded and unmatched items side by side. Require a reason for each decision.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Prepared receptor</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=15">§4.2 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>A separate reviewed rigid PDBQT is mandatory. A benchmark script prepares one specific system.</p>
+</div><div class="proposal"><p>Compare chain identifiers, residue identifiers, atoms and coordinates with a reviewed inventory. Build a general exporter only after the <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/docs/validation.md">retained-peptide controls</a> pass.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Protonation and disorder</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=16">§4.3 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>Ambiguous alternate locations and insertion codes stop import. The user reviews hydrogen and charge assignments externally.</p>
+</div><div class="proposal"><p>Show exactly which records need review. Preserve original identifiers, chosen alternatives, histidine states, flips and terminal assignments as versioned decisions.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Bound components</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=18">§4.4 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>A custom study lacks a selectable inventory of bound ligands and cofactors.</p>
+</div><div class="proposal"><p>Separate a display reference from receptor inputs. Highlight residual reference atoms, missing cofactors and unreviewed modified residues before enabling a run.</p>
+</div></article><article data-phase="Specialist" data-status="Partial"><div class="feature"><h3>Structural water</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=20">§4.5 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Specialist</span></div></div><div class="description"><p>Some saved models show water markers. Custom import excludes these components.</p>
+</div><div class="proposal"><p>Track each water&#39;s identity and role. Separate display, retained fixed water and engine-sampled water. Expose only verified modes.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Site selection</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=24">§4.6 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>Numeric center and a visible 8–32 Å cube. Saved pocket selections are annotations.</p>
+</div><div class="proposal"><p>Let a picked atom, residue set, reviewed ligand or point propose a site. Preview the exact engine box, center source and excluded atoms. Require confirmation.</p>
+</div></article><article data-phase="Later" data-status="Missing"><div class="feature"><h3>Cavity suggestions</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=32">§4.6.6 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Later</span></div></div><div class="description"><p>Surface slicing and a saved probe field help inspection.</p>
+</div><div class="proposal"><p>Add optional cavity candidates with extent, volume convention and site provenance. Test against annotated pockets and keep manual selection.</p>
+</div></article><article data-phase="Specialist" data-status="Missing"><div class="feature"><h3>Protein hydrogen motion</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=33">§4.7 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Specialist</span></div></div><div class="description"><p>The custom receptor stays rigid.</p>
+</div><div class="proposal"><p>Show fixed versus mobile groups in preparation. Offer alternate orientations only where a backend can represent and return them.</p>
+</div></article><article data-phase="Specialist" data-status="Partial"><div class="feature"><h3>Metals and heme</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=34">§4.9 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Specialist</span></div></div><div class="description"><p>Optional markers in saved examples. No reviewed custom coordination model.</p>
+</div><div class="proposal"><p>Flag a metal near the site and display its neighbors. Withhold unsupported scoring until coordination, typing and specialized controls are reviewed.</p>
+</div></article><article data-phase="Later" data-status="Missing"><div class="feature"><h3>Flexible side chains</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=40">§5.1 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Later</span></div></div><div class="description"><p>Residue visibility toggles affect drawing.</p>
+</div><div class="proposal"><p>Add separate rigid and flexible receptor components with a mapping and a per-pose receptor state. Show chosen rotamers, motion and clashes within the receptor as well as against the ligand.</p>
+</div></article><article data-phase="Next" data-status="Partial"><div class="feature"><h3>Receptor ensembles</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=49">§5.3 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Next</span></div></div><div class="description"><p>Users choose one conformation. Switching clears the prepared receptor and review.</p>
+</div><div class="proposal"><p>Start with paired, independent searches per reviewed model. Store the receptor transform, model ID and matched site for every pose. Keep per-model results separate.</p>
+</div></article><article data-phase="Specialist" data-status="Missing"><div class="feature"><h3>Backbone and soft potentials</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=55">§5.4 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Specialist</span></div></div><div class="description"><p>No local backbone search or residue-specific softening.</p>
+</div><div class="proposal"><p>Offer reviewed discrete models first. Gate movable backbones and local potential changes on backend support and comparison with a rigid control.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Ligand identity</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=57">§6.1 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>RDKit checks connectivity and specified stereo. The study rebuilds from a graph even if the drawing has 3D coordinates.</p>
+</div><div class="proposal"><p>Show source, selected record, normalized graph, charge and actual prepared conformer. Preserve the source-to-engine atom map and verify stereo after conversion.</p>
+</div></article><article data-phase="Later" data-status="Partial"><div class="feature"><h3>Ligand states</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=58">§6.2 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Later</span></div></div><div class="description"><p>One supplied state is used.</p>
+</div><div class="proposal"><p>Group explicitly reviewed charge, tautomer and stereoisomer variants under a parent ID. Preserve separate state results and record unresolved chemistry.</p>
+</div></article><article data-phase="Next" data-status="Partial"><div class="feature"><h3>Multi-record input</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=59">§6.4 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Next</span></div></div><div class="description"><p>Workspace selects one record. Another ligand can reuse setup and replace results.</p>
+</div><div class="proposal"><p>Add a local queue with unique record IDs, per-record checks, limits and failed rows. Add MOL2 or other formats only with round-trip tests.</p>
+</div></article><article data-phase="Specialist" data-status="Missing"><div class="feature"><h3>Covalent links</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=61">§6.6 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Specialist</span></div></div><div class="description"><p>The app displays an experimental adduct and checks supplied panel metadata. Its search is noncovalent.</p>
+</div><div class="proposal"><p>Define a product graph, atom correspondence and independent topology review. Treat a constrained overlay as a separate analysis. Require a capable backend for a covalent search.</p>
+</div></article><article data-phase="Specialist" data-status="Blocked"><div class="feature"><h3>Reaction-aware docking</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=65">§6.7 &nbsp;↗</a><span class="badge Blocked">Blocked</span><span>Specialist</span></div></div><div class="description"><p>No reaction engine. CP-17 and X5C remain unresolved under the proposed mapping.</p>
+</div><div class="proposal"><p>Keep CP-17 disabled as a recovery claim. A future general workflow needs unambiguous references, reviewed transformations, product stereo and negative controls.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Reference ligand</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=73">§6.8 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>A saved pose can be pinned in a compatible frame.</p>
+</div><div class="proposal"><p>Give deposited references, imported predictions and pinned poses distinct roles. Record identity, frame, mapping and any use during site selection.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Atom and bond typing</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=74">§7 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>RDKit and Meeko prepare inputs. A custom result stores display connectivity and PDBQT types.</p>
+</div><div class="proposal"><p>Provide an atom-by-atom preparation diff for bond order, aromaticity, charge, hydrogens, type and index. Reject unexplained changes or ambiguous mappings.</p>
+</div></article><article data-phase="Later" data-status="Partial"><div class="feature"><h3>Scoring options</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=80">§8.1 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Later</span></div></div><div class="description"><p>Custom runs use a single Vina scoring path.</p>
+</div><div class="proposal"><p>Store score name, version, direction, units, parameters and coordinate identity. Separate each scoring family and support additional ones only after checks.</p>
+</div></article><article data-phase="Later" data-status="Missing"><div class="feature"><h3>Score components</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=81">§8.2 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Later</span></div></div><div class="description"><p>A pose score is shown. Saved strain and field views describe different quantities.</p>
+</div><div class="proposal"><p>Capture documented terms when the engine reports them. Display unavailable terms as unknown. Keep contact counts, strain and engine fitness in different columns.</p>
+</div></article><article data-phase="Specialist" data-status="Missing"><div class="feature"><h3>Target-specific models</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=109">§8.7 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Specialist</span></div></div><div class="description"><p>No custom fitness parameter sets or equivalent GOLD functions.</p>
+</div><div class="proposal"><p>Keep vendor scores as imported values. Version any independent model, training scope and held-out evidence. Never substitute one engine&#39;s weights for another&#39;s.</p>
+</div></article><article data-phase="Later" data-status="Partial"><div class="feature"><h3>Ring conformations</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=111">§9.1 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Later</span></div></div><div class="description"><p>A generated starting conformer is available.</p>
+</div><div class="proposal"><p>Introduce reviewed starting conformer sets with persistent IDs. Distinguish multiple starts from ring sampling within a search.</p>
+</div></article><article data-phase="Later" data-status="Partial"><div class="feature"><h3>Bond freedom</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=115">§9.2 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Later</span></div></div><div class="description"><p>Preparation assigns ligand flexibility without an editable torsion review.</p>
+</div><div class="proposal"><p>Show which bonds are fixed or rotatable, including amides and relevant nitrogen states. Record user overrides only if round-tripped by the backend.</p>
+</div></article><article data-phase="Specialist" data-status="Missing"><div class="feature"><h3>Torsion preferences</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=117">§9.7 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Specialist</span></div></div><div class="description"><p>No curated distribution editor or per-bond prior.</p>
+</div><div class="proposal"><p>First add a read-only geometry check with source and scope. Make any search prior an explicit, versioned method with independent data rights.</p>
+</div></article><article data-phase="Specialist" data-status="Missing"><div class="feature"><h3>Search preferences</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=122">§10.1 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Specialist</span></div></div><div class="description"><p>Internal offsets and fitting points have no direct UI equivalent.</p>
+</div><div class="proposal"><p>Report backend-specific capabilities. Keep these unavailable for engines without matching semantics.</p>
+</div></article><article data-phase="Next" data-status="Partial"><div class="feature"><h3>Pose diversity</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=124">§10.3 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Next</span></div></div><div class="description"><p>Modes, overlays, heatmaps and clouds show alternative poses.</p>
+</div><div class="proposal"><p>Analyze diversity after the search first. Record duplicate removal and the returned count. Diversity enforcement during search needs a separate capability.</p>
+</div></article><article data-phase="Next" data-status="Partial"><div class="feature"><h3>Distance and hydrogen-bond criteria</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=129">§11.2 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Next</span></div></div><div class="description"><p>Distances, angles and proximity markers can be inspected.</p>
+</div><div class="proposal"><p>Save named atom selections and test them against every returned pose. Show pass, fail or unknown alongside raw rank. Label these as post-run checks.</p>
+</div></article><article data-phase="Later" data-status="Missing"><div class="feature"><h3>Regions and pharmacophores</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=136">§11.4 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Later</span></div></div><div class="description"><p>The search box is the only spatial control in a custom search.</p>
+</div><div class="proposal"><p>Add typed points, regions, tolerances and optional groups as geometry queries. Record which features were measured and which actually affected a search.</p>
+</div></article><article data-phase="Specialist" data-status="Missing"><div class="feature"><h3>Similarity, scaffold and motif criteria</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=142">§11.6 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Specialist</span></div></div><div class="description"><p>Visual overlays leave coordinates unchanged.</p>
+</div><div class="proposal"><p>Require a reviewed mapping and explicit reference use. Separate descriptive matches from enforced restraints. Exclude imposed geometry from independent recovery claims.</p>
+</div></article><article data-phase="Next" data-status="Partial"><div class="feature"><h3>Replicates and stopping</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=151">§12.1 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Next</span></div></div><div class="description"><p>The custom path uses one fixed seed. The saved pilot has multiple seeds.</p>
+</div><div class="proposal"><p>Add an explicit run list, per-run status and stop reasons. Keep the originally planned denominator. Do not stop a validation run because early poses agree.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Search controls</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=152">§12.3 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>Effort, seed, CPU count, pose cap and timeout are fixed in the worker.</p>
+</div><div class="proposal"><p>Show the effective protocol before approval. Later allow bounded presets. Preserve the distinction between Vina effort and genetic algorithm settings.</p>
+</div></article><article data-phase="Later" data-status="Missing"><div class="feature"><h3>Rescoring</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=159">§13 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Later</span></div></div><div class="description"><p>Comparing output files checks bytes. An edit preview relaxes the isolated ligand.</p>
+</div><div class="proposal"><p>Store a new score on the unchanged pose for score-only work. A local search creates a child pose with a displacement and its own score. Preserve the original ordering.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Result formats</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=163">§14.1 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>JSON reopening and PDBQT export. Variant MOL export is separate.</p>
+</div><div class="proposal"><p>Add a portable manifest, ranked CSV, and mapped SDF where the original graph can be recovered. Verify every exported atom and rank on reimport.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Retention policy</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=166">§14.3 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>The worker asks for up to five poses. Study restoration also caps the result at five.</p>
+</div><div class="proposal"><p>Store each returned pose and record the requested count, returned count, warnings and any filtering. Let display filters hide rows without deleting evidence.</p>
+</div></article><article data-phase="Next" data-status="Present"><div class="feature"><h3>Local execution</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=169">§15.2 &nbsp;↗</a><span class="badge Present">Present</span><span>Next</span></div></div><div class="description"><p>Confirmed local worker, elapsed status, cancellation and a timeout.</p>
+</div><div class="proposal"><p>Retain a run history with explicit cancelled, failed and completed states. Reject stale results after switching studies.</p>
+</div></article><article data-phase="Next" data-status="Partial"><div class="feature"><h3>Batch and parallel execution</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=171">§15.4 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Next</span></div></div><div class="description"><p>A single job uses CPU threads. The fixed benchmark runner has separate progress records.</p>
+</div><div class="proposal"><p>Add a bounded local scheduler, resume unfinished work by run ID, isolate outputs, and expose a non-executing plan check for automation.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Run records</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=173">§16.1 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>Command and hashes are saved for completed studies. The custom path has no persistent full run log.</p>
+</div><div class="proposal"><p>Save sanitized engine output, errors, versions, exit status and timings per attempt. Index by run ID and preserve failures even without poses.</p>
+</div></article><article data-phase="Next" data-status="Partial"><div class="feature"><h3>Progress and replay</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=181">§16.2 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Next</span></div></div><div class="description"><p>A fixed browser benchmark previews completed trials. Mac atom-edit replay shows isolated relaxation.</p>
+</div><div class="proposal"><p>Display real completed results as they arrive. Only render intermediate search frames when the engine supplies them. Label progress, optimization steps and physical time separately.</p>
+</div></article><article data-phase="Next" data-status="Partial"><div class="feature"><h3>Pose comparison</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=181">§16.3 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Next</span></div></div><div class="description"><p>Visual overlays and byte comparison exist. The audit computes symmetry-aware deviation with supplied maps.</p>
+</div><div class="proposal"><p>Add a same-frame pairwise RMSD matrix and an optional reference column to custom results. Withhold whole-ligand RMSD for unrelated ligands.</p>
+</div></article><article data-phase="Next" data-status="Missing"><div class="feature"><h3>Pose families</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=183">§16.4 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Next</span></div></div><div class="description"><p>The cloud combines overlap with relative scores.</p>
+</div><div class="proposal"><p>Cluster comparable poses, display one representative per family and count distinct contributing searches. Expose membership and cutoff sensitivity.</p>
+</div></article><article data-phase="First" data-status="Present"><div class="feature"><h3>Pocket inspection</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=185">§16.5 &nbsp;↗</a><span class="badge Present">Present</span><span>First</span></div></div><div class="description"><p>Surface and ribbons, opacity, sections, labels, measurements and up to four pinned ligands.</p>
+</div><div class="proposal"><p>Retain the right inspector. Link selections across the table and viewer and save camera, layers and selections separately from numerical results.</p>
+</div></article><article data-phase="Next" data-status="Partial"><div class="feature"><h3>Interaction evidence</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=185">§16.5 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Next</span></div></div><div class="description"><p>The contact label uses the closest heavy-atom pair per residue. The steric inspector is limited to saved 1IEP.</p>
+</div><div class="proposal"><p>Evaluate all eligible pairs per custom pose. Show supporting atoms, geometry, rule version and uncertainty. Include missed reference contacts and clash locations.</p>
+</div></article><article data-phase="Later" data-status="Missing"><div class="feature"><h3>Burial and occupied regions</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=185">§16.5 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Later</span></div></div><div class="description"><p>The display envelope is a visual approximation.</p>
+</div><div class="proposal"><p>Compute separately defined exposure changes and region occupancy on fixed coordinates. Document radii, probe, component choices, units and unavailable data.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Templates</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=186">§17 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>The setup can be reused in-session. Reopening restores the saved view.</p>
+</div><div class="proposal"><p>Introduce versioned, data-only protocol templates with explicit overrides. Rebind files by hash, invalidate approval after changes and never execute stored commands.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Contextual guidance</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=188">§18 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>Guide, tooltips, review messages and status explanations exist.</p>
+</div><div class="proposal"><p>Add a reason and remediation beside each unavailable option. Explain the evidence needed to unlock it.</p>
+</div></article><article data-phase="Later" data-status="Partial"><div class="feature"><h3>Utilities</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=189">§19 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Later</span></div></div><div class="description"><p>The project has inspection and benchmark commands and a packaged worker.</p>
+</div><div class="proposal"><p>Share validators between GUI and CLI. Add offline study inspection, mapped structure checks, comparison and complex export with provenance.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Evidence</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=196">§20 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>Saved pilots and an external panel reader. The panel accepts several externally reviewed inputs.</p>
+</div><div class="proposal"><p>Show the method reference, data split, limitations and review status beside each result. Keep the test of a parser distinct from a test of predictive accuracy.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Attribution</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=197">§21 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>Individual runtime versions, references and some license files exist.</p>
+</div><div class="proposal"><p>Add one About and Methods view listing dependencies, citations, versions, licensed features and the components used for this run.</p>
+</div></article><article data-phase="Next" data-status="Partial"><div class="feature"><h3>Training</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=198">§22 &nbsp;↗</a><span class="badge Partial">Partial</span><span>Next</span></div></div><div class="description"><p>A synthetic starter and saved examples exist.</p>
+</div><div class="proposal"><p>Turn each exercise below into a small read-only lesson with a known outcome and a deliberate failure example.</p>
+</div></article><article data-phase="First" data-status="Partial"><div class="feature"><h3>Type dictionary</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=268">§23 &nbsp;↗</a><span class="badge Partial">Partial</span><span>First</span></div></div><div class="description"><p>Display elements, PDBQT types and chemical graphs serve different functions.</p>
+</div><div class="proposal"><p>Keep an explicit typed mapping registry by engine version. Preserve unknown fields and block chemical comparisons when meanings differ.</p>
+</div></article><article data-phase="Later" data-status="Missing"><div class="feature"><h3>Result annotations</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=269">§24 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Later</span></div></div><div class="description"><p>The Mac reader expects Oxiranyl JSON. Workspace can read structures without reconstructing a GOLD study.</p>
+</div><div class="proposal"><p>Start with user-supplied annotated SDF. Preserve raw tags, rank, receptor state, term names and weighted flags. Require frame and identity review before overlay.</p>
+</div></article><article data-phase="Specialist" data-status="Missing"><div class="feature"><h3>Genetic algorithm settings</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=278">§25 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Specialist</span></div></div><div class="description"><p>The current engine exposes a different search model.</p>
+</div><div class="proposal"><p>Show vendor-specific fields only for an adapter that reports them. Compare budgets empirically on a frozen panel. Avoid numerical conversions between algorithms.</p>
+</div></article><article data-phase="Specialist" data-status="Missing"><div class="feature"><h3>Torsion data format</h3><div class="meta"><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=280">§26 &nbsp;↗</a><span class="badge Missing">Missing</span><span>Specialist</span></div></div><div class="description"><p>No external torsion library workflow.</p>
+</div><div class="proposal"><p>Accept independently licensed, documented sources only. Validate pattern coverage, units and provenance. Report unmatched cases without silently inventing a prior.</p>
+</div></article>
+<p id="empty" hidden>No matching features. Try another search or reset the filters.</p>
+</div></section>
+<section id="plan" class="read" hidden><h2>How to build it</h2>
+<h3>First — Make a single study reproducible</h3>
+<p><strong>User experience.</strong> In New study, add an input summary above the existing Review button. The user can select a site in the viewer and inspect which model, components and prepared ligand will actually be used. Show the exact search settings, warnings and unresolved decisions. Changing a scientific input revokes approval. Changing camera or opacity leaves it intact.</p>
+<p><strong>Implementation.</strong> Introduce an immutable study plan and a separate result record. One function should resolve settings and generate both the human-readable review and the worker request. The existing <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/chemflow/mac_study.py">review summary</a> binds file hashes, graph information, box and versions. The <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/chemflow/custom.py">worker</a> chooses its search arguments separately. Include the complete resolved settings, prepared-input hashes, atom mapping and preparation methods in the plan digest. Keep a versioned rendering digest distinct from scientific provenance.</p>
+<div class="wraptable"><table>
+<thead>
+<tr>
+<th>Record</th>
+<th>Minimum contents</th>
+<th>Required behavior</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Plan</td>
+<td>Source digests, model ID, receptor inventory, ligand record and state, atom map, site frame, engine build, settings, run list and limits</td>
+<td>Recalculate the digest at execution. Review every changed scientific field.</td>
+</tr>
+<tr>
+<td>Attempt</td>
+<td>Plan digest, unique run ID, model, state, seed, timing, status, logs, input and output digests</td>
+<td>Record each attempt, including cancellation or failure. A retry cannot erase its predecessor.</td>
+</tr>
+<tr>
+<td>Pose</td>
+<td>Attempt ID, original rank, coordinates, units, atom identities, graph link, receptor state and engine score</td>
+<td>A pose is immutable. A geometry-changing edit creates a linked child and clears inherited score validity.</td>
+</tr>
+<tr>
+<td>Analysis</td>
+<td>Pose IDs, mapping and exclusions, definition version, thresholds, values and missing-data reasons</td>
+<td>Recompute without altering raw ranks. Label imposed, reference-derived and independent checks.</td>
+</tr>
+<tr>
+<td>Display</td>
+<td>Camera, layer opacity, clipping plane, pins and selections</td>
+<td>Reopen independently. Never feed a display transform back into the measured coordinates.</td>
+</tr>
+</tbody></table></div>
+<p><strong>First pull requests</strong></p>
+<ol>
+<li>Add a shared plan schema in the Python worker and corresponding Rust view model. Snapshot today&#39;s defaults as a test fixture. Run review and request generation against the same object. Keep execution behavior unchanged.</li>
+<li>Add a versioned multi-run reader and writer before raising the pose limit. Open existing <code>oxiranyl-mac-study/1</code> files as legacy records. Keep missing metadata unknown. Check sizes, IDs, finite coordinates, mapping uniqueness and raw-versus-parsed consistency. Offer a manifest and results export with explicit inclusion settings.</li>
+<li>Build a read-only component and ligand comparison in the existing inspector. Preserve chains, insertion codes, alternate identifiers and occupancy for diagnosis. Keep unresolved cases blocked. Add a picked-site preview with a clear warning when the box is still at the whole-model center.</li>
+</ol>
+<p><strong>Exit tests.</strong> Reopen the bundled old study. Round-trip a synthetic seven-pose result without losing rank seven. Detect a swapped atom, altered score, omitted component, shifted frame and changed setting. Verify camera changes leave review valid. A missing engine is reported without starting a process.</p>
+<h3>Next — Explain why poses differ</h3>
+<p><strong>Results layout.</strong> Add Poses, Families and Contacts beside the existing 3D view. Keep one selected pose across all three. Show run, original rank, raw score, family, reference RMSD if available, contact evidence, clash flags and exclusions. Hovering a row highlights its atoms. Clicking a family displays its members with the same camera.</p>
+<p><strong>Analysis.</strong> Extend <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/benchmarks/pose_audit.py">the existing deviation routine</a> to verified user studies. Require one chemical state and compatible receptor frames. Compute heavy-atom RMSD in the receptor frame over reviewed symmetry mappings. Never fit a ligand to its answer. For different ligands show shared contacts or a separately reviewed common-core comparison. Record the atom coverage.</p>
+<p><strong>Families.</strong> Use complete-link clustering with a recorded distance cutoff and deterministic tie-breaking. Retain both the best-ranked member and the most central member. Report how many distinct completed searches contributed, alongside planned, failed and missing counts. A cluster containing five poses from one search has support from one search. Cluster frequency does not estimate thermodynamic occupancy.</p>
+<p><strong>What the results should say</strong></p>
+<div class="wraptable"><table>
+<thead>
+<tr>
+<th>Observation</th>
+<th>Interpretation</th>
+<th>Next check</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>No independent reference</td>
+<td>Repeatability and geometry can be assessed. Accuracy is unknown.</td>
+<td>Inspect families and model assumptions.</td>
+</tr>
+<tr>
+<td>Leader passes independent criteria</td>
+<td>This case recovered the reference at rank one.</td>
+<td>Check other planned runs and the held-out panel.</td>
+</tr>
+<tr>
+<td>Lower rank passes while leader fails</td>
+<td>A qualifying pose was returned but ranked below the leader.</td>
+<td>Inspect rank changes, clashes and contacts without changing the evaluation criteria.</td>
+</tr>
+<tr>
+<td>No returned rank passes</td>
+<td>Failure in the retained output. Cause unresolved.</td>
+<td>Check preparation, state, frame, model, search coverage and truncation.</td>
+</tr>
+<tr>
+<td>Missing output or incomplete mapping</td>
+<td>Failed or unassessable comparison.</td>
+<td>Keep the attempt visible. Do not calculate a favorable statistic from survivors alone.</td>
+</tr>
+</tbody></table></div>
+<p><strong>Interaction detail.</strong> Start with distances and directionally supported hydrogen bonds where donor, acceptor and proton state are known. Add salt bridges, aromatic geometry, water-mediated paths, unsupported contacts and steric overlap as individually tested rules. A polar proximity cue must remain a cue when hydrogen geometry is unavailable. Use one evidence record for the 3D highlight, comparison table and export.</p>
+<p><strong>Exit tests.</strong> Use synthetic fixtures with a rank-seven match, a symmetry swap, a 3 Å translation, a missing attempt, duplicate poses from one seed, an absent hydrogen and a different ligand. Check stable assignments after sorting. Show an explicit reason for every withheld metric.</p>
+<h3>Later — Compare methods without mixing their scores</h3>
+<p><strong>Scoring.</strong> <a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=80">GOLD §8</a> describes ChemPLP, GoldScore, ChemScore and ASP. None is exposed by the current Mac worker. Treat them as separate score families. In the comparison table, keep raw fitness, native rank, re-ranked position and the exact geometry evaluated. For imported terms, distinguish intermolecular contacts from intramolecular strain, constraint penalties and model-specific corrections. A missing term is unknown, never a numeric zero.</p>
+<p><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=159">Rescoring in §13</a> and <a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=178">rescore logs in §16</a> illustrate why a score may depend on local optimization, hydrogen placement and optional depth scaling. Show whether coordinates changed and which receptor state was evaluated. If a consensus ranking is studied, predeclare a rank-based rule, compare it against each constituent on the same held-out cases and never average incompatible raw units.</p>
+<p><strong>Use capability checks.</strong> Define separate engine operations for preparation review, search, score-only evaluation, local refinement, flexible receptor output and result import. Each operation declares its accepted inputs, method version, return fields and limits. Unsupported choices stay disabled with an explanation. Treat an external file as data. Never run a command or script found inside it.</p>
+<div class="wraptable"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>What it could add</th>
+<th>Boundary to test</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Existing application</td>
+<td>Input diff, site selection, immutable history, multiple runs, clustering, evidence-backed contact tables and exports</td>
+<td>Can start with synthetic documents and saved results. More output modes require the new reader.</td>
+</tr>
+<tr>
+<td>Bundled Vina</td>
+<td>The <a href="https://github.com/forlilab/AutoDock-Vina/blob/v1.2.7/src/main/main.cpp#L162-L200">1.2.7 source</a> distinguishes scoring, local search and docking. Upstream documents <a href="https://autodock-vina.readthedocs.io/en/latest/docking_in_batch.html">batch jobs</a> and <a href="https://autodock-vina.readthedocs.io/en/latest/docking_flexible.html">flexible residues</a>.</td>
+<td>Verify each mode against the pinned arm64 executable before offering it. Test failures and changed receptor coordinates. Do not treat a flexible residue&#39;s atoms as extra ligand atoms.</td>
+</tr>
+<tr>
+<td>Read-only GOLD results</td>
+<td>Import permitted SDF outputs, original ranks, model IDs, native score terms and declared protocol metadata.</td>
+<td>Start with synthetic annotations. Retain unknown fields verbatim. Reject wrong frames, ambiguous mappings, unsupported score meanings and missing receptor states for geometry comparisons.</td>
+</tr>
+<tr>
+<td>Optional licensed GOLD</td>
+<td>Use a separately configured, user-licensed installation through the <a href="https://downloads.ccdc.cam.ac.uk/documentation/API/descriptive_docs/docking.html">CCDC docking API</a>.</td>
+<td>Verify access, platform support and method availability. Keep proprietary executables, data and parameters outside the repository and installer. Do not assume a licence or identical engine behavior.</td>
+</tr>
+</tbody></table></div>
+<p><strong>Scheduling.</strong> The guide also covers <a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=172">cluster and cloud execution</a>. Keep this project local. A bounded queue can process independent study records while preserving cancellation, per-job logs and offline operation. No remote submission is proposed.</p>
+<p><strong>Editing a ligand in 3D.</strong> Show the source pose, edited graph and preview as separate entries. The current replay is an isolated-ligand minimization. A future protein-aware refinement should return a new pose with a separate method and score. Let the user compare the before and after positions, changed contacts and clashes. A fresh global search is a separate confirmed job. The guide describes live progress and completed solutions in <a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=169">§15.2</a> and <a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=181">§16.2</a>. Neither a sequence of search candidates nor an optimization replay demonstrates molecular dynamics.</p>
+<p><strong>Constraints.</strong> A post-run filter can tell us which poses meet a criterion. It cannot recover a pose the search never returned. Record the criterion, atom set, tolerance, stage and observed violation. Distinguish required matches from optional preferences. Where supported, store any penalty separately. Test a deliberately impossible criterion and verify that it cannot silently turn into a successful unconstrained run.</p>
+<p><strong>Receptor flexibility.</strong> First retain a separate preparation and site for each chosen model. Record the receptor alignment transform and fitting atoms. Compare only compatible frames and show the winning model alongside the pose. Analyze sensitivity across models without pooling incompatible raw scores. A jointly sampled ensemble, moving side chains, mobile water, metal coordination and local softening each require their own tests and evidence.</p>
+<p><strong>Covalent scope.</strong> A valid product and independent atom mapping come before a scored covalent workflow. Preserve the exact imposed geometry, exclude fixed atoms from recovery metrics and omit intended bonded neighbors from clash counts. CP-17 remains blocked pending authoritative identity reconciliation, independent chemistry and local density review. The historical misses alone cannot identify the cause.</p>
+</section>
+<section id="checks" class="read" hidden><h2>Eight tutorial checks</h2>
+<p>These are proposed Oxiranyl acceptance scenarios. They use synthetic examples or previously reviewed evidence. They do not reproduce CCDC&#39;s files, scoring implementation or example targets.</p>
+<div class="wraptable"><table>
+<thead>
+<tr>
+<th>Exercise</th>
+<th>What to verify</th>
+<th>Negative control</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=199">§22.1</a> End to end</td>
+<td>Inspect inputs, review the protocol and reopen a study with the original ranks and coordinates.</td>
+<td>Change one reviewed setting and confirm approval expires.</td>
+</tr>
+<tr>
+<td><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=217">§22.2</a> Metals</td>
+<td>Distinguish a displayed ion, a retained component and a modeled coordination state.</td>
+<td>An omitted essential ion must block the claim that the preparation is complete.</td>
+</tr>
+<tr>
+<td><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=225">§22.3</a> Hydrogen bonds</td>
+<td>Show donor, acceptor, geometry, uncertainty and any restraint use.</td>
+<td>An incompatible orientation must not pass on proximity alone.</td>
+</tr>
+<tr>
+<td><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=235">§22.4</a> Substructure distances</td>
+<td>Retain the chosen atom correspondence and measurement for each pose.</td>
+<td>A missing or ambiguous substructure returns an explicit unknown.</td>
+</tr>
+<tr>
+<td><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=242">§22.5</a> Flexible side chains</td>
+<td>Restore the pose with its own receptor coordinates and compare with the rigid baseline.</td>
+<td>Reject a result paired with another receptor state.</td>
+</tr>
+<tr>
+<td><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=253">§22.6</a> Local softening</td>
+<td>Preserve the original potential, changed region and unmodified overlap report.</td>
+<td>A softened score cannot erase the original clash flag.</td>
+</tr>
+<tr>
+<td><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=256">§22.7</a> Diverse poses</td>
+<td>Keep all returned ranks, family representatives and independent run counts.</td>
+<td>A rank-seven match cannot be reported as rank-one success.</td>
+</tr>
+<tr>
+<td><a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf#page=263">§22.8</a> Covalent results</td>
+<td>Verify product identity and report displacement on free atoms separately.</td>
+<td>An unresolved product or a perfect match confined to fixed atoms cannot pass.</td>
+</tr>
+</tbody></table></div>
+<h2>Where to implement and test</h2>
+<p>The following files were inspected at the baseline. Names of new objects and panels above are proposals.</p>
+<div class="wraptable"><table>
+<thead>
+<tr>
+<th>Work</th>
+<th>Existing implementation</th>
+<th>First regression to extend</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Study review, settings and restore</td>
+<td><a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/native/src/study.rs">Rust wizard</a>, <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/chemflow/mac_study.py">Mac adapter</a>, <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/chemflow/custom.py">Vina worker</a></td>
+<td><a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/tests/verify_mac_study.py">Packaged study checks</a> cover review, record selection, conformation changes and old study restoration. Add settings invalidation and seven ranks.</td>
+</tr>
+<tr>
+<td>Preparation and graph mapping</td>
+<td><a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/chemflow/molecules.py">File reader</a>, <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/chemflow/atom_preview.py">mapped preview</a>, <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/benchmarks/tv_redock.py">benchmark preparation</a></td>
+<td>Reuse identity checks. Include a reordered atom, stereo change, ambiguous alternate location, retained peptide and missing component.</td>
+</tr>
+<tr>
+<td>Jobs and progress</td>
+<td><a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/native/src/jobs.rs">Desktop process manager</a>, <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/chemflow/studies.py">existing benchmark runner</a>, <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/native/macos/library.sh">Mac package</a></td>
+<td><a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/tests/test_studies.py">Job scoping tests</a> cover stale previews. Add cancellation, restart and an incomplete multi-run archive.</td>
+</tr>
+<tr>
+<td>Pose families and evidence</td>
+<td><a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/benchmarks/pose_audit.py">Audit functions</a>, <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/native/src/validation.rs">dashboard</a>, <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/chemflow/benchmark_docking.py">saved analysis</a></td>
+<td><a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/tests/test_recovery_panel.py">Recovery tests</a> already cover missing attempts and symmetry. Add stable clustering, disjoint atom sets and filtered-out leaders.</td>
+</tr>
+<tr>
+<td>Viewer and contacts</td>
+<td><a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/native/src/pocket.rs">Pocket</a>, <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/native/src/overlays.rs">overlays</a>, <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/native/src/sterics.rs">sterics</a>, <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/native/src/render.rs">layers</a></td>
+<td>Extend <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/tests/verify_mac_viewer.py">Mac rendering checks</a> with frame mismatch, visibility versus analysis and selection after sorting.</td>
+</tr>
+<tr>
+<td>Engine agreement</td>
+<td><a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/docs/mac-docking-check.md">Same-engine check</a>, <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/tests/verify_mac_vina.py">comparison fixture</a></td>
+<td>Preserve existing same-engine identity tests. Use a separate matched, blinded panel for cross-engine evaluation.</td>
+</tr>
+</tbody></table></div>
+<h2>What would establish scientific improvement</h2>
+<p>Freeze the task, eligibility, protocol, atom mapping, reference quality, scoring rule and denominators before looking at results. Keep redocking, cross-docking, screening and covalent recovery separate. Compare methods on the same held-out cases with target families and ligand scaffolds separated from development. Record the preparation and search budget for each engine and disclose any reference used to define the pocket.</p>
+<p>Reuse the <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/benchmarks/pose-audit.md">external audit plan</a> where appropriate. Its current pose criteria include an RMSD limit of 2 Å on eligible atoms, at least 70% contact recall, zero severe nonbonded clashes and independently supported identity, strain and stereo checks. The plan uses at least three seeds, counts missing runs and requires two-thirds of planned leaders to pass a case. Its family interval is withheld below ten families. These are project criteria for that task. A screening study requires a separate endpoint and controls.</p>
+<p>Report rank-one recovery, best returned pose, recovery within the first k ranks, contact precision and recall, uncertainty, unsupported inputs, runtime and failure counts separately. The <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/benchmarks/pose_audit.py">external reader</a> currently accepts supplied contact sets, clash counts and review flags. It cannot authenticate them or demonstrate blinding. Geometry checks, agreement with a vendor, and assay evidence answer different questions. No score should be presented as a measured binding free energy.</p>
+<h2>Review record</h2>
+<p><strong>Inputs.</strong> The public <a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf">CCDC guide</a> was accessed on 16 December 2026. SHA-256 <code>1f5b693483a7cf6f0e96282a743cc55fe9d369a3c1bdaa2f3613c254bd3588bb</code>. Page links use PDF positions in this edition. CCDC can update the file in place. The guide identifies Hermes as the interface and GOLD as the search engine. Oxiranyl&#39;s Mac interface uses its own worker with Vina. This distinction matters when comparing results.</p>
+<p><strong>Completed.</strong> Extracted the text and section outline of all 284 pages with pypdf 6.21.4. Inspected the sparse illustration and table pages 68 and 78 and selected interface pages visually. Reviewed guide coverage against source, tests and existing reports. The review groups related controls by user task. It is not a count of feature parity or a test of every menu item in GOLD.</p>
+<p><strong>Software evidence.</strong> The lead ran <code>python tests/verify_phase1.py</code> with Python 3.14.10. The suite passed 50 tests and skipped 17 optional checks. Two fresh runs per synthetic input matched original bytes, embedded JSON and repeated reports. Local evidence is in <code>build/verify-meb725qd</code> and <code>build/gold-review/phase1.log</code>. The inputs were <code>examples/synthetic.mol</code> (SHA-256 <code>274da6e0b471742966f8ca1c16ce65b1312252fd238e32ea092480cae7cbf48f</code>) and <code>examples/pair.sdf</code> (SHA-256 <code>0938ce99b05ff74b53f0dd86d754b7716fa8aa9e2ee73f2dfd265b48f5abad8d</code>).</p>
+<p><strong>Limits.</strong> No new docking, coordinate retrieval, model evaluation, software installation or independent scientific review took place. No GOLD installation or licence was assumed. New methods, their accuracy and the proposed acceptance tests remain unverified. The <a href="https://github.com/Snifim/oxiranyl/blob/2d04b619181e781ace7989c7ceb2ade2df7a42c6/docs/validation.md">scientific gates</a> still apply. Only Glass can assign independent review after controller checks.</p>
+</section>
+<footer>Source review · <a href="https://www.ccdc.cam.ac.uk/media/gold-1.pdf">GOLD 2026.3 manual</a> · <a href="https://github.com/Snifim/oxiranyl/tree/2d04b619181e781ace7989c7ceb2ade2df7a42c6">Oxiranyl baseline</a> · No new docking or engine comparison was run.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+function filter(){
+ const words=el('search').value.toLowerCase().trim().split(/\s+/);
+ let n=0;
+ for(const r of document.querySelectorAll('article')){
+  r.hidden=!['phase','status'].every(k=>!el(k).value||el(k).value===r.dataset[k])||!words.every(w=>r.textContent.toLowerCase().includes(w));
+  n+=r.hidden?0:1;
+ }
+ el('empty').hidden=n>0;
+ el('count').textContent=n+' of 57 features';
+}
+function showPanel(){
+ const id=['plan','checks','overview','features'].includes(location.hash.slice(1))?location.hash.slice(1):'features';
+ for(const s of document.querySelectorAll('section'))s.hidden=s.id!==id;
+ for(const a of document.querySelectorAll('nav a'))a.setAttribute('aria-current',a.hash==='#'+id?'page':'false');
+ window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',showPanel);
+for(const k of ['phase','status','search'])el(k).addEventListener('input',filter);
+el('reset').onclick=()=>{for(const k of ['phase','status','search'])el(k).value=''; filter()};
+filter();showPanel();
+</script></body></html>

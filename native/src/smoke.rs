@@ -98,7 +98,7 @@ impl App {
         };
         if state.repeatability && state.frames==0 && state.step==0 {
             // Explicit render harness. Reopen a synthetic archive through the standard reader.
-            let saved=std::fs::read_to_string("test-study.json").expect("Supply synthetic test-study.json");
+            let saved=include_str!("../../examples/tutorial/07-repeated-study.json");
             self.system=4;
             self.tab=0;
             self.inspector=true;
@@ -191,7 +191,12 @@ impl App {
                 state.frames = 0;
                 if state.repeatability {
                     match state.step{
-                        1=>{self.tab=6;self.dashboard.open_current();ctx.set_theme(egui::Theme::Light);}
+                        1=>{
+                            use std::io::Write;
+                            let mut out=std::fs::File::create_new("roundtrip.json").expect("Use a fresh output folder");
+                            out.write_all(&serde_json::to_vec(&self.jobs.custom).unwrap()).unwrap();
+                            self.tab=6;self.dashboard.open_current();ctx.set_theme(egui::Theme::Light);
+                        }
                         2=>{
                             self.tab=0;
                             self.study.page=2;

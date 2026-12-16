@@ -122,3 +122,56 @@ class PlanChecks(unittest.TestCase):
         self.assertEqual(a["planned"],4)
         data["review"]["permutations"] = []
         self.assertIn("budget",families(points,history,data["review"])["reason"])
+
+    def test_worker_ledger_and_cancellation_without_engine(self):
+        import signal
+        from unittest.mock import patch
+        data = mock_result()
+        review = data["review"]
+        prior = signal.getsignal(signal.SIGTERM)
+        calls = []
+
+        class SimulatedProcess:
+            def __init__(self,args,cwd,**_):
+                calls.append(args[1:])
+                self.root = cwd
+                self.returncode = 1 if len(calls)==2 else 0
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self,*_):
+                pass
+
+            def communicate(self,timeout=None):
+                if len(calls)==1:
+                    (self.root/"poses.pdbqt").write_bytes(data["pdbqt"].encode())
+                elif len(calls)==3:
+                    signal.raise_signal(signal.SIGTERM)
+                return b"synthetic output", b"synthetic error"
+
+        job = dict(confirmed=True,review=review["review"],receptor="synthetic")
+        with patch.object(plan.custom.studies,"digest",return_value=review["vinaSHA256"]), \
+             patch.object(plan.subprocess,"Popen",SimulatedProcess):
+            result=plan.execute(job,review,"synthetic","unused",data["model"])
+        self.assertIs(signal.getsignal(signal.SIGTERM),prior)
+        self.assertEqual([a["status"] for a in result["attempts"]],
+                         ["complete","failed","cancelled","skipped"])
+        self.assertEqual(calls,[s["args"] for s in review["runs"][:3]])
+        self.assertEqual(result["poses"][-1]["rank"],7)
+        self.assertEqual(result,mac_study.restore(json.dumps(result)))
+
+    def test_receptor_frame_and_prepared_inventory(self):
+        text=(SOURCE/"02-receptor.pdbqt").read_text()
+        lines=text.splitlines()
+        lookup={("A",1+i//4,"GLY",s[12:16].strip()):plan.custom.xyz(s) for i,s in enumerate(lines)}
+        elements={k:k[-1][0] for k in lookup}
+        def validate(source):
+            inventory=dict(elements=elements,hydrogens=0)
+            plan.custom.validate_receptor(source,lookup,[0,0,0],12,inventory=inventory)
+            return inventory
+        self.assertEqual(validate(text),dict(hydrogens=0,matched=8,omitted=[]))
+        for change in (text.replace("-4.000","-5.000"),"\n".join(lines[1:]),
+                       text.replace("GLY A","GLY B"),text.replace(" OA"," NA")):
+            with self.assertRaises(ValueError):
+                validate(change)

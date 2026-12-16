@@ -18,9 +18,21 @@ pub(super) struct Protocol {
 }
 impl Default for Protocol {
     fn default() -> Self {
-        Self {site:"model", anchor:None, query:String::new(), reference:String::new(),
-            name:String::new(), same_frame:false, runs:3, seed:1701, modes:10, effort:4,
-            cpu:2, cutoff:2., family:None}
+        Self {
+            site: "model",
+            anchor: None,
+            query: String::new(),
+            reference: String::new(),
+            name: String::new(),
+            same_frame: false,
+            runs: 3,
+            seed: 1701,
+            modes: 10,
+            effort: 4,
+            cpu: 2,
+            cutoff: 2.,
+            family: None,
+        }
     }
 }
 impl Protocol {
@@ -28,143 +40,246 @@ impl Protocol {
         json!({"runs":self.runs,"seed":self.seed,"modes":self.modes,
                "effort":self.effort,"cpu":self.cpu,"cutoff":self.cutoff})
     }
-    pub fn controls(&mut self,ui:&mut Ui)->bool{
-        let before=self.settings();
+    pub fn controls(&mut self, ui: &mut Ui) -> bool {
+        let before = self.settings();
         ui.strong("Search settings");
-        egui::Grid::new("search settings").spacing(egui::vec2(14.,6.)).show(ui,|ui|{
-            for (title, value, max) in [
-                ("Searches",&mut self.runs,8),("First seed",&mut self.seed,2_000_000_000),
-                ("Poses per search",&mut self.modes,20),("Exhaustiveness",&mut self.effort,32),
-                ("CPU threads",&mut self.cpu,4)]{
-                ui.label(title);
-                ui.add(egui::DragValue::new(value).range(1..=max));
+        egui::Grid::new("search settings")
+            .spacing(egui::vec2(14., 6.))
+            .show(ui, |ui| {
+                for (title, value, max) in [
+                    ("Searches", &mut self.runs, 8),
+                    ("First seed", &mut self.seed, 2_000_000_000),
+                    ("Poses per search", &mut self.modes, 20),
+                    ("Exhaustiveness", &mut self.effort, 32),
+                    ("CPU threads", &mut self.cpu, 4),
+                ] {
+                    ui.label(title);
+                    ui.add(egui::DragValue::new(value).range(1..=max));
+                    ui.end_row();
+                }
+                ui.label("Family cutoff");
+                ui.add(
+                    egui::DragValue::new(&mut self.cutoff)
+                        .range(0.5..=5.)
+                        .speed(0.1)
+                        .suffix(" Å"),
+                );
                 ui.end_row();
+            });
+        small(
+            ui,
+            &format!(
+                "Up to {} poses · {} min search limit in total. Each search uses the next seed.",
+                self.modes * self.runs,
+                5 * self.runs
+            ),
+        );
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Repeatability").clicked() {
+                self.runs = 3;
+                self.modes = 10;
             }
-            ui.label("Family cutoff");
-            ui.add(egui::DragValue::new(&mut self.cutoff).range(0.5..=5.).speed(0.1).suffix(" Å"));
-            ui.end_row();
+            if ui.button("0.7 defaults").clicked() {
+                self.runs = 1;
+                self.seed = 1701;
+                self.modes = 5;
+                self.cpu = 2;
+                self.effort = 4;
+                self.cutoff = 2.;
+            }
         });
-        small(ui,&format!("Up to {} poses · {} min search limit in total. Each search uses the next seed.",self.modes*self.runs,5*self.runs));
-        ui.horizontal_wrapped(|ui|{
-            if ui.button("Repeatability").clicked(){self.runs=3;self.modes=10;}
-            if ui.button("0.7 defaults").clicked(){self.runs=1;self.seed=1701;self.modes=5;self.cpu=2;self.effort=4;self.cutoff=2.;}
-        });
-        before!=self.settings()
+        before != self.settings()
     }
 }
 
-fn residue_label(m:&J,i:usize)->String{
-    let r=&m["rows"][i];
-    format!("{} {} {}",r[0].as_str().unwrap_or(""),m["labels"][i][0].as_str().unwrap_or(""),r[1])
+fn residue_label(m: &J, i: usize) -> String {
+    let r = &m["rows"][i];
+    format!(
+        "{} {} {}",
+        r[0].as_str().unwrap_or(""),
+        m["labels"][i][0].as_str().unwrap_or(""),
+        r[1]
+    )
 }
-fn component_label(c:&J)->String{
-    format!("{} {} {}{}",c["chain"].as_str().unwrap_or(""),c["name"].as_str().unwrap_or(""),
-            c["number"],c["insertion"].as_str().unwrap_or(""))
+fn component_label(c: &J) -> String {
+    format!(
+        "{} {} {}{}",
+        c["chain"].as_str().unwrap_or(""),
+        c["name"].as_str().unwrap_or(""),
+        c["number"],
+        c["insertion"].as_str().unwrap_or("")
+    )
 }
-fn site_name(m:&J,site:&str,index:Option<usize>)->String{
-    match (site,index) {
-        ("component",Some(i))=>format!("{} · heavy-atom center",component_label(&m["components"][i])),
-        ("residue",Some(i))=>format!("{} · Cα",residue_label(m,i)),
-        ("model",_)=>"Whole-model center · verify pocket".into(),
-        _=>"Manual coordinates".into()
+fn site_name(m: &J, site: &str, index: Option<usize>) -> String {
+    match (site, index) {
+        ("component", Some(i)) => format!(
+            "{} · heavy-atom center",
+            component_label(&m["components"][i])
+        ),
+        ("residue", Some(i)) => format!("{} · Cα", residue_label(m, i)),
+        ("model", _) => "Whole-model center · verify pocket".into(),
+        _ => "Manual coordinates".into(),
     }
 }
 
 impl App {
-    pub fn pick_study_site(&mut self,mut atom:usize){
-        for (i,row) in list(&self.jobs.custom["rows"]).iter().enumerate() {
-            let n=list(&row[2]).len();
-            if atom<n { self.anchor_site("residue",i); return; }
-            atom-=n;
+    pub fn pick_study_site(&mut self, mut atom: usize) {
+        for (i, row) in list(&self.jobs.custom["rows"]).iter().enumerate() {
+            let n = list(&row[2]).len();
+            if atom < n {
+                self.anchor_site("residue", i);
+                return;
+            }
+            atom -= n;
         }
     }
-    fn anchor_site(&mut self,site:&'static str,i:usize){
-        let m=&self.jobs.custom;
-        self.jobs.center=if site=="component"{
+    fn anchor_site(&mut self, site: &'static str, i: usize) {
+        let m = &self.jobs.custom;
+        self.jobs.center = if site == "component" {
             vec3(&m["components"][i]["center"]).to_array()
         } else {
-            std::array::from_fn(|k|num(&m["rows"][i][6+k]) as f32*0.001)
+            std::array::from_fn(|k| num(&m["rows"][i][6 + k]) as f32 * 0.001)
         };
-        self.study.protocol.anchor=Some(i);
-        self.study.protocol.site=site;
+        self.study.protocol.anchor = Some(i);
+        self.study.protocol.site = site;
         self.study.invalidate();
-        self.study.box_visible=true;
+        self.study.box_visible = true;
     }
-    pub(super) fn site_controls(&mut self,ui:&mut Ui){
-        let p=&mut self.study.protocol;
-        let m=&self.jobs.custom;
-        ui.label(site_name(m,p.site,p.anchor));
+    pub(super) fn site_controls(&mut self, ui: &mut Ui) {
+        let p = &mut self.study.protocol;
+        let m = &self.jobs.custom;
+        ui.label(site_name(m, p.site, p.anchor));
         small(ui,"Click a protein atom to use its residue’s Cα. Or choose a residue or excluded ligand below.");
-        let mut chosen=None;
-        let mut manual=false;
-        ui.collapsing("Find residue or ligand",|ui|{
-            appearance::entry(ui,ui.available_width(),egui::TextEdit::singleline(&mut p.query),"Chain, residue or number",false);
-            let q=p.query.trim().to_uppercase();
-            let mut hits=Vec::new();
-            for (i,c) in list(&m["components"]).iter().enumerate(){
-                if c["heavy"].as_u64().unwrap_or(0)>1 && c["center"].is_array(){
-                    let label=component_label(c);
-                    if label.to_uppercase().contains(&q){hits.push(("component",i,format!("{label} · excluded")));}
+        let mut chosen = None;
+        let mut manual = false;
+        ui.collapsing("Find residue or ligand", |ui| {
+            appearance::entry(
+                ui,
+                ui.available_width(),
+                egui::TextEdit::singleline(&mut p.query),
+                "Chain, residue or number",
+                false,
+            );
+            let q = p.query.trim().to_uppercase();
+            let mut hits = Vec::new();
+            for (i, c) in list(&m["components"]).iter().enumerate() {
+                if c["heavy"].as_u64().unwrap_or(0) > 1 && c["center"].is_array() {
+                    let label = component_label(c);
+                    if label.to_uppercase().contains(&q) {
+                        hits.push(("component", i, format!("{label} · excluded")));
+                    }
                 }
             }
-            for i in 0..list(&m["rows"]).len(){
-                let label=residue_label(m,i);
-                if label.to_uppercase().contains(&q){hits.push(("residue",i,label));}
+            for i in 0..list(&m["rows"]).len() {
+                let label = residue_label(m, i);
+                if label.to_uppercase().contains(&q) {
+                    hits.push(("residue", i, label));
+                }
             }
-            if hits.is_empty(){small(ui,"No matching sites.");}
-            egui::ScrollArea::vertical().id_salt("site hits").max_height(142.)
-                .show_rows(ui,29.,hits.len(),|ui,range|{
-                    for k in range{
-                        let (site,i,label)=&hits[k];
-                        if ui.selectable_label(p.anchor==Some(*i) && p.site==*site,label).clicked(){
-                            chosen=Some((*site,*i));
+            if hits.is_empty() {
+                small(ui, "No matching sites.");
+            }
+            egui::ScrollArea::vertical()
+                .id_salt("site hits")
+                .max_height(142.)
+                .show_rows(ui, 29., hits.len(), |ui, range| {
+                    for k in range {
+                        let (site, i, label) = &hits[k];
+                        if ui
+                            .selectable_label(p.anchor == Some(*i) && p.site == *site, label)
+                            .clicked()
+                        {
+                            chosen = Some((*site, *i));
                         }
                     }
                 });
-            manual=ui.button("Use whole-model center").clicked();
+            manual = ui.button("Use whole-model center").clicked();
         });
-        if manual{
-            self.jobs.center=self.custom.as_ref().unwrap().center.to_array();
-            p.site="model";p.anchor=None;
+        if manual {
+            self.jobs.center = self.custom.as_ref().unwrap().center.to_array();
+            p.site = "model";
+            p.anchor = None;
             self.study.invalidate();
         }
-        if let Some((site,i))=chosen { self.anchor_site(site,i); }
+        if let Some((site, i)) = chosen {
+            self.anchor_site(site, i);
+        }
     }
-    pub(super) fn search_controls(&mut self,ui:&mut Ui) {
+    pub(super) fn search_controls(&mut self, ui: &mut Ui) {
         ui.separator();
-        if self.study.protocol.controls(ui){ self.study.invalidate(); }
-        let p=&mut self.study.protocol;
-        let mut changed=false;
+        if self.study.protocol.controls(ui) {
+            self.study.invalidate();
+        }
+        let p = &mut self.study.protocol;
+        let mut changed = false;
         ui.separator();
         ui.strong("Reference · optional");
         small(ui,"Choose a matching 3D ligand in the receptor frame to compare ranks without fitting. This cannot change the search.");
-        if ui.button("Open reference MOL or SDF…").clicked(){
-            match pick(&["mol","sdf"],300000){
-                Ok(Some((name,text)))=>{p.name=name;p.reference=text;p.same_frame=false;changed=true;}
-                Err(e)=>self.study.error=e,
-                _=>()
+        if ui.button("Open reference MOL or SDF…").clicked() {
+            match pick(&["mol", "sdf"], 300000) {
+                Ok(Some((name, text))) => {
+                    p.name = name;
+                    p.reference = text;
+                    p.same_frame = false;
+                    changed = true;
+                }
+                Err(e) => self.study.error = e,
+                _ => (),
             }
         }
-        if !p.reference.is_empty(){
+        if !p.reference.is_empty() {
             ui.label(&p.name);
-            changed|=ui.checkbox(&mut p.same_frame,"I verified the same model and coordinate frame.").changed();
-            if ui.button("Remove reference").clicked(){
-                p.reference.clear();p.same_frame=false;changed=true;
+            changed |= ui
+                .checkbox(
+                    &mut p.same_frame,
+                    "I verified the same model and coordinate frame.",
+                )
+                .changed();
+            if ui.button("Remove reference").clicked() {
+                p.reference.clear();
+                p.same_frame = false;
+                changed = true;
             }
         }
-        if changed{self.study.invalidate();}
+        if changed {
+            self.study.invalidate();
+        }
     }
 }
 
-pub(super) fn review(ui:&mut Ui,r:&J,model:&J){
-    let s=&r["settings"];
-    ui.strong(site_name(model,r["site"].as_str().unwrap_or(""),r["anchor"].as_u64().map(|x|x as usize)));
-    ui.label(format!("{} searches · up to {} poses each",s["runs"],s["modes"]));
-    let seeds=list(&r["runs"]).iter().map(|x|x["seed"].to_string()).collect::<Vec<_>>().join(", ");
-    small(ui,&format!("Seeds {seeds}\nEffort {} · CPU {} · family cutoff {} Å",s["effort"],s["cpu"],s["cutoff"]));
-    let inv=&r["inventory"];
-    ui.label(format!("{} of {} heavy atoms matched · {} H in receptor",inv["matched"],model["heavyAtoms"],inv["hydrogens"]));
-    ui.label(format!("{} omitted outside site · {} hetero records excluded",list(&inv["omitted"]).len(),list(&model["components"]).len()));
+pub(super) fn review(ui: &mut Ui, r: &J, model: &J, status: &mut String) {
+    let s = &r["settings"];
+    ui.strong(site_name(
+        model,
+        r["site"].as_str().unwrap_or(""),
+        r["anchor"].as_u64().map(|x| x as usize),
+    ));
+    ui.label(format!(
+        "{} searches · up to {} poses each",
+        s["runs"], s["modes"]
+    ));
+    let seeds = list(&r["runs"])
+        .iter()
+        .map(|x| x["seed"].to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    small(
+        ui,
+        &format!(
+            "Seeds {seeds}\nEffort {} · CPU {} · family cutoff {} Å",
+            s["effort"], s["cpu"], s["cutoff"]
+        ),
+    );
+    let inv = &r["inventory"];
+    ui.label(format!(
+        "{} of {} heavy atoms matched · {} H in receptor",
+        inv["matched"], model["heavyAtoms"], inv["hydrogens"]
+    ));
+    ui.label(format!(
+        "{} omitted outside site · {} hetero records excluded",
+        list(&inv["omitted"]).len(),
+        list(&model["components"]).len()
+    ));
     ui.collapsing("Inspect preparation",|ui|{
         small(ui,&format!("Model {} · {} ligand heavy atoms · {} specified stereo elements",r["modelIndex"].as_u64().unwrap_or(0)+1,r["heavyAtoms"],r["stereo"]));
         small(ui,r["preparation"].as_str().unwrap_or(""));
@@ -182,148 +297,332 @@ pub(super) fn review(ui:&mut Ui,r:&J,model:&J){
         small(ui,&format!("Graph → pose slots (zero-based)\n{}",r["topology"]["graphToPose"]));
         small(ui,&format!("Prepared ligand SHA-256\n{}\nPlan SHA-256\n{}",r["ligandPDBQTSHA256"].as_str().unwrap_or(""),r["review"].as_str().unwrap_or("")));
     });
-    if list(&r["permutations"]).is_empty(){
+    if list(&r["permutations"]).is_empty() {
         ui.label("Symmetry budget exceeded. Comparison and families unavailable. Reduce searches or pose count.");
-    }else if r["reference"].is_object(){
-        small(ui,"Reference comparison · 2 Å threshold · no ligand fitting. Independence unverified.");
-    }else{small(ui,"No reference · repeatability only. Pose accuracy unknown.");}
+    } else if r["reference"].is_object() {
+        small(
+            ui,
+            "Reference comparison · 2 Å threshold · no ligand fitting. Independence unverified.",
+        );
+    } else {
+        small(
+            ui,
+            "No reference · repeatability only. Pose accuracy unknown.",
+        );
+    }
     small(ui,"Vina 1.2.7 · Rigid receptor, noncovalent · Scores cannot establish binding or selectivity.");
-    if ui.button("Save study plan…").clicked(){
-        ui.label(save("study-plan.json",&serde_json::to_vec_pretty(r).unwrap()));
+    if ui.button("Save study plan…").clicked() {
+        *status = save("study-plan.json", &serde_json::to_vec_pretty(r).unwrap());
     }
 }
 
-fn measure(v:&J)->String{
-    v.as_f64().map(|x|format!("{x:.2}")).unwrap_or_else(||"—".into())
+fn measure(v: &J) -> String {
+    v.as_f64()
+        .map(|x| format!("{x:.2}"))
+        .unwrap_or_else(|| "—".into())
 }
-fn support(ui:&mut Ui,a:&J) {
-    ui.label(format!("{} of {} completed · {} families",a["completed"],a["planned"],list(&a["families"]).len()));
-    if a["completed"]!=a["planned"]{
-        ui.colored_label(appearance::error(ui.visuals().dark_mode),
-            format!("{} failed · {} cancelled · {} skipped",a["failed"],a["cancelled"],a["missing"]));
+fn support(ui: &mut Ui, a: &J) {
+    ui.label(format!(
+        "{} of {} completed · {} families",
+        a["completed"],
+        a["planned"],
+        list(&a["families"]).len()
+    ));
+    if a["completed"] != a["planned"] {
+        ui.colored_label(
+            appearance::error(ui.visuals().dark_mode),
+            format!(
+                "{} failed · {} cancelled · {} skipped",
+                a["failed"], a["cancelled"], a["missing"]
+            ),
+        );
     }
-    if let Some(g)=list(&a["families"]).first(){
-        let support=g["support"].as_u64().unwrap_or_default();
-        let completed=a["completed"].as_u64().unwrap_or_default();
-        let caption=if completed<2{"Need two completed searches to assess recurrence."}
-            else if support<2{"No family repeated across searches."}
-            else{"Recurring geometry · occupancy and affinity unknown."};
-        ui.label(format!("F{} · {support} of {completed} searches · {} leaders",g["id"],g["leaders"]));
-        small(ui,caption);
+    if let Some(g) = list(&a["families"]).first() {
+        let support = g["support"].as_u64().unwrap_or_default();
+        let completed = a["completed"].as_u64().unwrap_or_default();
+        let caption = if completed < 2 {
+            "Need two completed searches to assess recurrence."
+        } else if support < 2 {
+            "No family repeated across searches."
+        } else {
+            "Recurring geometry · occupancy and affinity unknown."
+        };
+        ui.label(format!(
+            "F{} · {support} of {completed} searches · {} leaders",
+            g["id"], g["leaders"]
+        ));
+        small(ui, caption);
     }
-    if let Some(reason)=a["reason"].as_str(){small(ui,reason);}
-    if a["anyHits"].is_number(){
-        ui.label(format!("Within 2 Å of supplied reference\nRank one   {} / {}     Any rank   {} / {}",
-            a["rankOneHits"],a["planned"],a["anyHits"],a["planned"]));
+    if let Some(reason) = a["reason"].as_str() {
+        small(ui, reason);
+    }
+    if a["anyHits"].is_number() {
+        ui.label(format!(
+            "Within 2 Å of supplied reference\nRank one   {} / {}     Any rank   {} / {}",
+            a["rankOneHits"], a["planned"], a["anyHits"], a["planned"]
+        ));
         small(ui,"Heavy atoms in the original frame. Independence unverified. Missing runs stay in the denominator.");
     }
 }
-pub(crate) fn dashboard(ui:&mut Ui,r:&J,status:&mut String){
-    title(ui,"Current study");
-    if !r["analysis"].is_object(){
-        ui.label(if r["action"]=="dock"{"Legacy study · repeatability was not recorded."}
-            else{"Complete or reopen a 0.8 study to inspect its search history."});
+pub(crate) fn dashboard(ui: &mut Ui, r: &J, status: &mut String) {
+    title(ui, "Current study");
+    if !r["analysis"].is_object() {
+        ui.label(if r["action"] == "dock" {
+            "Legacy study · repeatability was not recorded."
+        } else {
+            "Complete or reopen a 0.8 study to inspect its search history."
+        });
         return;
     }
-    let a=&r["analysis"];
-    support(ui,a);
+    let a = &r["analysis"];
+    support(ui, a);
     ui.add_space(8.);
-    let runs=list(&a["runs"]).iter().map(|x|vec![
-        x["seed"].to_string(),x["status"].as_str().unwrap_or("—").to_owned(),
-        x["count"].to_string(),x["leaderFamily"].as_u64().map_or("—".into(),|i|format!("F{i}")),
-        measure(&x["leaderRmsd"]),measure(&x["bestRmsd"]),
-        x["bestRank"].as_u64().map_or("—".into(),|i|i.to_string())
-    ]).collect::<Vec<_>>();
-    table::show(ui,"batch attempts",&["Seed","Status","Poses","Leader","Top Å","Best Å","Best rank"],&runs,None);
+    let mut headers = vec!["Seed", "Status", "Poses", "Leader family"];
+    let show_rmsd = a["anyHits"].is_number();
+    if show_rmsd {
+        headers.extend(["Top Å", "Best Å", "Best rank"]);
+    }
+    let runs = list(&a["runs"])
+        .iter()
+        .map(|x| {
+            let mut cells = vec![
+                x["seed"].to_string(),
+                x["status"].as_str().unwrap_or("—").to_owned(),
+                x["count"].to_string(),
+                x["leaderFamily"]
+                    .as_u64()
+                    .map_or("—".into(), |i| format!("F{i}")),
+            ];
+            if show_rmsd {
+                cells.extend([
+                    measure(&x["leaderRmsd"]),
+                    measure(&x["bestRmsd"]),
+                    x["bestRank"].as_u64().map_or("—".into(), |i| i.to_string()),
+                ]);
+            }
+            cells
+        })
+        .collect::<Vec<_>>();
+    table::show(ui, "batch attempts", &headers, &runs, None);
     ui.add_space(8.);
     ui.heading("Pose families");
-    small(ui,&format!("Complete linkage · {} Å · {} heavy atoms · {} symmetry mappings · no alignment",a["cutoff"],a["atoms"],a["symmetryMaps"]));
+    small(
+        ui,
+        &format!(
+            "Complete linkage · {} Å · {} heavy atoms · symmetry maps {} · no alignment",
+            a["cutoff"], a["atoms"], a["symmetryMaps"]
+        ),
+    );
     small(ui,"A search counts once per family. Multiple families can occur in one search. The representative minimizes the sum of within-family distances.");
-    let groups=list(&a["families"]).iter().map(|x|{
-        let id=|key:&str|r["poses"][x[key].as_u64().unwrap() as usize]["id"].as_str().unwrap_or("—").to_string();
-        vec![format!("F{}",x["id"]),x["support"].to_string(),x["leaders"].to_string(),list(&x["members"]).len().to_string(),
-             measure(&x["diameter"]),id("representative"),id("bestRanked")]
-    }).collect::<Vec<_>>();
-    if !groups.is_empty(){
-        table::show(ui,"batch families",&["Family","Searches","Leaders","Poses","Span Å","Central","Best rank"],&groups,None);
+    let groups = list(&a["families"])
+        .iter()
+        .map(|x| {
+            let id = |key: &str| {
+                r["poses"][x[key].as_u64().unwrap() as usize]["id"]
+                    .as_str()
+                    .unwrap_or("—")
+                    .to_string()
+            };
+            vec![
+                format!("F{}", x["id"]),
+                x["support"].to_string(),
+                x["leaders"].to_string(),
+                list(&x["members"]).len().to_string(),
+                measure(&x["diameter"]),
+                id("representative"),
+                id("bestRanked"),
+            ]
+        })
+        .collect::<Vec<_>>();
+    if !groups.is_empty() {
+        table::show(
+            ui,
+            "batch families",
+            &[
+                "Family",
+                "Searches",
+                "Leaders",
+                "Poses",
+                "Span Å",
+                "Central",
+                "Best rank",
+            ],
+            &groups,
+            None,
+        );
     }
     small(ui,"Pose IDs use search.rank. Compare the members in Docking → Custom study. Reference RMSDs are withheld if the ligand mapping is incomplete.");
-    if ui.button("Export analysis…").clicked(){
+    if ui.button("Export analysis…").clicked() {
         *status=save("repeatability.json",&serde_json::to_vec_pretty(
             &json!({"plan":r["review"]["review"],"archive":r["archiveSHA256"],"batch":r["batch"],"analysis":a})).unwrap());
     }
 }
-pub(super) fn results(ui:&mut Ui,r:&J,p:&mut Protocol,pose:&mut usize,status:&mut String){
-    let a=&r["analysis"];
-    support(ui,a);
-    ui.collapsing("Search history",|ui|{
-        for attempt in list(&r["attempts"]){
-            ui.label(format!("Seed {} · {} · {} poses",attempt["seed"],attempt["status"].as_str().unwrap_or(""),attempt["count"]));
-            if let Some(error)=attempt["error"].as_str().filter(|e|!e.is_empty()){small(ui,error);}
+pub(super) fn results(ui: &mut Ui, r: &J, p: &mut Protocol, pose: &mut usize, status: &mut String) {
+    let a = &r["analysis"];
+    support(ui, a);
+    ui.collapsing("Search history", |ui| {
+        for attempt in list(&r["attempts"]) {
+            ui.label(format!(
+                "Seed {} · {} · {} poses",
+                attempt["seed"],
+                attempt["status"].as_str().unwrap_or(""),
+                attempt["count"]
+            ));
+            if let Some(error) = attempt["error"].as_str().filter(|e| !e.is_empty()) {
+                small(ui, error);
+            }
         }
-        small(ui,"Full settings, logs and individual output hashes are in the saved study.");
+        small(
+            ui,
+            "Full settings, logs and individual output hashes are in the saved study.",
+        );
     });
-    ui.horizontal_wrapped(|ui|{
-        if ui.button("Save study…").clicked(){
-            *status=save("study.json",&serde_json::to_vec(r).unwrap());
+    ui.horizontal_wrapped(|ui| {
+        if ui.button("Save study…").clicked() {
+            *status = save("study.json", &serde_json::to_vec(r).unwrap());
         }
-        if ui.button("Save manifest…").clicked(){
-            let mut manifest=r["review"].clone();
-            if let Some(obj)=manifest["reference"].as_object_mut(){obj.remove("xyz");}
-            *status=save("manifest.json",&serde_json::to_vec_pretty(&json!({
-                "schema":"oxiranyl-manifest/1","planSummary":manifest,"batch":r["batch"],
-                "archive":r["archiveSHA256"],"analysis":a,
-                "includes":"Plan summary and analysis only. No raw coordinates, logs or poses."
-            })).unwrap());
+        if ui.button("Save manifest…").clicked() {
+            let mut manifest = r["review"].clone();
+            if let Some(obj) = manifest["reference"].as_object_mut() {
+                obj.remove("xyz");
+            }
+            *status = save(
+                "manifest.json",
+                &serde_json::to_vec_pretty(&json!({
+                    "schema":"oxiranyl-manifest/1","planSummary":manifest,"batch":r["batch"],
+                    "archive":r["archiveSHA256"],"analysis":a,
+                    "includes":"Plan summary and analysis only. No raw coordinates, logs or poses."
+                }))
+                .unwrap(),
+            );
         }
     });
     small(ui,"Study includes model, poses, logs and any reference coordinates. Manifest omits coordinates. Keep the original inputs.");
-    if list(&r["poses"]).is_empty(){return;}
-    let groups=list(&a["families"]);
-    if let Some(i)=p.family{
-        if !list(&groups[i]["members"]).iter().any(|x|x==*pose){p.family=None;}
+    if list(&r["poses"]).is_empty() {
+        return;
     }
-    if !groups.is_empty(){
-        ui.horizontal_wrapped(|ui|{
-            if ui.selectable_label(p.family.is_none(),"All poses").clicked(){p.family=None;}
-            ui.label(format!("{} Å cutoff",a["cutoff"]));
-        });
-        egui::ScrollArea::horizontal().id_salt("families").show(ui,|ui|{
-            ui.horizontal(|ui|{
-                for (i,g) in groups.iter().enumerate(){
-                    if ui.selectable_label(p.family==Some(i),format!("F{} · {}/{}",g["id"],g["support"],a["completed"]))
-                        .on_hover_text("Show members and select the central pose").clicked(){
-                        p.family=Some(i);*pose=g["representative"].as_u64().unwrap() as usize;
-                    }
+    let groups = list(&a["families"]);
+    if let Some(i) = p.family {
+        if !list(&groups[i]["members"]).iter().any(|x| x == *pose) {
+            p.family = None;
+        }
+    }
+    if !groups.is_empty() {
+        let label = |g: &J| {
+            format!(
+                "F{}  ·  {}/{} searches  ·  {} poses",
+                g["id"],
+                g["support"],
+                a["completed"],
+                list(&g["members"]).len()
+            )
+        };
+        let all = format!("All poses  ·  {} Å cutoff", a["cutoff"]);
+        let selected = p.family.map_or_else(|| all.clone(), |i| label(&groups[i]));
+        appearance::dropdown(ui, "pose-families", ui.available_width(), selected, |ui| {
+            ui.selectable_value(&mut p.family, None, all);
+            for (i, g) in groups.iter().enumerate() {
+                if ui
+                    .selectable_value(&mut p.family, Some(i), label(g))
+                    .on_hover_text("Show members and select the central pose")
+                    .clicked()
+                {
+                    *pose = g["representative"].as_u64().unwrap() as usize;
                 }
-            });
+            }
         });
     }
-    let mut ids=Vec::new();
-    let mut rows=Vec::new();
-    for (i,x) in list(&r["poses"]).iter().enumerate(){
-        let row=&a["rows"][i];
-        if p.family.is_some_and(|f|groups[f]["id"]!=row["family"]){continue;}
+    let mut ids = Vec::new();
+    let mut rows = Vec::new();
+    for (i, x) in list(&r["poses"]).iter().enumerate() {
+        let row = &a["rows"][i];
+        if p.family.is_some_and(|f| groups[f]["id"] != row["family"]) {
+            continue;
+        }
         ids.push(i);
-        let mut cells=vec![x["id"].as_str().unwrap_or("—").to_string(),
-            format!("{:.3}",num(&x["score"])),row["family"].as_u64().map_or("—".into(),|i|format!("F{i}"))];
-        if a["reference"]==true{cells.push(measure(&row["rmsd"]));}
+        let mut cells = vec![
+            x["id"].as_str().unwrap_or("—").to_string(),
+            format!("{:.3}", num(&x["score"])),
+            row["family"]
+                .as_u64()
+                .map_or("—".into(), |i| format!("F{i}")),
+        ];
+        if a["reference"] == true {
+            cells.push(measure(&row["rmsd"]));
+        }
         rows.push(cells);
     }
-    let mut selected=ids.iter().position(|i|*i==*pose).unwrap_or(0);
-    let mut headers=vec!["Run.rank","kcal/mol","Family"];
-    if a["reference"]==true{headers.push("Ref Å");}
-    table::show(ui,"batch poses",&headers,&rows,Some(&mut selected));
-    if let Some(i)=ids.get(selected){*pose=*i;}
-    small(ui,"See Validation → Current study for rank and family comparisons.");
+    let mut selected = ids.iter().position(|i| *i == *pose).unwrap_or(0);
+    let mut headers = vec!["Run.rank", "kcal/mol", "Family"];
+    if a["reference"] == true {
+        headers.push("Ref Å");
+    }
+    table::show(ui, "batch poses", &headers, &rows, Some(&mut selected));
+    if let Some(i) = ids.get(selected) {
+        *pose = *i;
+    }
+    small(
+        ui,
+        "See Validation → Current study for rank and family comparisons.",
+    );
 }
 #[test]
-fn search_defaults_restore_after_legacy_selection(){
-    let mut controls=Protocol::default();
-    let mut panel=crate::ui_test::Panel::new(265.);
-    panel.show(&mut |ui|{controls.controls(ui);});
-    panel.click("0.7 defaults",&mut |ui|{controls.controls(ui);});
-    assert_eq!(controls.settings(),json!({"runs":1,"seed":1701,"modes":5,"effort":4,"cpu":2,"cutoff":2.0}));
-    panel.click("Repeatability",&mut |ui|{controls.controls(ui);});
-    assert_eq!((controls.runs,controls.modes),(3,10));
+fn search_defaults_restore_after_legacy_selection() {
+    let mut controls = Protocol::default();
+    let mut panel = crate::ui_test::Panel::new(265.);
+    panel.show(|ui: &mut Ui| {
+        controls.controls(ui);
+    });
+    panel.click("0.7 defaults", |ui: &mut Ui| {
+        controls.controls(ui);
+    });
+    assert_eq!(
+        controls.settings(),
+        json!({"runs":1,"seed":1701,"modes":5,"effort":4,"cpu":2,"cutoff":2.0})
+    );
+    panel.click("Repeatability", |ui: &mut Ui| {
+        controls.controls(ui);
+    });
+    assert_eq!((controls.runs, controls.modes), (3, 10));
+}
+
+#[test]
+fn changing_display_does_not_change_reviewed_inputs() {
+    let mut w = Wizard::default();
+    let jobs = Jobs::default();
+    w.approved = true;
+    w.review = json!({"review":"sample"});
+    let before = w.payload(&jobs, "study_dock");
+    w.box_visible = true;
+    w.cloud = true;
+    w.labels = true;
+    assert_eq!(w.payload(&jobs, "study_dock"), before);
+    w.protocol.seed += 1;
+    w.invalidate();
+    let after = w.payload(&jobs, "study_dock");
+    assert_eq!(after["confirmed"], false);
+    assert!(after["review"].is_null());
+    assert_ne!(before["settings"], after["settings"]);
+}
+
+#[test]
+fn archived_study_renders_family_and_seed_views() {
+    let r: J = serde_json::from_str(include_str!(
+        "../../../examples/tutorial/07-repeated-study.json"
+    ))
+    .unwrap();
+    let mut state = Protocol::default();
+    let mut status = String::new();
+    let mut pose = 0;
+    let mut panel = crate::ui_test::Panel::new(280.);
+    panel.show(|ui| results(ui, &r, &mut state, &mut pose, &mut status));
+    panel.label("All poses  ·  2.0 Å cutoff");
+    panel.label("3 of 3 completed · 14 families");
+    panel.show(|ui| review(ui, &r["review"], &r["model"], &mut status));
+    panel.label("3 searches · up to 10 poses each");
+    let mut wide = crate::ui_test::Panel::new(860.);
+    wide.show(|ui| dashboard(ui, &r, &mut status));
+    wide.label("Current study");
+    wide.label("Pose families");
+    assert!(status.is_empty());
 }

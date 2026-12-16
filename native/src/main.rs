@@ -1135,7 +1135,7 @@ fn study_heading(ui: &mut Ui, selected: &mut usize, ready: bool, display_font: b
         ),
         _ if ready => (
             "Docking results",
-            "Local study   ·   One exploratory noncovalent search",
+            "Local study   ·   Exploratory noncovalent docking",
         ),
         _ => (
             "New study",

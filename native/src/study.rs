@@ -524,7 +524,7 @@ impl App {
             "{} matched heavy atoms\nCenter {} Å   ·   Side {} Å",
             r["retained"], r["center"], r["size"]
         ));
-        protocol::review(ui,r,&self.jobs.custom);
+        protocol::review(ui,r,&self.jobs.custom,&mut self.jobs.status);
         ui.checkbox(
             &mut w.approved,
             "I reviewed the preparation, site and settings and authorize all listed searches.",

@@ -64,6 +64,26 @@ class Packaging(unittest.TestCase):
         trans,cis=[coords(sm)["xyz"] for sm in ("F/C=C/F","F/C=C\\F")]
         self.assertGreater(dist(trans[0],trans[-1]),dist(cis[0],cis[-1]))
 
+    def test_tutorial_without_search(self):
+        folder = Path("examples/tutorial")
+        saved = (folder / "04-saved-study.json").read_text()
+        result = worker(app, dict(action="study_restore", saved=saved))
+        self.assertEqual(result, json.loads(saved))
+        self.assertEqual(len(result["poses"]), 5)
+        self.assertEqual(result["pdbqt"].encode(), (folder / "05-poses.pdbqt").read_bytes())
+        inputs = dict(action="study_review", protein="pdb", suffix=".mol",
+                      coordinates=(folder / "01-model.pdb").read_text(),
+                      receptor=(folder / "02-receptor.pdbqt").read_text(),
+                      ligand=(folder / "03-ligand.mol").read_text(),
+                      center=[0, 0, 0], size=12)
+        review = worker(app, inputs)
+        for field in ("modelSHA256", "receptorSHA256", "ligandSHA256", "center",
+                      "size", "formula", "charge", "retained"):
+            self.assertEqual(review[field], result["review"][field])
+        stereo = worker(app, dict(action="study_conformer", suffix=".mol",
+                                  ligand=(folder / "06-stereo-demo.mol").read_text()))
+        self.assertEqual(stereo["labels"], [[0, 0, "S"]])
+
     def test_selected_workspace_record(self):
         source = fixture()
         raw=Path("examples/synthetic-v3000.mol").read_text()

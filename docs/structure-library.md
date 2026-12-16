@@ -1,4 +1,4 @@
-# Oxiranyl 0.5.0 · Mac user guide
+# Oxiranyl 0.5.1 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
@@ -33,7 +33,7 @@ The app builds one possible conformer using RDKit ETKDGv3. It checks the configu
 
 ## Start a local study
 
-Choose **Docking → New study** or **Custom study** in the study menu. The packaged Apple Silicon app works offline with local files. Use public or synthetic examples only. Show the inspector to see the current step.
+Choose **Docking → New study** or **Custom study** in the study menu. The packaged Apple Silicon app works offline with local files. Use public or synthetic examples only. Show the inspector to see the current step. For the synthetic tutorial, choose **Open saved study…** and select **04-saved-study.json** from the tutorial folder.
 
 ![New study on Apple Silicon with local file and Structure Library choices](figures/mac-study.jpg)
 
@@ -43,7 +43,7 @@ Choose **Docking → New study** or **Custom study** in the study menu. The pack
 4. **Review** — Check the files, selected record, charge, structure, excluded records and box. Return to an earlier step to correct a mismatch. A run requires your confirmation and a click on **Run docking**. **Cancel run** stops the local job.
 5. **Results** — Select a pose and use **Show pocket labels** or **Thermal cloud**. Local labels use author residue IDs. The cloud shows pose overlap colored by relative scores. These exploratory noncovalent poses cannot establish affinity, selectivity or equilibrium populations.
 
-Use **Save JSON** before closing or clearing the study. This file includes model and pose data. Keep the original files separately. On an empty study screen, **Open saved study…** or **Saved Studies → Open local study JSON…** restores a 0.5.0 result without rerunning it. **Save poses** exports just the PDBQT output.
+Use **Save JSON** before closing or clearing the study. This file includes model and pose data. Keep the original files separately. On an empty study screen, **Open saved study…** or **Saved Studies → Open local study JSON…** restores a 0.5.x result without rerunning it. **Save poses** exports just the PDBQT output.
 
 ## Inspect a saved pocket
 
@@ -114,7 +114,7 @@ The viewer shows the map by itself in a local frame. It does not fit a model int
 - **Transfer interrupted.** Open Downloads and choose **Retry**. A valid remote version identifier and HTTP range support permit resume. Otherwise the transfer restarts. Partial files can occupy disk space. Transfer percentage and ETA need a known size.
 - **Large map.** The preview streams the file and limits each displayed axis to 112 samples. It supports real-valued MRC modes 0, 1, 2 and 6. Coordinate previews are limited to 32 MiB after decompression. Only GZIP decompression is supported. General ZIP and TAR extraction is outside this release.
 - **Viewer unavailable.** Use the packaged Mac app for the bundled viewer. For the browser edition, follow the source installation notes. Use the original file if the viewer does not recognize a representation.
-- **New docking unavailable.** Use the packaged 0.5.0 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
+- **New docking unavailable.** Use the packaged 0.5.1 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
 
 ## 6. Reproducible figures
 

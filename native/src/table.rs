@@ -93,7 +93,7 @@ pub fn show(
                             } else {
                                 v.faint_bg_color
                             };
-                            ui.painter().rect_filled(rect, 5., color);
+                            ui.painter().rect_filled(rect, crate::appearance::CONTROL_RADIUS, color);
                         }
                         if response.clicked() {
                             if let Some(current) = selected.as_deref_mut() {

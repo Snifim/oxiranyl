@@ -64,7 +64,7 @@ impl App {
                     } else {
                         ui.visuals().widgets.hovered.weak_bg_fill
                     };
-                    ui.painter().rect_filled(rect, 7., fill);
+                    ui.painter().rect_filled(rect, appearance::CONTROL_RADIUS, fill);
                 }
                 let label = RichText::new(name).size(13.);
                 let text = egui::WidgetText::from(if active { label.strong() } else { label });
@@ -241,9 +241,9 @@ impl App {
             });
         if self.sidebar && !compact {
             egui::SidePanel::left("sections")
-                .exact_width(199.)
+                .exact_width(207.)
                 .resizable(false)
-                .frame(egui::Frame::new().inner_margin(16))
+                .frame(appearance::side_frame(ctx.style().visuals.panel_fill))
                 .show(ctx, |ui| {
                     appearance::inspector_background(ui);
                     egui::ScrollArea::vertical().show(ui, |ui| self.destinations(ui));

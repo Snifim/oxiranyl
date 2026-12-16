@@ -3,3 +3,5 @@
 *.mol -text
 *.sdf -text
 *.xyz -text
+# Preserve fixed-width atom type padding and the stored study hashes.
+examples/tutorial/*.pdbqt -text whitespace=-blank-at-eol

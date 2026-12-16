@@ -25,3 +25,8 @@ results/
 !chemflow/web/Aster-01.mol
 !chemflow/web/Benzoic-acid.mol
 !chemflow/web/pair.sdf
+!examples/tutorial/01-model.pdb
+!examples/tutorial/02-receptor.pdbqt
+!examples/tutorial/03-ligand.mol
+!examples/tutorial/05-poses.pdbqt
+!examples/tutorial/06-stereo-demo.mol

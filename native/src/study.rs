@@ -181,7 +181,10 @@ impl App {
                 if ui
                     .add_enabled(
                         active || (i < page && page < 4 && !self.jobs.busy()),
-                        egui::Button::new(format!("{}  {s}", i + 1)).selected(active),
+                        egui::Button::new(format!("{}  {s}", i + 1))
+                            .selected(active)
+                            .stroke(egui::Stroke::NONE)
+                            .corner_radius(appearance::CONTROL_RADIUS),
                     )
                     .clicked()
                     && !active

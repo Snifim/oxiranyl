@@ -112,14 +112,14 @@ fn primary_button(ui: &Ui, title: &'static str) -> egui::Button<'static> {
     };
     egui::Button::new(RichText::new(title).color(text).strong())
         .fill(fill)
-        .corner_radius(egui::CornerRadius::same(9))
+        .corner_radius(appearance::CONTROL_RADIUS)
 }
 
 fn group(ui: &Ui) -> egui::Frame {
     egui::Frame::new()
         .fill(appearance::surface(ui.visuals().dark_mode))
         .inner_margin(18)
-        .corner_radius(14)
+        .corner_radius(appearance::PANEL_RADIUS)
 }
 
 struct App {
@@ -189,7 +189,7 @@ impl App {
             s.visuals.hyperlink_color = accent;
             s.visuals.text_cursor.stroke.color = accent;
             s.visuals.window_fill = appearance::surface(dark);
-            s.visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
+            appearance::rounded_controls(&mut s.visuals);
             s.visuals.widgets.hovered.bg_stroke = egui::Stroke::NONE;
             s.visuals.widgets.active.weak_bg_fill = if dark { Color32::from_gray(78) } else { Color32::from_gray(214) };
             s.visuals.widgets.active.bg_stroke = egui::Stroke::NONE;
@@ -1131,10 +1131,9 @@ impl eframe::App for App {
         }
         self.finish_document(ctx);
         self.render_check(ctx);
-        self.header(ctx);
         let canvas = ctx.style().visuals.panel_fill;
         egui::Window::new("Oxiranyl guide").open(&mut self.guide).default_width(440.).vscroll(true).show(ctx,|ui|{
-            ui.heading("Oxiranyl 0.5.0");
+            ui.heading(concat!("Oxiranyl ", env!("CARGO_PKG_VERSION")));
             ui.label("Choose Navigate in compact windows. Use − and + below Guide for text size. Drag the inspector edge or hide it to widen the view.");
             ui.heading("Structure Library");
             ui.label("Open Structure Library for public models, maps and datasets. Search 4HHB or EMD-1003, select a record, then Preview or Download. Save record stores metadata only. Use My Library for offline files.");
@@ -1169,12 +1168,13 @@ impl eframe::App for App {
                     }
                 });
             });
+        self.header(ctx);
         if self.inspector && matches!(self.tab, 0 | 1 | 4 | 5) {
             egui::SidePanel::right("inspector")
                 .resizable(true)
                 .default_width(340.)
                 .width_range(270.0..=(ctx.screen_rect().width()*0.43).clamp(285., 540.))
-                .frame(egui::Frame::new().fill(canvas).inner_margin(16))
+                .frame(appearance::side_frame(canvas))
                 .show(ctx, |ui| {
                     appearance::inspector_background(ui);
                     egui::ScrollArea::vertical()

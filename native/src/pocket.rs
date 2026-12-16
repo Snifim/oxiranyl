@@ -582,7 +582,7 @@ impl Pocket {
             if let Some(box_rect) = place_label(rect, &used, p, size) {
                 let edge = box_rect.clamp(p);
                 paint.line_segment([p, edge], egui::Stroke::new(1_f32, Color32::from_gray(148)));
-                paint.rect_filled(box_rect, 6., Color32::from_black_alpha(214));
+                paint.rect_filled(box_rect, crate::appearance::CONTROL_RADIUS, Color32::from_black_alpha(214));
                 paint.galley(box_rect.min + vec2(8., 5.), galley, color);
                 used.push(box_rect.expand(3.));
                 drawn += 1;

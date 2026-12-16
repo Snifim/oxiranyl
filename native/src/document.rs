@@ -287,7 +287,7 @@ impl App {
                 let size = ui.available_size();
                 let scale = (size.x / 850.).min(size.y / 650.).max(0.01);
                 ui.centered_and_justified(|ui| {
-                    ui.add(egui::Image::new((tex.id(), tex.size_vec2() * scale)).corner_radius(10));
+                    ui.add(egui::Image::new((tex.id(), tex.size_vec2() * scale)).corner_radius(12));
                 });
             };
             match doc.mode {

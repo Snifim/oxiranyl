@@ -127,29 +127,75 @@ pub fn surface(dark: bool) -> Color32 {
     if dark { Color32::from_gray(33) } else { Color32::WHITE }
 }
 
-/// Pin the shading to the inspector frame so the gradient stays still when scrolling.
-pub fn inspector_background(ui: &egui::Ui) {
-    let rect = ui.max_rect().expand(16.);
-    if !rect.is_positive() || !rect.is_finite() {
-        return;
+pub const PANEL_RADIUS: u8 = 16;
+pub const CONTROL_RADIUS: u8 = 8;
+
+pub fn rounded_controls(visuals: &mut egui::Visuals) {
+    visuals.window_corner_radius = egui::CornerRadius::same(PANEL_RADIUS);
+    visuals.menu_corner_radius = egui::CornerRadius::same(12);
+    let widgets = &mut visuals.widgets;
+    for state in [
+        &mut widgets.noninteractive,
+        &mut widgets.inactive,
+        &mut widgets.hovered,
+        &mut widgets.active,
+        &mut widgets.open,
+    ] {
+        state.corner_radius = egui::CornerRadius::same(CONTROL_RADIUS);
     }
-    let shades = if ui.visuals().dark_mode {
-        [(44, 39), (34, 32), (25, 25)]
-    } else {
-        [(255, 252), (248, 246), (240, 240)]
-    };
+}
+
+pub fn side_frame(canvas: Color32) -> egui::Frame {
+    egui::Frame::new()
+        .fill(canvas)
+        .inner_margin(egui::Margin::symmetric(20, 28))
+}
+
+/// Shade the rounded outline itself so scrolling leaves the gradient in place.
+fn panel_mesh(rect: egui::Rect, dark: bool, scale: f32) -> egui::Mesh {
     let mut mesh = egui::Mesh::default();
-    for (i, (left, right)) in shades.into_iter().enumerate() {
-        let y = rect.top() + rect.height() * [0., 0.54, 1.][i];
-        mesh.colored_vertex(egui::pos2(rect.left(), y), Color32::from_gray(left));
-        mesh.colored_vertex(egui::pos2(rect.right(), y), Color32::from_gray(right));
-        if i > 0 {
-            let k = (2 * i - 2) as u32;
-            mesh.add_triangle(k, k + 1, k + 2);
-            mesh.add_triangle(k + 2, k + 1, k + 3);
+    let shape = egui::epaint::RectShape::filled(rect, PANEL_RADIUS, Color32::WHITE);
+    egui::epaint::Tessellator::new(scale, Default::default(), [1, 1], vec![])
+        .tessellate_rect(&shape, &mut mesh);
+    let (top, tilt, bottom) = if dark {
+        (44., 5., 25.)
+    } else {
+        (255., 3., 240.)
+    };
+    for v in &mut mesh.vertices {
+        let x = egui::remap_clamp(v.pos.x, rect.x_range(), 0.0..=1.0);
+        let y = egui::remap_clamp(v.pos.y, rect.y_range(), 0.0..=1.0);
+        let gray = egui::lerp((top - tilt * x)..=bottom, y).round() as u8;
+        // Keep the antialiasing coverage from the rounded contour.
+        v.color = Color32::from_rgba_unmultiplied(gray, gray, gray, v.color.a());
+    }
+    mesh
+}
+
+pub fn inspector_background(ui: &egui::Ui) {
+    let rect = ui.max_rect().expand(12.);
+    if rect.is_positive() && rect.is_finite() {
+        let mesh = panel_mesh(rect, ui.visuals().dark_mode, ui.ctx().pixels_per_point());
+        ui.painter().add(egui::Shape::mesh(mesh));
+    }
+}
+
+#[test]
+fn side_panels_keep_rounded_corners_and_gradient() {
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(183., 520.));
+    for dark in [false, true] {
+        for scale in [1., 2.] {
+            let mesh = panel_mesh(rect, dark, scale);
+            let solid: Vec<_> = mesh.vertices.iter().filter(|v| v.color.a() == 255).collect();
+            assert!(!solid.is_empty());
+            for corner in [rect.left_top(), rect.right_top(), rect.left_bottom(), rect.right_bottom()] {
+                assert!(solid.iter().all(|v| v.pos.distance(corner) > 5.));
+            }
+            let top = solid.iter().find(|v| v.pos.y < 2.).unwrap();
+            let bottom = solid.iter().find(|v| v.pos.y > rect.bottom() - 2.).unwrap();
+            assert!(top.color.r() > bottom.color.r());
         }
     }
-    ui.painter().add(egui::Shape::mesh(mesh));
 }
 
 pub fn muted(dark: bool) -> Color32 {

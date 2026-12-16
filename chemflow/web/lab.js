@@ -124,6 +124,13 @@ export function renderLab(panel,summary,result,report){
 // Fixed evidence snapshot. A later rerun must not silently inherit these checks.
 const evidence=[
   {
+    title:'Mac · same-engine comparison',status:'Synthetic check',metric:'5',unit:'matching poses',
+    text:"A synthetic software check matched all five ranked scores and heavy-atom coordinates. Oxiranyl’s packaged worker and a separate invocation of the same AutoDock Vina 1.2.7 binary produced identical PDBQT bytes. Altering a reported score failed the check. This single artificial case tests reproducibility and parsing only.",
+    detail:"PyMOL independently read the 26 saved 1IEP poses. Its coordinate and contact checks did not involve a second search. A PyMOL plugin may use a different engine or preparation method.",
+    comparison:"In custom Results, open Run details and comparison. A file comparison can show whether two outputs are identical. Formatting alone can change the bytes. Neither an exact match nor a favorable score establishes binding.",
+    sources:[['PyMOL','https://pymol.org/'],['Vina FAQ','https://autodock-vina.readthedocs.io/en/latest/faq.html']]
+  },
+  {
     title:'Tv20S · CP-17',status:'Pose recovery failed',metric:'0 of 3',unit:'search leaders passed',
     text:'The best-scoring pose missed the 8P0T scaffold by 4.22 Å. The other leaders were 4.91 and 5.66 Å away. The preset criterion required ≤2 Å and no heavy-atom pair below 2 Å in at least two runs.',
     detail:'Free CP-17 was generated independently. The known β5 pocket came from the bound structure. The receptor omitted the catalytic Thr incorporated in X5C. We compared 44 shared atoms without a ligand fit, allowing a phenyl flip. The four edits lack experimental analogue poses. Their scores cannot establish potency or selectivity.',
@@ -187,7 +194,7 @@ const evidence=[
     sources:[['8P0T','https://www.rcsb.org/structure/8P0T'],['9RKZ','https://www.rcsb.org/structure/9RKZ'],['1IEP','https://www.rcsb.org/structure/1IEP']]
   }
 ];
-const evidenceNote='15 December 2026 · Fixed snapshot. Independent review pending. Later runs require a new assessment.';
+const evidenceNote='16 December 2026 · Independent review pending. The biological controls below are saved results from 15 December.';
 const recordIds='SAR input '+sar.inputSHA256.slice(0,12)+' · Protocol '+sar.protocolSHA256.slice(0,12)+' · 1IEP run 20261215T223350066469Z · BBB run 20261215T211200621528Z · Tv20S runs tv-run-3 and cfz-1 · Library dc5a47f97150. Recheck with python -m benchmarks.check_evidence and node --test tests/*.test.mjs using the pinned public inputs.';
 export function evidenceMarkdown(){
   return ['# Oxiranyl validation summary',evidenceNote,...evidence.flatMap(e=>[

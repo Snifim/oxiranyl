@@ -1,4 +1,4 @@
-# Oxiranyl 0.6.0 · Mac user guide
+# Oxiranyl 0.6.1 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
@@ -9,6 +9,10 @@ Use public or synthetic examples in this edition. The library stores its files l
 On Mac, press **⌘,** or choose **Oxiranyl → Settings… → Appearance** from the menu bar. **Light** uses charcoal controls on white. **Dark** uses a charcoal workspace, graphite selections and soft white text. **System** follows the Mac appearance by default. In the Structure Library window, press **⌘,** to find appearance and storage settings. In a browser, click **Settings…**. The desktop app and Structure Library share this choice. Switch back to the other window to refresh it. The side panels have a subtle gradient. Molecules and density maps keep a flat background, and the pose score scale keeps its scientific colors.
 
 ## Adjust the workspace
+
+Choose **Switch study** beside the title or, in a narrow window, below it. The heading distinguishes the deposited structure from a search result. Empty text fields show grey examples. When you type, your entry appears in the regular text color. Numeric zeroes are actual values.
+
+![The CP-17 title appears once. The subtitle warns that all three parent searches failed pose recovery.](figures/mac-docking-title.jpg)
 
 Use **Hide sidebar** to give the viewer more space. Narrow windows use **Navigate**. The minus, percentage and plus buttons below **Guide** change or reset the text size. Drag the inspector’s inside edge to resize it or click **Hide inspector**. Wide tables scroll horizontally. Numeric values sit under the center of each heading. Hover over a row to see its values with units.
 
@@ -57,7 +61,7 @@ The editor supports one connected molecule of 2–200 atoms and substitutions am
 
 ## Start a local study
 
-Choose **Docking → New study** or **Custom study** in the study menu. The packaged Apple Silicon app works offline with local files. Use public or synthetic examples only. Show the inspector to see the current step. For the synthetic tutorial, choose **Open saved study…** and select **04-saved-study.json** from the tutorial folder.
+Choose **Docking → New study** or **Switch study → Custom study**. The packaged Apple Silicon app works offline with local files. Use public or synthetic examples only. Show the inspector to see the current step. For the synthetic tutorial, choose **Open saved study…** and select **04-saved-study.json** from the tutorial folder.
 
 ![New study on Apple Silicon with local file and Structure Library choices](figures/mac-study.jpg)
 
@@ -67,7 +71,11 @@ Choose **Docking → New study** or **Custom study** in the study menu. The pack
 4. **Review** — Check the files, selected record, charge, structure, excluded records and box. Return to an earlier step to correct a mismatch. A run requires your confirmation and a click on **Run docking**. **Cancel run** stops the local job.
 5. **Results** — Select a pose and use **Show pocket labels** or **Thermal cloud**. Local labels use author residue IDs. The cloud shows pose overlap colored by relative scores. These exploratory noncovalent poses cannot establish affinity, selectivity or equilibrium populations.
 
-Use **Save JSON** before closing or clearing the study. This file includes model and pose data. Keep the original files separately. On an empty study screen, **Open saved study…** or **Saved Studies → Open local study JSON…** restores a 0.5.x result without rerunning it. **Save poses** exports just the PDBQT output.
+Use **Save JSON** before closing or clearing the study. This file includes model and pose data. Keep the original files separately. On an empty study screen, **Open saved study…** or **Saved Studies → Open local study JSON…** restores a compatible saved result without rerunning it. **Save poses** exports just the PDBQT output.
+
+**Check a second file.** In **Results → Run details and comparison**, check the engine, search settings and recorded hashes. Choose **Compare Vina output…** and open a separate run’s raw PDBQT. To practice without running a search, open **04-saved-study.json** and compare **05-poses.pdbqt**. These are two views of the same saved example. Expect an exact match or a line-ending difference. The check reports the first different line, without fitting structures or executing commands.
+
+**Read the controls.** The Mac worker matched a direct Vina call for one synthetic software test. In earlier public controls, imatinib passed all six pose recovery checks and CP-17 failed all three. PyMOL verified the saved imatinib geometry. It did not run a second docking calculation. See **Validation** for limitations and references. An unfamiliar target needs its own evidence.
 
 **Compare actual poses.** In custom results, select a pose and choose **Set reference pose**. Select another pose and toggle **Overlay reference**. The thinner drawing stays in the original coordinate frame. To compare a change after a live study, save the results first, then **Edit ligand in Workspace** and apply a copy. Return to results, choose **Compare another ligand…** and review the replacement before continuing. The model, prepared receptor and box carry over. Use **Use Workspace record** to select the copy. A new run requires separate review and confirmation. Matching model and receptor hashes are required for the overlay. The app does not infer an atom mapping or animate a path between docking results.
 
@@ -84,7 +92,7 @@ Use **Save JSON** before closing or clearing the study. This file includes model
 
 ## 1. See the thermal cloud
 
-1. In **Docking**, open the study menu above the title and select **Imatinib · ABL · 1IEP**.
+1. In **Docking**, open **Switch study** and select **Imatinib · ABL · 1IEP**.
 2. In the right inspector choose **Pose heatmap → Density cloud → All poses**. Leave **Selected pose** checked. The sticks identify one pose and the translucent field summarizes all 26 saved poses.
 3. Select **Run leaders** and then click row 1, column 2. The selected sticks move. The cloud still summarizes only the six top-ranked poses, one per run.
 4. Select **Selection only** to isolate the chosen pose. Switch to **Pose sticks → All poses** to inspect the underlying orientations.
@@ -145,7 +153,7 @@ The viewer shows the map by itself in a local frame. It does not fit a model int
 - **Transfer interrupted.** Open Downloads and choose **Retry**. A valid remote version identifier and HTTP range support permit resume. Otherwise the transfer restarts. Partial files can occupy disk space. Transfer percentage and ETA need a known size.
 - **Large map.** The preview streams the file and limits each displayed axis to 112 samples. It supports real-valued MRC modes 0, 1, 2 and 6. Coordinate previews are limited to 32 MiB after decompression. Only GZIP decompression is supported. General ZIP and TAR extraction is outside this release.
 - **Viewer unavailable.** Use the packaged Mac app for the bundled viewer. For the browser edition, follow the source installation notes. Use the original file if the viewer does not recognize a representation.
-- **New docking unavailable.** Use the packaged 0.6.0 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
+- **New docking unavailable.** Use the packaged 0.6.1 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
 
 ## 6. Reproducible figures
 

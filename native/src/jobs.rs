@@ -448,7 +448,7 @@ impl Jobs {
             }
             ui.label("Ligand · isomeric SMILES or one molecule");
             edited |= crate::appearance::entry(ui, ui.available_width(),
-                egui::TextEdit::multiline(&mut self.ligand).hint_text("Paste a ligand or import a file"),true).changed();
+                egui::TextEdit::multiline(&mut self.ligand), "Paste a ligand or import a file",true).changed();
             if ui.button("Import MOL / SDF / SMI").clicked() {
                 match pick(&["mol", "sdf", "smi"], 300000) {
                     Ok(Some((_, s))) => {

@@ -25,6 +25,7 @@ pub struct Wizard {
     entries: J,
     review: J,
     error: String,
+    comparison: String,
     pub catalog: Option<pocket::Catalog>,
     pub cloud: bool,
     pub labels: bool,
@@ -44,6 +45,7 @@ impl Wizard {
         .then_some((&self.ligand_file, &self.ligand, self.record))
     }
     fn invalidate(&mut self) {
+        self.comparison.clear();
         self.review = J::Null;
         self.approved = false;
         self.error.clear();
@@ -121,6 +123,7 @@ impl App {
                         .and_then(|r| r.overlay(&data))
                         .is_some();
                 }
+                self.study.comparison.clear();
                 self.study.catalog = Some(pocket::Catalog::custom(model));
                 if !result {
                     self.jobs.center = p.center.to_array();
@@ -367,7 +370,7 @@ impl App {
             && appearance::entry(
                 ui,
                 ui.available_width(),
-                egui::TextEdit::multiline(&mut w.ligand).hint_text("Isomeric SMILES"),
+                egui::TextEdit::multiline(&mut w.ligand), "Isomeric SMILES",
                 true,
             )
             .changed()
@@ -481,6 +484,11 @@ impl App {
         ui.heading("Exploratory poses");
         small(ui, "Vina scores   ·   kcal/mol   ·   One search");
         pose_rows(ui, list(&r["poses"]), &mut self.pose, None);
+        ui.push_id(r["outputSHA256"].as_str(), |ui| {
+            ui.collapsing("Run details and comparison", |ui| {
+                run_details(ui, r, &mut self.study.comparison);
+            });
+        });
         ui.horizontal_wrapped(|ui| {
             if ui.button("Set reference pose").clicked() {
                 self.reference = Reference::capture(r, self.pose);
@@ -675,4 +683,116 @@ fn reference_rejects_a_different_protein_or_receptor() {
     r["review"]["receptorSHA256"] = original;
     r["model"]["sha256"] = json!("different");
     assert!(saved.overlay(&r).is_none());
+}
+
+/// Compare the files as recorded without executing saved arguments or fitting poses.
+fn compare_output(saved: &str, other: &str) -> String {
+    if saved.trim().is_empty() || other.trim().is_empty() {
+        return "Cannot compare an empty file.".into();
+    }
+    if saved == other {
+        return "Exact match. Both PDBQT files contain the same bytes.".into();
+    }
+    if saved.lines().eq(other.lines()) {
+        return "Same PDBQT lines. Line endings differ.".into();
+    }
+    let line = saved
+        .lines()
+        .zip(other.lines())
+        .take_while(|(a, b)| a == b)
+        .count()
+        + 1;
+    format!("Files differ starting at line {line}. Check inputs, settings and file formatting.")
+}
+
+fn run_details(ui: &mut Ui, r: &J, comparison: &mut String) {
+    ui.label(r["engine"].as_str().unwrap_or("Engine unrecorded"));
+    ui.label(format!(
+        "Center {} Å   ·   Side {} Å",
+        r["center"], r["size"]
+    ));
+    let args = r["command"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    for (label, flag) in [
+        ("Seed", "--seed"),
+        ("Exhaustiveness", "--exhaustiveness"),
+        ("Threads", "--cpu"),
+        ("Pose limit", "--num_modes"),
+    ] {
+        let value = args
+            .windows(2)
+            .find(|a| a[0] == flag)
+            .and_then(|a| a[1].as_str());
+        ui.label(format!("{}   {}", label, value.unwrap_or("Unrecorded")));
+    }
+    ui.collapsing("Recorded SHA-256 hashes", |ui| {
+        for (label, key) in [
+            ("Vina", "vinaSHA256"),
+            ("Rigid receptor", "receptorSHA256"),
+            ("Prepared ligand", "ligandPDBQTSHA256"),
+            ("Pose output", "outputSHA256"),
+        ] {
+            small(ui, label);
+            ui.add(
+                egui::Label::new(
+                    RichText::new(r[key].as_str().unwrap_or("Unrecorded"))
+                        .monospace()
+                        .size(11.),
+                )
+                .wrap(),
+            );
+        }
+    });
+    small(
+        ui,
+        "Select raw output from a separate run. Identical files alone cannot verify binding.",
+    );
+    if ui.button("Compare Vina output…").clicked() {
+        match pick(&["pdbqt"], 12_000_000) {
+            Ok(Some((name, text))) => {
+                *comparison = format!(
+                    "{name}  ·  {}",
+                    compare_output(r["pdbqt"].as_str().unwrap_or_default(), &text)
+                );
+            }
+            Err(error) => *comparison = error,
+            Ok(None) => (),
+        }
+    }
+    if !comparison.is_empty() {
+        ui.label(comparison.as_str());
+        if ui.small_button("Clear comparison").clicked() {
+            comparison.clear();
+        }
+    }
+}
+
+#[test]
+fn file_comparison_distinguishes_content_from_line_endings() {
+    let canonical = include_str!("../../examples/tutorial/05-poses.pdbqt").replace("\r\n", "\n");
+    let saved = canonical.as_str();
+    assert!(compare_output(saved, saved).starts_with("Exact match"));
+    assert!(compare_output(saved, &saved.replace('\n', "\r\n")).starts_with("Same PDBQT lines"));
+    assert!(compare_output(saved, &saved.replacen("VINA", "TEST", 1)).contains("line 2."));
+    assert!(compare_output(saved, "MODEL 1\n").contains("line 2."));
+    assert!(compare_output("", "").starts_with("Cannot compare"));
+}
+
+#[test]
+fn run_details_read_the_record_and_clear_comparison() {
+    let mut result: J = serde_json::from_str(include_str!("../../examples/tutorial/04-saved-study.json")).unwrap();
+    result["command"][9] = json!("42");
+    let mut comparison = "Exact match".to_string();
+    let mut panel = crate::ui_test::Panel::new(245.);
+    let mut draw = |ui: &mut Ui| run_details(ui, &result, &mut comparison);
+    panel.show(&mut draw);
+    panel.label("Seed   42");
+    panel.label("Compare Vina output…");
+    panel.click("Recorded SHA-256 hashes", &mut draw);
+    panel.show(&mut draw);
+    panel.label(result["vinaSHA256"].as_str().unwrap());
+    panel.click("Clear comparison", &mut draw);
+    assert!(comparison.is_empty());
 }

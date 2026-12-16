@@ -266,6 +266,7 @@ pub fn entry(
     ui: &mut egui::Ui,
     width: f32,
     edit: egui::TextEdit<'_>,
+    hint: &str,
     multiline: bool,
 ) -> egui::Response {
     ui.scope(|ui| {
@@ -281,7 +282,10 @@ pub fn entry(
             v.corner_radius = egui::CornerRadius::same(if multiline { 16 } else { 11 });
             v.bg_stroke = egui::Stroke::new(1_f32, edge);
         }
+        // Set the actual hint glyph color even when a parent overrides text color.
+        let gray = Color32::from_gray(if dark { 162 } else { 105 });
         let field = edit
+            .hint_text(egui::RichText::new(hint).color(gray))
             .background_color(fill)
             .margin(egui::Margin::symmetric(11, if multiline { 10 } else { 5 }))
             .desired_width((width - 22.).max(18.));

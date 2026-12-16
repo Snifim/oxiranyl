@@ -436,36 +436,23 @@ impl App {
         });
     }
     fn header(&mut self, ctx: &egui::Context) {
-        let visuals = &ctx.style().visuals;
-        let canvas = visuals.panel_fill;
-        let surface = appearance::surface(visuals.dark_mode);
-        let ink = visuals.text_color();
-        let accent = visuals.hyperlink_color;
-        let margin = ((ctx.screen_rect().width() * 0.04).clamp(20., 64.)) as i8;
         self.navigation(ctx);
         if self.tab != 0 {
             return;
         }
         egui::TopBottomPanel::top("study-heading")
-            .frame(egui::Frame::new().fill(canvas).inner_margin(egui::Margin{left:margin,right:margin,top:12,bottom:9}))
-            .show(ctx,|ui|{
-                let old=self.system;
-                ui.spacing_mut().item_spacing.y=2.;
-                ui.horizontal(|ui|{
-                    ui.scope(|ui|{
-                        ui.visuals_mut().override_text_color=Some(accent);
-                        study_picker(ui, &mut self.system);
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                        if self.system!=4||self.jobs.custom["action"]=="dock"{
-                            if ui.add(egui::Button::new(RichText::new("Export results").size(14.).color(accent)).frame(false)).clicked(){
-                                let data=match self.system{0=>&self.d.cp,1=>&self.d.cf,2=>&self.d.abl,3=>&self.d.tv,_=>&self.jobs.custom};
-                                self.jobs.status=save("study.json",&serde_json::to_vec_pretty(data).unwrap())
-                            }
-                        }
-                        if self.system!=4 && ui.add(egui::Button::new(RichText::new("New study").size(14.).color(accent)).fill(surface)).clicked(){self.system=4}
-                    });
-                });
+            .frame(egui::Frame::new().fill(ctx.style().visuals.panel_fill)
+                .inner_margin(egui::Margin { left: 34, right: 34, top: 12, bottom: 6 }))
+            .show(ctx, |ui| {
+                let old = self.system;
+                let ready = self.study.page == 4 && self.jobs.custom["action"] == "dock";
+                if study_heading(ui, &mut self.system, ready, self.display_font) {
+                    let data = match old {
+                        0 => &self.d.cp, 1 => &self.d.cf, 2 => &self.d.abl,
+                        3 => &self.d.tv, _ => &self.jobs.custom,
+                    };
+                    self.jobs.status = save("study.json", &serde_json::to_vec_pretty(data).unwrap());
+                }
                 if old!=self.system{
                     self.heatmap=false;
                     if self.system==4 {
@@ -479,17 +466,6 @@ impl App {
                     self.show_field=false; self.jobs.confirmed=false;
                     if !self.jobs.busy(){self.jobs.status.clear()}
                 }
-                let (heading,meta)=match self.system{
-                    0=>("CP-17 in the Tv20S proteasome","Trichomonas vaginalis   ·   8P0T   ·   Cryo-EM 2.65 Å   ·   Exploratory redocking"),
-                    1=>("Carfilzomib in the Tv20S proteasome","Trichomonas vaginalis   ·   β5   ·   8P0T   ·   Exploratory noncovalent docking"),
-                    2=>("Imatinib in the ABL kinase pocket","PDB 1IEP   ·   Chain A   ·   AutoDock Vina redocking"),
-                    3=>("CP-17 in the Tv20S proteasome","Trichomonas vaginalis   ·   8P0T   ·   Deposited covalent adduct"),
-                    _ if self.study.page==4=>("Docking results","Local study   ·   Exploratory noncovalent poses"),
-                    _=>("New study","Public or synthetic inputs   ·   Session results stay separate from benchmarks")
-                };
-                let mut label=RichText::new(heading).size(21.).color(ink);
-                if self.display_font{label=label.family(egui::FontFamily::Name("display".into()));}
-                ui.label(label);small(ui,meta);
             });
     }
     fn dock_controls(&mut self, ui: &mut Ui) {
@@ -1073,8 +1049,78 @@ impl App {
         small(ui,"These checks exercise numerical kernels only. Docking and model jobs keep their original engines. No FEA or molecular dynamics model has been validated.");
     }
 }
+// Keep a single title on the left. The switcher is an action, not a second title.
+fn study_heading(ui: &mut Ui, selected: &mut usize, ready: bool, display_font: bool) -> bool {
+    let current = *selected;
+    let (heading, meta) = match current {
+        0 => (
+            "CP-17 in the Tv20S proteasome",
+            "8P0T   ·   Cryo-EM 2.65 Å   ·   Parent pose recovery failed in all 3 runs",
+        ),
+        1 => (
+            "Carfilzomib in the Tv20S proteasome",
+            "8P0T   ·   β5   ·   Noncovalent search   ·   Covalent pose unverified",
+        ),
+        2 => (
+            "Imatinib in the ABL kinase pocket",
+            "1IEP   ·   Chain A   ·   Reference pose recovered in 6 of 6 runs",
+        ),
+        3 => (
+            "CP-17 in the Tv20S proteasome",
+            "8P0T   ·   Cryo-EM 2.65 Å   ·   Deposited covalent adduct",
+        ),
+        _ if ready => (
+            "Docking results",
+            "Local study   ·   One exploratory noncovalent search",
+        ),
+        _ => (
+            "New study",
+            "Public or synthetic inputs   ·   Results stay separate from benchmarks",
+        ),
+    };
+    let title = |ui: &mut Ui| {
+        ui.spacing_mut().item_spacing.y = 4.;
+        let mut label = RichText::new(heading).size(21.);
+        if display_font {
+            label = label.family(egui::FontFamily::Name("display".into()));
+        }
+        ui.label(label);
+        small(ui, meta);
+    };
+    let mut export = false;
+    let mut controls = |ui: &mut Ui| {
+        study_picker(ui, selected);
+        if current != 4 || ready {
+            export = ui.button("Export results").clicked();
+        }
+        if current != 4 && ui.add(primary_button(ui, "New study")).clicked() {
+            *selected = 4;
+        }
+    };
+    let width = ui.available_width();
+    if width < 835. {
+        ui.vertical(title);
+        ui.horizontal_wrapped(&mut controls);
+    } else {
+        ui.horizontal_top(|ui| {
+            let text_width = width - 362. - ui.spacing().item_spacing.x;
+            ui.allocate_ui_with_layout(
+                egui::vec2(text_width, 0.),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    ui.set_width(text_width);
+                    title(ui);
+                },
+            );
+            ui.horizontal(&mut controls);
+        });
+    }
+    export
+}
+
 fn study_picker(ui: &mut Ui, selected: &mut usize) -> egui::Response {
-    appearance::dropdown(ui, "system", 238., SYSTEMS[*selected], |ui| {
+    appearance::dropdown(ui, "system", 140., "Switch study", |ui| {
+        ui.set_min_width(220.);
         for (k, name) in SYSTEMS.iter().enumerate() {
             ui.selectable_value(selected, k, *name);
         }
@@ -1186,7 +1232,7 @@ impl eframe::App for App {
             ui.heading("Work with your own files");
             ui.label("Use Open structure… in Molecular Workspace for V2000 or V3000 MOL/SDF and expanded CDXML on Mac. Verify the filename and record. Choose Generate 3D for a separate preview of a flat drawing. Use Properties for descriptors, or Stoichiometry to review a reaction and export CSV. New study accepts fitted atomic models and a reviewed rigid receptor for docking.");
             ui.label("On Mac, choose Oxiranyl → Settings… for System, Light or Dark appearance. File → Open… accepts MOL, SDF or CDXML. The installer includes offline file inspection and RDKit properties.");
-            ui.label("Export results before closing. See Validation for evidence and Compute for diagnostics.");
+            ui.label("Use Switch study to change examples. In custom Results, open Run details and comparison to check a second Vina file. Save your results before closing. See Validation for the limits of each control.");
         });
         egui::TopBottomPanel::bottom("status")
             .frame(egui::Frame::new().fill(canvas).inner_margin(10))

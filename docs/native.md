@@ -2,6 +2,8 @@
 
 ## Mac controls
 
+In 0.6.1, **Switch study** moves below the title at compact widths. Empty entry hints are grey in both appearances. The app-only `--check-061` renders five views including the saved synthetic result. Use a fresh output directory. It runs no new search or BBB calculation. See [Mac docking checks](mac-docking-check.md) for the separate opt-in comparison.
+
 Choose **Oxiranyl → Settings…** (⌘,) to change the appearance. The default follows macOS. Explicit Light and Dark overrides are available by request. The app uses AppKit for Settings, the file picker and menu commands. The molecular workspace uses egui and Metal. The library uses WebKit and shares appearance through a small local preference file. Its **File → Import Files…** copies files into the library. **File → Open…** in the desktop window previews a file without importing it.
 
 The design follows Apple's [macOS guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos), [Settings conventions](https://developer.apple.com/design/human-interface-guidelines/settings) and [Dark Mode guidance](https://developer.apple.com/design/human-interface-guidelines/dark-mode). The app retains explicit appearance overrides as a user preference. Scientific scales retain the same mapping across appearances.

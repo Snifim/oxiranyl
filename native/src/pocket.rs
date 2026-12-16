@@ -441,7 +441,7 @@ impl Pocket {
         }
         ui.horizontal_wrapped(|ui| {
             appearance::entry(ui, (ui.available_width() - 148.).max(117.),
-                egui::TextEdit::singleline(&mut self.name).hint_text("Pocket name").char_limit(32),false);
+                egui::TextEdit::singleline(&mut self.name).char_limit(32), "Pocket name",false);
             if ui
                 .add_enabled(
                     !self.pinned.is_empty() && !self.name.trim().is_empty(),

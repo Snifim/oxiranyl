@@ -5,6 +5,7 @@ pub struct Panel {
     ctx: egui::Context,
     width: f32,
     fields: Vec<Rect>,
+    colors: Vec<egui::Color32>,
     arrows: Vec<Rect>,
     pub labels: Vec<(String, Rect, Rect)>,
 }
@@ -25,6 +26,7 @@ impl Panel {
             ctx,
             width,
             fields: Vec::new(),
+            colors: Vec::new(),
             arrows: Vec::new(),
             labels: Vec::new(),
         }
@@ -50,6 +52,7 @@ impl Panel {
         self.labels.clear();
         self.arrows.clear();
         self.fields.clear();
+        self.colors.clear();
         for shape in output.shapes {
             if let egui::Shape::Rect(r) = &shape.shape {
                 if r.corner_radius.nw == 11 || r.corner_radius.nw == 16 {
@@ -62,6 +65,18 @@ impl Panel {
                 }
             }
             if let egui::Shape::Text(t) = shape.shape {
+                let glyph = t
+                    .galley
+                    .job
+                    .sections
+                    .first()
+                    .map_or(t.fallback_color, |s| s.format.color);
+                let color = if glyph == egui::Color32::PLACEHOLDER {
+                    t.fallback_color
+                } else {
+                    glyph
+                };
+                self.colors.push(t.override_text_color.unwrap_or(color));
                 self.labels.push((
                     t.galley.text().into(),
                     t.galley.rect.translate(t.pos.to_vec2()),
@@ -144,14 +159,14 @@ fn study_picker_keeps_text_and_arrow_inside_closed_and_open_controls() {
             panel.show(&mut draw);
             for open in [false, true] {
                 if open {
-                    panel.click(label, &mut draw);
+                    panel.click("Switch study", &mut draw);
                     assert!(panel
                         .labels
                         .iter()
                         .any(|(s, _, _)| s != *label && crate::SYSTEMS.contains(&s.as_str())));
                 }
                 let rect = bounds.get();
-                let text = panel.label(label);
+                let text = panel.label("Switch study");
                 let arrow = panel
                     .arrows
                     .iter()
@@ -181,7 +196,7 @@ fn entry_padding_and_baseline_match_for_hints_and_text() {
                     } else {
                         egui::TextEdit::singleline(&mut sample)
                     };
-                    crate::appearance::entry(ui, 215., edit.hint_text("Type here"), multiline);
+                    crate::appearance::entry(ui, 215., edit, "Type here", multiline);
                 });
                 let text = panel.label("Type here");
                 let field = panel.fields[0];
@@ -195,6 +210,63 @@ fn entry_padding_and_baseline_match_for_hints_and_text() {
                     assert!(text.min.distance(hint) <= 1.5);
                 }
                 previous = Some(text.min);
+            }
+        }
+    }
+}
+
+#[test]
+fn placeholder_color_is_distinct_from_entered_text_in_both_themes() {
+    for dark in [true, false] {
+        for multiline in [true, false] {
+            let mut panel = Panel::new(350.);
+            let ink = egui::Color32::from_gray(if dark { 237 } else { 33 });
+            for empty in [true, false] {
+                let mut s = if empty { String::new() } else { "Name".into() };
+                panel.show(|ui| {
+                    ui.visuals_mut().dark_mode = dark;
+                    ui.visuals_mut().override_text_color = Some(ink);
+                    let edit = if multiline {
+                        egui::TextEdit::multiline(&mut s)
+                    } else {
+                        egui::TextEdit::singleline(&mut s)
+                    };
+                    crate::appearance::entry(ui, 190., edit, "Name", multiline);
+                });
+                let gray = egui::Color32::from_gray(if dark { 162 } else { 105 });
+                let visible = panel
+                    .labels
+                    .iter()
+                    .position(|(s, _, _)| s == "Name")
+                    .unwrap();
+                assert_eq!(panel.colors[visible], if empty { gray } else { ink });
+            }
+        }
+    }
+}
+
+#[test]
+fn heading_has_no_duplicate_label_or_overlapping_actions() {
+    for width in [340., 600., 845., 870., 1080., 1420.] {
+        for mut system in 0..5 {
+            let mut panel = Panel::new(width);
+            let draw = |ui: &mut Ui| {
+                crate::study_heading(ui, &mut system, true, false);
+            };
+            panel.show(draw);
+            let button = panel.label("Switch study");
+            assert!(panel
+                .labels
+                .iter()
+                .all(|(s, _, _)| !crate::SYSTEMS.contains(&s.as_str())));
+            for (name, rect, clip) in &panel.labels {
+                assert!(
+                    clip.expand(1.).contains_rect(*rect),
+                    "{width} {name} {rect:?} {clip:?}"
+                );
+                if name != "Switch study" {
+                    assert!(!button.intersects(*rect), "{width} {name}");
+                }
             }
         }
     }

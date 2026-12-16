@@ -37,6 +37,16 @@ const rows = ["Sample A", "Sample B", "Sample C"].map((title,i)=>({
     const r=document.getElementById(id).getBoundingClientRect();return r.y+r.height/2
    }));
    assert.ok(Math.max(...centers)-Math.min(...centers)<=1);
+   const hints=await page.evaluate(()=>[...document.querySelectorAll("input[placeholder]")].map(input=>{
+    const hint=getComputedStyle(input,"::placeholder");
+    return [hint.color, getComputedStyle(input).color, hint.opacity];
+   }));
+   assert.ok(hints.length>=3);
+   for(const [gray,ink,opacity] of hints){
+    assert.equal(gray,appearance==="dark"?"rgb(162, 162, 162)":"rgb(105, 105, 105)");
+    assert.notEqual(gray,ink);
+    assert.equal(opacity,"1");
+   }
    await snap("home");
    if(width<=760)await page.click("#toggleSide");
    await page.getByRole("button",{name:/My Library/}).click();

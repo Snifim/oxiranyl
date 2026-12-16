@@ -1,6 +1,18 @@
 # Oxiranyl validation summary
 
-15 December 2026 · Fixed snapshot. Independent review pending. Later runs require a new assessment.
+16 December 2026 · Independent review pending. The biological controls below are saved results from 15 December.
+
+## Mac · same-engine comparison
+
+**Synthetic check** · 5 matching poses
+
+A synthetic software check matched all five ranked scores and heavy-atom coordinates. Oxiranyl’s packaged worker and a separate invocation of the same AutoDock Vina 1.2.7 binary produced identical PDBQT bytes. Altering a reported score failed the check. This single artificial case tests reproducibility and parsing only.
+
+PyMOL independently read the 26 saved 1IEP poses. Its coordinate and contact checks did not involve a second search. A PyMOL plugin may use a different engine or preparation method.
+
+In custom Results, open Run details and comparison. A file comparison can show whether two outputs are identical. Formatting alone can change the bytes. Neither an exact match nor a favorable score establishes binding.
+
+[PyMOL](https://pymol.org/) · [Vina FAQ](https://autodock-vina.readthedocs.io/en/latest/faq.html)
 
 ## Tv20S · CP-17
 

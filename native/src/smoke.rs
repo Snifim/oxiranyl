@@ -2,6 +2,7 @@
 use super::{egui, orientations::Scope, App};
 #[derive(Default)]
 pub struct Capture {
+    header: bool,
     layout: bool,
     update: bool,
     workspace: bool,
@@ -18,7 +19,8 @@ impl Capture {
         let workspace = properties || std::env::args_os().any(|s| s == "--check-workspace");
         let release = std::env::args_os().any(|s| s == "--check-041");
         let study = std::env::args_os().any(|s| s == "--check-050");
-        let layout = std::env::args_os().any(|s| s == "--check-052");
+        let header = std::env::args_os().any(|s| s == "--check-061");
+        let layout = header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
         (update
             || layout
@@ -27,6 +29,7 @@ impl Capture {
             || workspace
             || std::env::args_os().any(|s| s == "--check-thermal"))
         .then_some(Self {
+            header,
             update,
             layout,
             release,
@@ -87,8 +90,8 @@ impl App {
         }
         if state.layout && state.step == 0 && state.frames == 0 {
             self.tab = 0;
-            self.system = 3;
-            self.pocket.active = true;
+            self.system = if state.header { 0 } else { 3 };
+            self.pocket.active = !state.header;
             ctx.set_theme(egui::Theme::Dark);
         }
         if state.pending {
@@ -100,7 +103,9 @@ impl App {
             });
             if let Some(frame) = frame {
                 use std::io::Write;
-                let name = if state.update {
+                let name = if state.header {
+                    ["title", "empty-dark", "empty-light", "compact-title", "tutorial-result"][state.step]
+                } else if state.update {
                     [
                         "picker",
                         "editing",
@@ -144,7 +149,27 @@ impl App {
                 state.step += 1;
                 state.pending = false;
                 state.frames = 0;
-                if state.update {
+                if state.header {
+                    match state.step {
+                        1 => self.tab = 3,
+                        2 => ctx.set_theme(egui::Theme::Light),
+                        3 => {
+                            self.tab = 0;
+                            ctx.set_zoom_factor(1.2);
+                            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(815., 550.)));
+                        }
+                        4 => {
+                            ctx.set_zoom_factor(1.);
+                            self.system = 4;
+                            self.jobs.submit(serde_json::json!({"action":"study_restore","saved":include_str!("../../examples/tutorial/04-saved-study.json")}));
+                        }
+                        _ => {
+                            self.capture = None;
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                            return;
+                        }
+                    }
+                } else if state.update {
                     match state.step {
                         1 => {
                             self.tab=1;
@@ -285,6 +310,10 @@ impl App {
                 _ => (),
             }
         } else if state.layout {
+            if state.header && state.step == 4 {
+                if self.jobs.busy() { ctx.request_repaint(); return; }
+                assert_eq!(self.jobs.custom["action"], "dock", "{}", self.jobs.status);
+            }
             if self.tab == 0 && self.v.style != 2 && (self.v.loading || self.v.status.is_empty()) {
                 ctx.request_repaint();
                 return;

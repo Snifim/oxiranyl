@@ -119,7 +119,7 @@ impl Row {
             match index {
                 0 => {
                     crate::appearance::entry(ui, w,
-                        egui::TextEdit::singleline(&mut self.name).hint_text("Name").horizontal_align(egui::Align::Center), false);
+                        egui::TextEdit::singleline(&mut self.name).horizontal_align(egui::Align::Center), "Name", false);
                 }
                 1 => {
                     let font_id = egui::TextStyle::Button.resolve(ui.style());
@@ -247,7 +247,7 @@ impl Sheet {
                     }
                 }
                 if crate::appearance::entry(ui, ui.max_rect().width().min(325.),
-                    egui::TextEdit::singleline(&mut j.reaction).hint_text("Reaction SMILES"),false).changed()
+                    egui::TextEdit::singleline(&mut j.reaction), "Reaction SMILES",false).changed()
                 {
                     j.scheme = J::Null;
                 }

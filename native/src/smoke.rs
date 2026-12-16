@@ -24,13 +24,26 @@ impl Capture {
         if !self.interface{return;}
         // Feed egui raw pointer moves. Do not move the physical cursor or
         // force the visibility flags that the regression needs to verify.
-        let x=match self.step {
-            12=>4.,
-            13=>ctx.screen_rect().width()-4.,
-            _=>ctx.screen_rect().center().x,
+        let screen = ctx.screen_rect();
+        let elapsed = self.phase_start.map_or(0., |start| ctx.input(|i| i.time) - start);
+        let x = match self.step {
+            6 | 10 => screen.right() - super::shell::RIGHT,
+            12 => 4.,
+            13 if elapsed > 0.36 => screen.right() - 90.,
+            13 => screen.right() - 4.,
+            _ => screen.center().x,
         };
-        input.focused=true;
-        input.events.push(egui::Event::PointerMoved(egui::pos2(x,130.)));
+        input.focused = true;
+        // Keep the pointer off atom markers for the camera comparisons.
+        let y = if matches!(self.step, 6 | 10 | 13) { 320. } else { 130. };
+        input.events.push(egui::Event::PointerMoved(egui::pos2(x, y)));
+        if self.step == 13 && self.frames == 2 {
+            input.events.push(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0., -118.),
+                modifiers: Default::default(),
+            });
+        }
     }
     pub fn from_args() -> Option<Self> {
         let interface=std::env::args_os().any(|s|s=="--check-083");
@@ -576,6 +589,23 @@ impl App {
             egui::Event::Screenshot{image,..}=>Some(image.clone()),_=>None
         }))else{return};
         let name=names[step];
+        if step == 6 || step == 10 {
+            let x = ((ctx.screen_rect().right() - self.shell.width) * ctx.pixels_per_point()).round() as usize;
+            let y = image.height() / 2;
+            let base = image[(x - 3, y)].r();
+            let delta = image[(x, y)].r().abs_diff(base);
+            println!("Inspector hover · {name} · contrast {delta} / 255");
+            assert!((8..=32).contains(&delta), "missing or overly bright resize cue");
+            assert_eq!(image[(x + 1, y)].r(), base, "resize cue is too wide");
+        }
+        if step == 13 {
+            // Measure the thumb inside the 16-point inset of the temporary inspector.
+            let px = |points: f32| (points * ctx.pixels_per_point()).round() as usize;
+            let w = image.width();
+            let grip = (w-px(28.)..w-px(14.)).filter(|&x| image[(x, px(250.))].r() < 220).count();
+            println!("Scrollbar · {grip} pixels at {} pixels per point", ctx.pixels_per_point());
+            assert!((px(7.)..=px(9.)).contains(&grip), "missing or thin scrollbar");
+        }
         for (suffix,rect) in [("",ctx.screen_rect()),("-model",self.v.rect.unwrap())]{
             let bytes=super::picture::encode(&image,rect,ctx.pixels_per_point()).unwrap();
             std::fs::File::create_new(format!("{name}{suffix}.png")).unwrap().write_all(&bytes).unwrap();

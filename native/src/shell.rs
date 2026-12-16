@@ -4,7 +4,7 @@ use egui::{vec2, Context, Id, Key, Rect, Sense};
 use std::time::Duration;
 
 pub const LEFT: f32 = 222.;
-const RIGHT: f32 = 350.;
+pub const RIGHT: f32 = 350.;
 const COMPACT: f32 = 1160.;
 
 #[derive(Default)]
@@ -334,6 +334,7 @@ impl App {
                 .frame(appearance::side_frame(canvas))
                 .show(ctx, |ui| {
                     appearance::inspector_background(ui);
+                    appearance::sidebar_rule(ui);
                     egui::ScrollArea::vertical().show(ui, |ui| self.destinations(ui));
                 });
         }
@@ -440,7 +441,7 @@ impl App {
                                     },
                                 );
                             });
-                            ui.separator();
+                            appearance::group_gap(ui, 9.);
                             if left {
                                 egui::ScrollArea::vertical().show(ui, |ui| self.destinations(ui));
                             } else {

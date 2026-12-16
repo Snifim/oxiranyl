@@ -159,10 +159,137 @@ pub fn rounded_controls(visuals: &mut egui::Visuals) {
     }
 }
 
+pub fn scrollbars(style: &mut egui::Style) {
+    let scroll = &mut style.spacing.scroll;
+    scroll.floating = true;
+    scroll.floating_width = 8.;
+    scroll.bar_width = 11.;
+    scroll.bar_outer_margin = 0.;
+    scroll.floating_allocated_width = scroll.bar_width + 2.;
+    scroll.handle_min_length = 34.;
+    scroll.foreground_color = true;
+    scroll.dormant_handle_opacity = 0.;
+    scroll.active_handle_opacity = 0.42;
+    scroll.interact_handle_opacity = 0.64;
+    scroll.dormant_background_opacity = 0.;
+    scroll.active_background_opacity = 0.;
+    scroll.interact_background_opacity = 0.06;
+}
+
+// Opaque grays keep the contrast predictable on linear and sRGB render targets.
+fn rule_color(dark: bool, contrast: u8) -> Color32 {
+    Color32::from_gray(if dark { 23 + contrast } else { 247 - contrast })
+}
+
+/// Use the existing gap so the last destination doesn't move offscreen.
+pub fn group_gap(ui: &mut egui::Ui, height: f32) {
+    let y = ui.cursor().top() + (height - ui.spacing().item_spacing.y) * 0.5;
+    let pixel = 1. / ui.ctx().pixels_per_point();
+    let y = (y / pixel).round() * pixel;
+    let rect =
+        egui::Rect::from_x_y_ranges(ui.available_rect_before_wrap().x_range(), y..=y + pixel);
+    ui.painter()
+        .rect_filled(rect, 0., rule_color(ui.visuals().dark_mode, 32));
+    ui.add_space(height);
+}
+
+const SIDE_MARGIN: egui::Margin = egui::Margin::symmetric(20, 28);
+
 pub fn side_frame(canvas: Color32) -> egui::Frame {
-    egui::Frame::new()
-        .fill(canvas)
-        .inner_margin(egui::Margin::symmetric(20, 28))
+    egui::Frame::new().fill(canvas).inner_margin(SIDE_MARGIN)
+}
+
+pub fn sidebar_rule(ui: &egui::Ui) {
+    let panel = ui.max_rect() + SIDE_MARGIN;
+    let pixel = 1. / ui.ctx().pixels_per_point();
+    let edge = panel.with_min_x(panel.right() - pixel);
+    ui.painter()
+        .rect_filled(edge, 0., rule_color(ui.visuals().dark_mode, 21));
+}
+
+/// SidePanel uses the foreground text stroke on hover and drag. Keep the
+/// generous grab area but paint only a faint, one-device-pixel cue.
+pub fn resize_inspector(ui: &mut egui::Ui, width: &mut f32, limit: f32) {
+    let panel = ui.max_rect() + SIDE_MARGIN;
+    let hit = panel.with_max_x(panel.left()).expand2(egui::vec2(6., 0.));
+    let clip = ui.clip_rect();
+    ui.set_clip_rect(hit);
+    let response = ui
+        .interact(hit, ui.id().with("resize inspector"), egui::Sense::drag())
+        .on_hover_and_drag_cursor(egui::CursorIcon::ResizeHorizontal);
+    if response.dragged() {
+        *width = (panel.width() - response.drag_delta().x).clamp(270., limit);
+        ui.ctx().request_repaint();
+    }
+    if response.hovered() || response.dragged() {
+        let pixel = 1. / ui.ctx().pixels_per_point();
+        let x = (panel.left() / pixel).round() * pixel;
+        let edge = egui::Rect::from_x_y_ranges(x..=x + pixel, panel.y_range());
+        let contrast = if response.dragged() { 40 } else { 23 };
+        ui.painter()
+            .rect_filled(edge, 0., rule_color(ui.visuals().dark_mode, contrast));
+    }
+    ui.set_clip_rect(clip);
+}
+
+#[test]
+fn inspector_grab_area_works_on_both_sides_of_the_hairline() {
+    use egui::{pos2, Event, PointerButton, RawInput};
+    for offset in [-4., 4.] {
+        let ctx = egui::Context::default();
+        let mut width = 350.;
+        let mut frame = |x: f32, button: Option<bool>| {
+            let pos = pos2(x, 220.);
+            let mut input = RawInput {
+                screen_rect: Some(egui::Rect::from_min_max(pos2(0., 0.), pos2(1200., 700.))),
+                ..Default::default()
+            };
+            input.events.push(Event::PointerMoved(pos));
+            if let Some(pressed) = button {
+                input.events.push(Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                });
+            }
+            let _ = ctx.run(input, |ctx| {
+                egui::SidePanel::right("inspector")
+                    .exact_width(width)
+                    .resizable(false)
+                    .frame(side_frame(Color32::BLACK))
+                    .show(ctx, |ui| resize_inspector(ui, &mut width, 500.));
+                egui::CentralPanel::default().show(ctx, |_| {});
+            });
+            width
+        };
+        let x = 850. + offset;
+        frame(x, None);
+        frame(x, Some(true));
+        assert_eq!(frame(x - 30., None), 380.);
+        assert_eq!(frame(x - 30., Some(false)), 380.);
+        assert_eq!(frame(x, None), 380.);
+    }
+}
+
+#[test]
+fn scrollbars_fade_and_keep_room_for_the_grip() {
+    for visuals in [egui::Visuals::light(), egui::Visuals::dark()] {
+        let mut style = egui::Style {
+            visuals,
+            ..Default::default()
+        };
+        scrollbars(&mut style);
+        let bar = style.spacing.scroll;
+        assert!(bar.floating && bar.floating_width >= 8.);
+        assert!(bar.floating_width < bar.bar_width && bar.bar_width <= bar.allocated_width());
+        assert_eq!(bar.dormant_handle_opacity, 0.);
+        assert!(
+            bar.active_handle_opacity > 0.
+                && bar.active_handle_opacity < bar.interact_handle_opacity
+        );
+        assert!(bar.handle_min_length >= 3. * bar.bar_width);
+    }
 }
 
 /// Shade the rounded outline itself so scrolling leaves the gradient in place.

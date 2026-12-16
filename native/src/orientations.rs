@@ -121,7 +121,9 @@ pub fn show(ui: &mut Ui, rows: &[&[J]], trial: &mut usize, pose: &mut usize) {
     let cols = rows.iter().map(|r| r.len()).max().unwrap_or(0);
     // Single searches may have more ranks than fit across the inspector.
     egui::ScrollArea::horizontal().show(ui, |ui| {
-        egui::Grid::new("thermal").spacing([3., 4.]).show(ui, |ui| {
+        // Leave room for the inspector scrollbar at the default five-rank width.
+        ui.spacing_mut().button_padding.x = 3.;
+        egui::Grid::new("thermal").min_col_width(26.).spacing([3., 4.]).show(ui, |ui| {
             ui.small(if rows.len() > 1 { "Run" } else { "" });
             for j in 1..=cols {
                 ui.add_sized([47.,20.],egui::Label::new(RichText::new(format!("#{j}")).small()));

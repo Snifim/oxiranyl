@@ -663,7 +663,8 @@ impl Pocket {
                 + cam.pan
                 + vec2(p.x, -p.y) * cam.zoom * rect.width().min(rect.height()) / (2. * radius)
         };
-        let pointer = ui.ctx().pointer_hover_pos().filter(|p| rect.contains(*p));
+        // Ignore atoms behind a temporary inspector, sidebar or command window.
+        let pointer = ui.ctx().pointer_hover_pos().filter(|_| ui.rect_contains_pointer(rect));
         let mut nearest = None;
         let mut best = 11.;
         let mut consider = |p: Pos2, xyz: Vec3, row: Option<usize>, name: &str| {

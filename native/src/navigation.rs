@@ -65,8 +65,13 @@ impl App {
         let width = ui.available_width();
         let short = ui.ctx().screen_rect().height() < 750.;
         ui.spacing_mut().item_spacing.y = if short { 1. } else { 3. };
-        for (group, items) in GROUPS {
-            ui.add_space(if short { 5. } else { 11. });
+        for (index, (group, items)) in GROUPS.iter().enumerate() {
+            let gap = if short { 7. } else { 13. };
+            if index == 0 {
+                ui.add_space(4.);
+            } else {
+                appearance::group_gap(ui, gap);
+            }
             small(ui, group);
             for &(tab, name) in *items {
                 let active = if self.tab == 0 && self.system != 4 && self.pocket.active {
@@ -132,7 +137,7 @@ impl App {
                 }
             }
         }
-        ui.add_space(11.);
+        appearance::group_gap(ui, 13.);
         #[cfg(not(target_os = "macos"))]
         self.appearance.menu(ui, &mut self.jobs.status);
         ui.horizontal(|ui| {

@@ -208,6 +208,7 @@ impl App {
             s.visuals.text_cursor.stroke.color = accent;
             s.visuals.window_fill = appearance::surface(dark);
             appearance::rounded_controls(&mut s.visuals);
+            appearance::scrollbars(s);
             s.visuals.widgets.hovered.bg_stroke = egui::Stroke::NONE;
             s.visuals.widgets.active.weak_bg_fill = if dark { Color32::from_gray(78) } else { Color32::from_gray(214) };
             s.visuals.widgets.active.bg_stroke = egui::Stroke::NONE;
@@ -1411,14 +1412,15 @@ impl eframe::App for App {
         }
         if !self.shell.presenting {self.header(ctx);}
         if !self.shell.presenting && self.inspector && matches!(self.tab, 0 | 1 | 4 | 5) {
+            let limit = (ctx.screen_rect().width() * 0.43).clamp(285., 540.);
             egui::SidePanel::right("inspector")
-                .resizable(true)
-                .default_width(self.shell.width)
-                .width_range(270.0..=(ctx.screen_rect().width()*0.43).clamp(285., 540.))
+                .resizable(false)
+                .show_separator_line(false)
+                .exact_width(self.shell.width.clamp(270., limit))
                 .frame(appearance::side_frame(canvas))
                 .show(ctx, |ui| {
                     appearance::inspector_background(ui);
-                    self.shell.width=ui.available_width()+40.;
+                    appearance::resize_inspector(ui, &mut self.shell.width, limit);
                     self.inspector_contents(ui);
                 });
         }

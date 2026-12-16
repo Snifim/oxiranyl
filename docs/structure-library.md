@@ -1,4 +1,4 @@
-# Oxiranyl 0.7.1 · Mac user guide
+# Oxiranyl 0.8.0 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
@@ -96,17 +96,33 @@ The editor supports one connected molecule of 2–200 atoms and substitutions am
 
 ## Start a local study
 
-Choose **Docking → New study** or **Switch study → Custom study**. The packaged Apple Silicon app works offline with local files. Use public or synthetic examples only. Show the inspector to see the current step. For the synthetic tutorial, choose **Open saved study…** and select **04-saved-study.json** from the tutorial folder.
+Choose **Docking → New study** or **Switch study → Custom study**. The packaged Apple Silicon app works offline with local files. Use public or synthetic examples only. Show the inspector to see the current step. To inspect a completed batch, choose **Open saved study…** and select **07-repeated-study.json** from the tutorial folder. **04-saved-study.json** is the older single-search example.
 
 ![New study on Apple Silicon with local file and Structure Library choices](figures/mac-study.jpg)
 
 1. **Protein** — Choose **Open protein file…** for PDB or mmCIF. For a file already saved in Structure Library, choose **Choose from Structure Library** and select its name in the inspector. **Refresh local files** reloads the list. Preview the model and note any excluded records. For files with multiple models, select a conformation in file order with **Previous** or **Next**. Changing models clears the reviewed receptor and resets the box. The viewer does not generate an ensemble. To continue, use **Open reviewed PDBQT…** for a separately prepared rigid receptor matching that model. The app checks atom correspondence and coordinates. You must review the chemistry separately.
 2. **Ligand** — Open your file in **Molecular Workspace**, select the intended record, return to **Docking** and click **Use Workspace record**. This takes a snapshot. Later edits require a new selection. The study uses the molecular graph independently of the 3D preview. You can also import a single MOL, SDF or SMI file directly.
-3. **Box** — Check the displayed region against your study plan. The starting center is the whole model’s center. **Focus box** and **Fit model** change the view. Choose **Check inputs and review** when ready.
-4. **Review** — Check the files, selected record, charge, structure, excluded records and box. Return to an earlier step to correct a mismatch. A run requires your confirmation and a click on **Run docking**. **Cancel run** stops the local job.
-5. **Results** — Select a pose and use **Show pocket labels** or **Thermal cloud**. Local labels use author residue IDs. The cloud shows pose overlap colored by relative scores. These exploratory noncovalent poses cannot establish affinity, selectivity or equilibrium populations.
+3. **Box** — The default center is the midpoint of the full model’s bounds. Click a protein atom to center on its residue’s Cα or open **Find residue or ligand** and search by chain, residue or number. Choosing an excluded ligand uses the center of its heavy atoms. Its atoms remain excluded. Confirm the displayed label, coordinates and amber outline. A surface can hide the atom you intend to select. Use the list when a selection is ambiguous. **Focus box** and **Fit model** only change the view.
+4. **Search settings** — New studies request three sequential searches, starting at seed 1701, with up to ten poses each. This is an example preset. **0.7 defaults** restores one search with a five-pose cap. Changing the family cutoff changes how poses are grouped. It does not change Vina’s energy function.
+5. **Reference** — Optionally open a single matching 3D MOL or SDF and confirm that its coordinates are already in the receptor frame. This is for evaluation. Selecting a ligand to position the search box can introduce prior knowledge. Record that choice when interpreting results.
+6. **Review** — Click **Check inputs and review**. Open **Inspect preparation** to check the ligand graph, receptor inventory, model, omitted atoms and plan digest. Verify the ligand record, charge, protonation, stereochemistry, site and seeds. The app cannot detect every missing atom in the original model. Stop if the chemical state or frame is uncertain. **Save study plan…** records your decisions. Return to an earlier step to change them. Only the confirmation box followed by **Run docking** starts the searches.
+7. **Results** — A row like **2.7** means the seventh returned pose from search two. Click a family to filter its members and select the central pose. **All poses** restores the full list. **Thermal cloud** uses all returned poses. Labels use author residue IDs. The pose preview leaves the original score and coordinates unchanged.
 
-Use **Save JSON** before closing or clearing the study. This file includes model and pose data. Keep the original files separately. On an empty study screen, **Open saved study…** or **Saved Studies → Open local study JSON…** restores a compatible saved result without rerunning it. **Save poses** exports just the PDBQT output.
+![The 30-pose synthetic example in 0.8.0 with the family picker and original ranks](figures/mac-080-results.jpg)
+
+Use **Save study…** before leaving. It saves model and pose data, raw output, attempt logs, reference coordinates if present and analysis. Keep original inputs separately. **Save manifest…** omits coordinates and logs but still identifies the ligand. **Save all raw poses…** concatenates successful outputs in search order, so model numbers restart. Use the study JSON to preserve run boundaries. On an empty screen choose **Open saved study…** or **Saved Studies → Open local study JSON…**. Older studies remain viewable with their original ranks. The reader does not execute saved commands.
+
+## Interpret repeatability
+
+Choose **Validation → Current study**. The public pilots and independent panel continue to use their own evidence. Each row in the current study corresponds to one planned seed. **Cancel run** stops an active search and skips the remaining seeds. Keep the history even if every search fails. Cancellation during input review can stop before a search record exists.
+
+**Try the saved example.** In an empty study choose **Open saved study… → 07-repeated-study.json**, then **Validation → Current study**. The example contains 30 returned poses from three searches and 14 families. F1 appeared in all three searches and led two of them. Return to **Docking**, open **All poses** and choose **F1**. The viewer selects **2.1**, its central member. The ligand and model are artificial.
+
+![The current study dashboard with three successful attempts and family counts for the tutorial](figures/mac-080-dashboard.jpg)
+
+A family groups poses by heavy-atom RMSD in the original receptor frame. Complete linkage keeps the largest pairwise distance within the selected cutoff. Each search contributes one vote per family, even if it produced several members. Multiple families can occur in one search. A family supported by three of three searches shows recurring geometry. Its frequency cannot establish occupancy, binding affinity or accuracy.
+
+With a matching reference, compare **Top Å** against **Best Å** and **Best rank**. A leader outside the 2 Å threshold and a later rank inside it indicate a ranking miss for that example. If all retained poses miss, the cause remains unresolved. Missing or failed runs stay in the planned denominator. Without a reference, accuracy is unknown. When the symmetry budget is exceeded, the viewer retains raw ranks and explains why comparisons are withheld.
 
 **Check a second file.** In **Results → Run details and comparison**, check the engine, search settings and recorded hashes. Choose **Compare Vina output…** and open a separate run’s raw PDBQT. To practice without running a search, open **04-saved-study.json** and compare **05-poses.pdbqt**. These are two views of the same saved example. Expect an exact match or a line-ending difference. The check reports the first different line, without fitting structures or executing commands.
 
@@ -198,7 +214,7 @@ The viewer shows the map by itself in a local frame. It does not fit a model int
 - **Transfer interrupted.** Open Downloads and choose **Retry**. A valid remote version identifier and HTTP range support permit resume. Otherwise the transfer restarts. Partial files can occupy disk space. Transfer percentage and ETA need a known size.
 - **Large map.** The preview streams the file and limits each displayed axis to 112 samples. It supports real-valued MRC modes 0, 1, 2 and 6. Coordinate previews are limited to 32 MiB after decompression. Only GZIP decompression is supported. General ZIP and TAR extraction is outside this release.
 - **Viewer unavailable.** Use the packaged Mac app for the bundled viewer. For the browser edition, follow the source installation notes. Use the original file if the viewer does not recognize a representation.
-- **New docking unavailable.** Use the packaged 0.7.1 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
+- **New docking unavailable.** Use the packaged 0.8.0 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
 
 ## 6. Reproducible figures
 

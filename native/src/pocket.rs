@@ -528,6 +528,14 @@ impl Pocket {
                         ))
                         .clicked()
                     {
+                        // The requested row must be visible when the camera moves to it.
+                        if self.mode == 4 && !pinned {
+                            self.mode = 2;
+                        }
+                        if !self.backbone && !self.side {
+                            self.backbone = true;
+                            self.side = true;
+                        }
                         self.highlight = Some(c.row);
                         self.hidden.remove(&r.id);
                         self.center = Some(r.atoms[c.atom].xyz);
@@ -905,6 +913,11 @@ mod tests {
             assert!(!p.hide_all && p.pinned.contains("A GLY 1"));
             click!("Unpin all");
             assert!(p.pinned.is_empty());
+            click!("Pinned");
+            click!("A GLY 1");
+            assert_eq!(p.mode, 2);
+            assert_eq!(p.highlight, Some(0));
+            assert!(p.pinned.is_empty());
             click!("Angle");
             assert_eq!(p.measure, 3);
             p.points.push(atom(Vec3::X));
@@ -962,6 +975,22 @@ mod tests {
                 !hidden
             );
             assert_eq!(panel.labels.iter().any(|(s, _, _)| s == "1"), !hidden);
+
+            // The atom at the origin projects to the center of this viewport.
+            panel.click_at(pos2(250., 250.), |ui| {
+                p.paint(
+                    ui,
+                    &model,
+                    &mol,
+                    &render::Camera::default(),
+                    Vec3::ZERO,
+                    8.,
+                    Rect::from_min_size(pos2(0., 0.), vec2(500., 500.)),
+                    ui.input(|i| i.pointer.primary_clicked()),
+                )
+            });
+            assert_eq!(p.points.len(), if hidden { 1 } else { 2 });
+            p.points.truncate(1);
         }
     }
 

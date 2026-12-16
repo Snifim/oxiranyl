@@ -75,7 +75,10 @@ impl Panel {
 
     pub fn click(&mut self, name: &str, mut draw: impl FnMut(&mut Ui)) {
         self.show(&mut draw);
-        let pos = self.label(name).center();
+        self.click_at(self.label(name).center(), draw);
+    }
+
+    pub fn click_at(&mut self, pos: Pos2, mut draw: impl FnMut(&mut Ui)) {
         self.frame(&mut draw, Some((pos, true)));
         self.frame(&mut draw, Some((pos, false)));
         self.frame(&mut draw, None);

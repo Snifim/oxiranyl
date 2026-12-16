@@ -4,6 +4,7 @@ use eframe::egui::{self, Ui};
 use serde_json::Value as J;
 
 const FORMS: [&str; 4] = ["Solid", "Liquid", "Stock", "Product"];
+#[derive(PartialEq)]
 struct Row {
     name: String,
     form: usize,
@@ -300,8 +301,7 @@ impl Sheet {
                     ));
                 }
                 if ui.button("Append reviewed step").clicked() {
-                    if self.rows.len() == 1 && self.rows[0].name.is_empty() && self.rows[0].mw == 0.
-                    {
+                    if self.rows.len() == 1 && self.rows[0] == Row::default() {
                         self.rows.clear()
                     }
                     j.status =
@@ -349,8 +349,16 @@ fn worksheet_clicks_and_layout() {
             );
         }
         jobs.scheme = serde_json::json!({"steps":[{"rows":[{"name":"Sample","role":"product","formula":"X","mw":2.5,"equiv":1}]}]});
+        sheet.rows[0].form = 2;
+        sheet.rows[0].extra = 0.25;
         panel.click("Append reviewed step", |ui| sheet.show(ui, &mut jobs));
-        assert_eq!(sheet.rows.last().unwrap().name, "Sample");
+        assert_eq!(sheet.rows.len(), 2);
+        assert_eq!(sheet.rows[0].extra, 0.25);
+        assert_eq!(sheet.rows[1].name, "Sample");
+        sheet = Sheet::default();
+        panel.click("Append reviewed step", |ui| sheet.show(ui, &mut jobs));
+        assert_eq!(sheet.rows.len(), 1);
+        assert_eq!(sheet.rows[0].name, "Sample");
     }
 }
 

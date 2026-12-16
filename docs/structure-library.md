@@ -1,4 +1,4 @@
-# Oxiranyl 0.8.0 · Mac user guide
+# Oxiranyl 0.8.3 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
@@ -41,7 +41,7 @@ In **External panel**, choose **Try synthetic panel**. One run passes, one has a
 
 ## Choose a theme
 
-On Mac, press **⌘,** or choose **Oxiranyl → Settings… → Appearance** from the menu bar. **Light** uses charcoal controls on white. **Dark** uses a charcoal workspace, graphite selections and soft white text. **System** follows the Mac appearance by default. In the Structure Library window, press **⌘,** to find appearance and storage settings. In a browser, click **Settings…**. The desktop app and Structure Library share this choice. Switch back to the other window to refresh it. The side panels have a subtle gradient. Molecules and density maps keep a flat background, and the pose score scale keeps its scientific colors.
+On Mac, press **⌘,** or choose **Oxiranyl → Settings… → Appearance** from the menu bar. **Light** uses charcoal controls on white. **Dark** uses a charcoal workspace, graphite selections and soft white text. **System** follows the Mac appearance by default. In the Structure Library window, press **⌘,** to find appearance and storage settings. In a browser, click **Settings…**. The desktop app and Structure Library share this choice. Switch back to the other window to refresh it. The main window uses flat charcoal side panels in Dark and a subtle gradient in Light. Molecules and density maps keep a flat background, and the pose score scale keeps its scientific colors.
 
 ## Adjust the workspace
 
@@ -49,11 +49,37 @@ Choose **Switch study** beside the title or, in a narrow window, below it. The h
 
 ![The CP-17 title appears once. The subtitle warns that all three parent searches failed pose recovery.](figures/mac-docking-title.jpg)
 
-Use **Hide sidebar** to give the viewer more space. Narrow windows use **Navigate**. The minus, percentage and plus buttons below **Guide** change or reset the text size. Drag the inspector’s inside edge to resize it or click **Hide inspector**. Wide tables scroll horizontally. Numeric values sit under the center of each heading. Hover over a row to see its values with units.
+In a narrow window, move the pointer to the **left edge** just below the toolbar. Pause briefly to reveal navigation. Move away to dismiss it or click **Pin** to keep it open. The **right edge** works the same way on pages with a hidden inspector. Dragging the molecule past an edge does not trigger a panel. Drag the pinned inspector’s inner edge to resize it. A faint line appears when you reach the edge. You can grab it from either side.
+
+When a panel has more content, move the pointer into it and scroll with two fingers. The rounded scrollbar widens when you point to it. Drag it to move farther, then move the pointer out of the panel to hide it.
+
+![The sidebar temporarily covers the left edge of a narrow window without resizing the model](figures/mac-083-peek.jpg)
+
+| Mac shortcut | Action |
+| --- | --- |
+| ⌘1 / ⌘2 | Pin or hide the sidebar / inspector |
+| ⌘K | Find a page or command. Use arrows and Return to select it. |
+| ⌘J | Open Saved Studies and recovery copies |
+| ⇧⌘P | Present the docking model. Press Esc to return. |
+| ⇧⌘E | Save the current 3D docking view as a PNG |
+| ⌘, | Choose appearance, edge reveal and Reduce Motion |
+
+The **View** menu includes the panel, command search, presentation, export and Saved Studies shortcuts. Click the information icon for gesture hints, renderer and version. Zoom controls below **Guide** adjust text size. Wide tables scroll horizontally. Hover over a row to see its values with units.
+
+In **Layers → Lighting and shadows**, turn the light or adjust ambient occlusion on the surface. Stronger shadows darken recesses. These are visual cues only. For a larger PNG, enter presentation first. The PNG uses the actual viewer pixels and a 300 pixels-per-inch print hint. It preserves visible model annotations. Save the study JSON separately for reproducibility.
 
 In **Stoichiometry**, set **mmol / eq** and choose **Add row** for each additional substance. Choose the material **Form** first. The last field shows the extra input and its units, or a dash when the form needs none. Narrow windows put the six fields on two lines. Scroll down for **Reaction scheme**. Review imported rows and quantities before using **Export CSV**.
 
 ![Stoichiometry with labeled fields and the reaction import controls](figures/mac-sheet.jpg)
+
+## Resume a local copy
+
+1. Open **Saved Studies** with **⌘J**. With **Autosave** on, the app checks for changes about every three seconds while idle. Choose **Save copy** to keep a separate checkpoint before editing. Use **Save study…** to keep permanent results.
+2. Select a recent copy, then **Resume**. This replaces the current view, Workspace record and worksheet. Return to **Docking** to see the selected pose. Docking and Molecular Workspace have independent cameras. A reopened study uses the existing archive reader.
+3. A draft that had reached review returns to the box step. Review it again. Recovery never resumes a running search or restores confirmation. Work since the last successful save can be lost.
+4. To stop retaining copies, switch off **Autosave** and choose **Clear copies… → Delete recovery copies**. This leaves exported files alone.
+
+The six most recent recovery copies are local JSON under `~/Library/Application Support/Oxiranyl/Recovery`. They can include input text, coordinates, worksheet rows and saved results. They are unencrypted. Use only public or synthetic examples. Retain original files separately. Generated conformers, uncommitted atom previews, undo history, reference overlays, temporary ligand pins, generated worksheet drawings and unfinished worker output are outside recovery.
 
 ## Open a ChemDraw file
 
@@ -144,12 +170,12 @@ All three saved noncovalent poses miss the 2 Å criterion. PyMOL measured those 
 
 1. Choose a saved study and pose, then **Binding Analysis** or **Pocket labels**. The displayed distance is the minimum heavy-atom separation from that pose. 1IEP uses author numbering. 8P0T uses PDB label chains and sequence numbers, which can differ from author numbering.
 2. Set a **3–10 Å radius**. **Nearby** prioritizes up to eight labels. **Interacting** is a geometric filter within 4 Å and the chosen radius. It cannot establish a bond, binding energy, affinity or mechanism. **Hover** labels the residue under the pointer. **Off** hides label text while keeping atom markers. **Pinned** limits labels and markers to pinned residues. **All** requests every label in range. Crowded labels are skipped. Rotate, zoom or use the inspector to see more.
-3. Click a residue name to center and highlight it. Selecting an unpinned residue in **Pinned** switches to **Nearby** without changing your pins. Choose **Pin mode** and click an atom marker, or click **Pin** on a residue row. **Hide** hides a single residue. **Show hidden** brings back individually hidden residues. **Unpin all** clears the pins. **Backbone** and **Side chains** control atom markers. **Isolate pocket** hides the bulk protein. **Water / metal** appears only when the verified source includes supported sites. Marker overlays can show atoms behind the cutaway. Use **Recenter** to reset the view.
-4. Choose **Hide all residues** at the top of the inspector to clear labels, atom markers and measurements from the viewer. **Show residues** restores your settings, including pins and individual exclusions. To hide the protein too, choose **Ligand only** above the viewer. Choose **Surface** or **Ribbons** to bring the protein back.
+3. Click a residue name to center and highlight it. Selecting an unpinned residue in **Pinned** switches to **Nearby** without changing your pins. Choose **Pin mode** and click an atom marker, or click **Pin** on a residue row. **Hide** hides a single residue. **Show hidden** brings back individually hidden residues. **Unpin all** clears the pins. **Backbone** and **Side chains** control atom markers. **Isolate pocket** hides the bulk protein. **Water / metal** appears only when the verified source includes supported sites. Marker overlays can show atoms behind the cutaway. Use **Recenter** to return to the pocket center while retaining rotation. **Reset view** restores the default framing.
+4. Choose **Hide all residues** at the top of the inspector to clear labels, atom markers and measurements from the viewer. **Show residues** restores pins and individual exclusions. Both this toggle and **Pocket labels** keep the current orientation, pan, zoom, section and residue center. To hide the protein too, choose **Ligand only** above the viewer. Use **Fit ligand** to reframe a single ligand. Choose **Surface** or **Ribbons** to bring the protein back.
 5. Select **Distance** and pick two atom markers, or **Angle** and pick three with the vertex second. Check the atom names in the inspector. Changing poses clears measurements. Distances are in Å and angles in degrees.
 6. Pin residues, enter a name and **Save** a JSON selection. **Restore** checks the public coordinate archive hash and residue IDs. It restores pins and radius on the current pose. Record the study and pose separately. Pins outside the radius are retained.
 
-![Binding Analysis with the Hide all residues button above the 8P0T label controls](figures/mac-pocket.jpg)
+![The selected imatinib pose with a rotated cutaway, residue labels and the Hide all residues control](figures/mac-083-rotated.jpg)
 
 ## 1. See the thermal cloud
 
@@ -159,7 +185,9 @@ All three saved noncovalent poses miss the 2 Å criterion. PyMOL measured those 
 4. Select **Selection only** to isolate the chosen pose. Switch to **Pose sticks → All poses** to inspect the underlying orientations.
 5. Drag to rotate, scroll to zoom and right-drag to pan. Use **Reset view** to return to the pocket. Try **Ribbons** or **Ligand only** if the surface obscures a feature.
 
-![The imatinib cloud and score table rendered on an Apple M5](figures/thermal-cloud.jpg)
+**If the cloud is hard to see**, raise **Cloud opacity**. At 1.00, faint regions become more visible and dense regions may saturate. Choose **Focus cloud** to temporarily limit surface opacity to 12% and ribbon opacity to 25%. Click it again to restore the layer settings. Clear **Selected pose** to see the field without sticks. In a custom study, these controls appear under **Results → Thermal cloud**. For an unobstructed view, use **Ligand only**.
+
+![Focus cloud with the selected pose visible and the protein temporarily dimmed](figures/mac-083-cloud-focus.jpg)
 
 **Read the colors.** Cyan marks lower local mean Vina scores and gold marks higher ones. The scale stays fixed across the filters for a study. Each pose contributes at most once at a point, using its nearest atom. Overlap and depth affect opacity. The field does not represent temperature, electron density, equilibrium occupancy or binding free energy.
 
@@ -214,7 +242,7 @@ The viewer shows the map by itself in a local frame. It does not fit a model int
 - **Transfer interrupted.** Open Downloads and choose **Retry**. A valid remote version identifier and HTTP range support permit resume. Otherwise the transfer restarts. Partial files can occupy disk space. Transfer percentage and ETA need a known size.
 - **Large map.** The preview streams the file and limits each displayed axis to 112 samples. It supports real-valued MRC modes 0, 1, 2 and 6. Coordinate previews are limited to 32 MiB after decompression. Only GZIP decompression is supported. General ZIP and TAR extraction is outside this release.
 - **Viewer unavailable.** Use the packaged Mac app for the bundled viewer. For the browser edition, follow the source installation notes. Use the original file if the viewer does not recognize a representation.
-- **New docking unavailable.** Use the packaged 0.8.0 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
+- **New docking unavailable.** Use the packaged 0.8.3 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
 
 ## 6. Reproducible figures
 

@@ -6,6 +6,8 @@ For the Mac, start with the [illustrated Structure Library and Thermal Cloud gui
 
 The [GOLD feature comparison and implementation plan](docs/gold-gap-analysis.md) maps the 0.7.1 Mac study workflow to the CCDC guide, including proposed acceptance tests for all eight tutorials. Open the [offline reader](docs/gold-review-071.html) in a browser from your checkout to filter by status or implementation phase.
 
+**0.8.3 for Mac** combines the navigation, viewer and recovery updates. Hover at a hidden window edge to reveal a panel or use **⌘1** and **⌘2**. Press **⌘K** to find a command. Use **Focus cloud** for faint overlap, **⇧⌘P** to present a model and **⌘J** to resume a local copy. See the [illustrated controls](docs/structure-library.md#adjust-the-workspace), [recovery limits](docs/structure-library.md#resume-a-local-copy) and [Mac test record](docs/viewer-083.md).
+
 In **0.8.0**, open **Docking → New study** to select a site, inspect preparation and review a seeded batch before starting. **Validation → Current study** shows family support, failed searches and optional reference ranks. Read the [walkthrough](docs/structure-library.md#start-a-local-study) and [engineering checks and limits](docs/repeatability-080.md).
 
 In **0.7.1**, open **Docking → Layers** to adjust the protein in the right inspector. Surface and ribbon opacities stay set when you switch representations. [Cutaway and Slice](docs/structure-library.md#see-the-pocket-in-3d) follow trackpad scrolling and can fit the selected ligand. See the [Mac viewer checks](docs/viewer-071.md).

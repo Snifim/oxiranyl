@@ -4,6 +4,7 @@ mod document;
 mod navigation;
 mod table;
 mod pocket;
+mod study;
 mod compute;
 mod density;
 mod data;
@@ -127,6 +128,7 @@ struct App {
     sidebar: bool,
     studies_open: bool,
     pocket: pocket::Pocket,
+    study: study::Wizard,
     appearance: appearance::Appearance,
     display_font: bool,
     guide: bool,
@@ -209,6 +211,7 @@ impl App {
             sidebar: true,
             studies_open: false,
             pocket: Default::default(),
+            study: Default::default(),
             inspector: true,
             appearance,
             d: Data::new(),
@@ -218,7 +221,7 @@ impl App {
             compare_parent: false,
             v: View::new(render::Renderer::new(state)),
             tab: usize::from(std::env::args_os().any(|s| s == "--workspace")),
-            system: if thermal { 2 } else { 0 },
+            system: if thermal { 2 } else if jobs::extended_reader() && std::env::args_os().any(|s| s == "--new-study") { 4 } else { 0 },
             pose: 0,
             trial: 0,
             edit: 0,
@@ -362,7 +365,11 @@ impl App {
         ));
         small(
             ui,
-            "Coordinate preview. No stereochemistry, valence or unit validation.",
+            if self.document.has_3d() {
+                "Showing a generated conformer. The table below retains the original coordinates."
+            } else {
+                "Source coordinates only. Check stereochemistry and units against the drawing."
+            },
         );
         ui.add_enabled_ui(!self.jobs.busy(), |ui| {
             if ui.button("Inspect file").clicked() {
@@ -380,7 +387,7 @@ impl App {
                 ui.add(egui::Label::new(RichText::new(&self.source).monospace()).extend());
             });
         });
-        ui.strong("Atom coordinates");
+        ui.strong("Original atom coordinates");
         egui::Grid::new("coords").striped(true).show(ui, |ui| {
             for s in ["Atom", "X", "Y", "Z"] {
                 ui.strong(s);
@@ -433,7 +440,7 @@ impl App {
                         });
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                        if self.system!=4||self.custom.is_some(){
+                        if self.system!=4||self.jobs.custom["action"]=="dock"{
                             if ui.add(egui::Button::new(RichText::new("Export results").size(14.).color(accent)).frame(false)).clicked(){
                                 let data=match self.system{0=>&self.d.cp,1=>&self.d.cf,2=>&self.d.abl,3=>&self.d.tv,_=>&self.jobs.custom};
                                 self.jobs.status=save("study.json",&serde_json::to_vec_pretty(data).unwrap())
@@ -443,7 +450,12 @@ impl App {
                     });
                 });
                 if old!=self.system{
-                    if self.system==4 { self.pocket.active=false; }
+                    self.heatmap=false;
+                    if self.system==4 {
+                        self.pocket.active=false;
+                        self.inspector=true;
+                        self.study.approved=false;
+                    }
                     self.sterics.clear_selection();
                     self.scope=orientations::Scope::All;
                     self.pose=0;self.trial=0;self.v.reset();self.v.overlay=false;
@@ -455,6 +467,7 @@ impl App {
                     1=>("Carfilzomib in the Tv20S proteasome","Trichomonas vaginalis   ·   β5   ·   8P0T   ·   Exploratory noncovalent docking"),
                     2=>("Imatinib in the ABL kinase pocket","PDB 1IEP   ·   Chain A   ·   AutoDock Vina redocking"),
                     3=>("CP-17 in the Tv20S proteasome","Trichomonas vaginalis   ·   8P0T   ·   Deposited covalent adduct"),
+                    _ if self.study.page==4=>("Docking results","Local study   ·   Exploratory noncovalent poses"),
                     _=>("New study","Public or synthetic inputs   ·   Session results stay separate from benchmarks")
                 };
                 let mut label=RichText::new(heading).size(21.).color(ink);
@@ -464,6 +477,10 @@ impl App {
     }
     fn dock_controls(&mut self, ui: &mut Ui) {
         if self.system == 4 {
+            if jobs::extended_reader() {
+                self.study_panel(ui);
+                return;
+            }
             self.jobs.form(ui, "dock");
             if self.custom.is_some() {
                 let r = &self.jobs.custom;
@@ -478,7 +495,7 @@ impl App {
             return;
         }
         if self.pocket.active {
-            self.pocket.controls(ui, &self.d.catalogs[usize::from(self.system==2)], &mut self.v, self.system==2);
+            self.pocket.controls(ui, &self.d.catalogs[usize::from(self.system==2)], &mut self.v, self.system);
             ui.separator();
             ui.heading("Saved pose");
         }
@@ -841,6 +858,7 @@ impl App {
             }
             _ => {
                 let Some(p) = &self.custom else {
+                    if jobs::extended_reader(){self.study_start(ui);return;}
                     title(ui, "New study");
                     ui.label("Select a public receptor or import a fitted PDB or mmCIF model. Preview the protein here before docking.");
                     ui.label("Docking needs a reviewed rigid PDBQT in the same coordinate frame.");
@@ -848,7 +866,13 @@ impl App {
                 };
                 model = p.clone();
                 if self.jobs.custom["action"] == "structure" {
-                    center = model.center;
+                    if self.study.page>=2 {
+                        center=glam::Vec3::from_array(self.jobs.center);
+                        radius=self.jobs.size*0.96;
+                    } else {
+                        center=model.center;
+                        radius=model.extent.max(1.);
+                    }
                     Molecule::default()
                 } else {
                     center = vec3(&self.jobs.custom["center"]);
@@ -862,14 +886,23 @@ impl App {
             if self.pocket.active {self.inspector=true;self.heatmap=false;self.show_field=false;self.v.reset();}
         }
         self.v.toolbar(ui, focus.is_some());
-        let comparison = (self.heatmap && self.system <= 2).then(|| orientations::Comparison {
+        let custom_result=self.system==4 && self.study.page==4;
+        self.v.search_box=if self.system==4 && self.study.box_visible && matches!(self.study.page,2|3){
+            Some((glam::Vec3::from_array(self.jobs.center),self.jobs.size))
+        } else {None};
+        let comparison = if custom_result && self.study.cloud {
+            Some(orientations::Comparison {
+                rows:vec![list(&self.jobs.custom["poses"])], selected:(0,self.pose),
+                scope:orientations::Scope::All,cloud:true,selected_visible:true,opacity:self.cloud_opacity
+            })
+        } else {(self.heatmap && self.system <= 2).then(|| orientations::Comparison {
             rows: orientations::rows(&self.d, self.system, EDITS[self.edit]),
             selected: (self.trial, self.pose),
             scope: self.scope,
             cloud: self.density,
             selected_visible: !self.density || self.show_selected,
             opacity: self.cloud_opacity,
-        });
+        })};
         let stamp = format!(
             "{}/{}/{}/{}/{}/{:?}/{:?}",
             self.pose,
@@ -880,7 +913,13 @@ impl App {
             m.marker,
             comparison.as_ref().map(|c| (c.scope, c.cloud, c.selected_visible))
         );
-        let pocket = if self.pocket.active && self.system!=4 {
+        let pocket = if custom_result && self.study.labels {
+            let catalog=self.study.catalog.as_ref().unwrap();
+            let previous=self.pocket.key.clone();
+            self.pocket.update(catalog,format!("custom/{}/{stamp}",self.v.revision),&m);
+            if previous!=self.pocket.key {ui.ctx().request_repaint();}
+            Some((&mut self.pocket,catalog))
+        } else if self.pocket.active && self.system!=4 {
             let catalog=&self.d.catalogs[usize::from(self.system==2)];
             let previous=self.pocket.key.clone();
             self.pocket.update(catalog,format!("{}/{}",self.system,stamp),&m);
@@ -1071,6 +1110,11 @@ impl eframe::App for App {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
         if let Some(job) = self.jobs.poll(ctx) {
+            if job.starts_with("study_") {
+                let result=self.jobs.study.take();
+                if job=="study_conformer" {self.conformer_ready(result);}
+                else {self.study_reply(&job,result);}
+            }
             if job == "structure" || job == "dock" {
                 let r = if job == "structure" {
                     &self.jobs.custom
@@ -1090,16 +1134,19 @@ impl eframe::App for App {
         self.header(ctx);
         let canvas = ctx.style().visuals.panel_fill;
         egui::Window::new("Oxiranyl guide").open(&mut self.guide).default_width(440.).vscroll(true).show(ctx,|ui|{
-            ui.heading("Oxiranyl 0.4.1");
+            ui.heading("Oxiranyl 0.5.0");
             ui.label("Choose Navigate in compact windows. Use − and + below Guide for text size. Drag the inspector edge or hide it to widen the view.");
             ui.heading("Structure Library");
             ui.label("Open Structure Library for public models, maps and datasets. Search 4HHB or EMD-1003, select a record, then Preview or Download. Save record stores metadata only. Use My Library for offline files.");
+            ui.heading("Create a study on Mac");
+            ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. Select one ligand from Workspace, review the box and confirm before running. Save results before starting over. Scores are exploratory.");
+            ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
             ui.heading("Inspect a binding pocket");
             ui.label("Choose a study above the title. Drag to rotate, right-drag to pan and scroll to zoom. Assembly shows the complete model. Reset view returns to the pocket.");
             ui.label("Binding Analysis shows heavy-atom distances for the saved pose. Interacting is a 4 Å proximity filter only. Click a residue to center it. Pin markers and name the pocket to save a selection. For angles, pick the vertex second.");
             ui.label("CP-17 edits load saved searches. Carfilzomib distance guides use the reacted positions in CP-17. Choose the experimental study to inspect its deposited bonds.");
             ui.heading("Work with your own files");
-            ui.label("Use Open structure… in Molecular Workspace for V2000 or V3000 MOL/SDF and expanded CDXML on Mac. Verify the filename and record. Flat drawings stay flat. Use Properties for descriptors, or Stoichiometry to review a reaction and export CSV. New study accepts fitted atomic models and a reviewed rigid receptor for docking.");
+            ui.label("Use Open structure… in Molecular Workspace for V2000 or V3000 MOL/SDF and expanded CDXML on Mac. Verify the filename and record. Choose Generate 3D for a separate preview of a flat drawing. Use Properties for descriptors, or Stoichiometry to review a reaction and export CSV. New study accepts fitted atomic models and a reviewed rigid receptor for docking.");
             ui.label("On Mac, choose Oxiranyl → Settings… for System, Light or Dark appearance. File → Open… accepts MOL, SDF or CDXML. The installer includes offline file inspection and RDKit properties.");
             ui.label("Export results before closing. See Validation for evidence and Compute for diagnostics.");
         });

@@ -119,7 +119,9 @@ Native Windows CPU inspection is the measured path. WSL2 and macOS need separate
 
 ## Mac document support
 
-The [0.4.1 Mac user guide](docs/structure-library.md) covers V2000 and V3000 MOL/SDF, expanded CDXML, local descriptors and display-only pocket labels. In the packaged Mac app, use **Molecular Workspace → Open structure…** or **⌘O**.
+The Apple Silicon app includes a guided offline **Docking → New study** flow for public or synthetic inputs. It needs a local model and a separately reviewed rigid PDBQT. See [the Mac study guide](docs/structure-library.md#start-a-local-study). In Molecular Workspace, **Generate 3D** creates a separate conformer and checks specified stereochemistry.
+
+The [0.5.0 Mac user guide](docs/structure-library.md) covers V2000 and V3000 MOL/SDF, expanded CDXML, local descriptors and display-only pocket labels. In the packaged Mac app, use **Molecular Workspace → Open structure…** or **⌘O**.
 
 ## Command-line inputs and reports
 

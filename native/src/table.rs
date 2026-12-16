@@ -17,6 +17,7 @@ pub fn show(
             .size()
             .x
     };
+    let assay = matches!(id, "panel" | "host" | "metrics");
     let mut widths: Vec<_> = headers.iter().map(|h| width(h, &normal)).collect();
     let mut tails = vec![0.0_f32; widths.len()];
     let mut heads = tails.clone();
@@ -56,6 +57,8 @@ pub fn show(
             for (i, h) in headers.iter().enumerate() {
                 let (ax, align) = if i == 0 {
                     (x + 9., Align2::LEFT_CENTER)
+                } else if assay {
+                    (x + widths[i] * 0.5, Align2::CENTER_CENTER)
                 } else {
                     (x + widths[i] - 9., Align2::RIGHT_CENTER)
                 };
@@ -119,6 +122,12 @@ pub fn show(
                                 .x;
                             let ax = if i == 0 {
                                 x + 9.
+                            } else if assay {
+                                if s == "—" {
+                                    x + (widths[i] - head) * 0.5
+                                } else {
+                                    x + widths[i] * 0.5 + (heads[i] - tails[i]) * 0.5 - head
+                                }
                             } else {
                                 x + widths[i] - 9. - tails[i] - head
                             };

@@ -1,0 +1,532 @@
+//! Guided local study for the packaged Mac. All computation runs off the UI thread.
+use super::*;
+use glam::Vec3;
+use serde_json::json;
+
+pub fn suffix(name: &str) -> String {
+    format!(
+        ".{}",
+        name.rsplit('.').next().unwrap_or_default().to_lowercase()
+    )
+}
+
+#[derive(Default)]
+pub struct Wizard {
+    pub page: usize,
+    protein: String,
+    coordinates: String,
+    filename: String,
+    original_sha: String,
+    receptor: String,
+    prepared: String,
+    ligand: String,
+    ligand_file: String,
+    record: usize,
+    entries: J,
+    review: J,
+    error: String,
+    pub catalog: Option<pocket::Catalog>,
+    pub cloud: bool,
+    pub labels: bool,
+    pub box_visible: bool,
+    pub approved: bool,
+    reset: bool,
+}
+
+impl Wizard {
+    fn invalidate(&mut self) {
+        self.review = J::Null;
+        self.approved = false;
+        self.error.clear();
+    }
+
+    fn payload(&self, jobs: &Jobs, action: &str) -> J {
+        json!({"action":action,"protein":self.protein,"coordinates":self.coordinates,
+           "originalSHA256":self.original_sha,"receptor":self.receptor,
+           "ligand":self.ligand,"suffix":suffix(&self.ligand_file),"record":self.record,
+           "center":jobs.center,"size":jobs.size,"confirmed":action=="study_dock" && self.approved,
+           "review":self.review["review"]})
+    }
+}
+
+impl App {
+    fn choose_model(&mut self, name: String, data: String, sha: String) {
+        self.study = Wizard {
+            protein: if suffix(name.to_lowercase().trim_end_matches(".gz")) == ".pdb" {
+                "pdb"
+            } else {
+                "cif"
+            }
+            .into(),
+            filename: name,
+            coordinates: data,
+            original_sha: sha,
+            ..Default::default()
+        };
+        self.custom = None;
+        self.jobs.custom = J::Null;
+        self.inspector = true;
+        self.v.revision += 1;
+        self.jobs
+            .submit(self.study.payload(&self.jobs, "study_structure"));
+    }
+
+    fn load_protein(&mut self) {
+        match pick(&["pdb", "cif", "mmcif"], 24_000_000) {
+            Ok(Some((n, text))) => self.choose_model(n, text, String::new()),
+            Err(e) => self.study.error = e,
+            _ => (),
+        }
+    }
+
+    pub fn study_reply(&mut self, action: &str, data: J) {
+        if data.is_null() {
+            self.study.error = self.jobs.status.clone();
+            self.study.approved = false;
+            return;
+        }
+        self.study.error.clear();
+        match action {
+            "study_library" => {
+                if list(&data["entries"]).is_empty() {
+                    self.study.error="No local protein files. Import or download a PDB or mmCIF in Structure Library, then refresh.".into();
+                }
+                self.study.entries = data;
+            }
+            "study_select" => self.choose_model(
+                data["name"].as_str().unwrap().into(),
+                data["coordinates"].as_str().unwrap().into(),
+                data["originalSHA256"].as_str().unwrap().into(),
+            ),
+            "study_structure" | "study_dock" | "study_restore" => {
+                let result = action != "study_structure";
+                let model = if result { &data["model"] } else { &data };
+                let p = Arc::new(Protein::read(&model["rows"], &model["ranges"]));
+                self.study.catalog = Some(pocket::Catalog::custom(model));
+                if !result {
+                    self.jobs.center = p.center.to_array();
+                    self.jobs.size = 20.;
+                }
+                self.custom = Some(p);
+                self.jobs.custom = data;
+                self.study.page = if result { 4 } else { 0 };
+                self.study.labels = result;
+                self.study.approved = false;
+                self.study.box_visible = false;
+                if self.system == 4 {
+                    self.pose = 0;
+                    self.trial = 0;
+                    self.v.reset();
+                    self.v.full = !result;
+                    self.v.style = 0;
+                    self.v.revision += 1;
+                }
+                self.jobs.status = if action == "study_restore" {
+                    "Opened saved study. No calculation performed."
+                } else if result {
+                    "Docking complete. Save results before starting over."
+                } else {
+                    "Protein loaded."
+                }
+                .into();
+            }
+            "study_review" => {
+                self.study.review = data;
+                self.study.page = 3;
+                self.study.approved = false;
+            }
+            _ => (),
+        }
+    }
+
+    pub fn reopen_study(&mut self) {
+        match pick(&["json"], 64_000_000) {
+            Ok(Some((_, text))) => self
+                .jobs
+                .submit(json!({"action":"study_restore","saved":text})),
+            Err(e) => self.study.error = e,
+            _ => (),
+        }
+    }
+    pub fn study_start(&mut self, ui: &mut Ui) {
+        let width = ui.available_width().min(460.);
+        ui.add_space((ui.available_height() * 0.20).min(100.));
+        ui.vertical_centered(|ui|{
+            ui.set_max_width(width);
+            small(ui,"LOCAL STUDY    /    01");
+            title(ui,"Choose a protein");
+            ui.label("Start with a local PDB or mmCIF model. You’ll review the receptor, ligand and search box before running.");
+            ui.add_space(10.);
+            ui.add_enabled_ui(!self.jobs.busy(),|ui|{
+                if ui.add(primary_button(ui,"Open protein file…")).clicked(){self.load_protein();}
+                if ui.button("Open saved study…").clicked(){self.reopen_study();}
+                if ui.button("Choose from Structure Library").clicked(){
+                    self.inspector=true;
+                    self.jobs.submit(json!({"action":"study_library"}));
+                }
+            });
+            ui.add_space(12.);
+            small(ui,"Apple Silicon   ·   Vina 1.2.7   ·   Runs offline");
+            small(ui,"Public or synthetic examples only");
+        });
+    }
+
+    pub fn study_panel(&mut self, ui: &mut Ui) {
+        ui.heading("Docking study");
+        let page = self.study.page;
+        let steps = ["Protein", "Ligand", "Box", "Review", "Results"];
+        ui.horizontal_wrapped(|ui| {
+            for (i, s) in steps.iter().enumerate() {
+                let active = i == page;
+                if ui
+                    .add_enabled(
+                        active || (i < page && page < 4 && !self.jobs.busy()),
+                        egui::Button::new(format!("{}  {s}", i + 1)).selected(active),
+                    )
+                    .clicked()
+                    && !active
+                {
+                    self.study.page = i;
+                    self.study.invalidate();
+                    self.study.box_visible = i == 2;
+                }
+            }
+        });
+        if self.jobs.busy() {
+            ui.horizontal_wrapped(|ui| {
+                ui.spinner();
+                let elapsed = self
+                    .jobs
+                    .started
+                    .map(|t| t.elapsed().as_secs())
+                    .unwrap_or(0);
+                ui.label(format!(
+                    "{}   ·   {elapsed} s",
+                    match self.jobs.action.as_str() {
+                        "study_dock" => "Running Vina",
+                        "study_review" => "Checking inputs",
+                        _ => "Loading",
+                    }
+                ));
+            });
+            if self.jobs.action == "study_dock" && ui.button("Cancel run").clicked() {
+                self.jobs.cancel_dock();
+            }
+            return;
+        }
+        if !self.study.error.is_empty() {
+            ui.colored_label(appearance::error(ui.visuals().dark_mode), &self.study.error);
+        }
+        ui.separator();
+        match self.study.page {
+            0 => self.protein_page(ui),
+            1 => self.ligand_page(ui),
+            2 => self.box_page(ui),
+            3 => self.review_page(ui),
+            _ => self.results_page(ui),
+        }
+    }
+
+    fn protein_page(&mut self, ui: &mut Ui) {
+        ui.strong("Protein model");
+        if ui.button("Choose PDB or mmCIF…").clicked() {
+            self.load_protein();
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Open library").clicked() {
+                self.jobs.status = self.library.open(&self.jobs);
+            }
+            if ui.button("Refresh local files").clicked() {
+                self.jobs.submit(json!({"action":"study_library"}));
+            }
+        });
+        if !list(&self.study.entries["entries"]).is_empty() {
+            egui::ScrollArea::vertical()
+                .id_salt("local models")
+                .max_height(164.)
+                .show(ui, |ui| {
+                    for f in list(&self.study.entries["entries"]) {
+                        if ui
+                            .button(f["name"].as_str().unwrap())
+                            .on_hover_text(f["sha"].as_str().unwrap())
+                            .clicked()
+                        {
+                            self.jobs.submit(
+                                json!({"action":"study_select","name":f["name"],"sha":f["sha"]}),
+                            );
+                        }
+                    }
+                });
+        }
+        if self.custom.is_none() {
+            small(ui,"Only local protein files appear here. Save a coordinate file in Structure Library first, then refresh.");
+            small(
+                ui,
+                "You'll also need a reviewed rigid PDBQT in the same coordinate frame.",
+            );
+            return;
+        }
+        ui.strong(&self.study.filename);
+        ui.label(format!(
+            "{} chains   ·   {} residues",
+            self.jobs.custom["chains"], self.jobs.custom["residues"]
+        ));
+        small(
+            ui,
+            &format!("Excluded hetero records   {}", self.jobs.custom["excluded"]),
+        );
+        ui.separator();
+        ui.strong("Prepared receptor");
+        small(ui,"Check components, hydrogens, charges and protonation independently. The app checks heavy-atom correspondence.");
+        if ui.button("Open reviewed PDBQT…").clicked() {
+            match pick(&["pdbqt"], 12_000_000) {
+                Ok(Some((name, text))) => {
+                    self.study.prepared = name;
+                    self.study.receptor = text;
+                    self.study.invalidate();
+                }
+                Err(e) => self.study.error = e,
+                _ => (),
+            }
+        }
+        ui.label(&self.study.prepared);
+        if ui
+            .add_enabled(
+                !self.study.receptor.is_empty() && self.study.error.is_empty(),
+                primary_button(ui, "Continue to ligand"),
+            )
+            .clicked()
+        {
+            self.study.page = 1;
+        }
+    }
+
+    fn ligand_page(&mut self, ui: &mut Ui) {
+        let w = &mut self.study;
+        ui.strong("One ligand");
+        let record = format!("{}   ·   Record {}", self.file, self.record + 1);
+        small(ui, &record);
+        if ui
+            .add_enabled(
+                self.file_error.is_none(),
+                egui::Button::new("Use Workspace record"),
+            )
+            .clicked()
+        {
+            w.ligand = self.source.clone();
+            w.ligand_file = self.file.clone();
+            w.record = self.record;
+            w.invalidate();
+        }
+        if ui.button("Import MOL, SDF or SMI…").clicked() {
+            match pick(&["mol", "sdf", "smi"], 300000) {
+                Ok(Some((name, text))) => {
+                    if text.lines().filter(|s| s.trim() == "$$$$").count() > 1 {
+                        w.error = "Select a single record in Molecular Workspace first.".into();
+                    } else {
+                        w.ligand = text;
+                        w.ligand_file = name;
+                        w.record = 0;
+                        w.invalidate();
+                    }
+                }
+                Err(e) => w.error = e,
+                _ => (),
+            }
+        }
+        if ui.button("Enter isomeric SMILES").clicked() {
+            w.ligand.clear();
+            w.ligand_file = "Input.smi".into();
+            w.record = 0;
+            w.invalidate();
+        }
+        if suffix(&w.ligand_file) == ".smi" && ui.text_edit_multiline(&mut w.ligand).changed() {
+            w.invalidate();
+        }
+        if !w.ligand.is_empty() {
+            ui.strong(format!(
+                "Selected   ·   {}   #{}",
+                w.ligand_file,
+                w.record + 1
+            ));
+        }
+        small(ui,"Selection captures this record. Later Workspace changes won’t change the study. Docking rebuilds the ligand from its graph.");
+        if ui
+            .add_enabled(
+                !w.ligand.trim().is_empty() && w.error.is_empty(),
+                primary_button(ui, "Configure box"),
+            )
+            .clicked()
+        {
+            w.page = 2;
+            w.box_visible = true;
+        }
+    }
+
+    fn box_page(&mut self, ui: &mut Ui) {
+        ui.strong("Search region");
+        small(ui,"Enter the box center in the model frame. The starting point is the center of the entire model.");
+        let mut changed = false;
+        for (i, label) in ["X", "Y", "Z"].iter().enumerate() {
+            ui.horizontal(|ui| {
+                ui.strong(*label);
+                changed |= ui
+                    .add(
+                        egui::DragValue::new(&mut self.jobs.center[i])
+                            .speed(0.1)
+                            .range(-100000.0..=100000.0)
+                            .suffix(" Å"),
+                    )
+                    .changed();
+            });
+        }
+        changed |= ui
+            .add(
+                egui::Slider::new(&mut self.jobs.size, 8.0..=32.0)
+                    .suffix(" Å")
+                    .text("Side"),
+            )
+            .changed();
+        if changed {
+            self.study.invalidate();
+        }
+        ui.checkbox(&mut self.study.box_visible, "Show box");
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Focus box").clicked() {
+                self.v.reset();
+            }
+            if ui.button("Fit model").clicked() {
+                self.v.reset();
+                self.v.full = true;
+            }
+        });
+        if ui
+            .add(primary_button(ui, "Check inputs and review"))
+            .clicked()
+        {
+            self.study.invalidate();
+            self.jobs
+                .submit(self.study.payload(&self.jobs, "study_review"));
+        }
+    }
+
+    fn review_page(&mut self, ui: &mut Ui) {
+        let w = &mut self.study;
+        let r = &w.review;
+        ui.strong("Review inputs");
+        ui.label(format!("{}   ·   {}", w.filename, w.prepared));
+        ui.label(format!(
+            "{}   #{}   ·   {}   ·   charge {}",
+            w.ligand_file,
+            w.record + 1,
+            r["formula"].as_str().unwrap_or_default(),
+            r["charge"]
+        ));
+        ui.label(r["smiles"].as_str().unwrap_or_default());
+        ui.label(format!(
+            "{} matched heavy atoms\nCenter {} Å   ·   Side {} Å",
+            r["retained"], r["center"], r["size"]
+        ));
+        small(ui, &format!("Excluded hetero records   {}", r["excluded"]));
+        small(ui,"Vina 1.2.7   ·   Rigid receptor, noncovalent   ·   One seeded search, up to five poses. Scores cannot establish binding or selectivity.");
+        ui.checkbox(
+            &mut w.approved,
+            "I reviewed the model, ligand, receptor and box and authorize this local run.",
+        );
+        if ui
+            .add_enabled(
+                w.approved && r["review"].is_string(),
+                primary_button(ui, "Run docking"),
+            )
+            .clicked()
+        {
+            self.jobs.submit(w.payload(&self.jobs, "study_dock"));
+            w.approved = false;
+        }
+    }
+
+    fn results_page(&mut self, ui: &mut Ui) {
+        let r = &self.jobs.custom;
+        ui.heading("Exploratory poses");
+        small(ui, "Vina scores   ·   kcal/mol   ·   One search");
+        pose_rows(ui, list(&r["poses"]), &mut self.pose, None);
+        ui.checkbox(&mut self.study.cloud, "Thermal cloud");
+        if self.study.cloud {
+            ui.add(egui::Slider::new(&mut self.cloud_opacity, 0.05..=1.).text("Opacity"));
+            small(ui,"Pose overlap colored by relative score. No equilibrium or affinity interpretation.");
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Save JSON").clicked() {
+                self.jobs.status = save("study.json", &serde_json::to_vec_pretty(r).unwrap());
+            }
+            if ui.button("Save poses").clicked() {
+                self.jobs.status = save("poses.pdbqt", r["pdbqt"].as_str().unwrap().as_bytes());
+            }
+        });
+        ui.checkbox(&mut self.study.labels, "Show pocket labels");
+        if self.study.labels {
+            if let Some(c) = &self.study.catalog {
+                self.pocket.controls(ui, c, &mut self.v, 4);
+            }
+        }
+        if ui.button("Start another study…").clicked() {
+            self.study.reset = true;
+        }
+        if self.study.reset {
+            ui.label("Replacing this session clears its results. Save a copy first.");
+            if ui.button("Clear and start over").clicked() {
+                self.study = Wizard::default();
+                self.jobs.custom = J::Null;
+                self.custom = None;
+                self.pose = 0;
+                self.v.reset();
+                self.v.revision += 1;
+            }
+            if ui.button("Keep results").clicked() {
+                self.study.reset = false;
+            }
+        }
+    }
+}
+
+pub fn paint_box(
+    ui: &Ui,
+    rect: egui::Rect,
+    camera: &render::Camera,
+    origin: Vec3,
+    extent: f32,
+    center: Vec3,
+    side: f32,
+) {
+    let painter = ui.painter().with_clip_rect(rect);
+    let project = |i: usize| {
+        let offset = Vec3::from_array(std::array::from_fn(|k| {
+            if i & (1 << k) == 0 {
+                -0.5
+            } else {
+                0.5
+            }
+        }));
+        let p = camera.rot * (center + offset * side - origin);
+        rect.center()
+            + camera.pan
+            + egui::vec2(p.x, -p.y) * camera.zoom * rect.width().min(rect.height())
+                / (2. * extent.max(0.01))
+    };
+    for i in 0..8 {
+        for mask in [1, 2, 4] {
+            if i & mask == 0 {
+                let line = [project(i), project(i | mask)];
+                painter.line_segment(
+                    line,
+                    egui::Stroke::new(3_f32, Color32::from_black_alpha(110)),
+                );
+                painter.line_segment(
+                    line,
+                    egui::Stroke::new(1.6_f32, Color32::from_rgb(245, 177, 67)),
+                );
+            }
+        }
+    }
+}

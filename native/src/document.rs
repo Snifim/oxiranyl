@@ -7,6 +7,17 @@ pub struct Document {
     info: J,
     drawing: Option<egui::TextureHandle>,
     mode: usize,
+    generated: Option<Vec<glam::Vec3>>,
+    use_generated: bool,
+    show_stereo: bool,
+    stereo: J,
+    notice: String,
+}
+
+impl Document {
+    pub fn has_3d(&self) -> bool {
+        self.generated.is_some() && self.use_generated
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -84,6 +95,9 @@ impl App {
             self.record = index;
             self.selected = None;
             self.document.drawing = drawing;
+            self.document.generated = None;
+            self.document.use_generated = false;
+            self.document.notice.clear();
             self.document.info = info;
             self.v.revision += 1;
             self.v.reset();
@@ -159,12 +173,28 @@ impl App {
             });
         }
     }
+    pub fn conformer_ready(&mut self, result: J) {
+        let doc = &mut self.document;
+        if list(&result["xyz"]).len() != self.records[self.record].xyz.len() {
+            doc.notice = self.jobs.status.clone();
+            return;
+        }
+        doc.generated = Some(list(&result["xyz"]).iter().map(vec3).collect());
+        doc.use_generated = true;
+        doc.show_stereo = true;
+        doc.stereo = result["labels"].clone();
+        doc.mode = 0;
+        doc.notice = format!(
+            "ETKDGv3   ·   Stereo features checked   {}   ·   Original unchanged",
+            result["checked"]
+        );
+        self.v.reset();
+        self.v.camera.rot = glam::Quat::IDENTITY;
+        self.v.revision += 1;
+    }
     pub fn show_document(&mut self, ui: &mut Ui) {
         let mut m = self.records[self.record].clone();
-        let (c, r) = m.bounds();
-        if let Some(i) = self.selected {
-            m.guides.push((m.xyz[i], m.xyz[i]))
-        }
+
         let doc = &mut self.document;
         let wide = ui.available_width() >= 510.;
         ui.horizontal_wrapped(|ui| {
@@ -173,13 +203,70 @@ impl App {
                     ui.selectable_value(&mut doc.mode, i, *label);
                 }
             }
+            if jobs::extended_reader() {
+                if doc.generated.is_some() && doc.mode != 1 {
+                    ui.toggle_value(&mut doc.use_generated, "Generated 3D");
+                    if doc.use_generated && !list(&doc.stereo).is_empty() {
+                        ui.checkbox(&mut doc.show_stereo, "Stereo labels");
+                    }
+                } else if doc.generated.is_none()
+                    && ui
+                        .add_enabled(
+                            !self.jobs.busy() && self.file_error.is_none(),
+                            primary_button(ui, "Generate 3D"),
+                        )
+                        .on_hover_text(
+                            "Build a separate conformer and check specified stereochemistry",
+                        )
+                        .clicked()
+                {
+                    doc.notice.clear();
+                    self.jobs.submit(
+                        serde_json::json!({"action":"study_conformer","ligand":self.source,
+                        "record":self.record,"suffix":crate::study::suffix(&self.file)}),
+                    );
+                }
+            }
             if ui.button("Reset view").clicked() {
                 self.v.reset();
                 self.v.camera.rot = glam::Quat::IDENTITY;
             }
         });
+        if !doc.notice.is_empty() && (doc.use_generated || doc.generated.is_none()) {
+            small(ui, &doc.notice);
+        }
+        self.v.stereo.clear();
+        let descriptor = if doc.use_generated {
+            m.xyz = doc.generated.as_ref().unwrap().clone();
+            if doc.show_stereo {
+                for label in list(&doc.stereo) {
+                    let a = label[0].as_u64().unwrap() as usize;
+                    let b = label[1].as_u64().unwrap() as usize;
+                    self.v.stereo.push((
+                        (m.xyz[a] + m.xyz[b]) * 0.5,
+                        label[2].as_str().unwrap().into(),
+                    ));
+                }
+            }
+            "Generated 3D   ·   Drag to rotate"
+        } else if doc.info["records"][self.record]["spatial"] == true {
+            "Supplied 3D   ·   Drag to rotate"
+        } else {
+            "Flat input   ·   Supplied coordinates"
+        };
+        if let Some(i) = self.selected {
+            m.guides.push((m.xyz[i], m.xyz[i]));
+        }
         let mut coords = |ui: &mut Ui| {
-            small(ui, "Supplied coordinates  ·  Drag to rotate");
+            ui.vertical_centered(|ui| small(ui, descriptor));
+            let rot = self.v.camera.rot;
+            let (min, max) = m.xyz.iter().map(|p| rot * *p).fold(
+                (glam::Vec3::splat(f32::MAX), glam::Vec3::splat(f32::MIN)),
+                |(min, max), p| (min.min(p), max.max(p)),
+            );
+            let c = rot.inverse() * ((min + max) * 0.5);
+            let r = m.xyz.iter().map(|p| p.distance(c)).fold(0., f32::max) * 1.13 + 0.55;
+
             self.v.render(
                 ui,
                 10,
@@ -187,7 +274,7 @@ impl App {
                 c,
                 r.max(1.),
                 None,
-                format!("{}{:?}", self.record, self.selected),
+                format!("{}{:?}{}", self.record, self.selected, doc.use_generated),
                 &m,
                 None,
                 None,
@@ -196,7 +283,7 @@ impl App {
         };
         if let Some(tex) = &doc.drawing {
             let draw = |ui: &mut Ui| {
-                small(ui, "2D drawing  ·  Check stereochemistry");
+                ui.vertical_centered(|ui| small(ui, "2D drawing   ·   Check stereochemistry"));
                 let size = ui.available_size();
                 let scale = (size.x / 850.).min(size.y / 650.).max(0.01);
                 ui.centered_and_justified(|ui| {

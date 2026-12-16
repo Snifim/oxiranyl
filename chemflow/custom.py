@@ -114,6 +114,12 @@ def molecule(text):
     else:
         check(len(text.strip().split())==1 and len(text)<4096,"Use a single SMILES without a name.")
         mol=Chem.MolFromSmiles(text.strip())
+    return checked_ligand(mol)
+
+
+def checked_ligand(mol):
+    from rdkit import Chem
+    check(mol and not mol.GetStereoGroups(), "Check the ligand and resolve enhanced stereo groups first.")
     check(mol and 1<=mol.GetNumHeavyAtoms()<=200 and len(Chem.GetMolFrags(mol))==1 and
           not any(not a.GetAtomicNum() or a.HasQuery() or a.GetNumRadicalElectrons() or a.GetIsotope()
                   for a in mol.GetAtoms()) and not any(b.HasQuery() for b in mol.GetBonds()) and
@@ -195,6 +201,20 @@ def pose_bonds(result,mol):
     return [[ids[b.GetBeginAtomIdx()],ids[b.GetEndAtomIdx()]] for b in mol.GetBonds()]
 
 
+MAC_VINA_SHA = "823c2bbacf26d72183861322345f0a89736aca66c8e81054c66f93af5ad623f1"
+
+
+def engine():
+    if sys.platform == "darwin" and sys.flags.isolated:
+        path = Path(__file__).resolve().parents[3] / "MacOS" / "vina"
+        expected = MAC_VINA_SHA
+    else:
+        path = PUBLIC / "vina.exe"
+        expected = studies.MANIFEST["vina.exe"]["sha256"]
+    check(path.is_file() and studies.digest(path) == expected, "Missing or changed Vina executable.")
+    return path
+
+
 def dock(job,mol):
     import meeko
     from rdkit import Chem
@@ -203,8 +223,7 @@ def dock(job,mol):
     receptor=job["receptor"]
     center,size=list(map(float,job["center"])),float(job["size"])
     retained=validate_receptor(receptor,lookup,center,size)
-    vina=PUBLIC/"vina.exe"
-    check(studies.digest(vina)==studies.MANIFEST["vina.exe"]["sha256"],"Unexpected Vina executable.")
+    vina=engine()
     ligand=Chem.AddHs(mol)
     params=AllChem.ETKDGv3()
     params.randomSeed=1700
@@ -221,7 +240,10 @@ def dock(job,mol):
              "--cpu","2","--seed","1701","--exhaustiveness","4","--num_modes","5"]
         for axis,val in zip("xyz",center):
             cmd.extend(["--center_"+axis,str(val),"--size_"+axis,str(size)])
-        done=subprocess.run(cmd,cwd=work,capture_output=True,timeout=300)
+        try:
+            done=subprocess.run(cmd,cwd=work,capture_output=True,timeout=300)
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError("The docking process reached its five-minute limit.") from exc
         check(done.returncode==0,"Vina did not complete. Check receptor, ligand and search box.")
         result=(work/"poses.pdbqt").read_text()
     poses=[]
@@ -231,7 +253,11 @@ def dock(job,mol):
             continue
         pts=[(line.split()[-1],xyz(line)) for line in chunk.splitlines()
              if line.startswith(("ATOM  ","HETATM")) and line.split()[-1] not in ("H","HD","HS")]
+        check(math.isfinite(score) and all(math.isfinite(v) for _,p in pts for v in p),
+              "Invalid score or coordinates.")
         check(len(pts)==mol.GetNumHeavyAtoms(),"Unexpected pose atom count.")
+        check(not poses or [a[0] for a in poses[0]["atoms"]] == [a[0] for a in pts],
+              "Pose atom order changed.")
         poses.append(dict(score=score,atoms=pts))
     check(poses,"No poses were returned.")
     info.pop("rows")

@@ -1,4 +1,4 @@
-# Oxiranyl 0.4.1 · Mac user guide
+# Oxiranyl 0.5.0 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
@@ -16,12 +16,34 @@ Use **Hide sidebar** to give the viewer more space. Narrow windows use **Navigat
 
 1. In **Molecular Workspace** or **Properties**, click **Open structure…**, press **⌘O** or drop one file. Finder also offers **Open With → Oxiranyl**. To keep a catalog copy, use **Structure Library → Import Files…**. A single supported structure opens its preview automatically.
 2. Choose UTF-8 **MOL** or **SDF** with V2000 or V3000 records, or expanded **CDXML**. Keep the original. Blank titles are allowed. For binary CDX, export a separate MOL or expanded CDXML. Use Stoichiometry for reaction steps. The Mac reader accepts up to 8 MiB, 256 MDL records, 4,096 atoms per MDL record and 32,000 atoms per document. CDXML supports 48 expanded fragments with up to 300 atoms each.
-3. Verify the **filename**, **record**, atom count, charges, isotopes and stereochemistry against the source. The selector changes the displayed record. Workspace can show a separate 2D depiction alongside the rotatable coordinates. A flat drawing stays flat. No conformer is generated. The drawing uses a sanitized copy and is limited to 500 atoms. Check **Source** before relying on a simplified drawing or the atom and bond list. **Save inspection ZIP** preserves the original bytes.
+3. Verify the **filename**, **record**, atom count, charges, isotopes and stereochemistry against the source. The selector changes the displayed record. Workspace can show a separate 2D depiction alongside the rotatable coordinates. The source coordinates stay as supplied. The drawing uses a sanitized copy and is limited to 500 atoms. Check **Source** before relying on a simplified drawing or the atom and bond list. **Save inspection ZIP** preserves the original bytes.
 4. Open **Properties → Calculate properties** to calculate local RDKit descriptors for the file. Check each record’s status. Multiple components, radicals and sanitization failures require review. Synthetic checks do not establish identity or scientific validity.
 
 Failed imports leave the previous structure visible with an error. Check the filename before continuing. Expand abbreviations or query groups at the source. Avoid converting to V2000 if that loses information. The command-line inspector and standalone viewer retain narrower format support.
 
 ![An untitled V3000 file with a 2D drawing and the supplied coordinates](figures/mac-v3000.jpg)
+
+## Compare a drawing with generated 3D
+
+In **Molecular Workspace**, choose **Generate 3D**. Select **Both** to compare the drawing with the rotatable model. Toggle **Generated 3D** to return to the supplied coordinates. The inspector table always shows the original file coordinates.
+
+The app builds one possible conformer using RDKit ETKDGv3. It checks the configuration recovered from its coordinates against the input. **Stereo labels** shows available R/S and E/Z assignments. If a center or double bond is unresolved, review the source drawing. The app leaves the original intact. A generated conformer does not establish the bound shape or an energy minimum.
+
+![Synthetic V3000 drawing and checked 3D preview with a stereocenter label](figures/mac-stereo.jpg)
+
+## Start a local study
+
+Choose **Docking → New study** or **Custom study** in the study menu. The packaged Apple Silicon app works offline with local files. Use public or synthetic examples only. Show the inspector to see the current step.
+
+![New study on Apple Silicon with local file and Structure Library choices](figures/mac-study.jpg)
+
+1. **Protein** — Choose **Open protein file…** for PDB or mmCIF. For a file already saved in Structure Library, choose **Choose from Structure Library** and select its name in the inspector. **Refresh local files** reloads the list. Preview the model and note any excluded records. To continue, use **Open reviewed PDBQT…** for a separately prepared rigid receptor matching that model. The app checks atom correspondence and coordinates. You must review the chemistry separately.
+2. **Ligand** — Open your file in **Molecular Workspace**, select the intended record, return to **Docking** and click **Use Workspace record**. This takes a snapshot. Later edits require a new selection. The study uses the molecular graph independently of the 3D preview. You can also import a single MOL, SDF or SMI file directly.
+3. **Box** — Check the displayed region against your study plan. The starting center is the whole model’s center. **Focus box** and **Fit model** change the view. Choose **Check inputs and review** when ready.
+4. **Review** — Check the files, selected record, charge, structure, excluded records and box. Return to an earlier step to correct a mismatch. A run requires your confirmation and a click on **Run docking**. **Cancel run** stops the local job.
+5. **Results** — Select a pose and use **Show pocket labels** or **Thermal cloud**. Local labels use author residue IDs. The cloud shows pose overlap colored by relative scores. These exploratory noncovalent poses cannot establish affinity, selectivity or equilibrium populations.
+
+Use **Save JSON** before closing or clearing the study. This file includes model and pose data. Keep the original files separately. On an empty study screen, **Open saved study…** or **Saved Studies → Open local study JSON…** restores a 0.5.0 result without rerunning it. **Save poses** exports just the PDBQT output.
 
 ## Inspect a saved pocket
 
@@ -92,7 +114,7 @@ The viewer shows the map by itself in a local frame. It does not fit a model int
 - **Transfer interrupted.** Open Downloads and choose **Retry**. A valid remote version identifier and HTTP range support permit resume. Otherwise the transfer restarts. Partial files can occupy disk space. Transfer percentage and ETA need a known size.
 - **Large map.** The preview streams the file and limits each displayed axis to 112 samples. It supports real-valued MRC modes 0, 1, 2 and 6. Coordinate previews are limited to 32 MiB after decompression. Only GZIP decompression is supported. General ZIP and TAR extraction is outside this release.
 - **Viewer unavailable.** Use the packaged Mac app for the bundled viewer. For the browser edition, follow the source installation notes. Use the original file if the viewer does not recognize a representation.
-- **New docking unavailable.** The library does not prepare or dock imported files. New Mac docking requires a replacement for the pinned Windows Vina executable. DFT and predictive thermodynamics remain future work.
+- **New docking unavailable.** Use the packaged 0.5.0 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
 
 ## 6. Reproducible figures
 

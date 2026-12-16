@@ -38,3 +38,11 @@ For display verification, the two [pinned input archives](../chemflow/public-inp
 The native tests passed in three groups of 21 standard tests, two hardware controls and one isolated report-pipe test. Maximum absolute CPU versus Metal field difference was 0.000002385 over 175,616 synthetic samples. On-screen SAR and BBB checks used a 980-point window. The initial Properties screenshot exposed split numeric values, corrected with measured columns and verified in the revised view.
 
 The label filter describes proximity in a saved frame. Sampling, biological effects, affinity and thermodynamics remain outside these checks. Independent Glass review remains pending.
+
+## Mac 0.5.0 software checks
+
+On 15 December 2026, the Apple M5 development build used the packaged arm64 worker for one authorized offline test. A synthetic two-residue coordinate fixture and the two-atom synthetic MOL produced five poses. The check required finite values, the expected atom count and bond map, matching input hashes and an unchanged saved result after reload. A modified render coordinate failed the saved-study check. The Mac viewer then replayed the same result for pose, residue and cloud display checks.
+
+The packaged checks in `tests/verify_mac_study.py` cover opposite tetrahedral assignments and signed volumes, double-bond geometry, ambiguous input, mixed SDF record selection, receptor mismatch and out-of-range inputs. The read-only library test uses temporary synthetic data. The viewer comparison includes a V3000 wedge drawing. No private files or public receptor studies were used for this test.
+
+These checks exercise software behavior. They provide no evidence of pose accuracy, affinity, biological activity or general coverage of ChemDraw exports. Independent review remains pending.

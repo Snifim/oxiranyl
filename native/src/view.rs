@@ -25,6 +25,8 @@ struct Reply {
     detail: String,
 }
 pub struct View {
+    pub stereo: Vec<(Vec3,String)>,
+    pub search_box: Option<(Vec3,f32)>,
     field: Option<Draw>,
     field_key: Option<(usize, i32)>,
     pub camera: Camera,
@@ -80,6 +82,8 @@ impl View {
         });
         Self {
             field: None,
+            search_box: None,
+            stereo:vec![],
             field_key: None,
             camera: Camera::default(),
             style: 0,
@@ -261,6 +265,32 @@ impl View {
             !full,
             opacity_protein,
         );
+        if system==10 {
+            use eframe::egui::{self,Color32};
+            let paint=ui.painter().with_clip_rect(rect);
+            let mut occupied=Vec::new();
+            for (xyz,label) in &self.stereo {
+                let p=self.camera.rot*(*xyz-origin);
+                let point=rect.center()+self.camera.pan+egui::vec2(p.x,-p.y)*self.camera.zoom*rect.width().min(rect.height())/(2.*radius);
+                if !rect.contains(point){continue;}
+                for offset in [[17.,-18.],[-17.,-18.],[17.,18.],[-17.,18.]]{
+                    let target=point+egui::Vec2::from(offset);
+                    let bounds=egui::Rect::from_center_size(target,egui::Vec2::splat(23.));
+                    if !rect.contains_rect(bounds) || occupied.iter().any(|b|bounds.intersects(*b)){continue;}
+                    occupied.push(bounds);
+                    paint.line_segment([point,target],egui::Stroke::new(1_f32,ui.visuals().text_color()));
+                    paint.circle_filled(target,11.,Color32::from_gray(48));
+                    paint.circle_stroke(target,11.,egui::Stroke::new(1_f32,Color32::from_gray(191)));
+                    paint.text(target,egui::Align2::CENTER_CENTER,label,egui::FontId::proportional(13.),Color32::WHITE);
+                    break;
+                }
+            }
+        }
+        if system==4 {
+            if let Some((point,side))=self.search_box {
+                crate::study::paint_box(ui,rect,&self.camera,origin,radius,point,side);
+            }
+        }
         if let Some((p,catalog))=pocket {
             p.paint(ui,catalog,mol,&self.camera,origin,radius,rect,clicked);
         }

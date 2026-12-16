@@ -87,7 +87,9 @@ impl App {
                         8 => self.jobs.status = self.library.open(&self.jobs),
                         10 => self.studies_open = true,
                         9 | 0 => {
-                            if tab != 0 && self.system == 4 {
+                            if tab==9 && self.system==4 && self.study.page==4 {
+                                self.study.labels=true;
+                            } else if tab != 0 && self.system == 4 {
                                 self.system = 0;
                                 self.pose = 0;
                                 self.trial = 0;
@@ -108,7 +110,9 @@ impl App {
                                 3 => &self.d.tv,
                                 _ => &self.jobs.custom,
                             };
-                            self.jobs.status = if data.is_null() {
+                            self.jobs.status = if self.system==4 && data["action"]!="dock" {
+                                "Complete a study before exporting results.".into()
+                            } else if data.is_null() {
                                 "Choose a saved study first.".into()
                             } else {
                                 save("study.json", &serde_json::to_vec_pretty(data).unwrap())
@@ -162,6 +166,15 @@ impl App {
                 .open(&mut open)
                 .resizable(false)
                 .show(ctx, |ui| {
+                    if jobs::extended_reader() && self.custom.is_none() && !self.jobs.busy() &&
+                            ui.button("Open local study JSON…").clicked(){
+                        self.open_tab(0);
+                        self.system=4;
+                        self.pocket.active=false;
+                        self.heatmap=false;
+                        self.studies_open=false;
+                        self.reopen_study();
+                    }
                     for (i, s) in SYSTEMS[..4].iter().enumerate() {
                         if ui.button(*s).clicked() {
                             self.open_tab(0);

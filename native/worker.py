@@ -19,6 +19,11 @@ from chemflow.report import report_files
 
 def dispatch(job):
     action = job["action"]
+    if BUNDLED and action.startswith("study_"):
+        from contextlib import redirect_stdout
+        with redirect_stdout(sys.stderr):
+            from chemflow.mac_study import process
+            return json.dumps(process(job), allow_nan=False).encode()
     if BUNDLED and action not in ("report", "bundle", "properties", "preview"):
         raise ValueError("Unsupported bundled file operation")
     if not BUNDLED and action in custom.TOOLS:
@@ -75,4 +80,6 @@ if __name__ == "__main__":
     except (ValueError, OSError, KeyError, ImportError, RuntimeError) as exc:
         reply = json.dumps({"error": str(exc)[:240] if isinstance(exc, ValueError)
                             else "Check the local tools and public inputs."}).encode()
+    except Exception:
+        reply = json.dumps({"error": "Input could not be processed. Check structure and format."}).encode()
     sys.stdout.buffer.write(reply)

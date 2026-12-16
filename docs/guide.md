@@ -1,6 +1,6 @@
 # Oxiranyl guide
 
-**Mac 0.4.1** · [Illustrated guide to ChemDraw import, saved pockets, Thermal Cloud, Structure Library and offline files](structure-library.md)
+**Mac 0.5.0** · [Illustrated guide to local studies, stereo previews, ChemDraw import, saved pockets, Thermal Cloud, Structure Library and offline files](structure-library.md)
 
 Open **Oxiranyl.cmd** for the [native desktop edition](native.md). In **Docking**, use the menu above the title to choose a study. **CP-17 · Experimental** opens the deposited adduct. Choose **Thr1 close-up** for the active site. In the prediction view, enable **Show comparison** to superimpose the experimental model. **Compute** identifies the renderer and offers synthetic checks.
 
@@ -96,4 +96,4 @@ Use M, mM, uM, µM, nM or pM. Use =, < or > in relation. Bounded rows stay out o
 
 ### Environment
 
-Custom studies use the existing Windows Oxiranyl environments. The [public setup](../benchmarks/results.md) covers the BBB and Vina resources. The separate tv-prep-313 environment requires [these versions](../environments/tv-prep-win-amd64-py313.txt). The optional [9RKZ archive](https://files.rcsb.org/download/9rkz.cif.gz) belongs in the same public-v1 cache and is checked against the hash in [custom.py](../chemflow/custom.py). No installer, model weights, raw coordinate cache or run directories are bundled. The new workflows have not been tested on macOS.
+The browser edition uses the Windows Oxiranyl environments. See [Start a local study](structure-library.md#start-a-local-study) for the separate Apple Silicon workflow. The [public setup](../benchmarks/results.md) covers the BBB and Vina resources. The separate tv-prep-313 environment requires [these versions](../environments/tv-prep-win-amd64-py313.txt). The optional [9RKZ archive](https://files.rcsb.org/download/9rkz.cif.gz) belongs in the same public-v1 cache and is checked against the hash in [custom.py](../chemflow/custom.py). No installer, model weights, raw coordinate cache or run directories are bundled. The Windows benchmark and model environments remain separate.

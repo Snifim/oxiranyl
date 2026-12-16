@@ -112,7 +112,7 @@ pub fn extended_reader() -> bool {
 
 fn worker_command(action: &str, project: Option<PathBuf>) -> Result<Command, String> {
     #[cfg(target_os = "macos")]
-    if matches!(action, "properties" | "report" | "bundle" | "preview") {
+    if action.starts_with("study_") || matches!(action, "properties" | "report" | "bundle" | "preview") {
         if let Some((python, script)) = bundled_files() {
             let mut cmd = Command::new(python);
             cmd.current_dir(script.parent().unwrap())
@@ -120,8 +120,9 @@ fn worker_command(action: &str, project: Option<PathBuf>) -> Result<Command, Str
             return Ok(cmd);
         }
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = action;
+    if action.starts_with("study_") {
+        return Err("Use the packaged Apple Silicon app for local studies.".into());
+    }
     let (root, python) = worker(project)?;
     let mut cmd = Command::new(python);
     #[cfg(windows)]
@@ -133,8 +134,21 @@ fn worker_command(action: &str, project: Option<PathBuf>) -> Result<Command, Str
     Ok(cmd)
 }
 
+#[cfg(test)]
 fn invoke(job: J, project: Option<PathBuf>) -> Result<J, String> {
-    let mut child = worker_command(job["action"].as_str().unwrap_or_default(), project)?
+    invoke_task(job, project, Default::default())
+}
+
+type Cancel = std::sync::Arc<std::sync::atomic::AtomicBool>;
+fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> Result<J, String> {
+    let mut cmd = worker_command(job["action"].as_str().unwrap_or_default(), project)?;
+    let docking = job["action"] == "study_dock";
+    #[cfg(target_os="macos")]
+    if docking {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -145,11 +159,32 @@ fn invoke(job: J, project: Option<PathBuf>) -> Result<J, String> {
         .take()
         .unwrap()
         .write_all(job.to_string().as_bytes());
-    let res = child.wait_with_output().map_err(|_| "Worker interrupted")?;
-    if sent.is_err() || !res.status.success() {
+    // Drain large result frames concurrently. Only the owning thread reaps
+    // this process, so a cancellation cannot target a recycled process ID.
+    let mut stdout = child.stdout.take().unwrap();
+    let read = std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        std::io::Read::read_to_end(&mut stdout,&mut bytes).map(|_| bytes)
+    });
+    let status = loop {
+        if let Some(status) = child.try_wait().map_err(|_|"Worker interrupted")? {break status}
+        if docking && cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            #[cfg(target_os="macos")]
+            unsafe {
+                extern "C" {fn killpg(group:i32,signal:i32)->i32;}
+                killpg(child.id() as i32,15);
+            }
+            let _=child.wait();
+            let _=read.join();
+            return Err("Docking cancelled.".into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(70));
+    };
+    let bytes = read.join().ok().and_then(Result::ok).ok_or("Cannot read local result")?;
+    if sent.is_err() || !status.success() {
         return Err("Worker failed. Check the installed environment.".into());
     }
-    let result: J = serde_json::from_slice(&res.stdout).map_err(|_| "Invalid worker response")?;
+    let result: J = serde_json::from_slice(&bytes).map_err(|_| "Invalid worker response")?;
     if let Some(e) = result["error"].as_str() {
         return Err(e.to_owned());
     }
@@ -178,6 +213,8 @@ pub struct Jobs {
     pub props: J,
     pub report: J,
     pub preview: J,
+    pub study: J,
+    pub(crate) cancel: Cancel,
     pub scheme: J,
     pub step: usize,
     pub reaction: String,
@@ -195,7 +232,7 @@ impl Jobs {
         ui.label("Built in   ·   Saved poses, 1IEP overlaps, coordinate preview and worksheet");
         #[cfg(target_os = "macos")]
         if bundled_files().is_some() {
-            ui.label("Bundled   ·   File inspection and RDKit properties");
+            ui.label("Bundled   ·   File inspection, 3D, RDKit properties and Apple Silicon Vina 1.2.7");
         }
         #[cfg(target_os = "macos")]
         ui.add_enabled_ui(!self.busy(), |ui| {
@@ -215,6 +252,7 @@ impl Jobs {
                 }
             });
         });
+        if extended_reader(){ui.label("Project tools below are optional for local Mac docking.");}
         match worker(self.project.clone()) {
             Ok(_) => { ui.label("Project interpreter found"); }
             Err(message) => { ui.label(message); }
@@ -223,7 +261,7 @@ impl Jobs {
             .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".local/share")));
         if let Some(base) = root {
             let path = if cfg!(windows) { "Scripts/python.exe" } else { "bin/python" };
-            for (name, folder) in [("Custom studies", "tv-prep-313"),
+            for (name, folder) in [("Legacy project studies", "tv-prep-313"),
                 ("Docking benchmark", "dock-313"), ("BBB and SAR", "bbb-313")] {
                 let found = base.join("Oxiranyl").join(folder).join(path).is_file();
                 ui.label(format!("{name}   ·   {folder}   ·   {}",
@@ -231,7 +269,7 @@ impl Jobs {
             }
         }
         crate::small(ui, "File checks only. Packages, external programs and study inputs remain unverified.");
-        if !cfg!(windows) {
+        if !cfg!(windows) && !extended_reader() {
             ui.label(VINA_NOTICE);
         }
         ui.separator();
@@ -249,6 +287,9 @@ impl Jobs {
             });
         }
     }
+    pub fn cancel_dock(&self) {
+        if self.action=="study_dock" { self.cancel.store(true,std::sync::atomic::Ordering::Relaxed); }
+    }
     pub fn busy(&self) -> bool {
         self.rx.is_some()
     }
@@ -262,9 +303,11 @@ impl Jobs {
         self.status = "Running…".to_string();
         self.confirmed = false;
         self.started = Some(std::time::Instant::now());
+        self.cancel = Default::default();
+        let cancel=self.cancel.clone();
         let project = self.project.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(invoke(job, project));
+            let _ = tx.send(invoke_task(job, project, cancel));
         });
     }
     pub fn preview_file(&mut self, name: &str, data: &str, index: usize) -> bool {
@@ -302,6 +345,10 @@ impl Jobs {
                     self.property_error = Some(e.clone());
                 }
                 self.status = e;
+                if self.action.starts_with("study_") {
+                    self.study=J::Null;
+                    return Some(self.action.clone());
+                }
                 return None;
             }
             Ok(v) => v,
@@ -316,6 +363,7 @@ impl Jobs {
             "properties" => self.props = v,
             "report" => self.report = v,
             "preview" => self.preview = v,
+            action if action.starts_with("study_") => self.study = v,
             "scheme" => {
                 self.scheme = v;
                 self.step = 0;
@@ -498,7 +546,7 @@ impl Jobs {
     pub fn pilot(&mut self, ui: &mut Ui, kind: &str) {
         ui.collapsing("Run public benchmark", |ui| {
             if kind == "docking" && !cfg!(windows) {
-                ui.label(VINA_NOTICE);
+                ui.label(if extended_reader() {"This fixed benchmark requires the Windows environment. Local custom studies use the bundled Mac engine."} else {VINA_NOTICE});
                 return;
             }
             ui.label("The new run is separate from the bundled snapshot.");

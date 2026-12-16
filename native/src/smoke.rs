@@ -3,6 +3,7 @@ use super::{egui, orientations::Scope, App};
 #[derive(Default)]
 pub struct Capture {
     workspace: bool,
+    study: bool,
     release: bool,
     properties: bool,
     step: usize,
@@ -14,14 +15,15 @@ impl Capture {
         let properties = std::env::args_os().any(|s| s == "--check-properties");
         let workspace = properties || std::env::args_os().any(|s| s == "--check-workspace");
         let release = std::env::args_os().any(|s| s == "--check-041");
-        (release || workspace || std::env::args_os().any(|s| s == "--check-thermal")).then_some(
-            Self {
+        let study = std::env::args_os().any(|s| s == "--check-050");
+        (study || release || workspace || std::env::args_os().any(|s| s == "--check-thermal"))
+            .then_some(Self {
                 release,
+                study,
                 workspace,
                 properties,
                 ..Self::default()
-            },
-        )
+            })
     }
 }
 impl App {
@@ -55,6 +57,15 @@ impl App {
             );
             self.capture.as_mut().unwrap().frames = 1;
         }
+        if self
+            .capture
+            .as_ref()
+            .is_some_and(|s| s.study && s.step == 0 && s.frames == 0)
+        {
+            self.tab = 0;
+            self.system = 4;
+            ctx.set_theme(egui::Theme::Dark);
+        }
         let Some(state) = &mut self.capture else {
             return;
         };
@@ -67,7 +78,9 @@ impl App {
             });
             if let Some(frame) = frame {
                 use std::io::Write;
-                let name = if state.release {
+                let name = if state.study {
+                    ["start", "stereo", "results", "cloud", "assays"][state.step]
+                } else if state.release {
                     ["v3000", "pocket", "sar", "bbb", "8p0t"][state.step]
                 } else if state.properties {
                     ["properties-light", "properties-dark"][state.step]
@@ -89,7 +102,35 @@ impl App {
                 state.step += 1;
                 state.pending = false;
                 state.frames = 0;
-                if state.release && state.step < 5 {
+                if state.study && state.step < 5 {
+                    match state.step {
+                        1 => {
+                            self.tab = 1;
+                            let sample=include_str!("../../examples/synthetic-v3000.mol")
+                                .replace("COUNTS 2 1","COUNTS 5 4")
+                                .replace("2 O 1.4 0 0 0","2 F 1 0 0 0\nM  V30 3 Cl 0 1 0 0\nM  V30 4 Br -1 0 0 0\nM  V30 5 I 0 -1 0 0")
+                                .replace("1 1 1 2","1 1 1 2 CFG=1\nM  V30 2 1 1 3\nM  V30 3 1 1 4\nM  V30 4 1 1 5");
+                            self.capture.as_mut().unwrap().frames = 1;
+                            self.request_file("Synthetic.mol".into(), sample, 0);
+                            ctx.request_repaint();
+                            return;
+                        }
+                        2 => {
+                            self.tab = 0;
+                            // This flag only replays an explicitly supplied test result.
+                            let text = std::fs::read_to_string("synthetic-study.json")
+                                .expect("Supply synthetic study JSON in the test directory");
+                            // Match the in-app Save JSON path, including numeric round-tripping.
+                            let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
+                            let saved = serde_json::to_string_pretty(&parsed).unwrap();
+                            self.jobs.submit(
+                                serde_json::json!({"action":"study_restore","saved":saved}),
+                            );
+                        }
+                        3 => self.study.cloud = true,
+                        _ => self.tab = 4,
+                    }
+                } else if state.release && state.step < 5 {
                     self.tab = [1, 0, 4, 5, 0][state.step];
                     self.system = if state.step == 4 { 3 } else { 2 };
                     self.pocket.active = self.tab == 0;
@@ -106,14 +147,36 @@ impl App {
                     }
                 } else if state.workspace && state.step == 1 {
                     ctx.set_theme(egui::Theme::Dark);
-                } else if state.release || state.workspace || state.step == 3 {
+                } else if state.study || state.release || state.workspace || state.step == 3 {
                     self.capture = None;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     return;
                 }
             }
         }
-        if state.release {
+        if state.study {
+            if self.jobs.busy() {
+                ctx.request_repaint();
+                return;
+            }
+            if state.step == 1 {
+                assert_eq!(self.records[0].xyz.len(), 5);
+                if state.frames == 1 {
+                    self.jobs.submit(serde_json::json!({"action":"study_conformer","ligand":self.source,"record":0,"suffix":".mol"}));
+                    state.frames = 2;
+                    ctx.request_repaint();
+                    return;
+                }
+                assert!(self.document.has_3d(), "{}", self.jobs.status);
+            }
+            if matches!(state.step, 2 | 3) {
+                assert_eq!(self.jobs.custom["action"], "dock", "{}", self.jobs.status);
+                if self.v.loading || self.v.status.is_empty() {
+                    ctx.request_repaint();
+                    return;
+                }
+            }
+        } else if state.release {
             if self.jobs.busy() {
                 ctx.request_repaint();
                 return;
@@ -144,7 +207,10 @@ impl App {
             assert_eq!(self.jobs.props["records"][0]["values"]["formula"], "CH4O");
         }
         if !state.pending
-            && (state.release || state.workspace || (!self.v.loading && !self.v.status.is_empty()))
+            && (state.study
+                || state.release
+                || state.workspace
+                || (!self.v.loading && !self.v.status.is_empty()))
         {
             state.frames += 1;
             if state.frames >= 8 {

@@ -22,6 +22,17 @@ pub struct Catalog {
 }
 
 impl Catalog {
+    pub fn custom(model: &J) -> Self {
+        let rows = list(&model["rows"]).iter().zip(list(&model["labels"])).map(|(r,names)| {
+            let id = format!("{} {} {}", r[0].as_str().unwrap_or_default(), names[0].as_str().unwrap_or_default(),r[1]);
+            let atoms=list(names).iter().skip(1).enumerate().map(|(k,n)|Atom {
+                name:n.as_str().unwrap_or_default().into(),
+                xyz: Vec3::from_array(std::array::from_fn(|j|num(&r[3+3*k+j]) as f32*0.001)),
+            }).collect();
+            Residue{id,atoms,extra:false}
+        }).collect();
+        Self {hash:model["sha256"].as_str().unwrap_or_default().into(),rows}
+    }
     pub fn read(code: &str, model: &J) -> Self {
         let labels = &data::json(include_str!("../data/labels.json"))[code];
         assert_eq!(labels["source"], model["sha256"]);
@@ -232,11 +243,11 @@ impl Pocket {
         Ok(())
     }
 
-    pub fn controls(&mut self, ui: &mut Ui, model: &Catalog, v: &mut View, abl: bool) {
+    pub fn controls(&mut self, ui: &mut Ui, model: &Catalog, v: &mut View, system: usize) {
         ui.heading("Pocket labels");
         small(
             ui,
-            if abl {
+            if system == 4 {"Imported model   ·   Author residue IDs"} else if system==2 {
                 "1IEP   ·   Author chain and residue number"
             } else {
                 "8P0T   ·   PDB label chain and sequence number"

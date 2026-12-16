@@ -39,3 +39,18 @@ fetch 'https://files.pythonhosted.org/packages/39/4b/f2ed53d83aa44ac19599ac0a548
 unzip -qo "$cache/pillow-fc481f742c.whl" -d "$props"
 cp chemflow/{__init__.py,intake.py,report.py,lab.py,lab-reference.zip,properties.py,molecules.py,scheme.py} "$props/chemflow/"
 cp native/worker.py "$props/"
+
+# Pinned Apple Silicon components. CI stages arm64 binaries even on an Intel host.
+fetch 'https://files.pythonhosted.org/packages/b0/3e/a6497e1c2c9bc6ed2b79e0f2d31a4ce509fd2a9eed4e4f7ac63eda8113cb/gemmi-0.7.5-cp312-cp312-macosx_11_0_arm64.whl' gemmi-5682920985.whl 5682920985109c6a08616ae9aae080f8b46a9714534dc864b535e3e6d203d5b8
+unzip -qo "$cache/gemmi-5682920985.whl" -d "$props"
+fetch 'https://files.pythonhosted.org/packages/a5/f6/a5b82f8abbe14d134691b8b903696f701d25a081353a29dc655c364d9e62/scipy-1.18.1-cp312-cp312-macosx_14_0_arm64.whl' scipy-7bbf207c44.whl 7bbf207c4453ce1ad2e00b17313852b33310b83090c2311bdaf97f93c0380d12
+unzip -qo "$cache/scipy-7bbf207c44.whl" -d "$props"
+fetch 'https://files.pythonhosted.org/packages/88/a0/4bbe2a480bdc278e9709ba2b536afc63fafd8cf5d51c247decd267c07277/meeko-0.8.0-py3-none-any.whl' meeko-38e73da7f0.whl 38e73da7f0b11f7f8f0bfb2c481ccd148b8dfb9957522655b5cb0c4f6d68d1d6
+unzip -qo "$cache/meeko-38e73da7f0.whl" -d "$props"
+fetch 'https://github.com/forlilab/AutoDock-Vina/releases/download/v1.2.7/vina_1.2.7_mac_aarch64' vina-1.2.7-arm64 823c2bbacf26d72183861322345f0a89736aca66c8e81054c66f93af5ad623f1
+fetch 'https://raw.githubusercontent.com/forlilab/AutoDock-Vina/v1.2.7/LICENSE' vina-license cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+install -m 755 "$cache/vina-1.2.7-arm64" "$bundle/Contents/MacOS/vina"
+test "$(lipo -archs "$bundle/Contents/MacOS/vina")" = arm64
+codesign --verify --strict "$bundle/Contents/MacOS/vina"
+cp "$cache/vina-license" "$props/Vina-LICENSE.txt"
+cp chemflow/{custom.py,mac_study.py,studies.py,sar.py,public-inputs.json} "$props/chemflow/"

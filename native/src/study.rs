@@ -12,17 +12,24 @@ pub fn suffix(name: &str) -> String {
     )
 }
 
-#[derive(Default)]
+// Drafts contain the original input text and settings only. Worker responses,
+// transient previews, review state and authorization are never restored.
+#[derive(Default,serde::Serialize,serde::Deserialize)]
 pub struct Wizard {
     pub page: usize,
     protocol: protocol::Protocol,
     protein: String,
     coordinates: String,
     model_index: usize,
+    #[serde(skip)]
     model_count: usize,
+    #[serde(skip)]
     pub preview: variant::Editor,
+    #[serde(skip)]
     pub edit_atom: usize,
+    #[serde(skip)]
     pub edit_visible: bool,
+    #[serde(skip)]
     edit_element: usize,
     filename: String,
     original_sha: String,
@@ -31,20 +38,63 @@ pub struct Wizard {
     ligand: String,
     ligand_file: String,
     record: usize,
+    #[serde(skip)]
     entries: J,
+    #[serde(skip)]
     review: J,
+    #[serde(skip)]
     error: String,
+    #[serde(skip)]
     comparison: String,
+    #[serde(skip)]
     pub catalog: Option<pocket::Catalog>,
     pub cloud: bool,
     pub labels: bool,
     pub box_visible: bool,
+    #[serde(skip)]
     pub approved: bool,
+    #[serde(skip)]
     reuse: bool,
+    #[serde(skip)]
     reset: bool,
 }
 
 impl Wizard {
+    pub fn restore_request(&self)->Option<J>{
+        let p=&self.protocol;
+        if self.coordinates.is_empty() || self.coordinates.len()>24_000_000 ||
+            !matches!(self.protein.as_str(),"pdb"|"cif") || self.model_index>100_000 ||
+            self.receptor.len()>12_000_000 || self.ligand.len()>8*1024*1024 ||
+            self.record>1_000_000 || self.page>3 || p.reference.len()>300_000 ||
+            !(1..=8).contains(&p.runs) || !(1..=2_000_000_000).contains(&p.seed) ||
+            !(1..=20).contains(&p.modes) || !(1..=32).contains(&p.effort) ||
+            !(1..=4).contains(&p.cpu) || !(0.5..=5.).contains(&p.cutoff) ||
+            (self.page>0 && self.receptor.is_empty()) || (self.page>1 && self.ligand.trim().is_empty()) {return None;}
+        Some(json!({"action":"study_structure","protein":self.protein,"coordinates":self.coordinates,
+            "modelIndex":self.model_index,"originalSHA256":self.original_sha}))
+    }
+    pub fn resume_draft(&mut self,model:&J){
+        self.invalidate();
+        self.page=self.page.min(2);
+        self.model_count=model["modelCount"].as_u64().unwrap_or(1) as usize;
+        let p=&mut self.protocol;
+        p.same_frame=false;
+        let valid=match (p.site,p.anchor){
+            ("model"|"manual",None)=>true,
+            ("component",Some(i))=>i<list(&model["components"]).len(),
+            ("residue",Some(i))=>i<list(&model["rows"]).len(),
+            _=>false
+        };
+        if !valid {p.anchor=None;p.site="manual";}
+    }
+    pub fn fingerprint(&self,state:&mut impl std::hash::Hasher){
+        use std::hash::Hash;
+        for s in [&self.protein,&self.coordinates,&self.receptor,&self.ligand,&self.ligand_file,
+            &self.prepared,&self.filename,&self.protocol.reference,&self.protocol.name] {s.hash(state);}
+        (self.protocol.settings().to_string(),self.page,self.record,self.model_index,self.protocol.site,
+             self.protocol.anchor,self.box_visible).hash(state);
+    }
+
     pub fn input_molecule(&self) -> Option<(&str, &str, usize)> {
         (!self.ligand.is_empty()
             && matches!(
@@ -136,6 +186,7 @@ impl App {
                 data["originalSHA256"].as_str().unwrap().into(),
             ),
             "study_structure" | "study_dock" | "study_restore" => {
+                self.recovery.rotate();
                 let result = action != "study_structure";
                 let model = if result { &data["model"] } else { &data };
                 let p = Arc::new(Protein::read(&model["rows"], &model["ranges"]));
@@ -161,6 +212,7 @@ impl App {
                 self.study.page = if result { 4 } else { 0 };
                 self.study.protocol.family=None;
                 self.study.labels = result && !list(&self.jobs.custom["poses"]).is_empty();
+                if self.system==4 { self.pocket.active=self.study.labels; }
                 if result {
                     self.jobs.center=vec3(&self.jobs.custom["center"]).to_array();
                     self.jobs.size=num(&self.jobs.custom["size"]) as f32;
@@ -584,7 +636,6 @@ impl App {
             small(ui,"Choose an atom by number or switch to Ligand only and click it. For a reopened study, open the original file in Workspace first.");
             if self.v.style!=2 && ui.button("Pick in ligand view").clicked() {
                 self.v.style=2;
-                self.v.reset();
                 self.v.overlay=false;
                 self.study.cloud=false;
             }
@@ -690,7 +741,8 @@ impl App {
         }
         ui.checkbox(&mut self.study.cloud, "Thermal cloud");
         if self.study.cloud {
-            ui.add(egui::Slider::new(&mut self.cloud_opacity, 0.05..=1.).text("Opacity"));
+            ui.checkbox(&mut self.show_selected,"Selected pose");
+            self.v.camera.cloud_controls(ui,&mut self.cloud_opacity);
             small(ui,"Pose overlap colored by relative score. No equilibrium or affinity interpretation.");
         }
         ui.horizontal_wrapped(|ui| {
@@ -936,4 +988,23 @@ fn run_details_read_the_record_and_clear_comparison() {
     panel.label(result["vinaSHA256"].as_str().unwrap());
     panel.click("Clear comparison", &mut draw);
     assert!(comparison.is_empty());
+}
+
+#[test]
+fn recovered_drafts_cannot_resume_review_or_submit_a_search(){
+    let mut w=Wizard{coordinates:"synthetic".into(),protein:"pdb".into(),receptor:"synthetic".into(),
+        ligand:"synthetic".into(),page:3,approved:true,review:json!({"mock":1}),..Default::default()};
+    w.protocol.same_frame=true;
+    w.protocol.site="residue";w.protocol.anchor=Some(7);
+    let mut data=serde_json::to_value(&w).unwrap();
+    assert!(data.get("approved").is_none() && data.get("review").is_none());
+    data["approved"]=json!(true);data["action"]=json!("study_dock");
+    let mut resumed:Wizard=serde_json::from_value(data).unwrap();
+    assert_eq!(resumed.restore_request().unwrap()["action"],"study_structure");
+    resumed.resume_draft(&json!({"rows":[]}));
+    assert!(!resumed.approved && !resumed.protocol.same_frame && resumed.review.is_null());
+    assert_eq!(resumed.page,2);
+    assert_eq!(resumed.protocol.anchor,None);
+    resumed.protocol.runs=u32::MAX;
+    assert!(resumed.restore_request().is_none());
 }

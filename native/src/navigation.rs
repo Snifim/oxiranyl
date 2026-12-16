@@ -8,6 +8,50 @@ pub fn initial_scale() -> f32 {
         .unwrap_or(1.)
 }
 
+const GROUPS: &[(&str, &[(usize, &str)])] = &[
+    (
+        "Workspace",
+        &[
+            (8, "Structure Library"),
+            (1, "Molecular Workspace"),
+            (2, "Properties"),
+            (3, "Stoichiometry"),
+        ],
+    ),
+    (
+        "Research",
+        &[
+            (0, "Docking"),
+            (9, "Binding Analysis"),
+            (4, "SAR"),
+            (5, "BBB"),
+        ],
+    ),
+    ("Projects", &[(10, "Saved Studies"), (11, "Export Results")]),
+    ("Tools", &[(7, "Compute"), (6, "Validation"), (12, "Guide")]),
+];
+const ICONS: [&str; 13] = [
+    "cube",
+    "point.3.connected.trianglepath.dotted",
+    "list.bullet.rectangle",
+    "scalemass",
+    "chart.bar",
+    "brain.head.profile",
+    "checkmark.seal",
+    "cpu",
+    "books.vertical",
+    "scope",
+    "folder",
+    "square.and.arrow.up",
+    "book",
+];
+const ACTIONS: &[(usize, &str)] = &[
+    (27, "Toggle sidebar"),
+    (28, "Toggle inspector"),
+    (29, "Present model"),
+    (30, "Export view as PNG"),
+    (33, "View information"),
+];
 impl App {
     fn open_tab(&mut self, tab: usize) {
         self.tab = tab;
@@ -15,57 +59,46 @@ impl App {
         if !self.jobs.busy() {
             self.jobs.status.clear()
         }
-        self.inspector = true;
-        self.v.reset();
-        if tab == 1 {
-            self.v.camera.rot = glam::Quat::IDENTITY;
-        }
-        self.selected = None;
+        // Navigation never changes a camera, a selection or an inspector preference.
     }
-    fn destinations(&mut self, ui: &mut Ui) {
-        ui.set_width(167.);
-        ui.spacing_mut().item_spacing.y = 3.;
-        let groups: &[(&str, &[(usize, &str)])] = &[
-            (
-                "Workspace",
-                &[
-                    (8, "Structure Library"),
-                    (1, "Molecular Workspace"),
-                    (2, "Properties"),
-                    (3, "Stoichiometry"),
-                ],
-            ),
-            (
-                "Research",
-                &[
-                    (0, "Docking"),
-                    (9, "Binding Analysis"),
-                    (4, "SAR"),
-                    (5, "BBB"),
-                ],
-            ),
-            ("Projects", &[(10, "Saved Studies"), (11, "Export Results")]),
-            ("Tools", &[(7, "Compute"), (6, "Validation"), (12, "Guide")]),
-        ];
-        for (group, items) in groups {
-            ui.add_space(11.);
+    pub fn destinations(&mut self, ui: &mut Ui) {
+        let width = ui.available_width();
+        let short = ui.ctx().screen_rect().height() < 750.;
+        ui.spacing_mut().item_spacing.y = if short { 1. } else { 3. };
+        for (group, items) in GROUPS {
+            ui.add_space(if short { 5. } else { 11. });
             small(ui, group);
             for &(tab, name) in *items {
-                let active = if self.tab == 0 && self.pocket.active {
+                let active = if self.tab == 0 && self.system != 4 && self.pocket.active {
                     tab == 9
                 } else {
                     self.tab == tab
                 };
-                let (rect, response) =
-                    ui.allocate_exact_size(egui::vec2(167., 29.), egui::Sense::click());
+                let (rect, response) = ui.allocate_exact_size(
+                    egui::vec2(width, if short { 26. } else { 30. }),
+                    egui::Sense::click(),
+                );
                 if active || response.hovered() {
                     let fill = if active {
                         ui.visuals().selection.bg_fill
                     } else {
                         ui.visuals().widgets.hovered.weak_bg_fill
                     };
-                    ui.painter().rect_filled(rect, appearance::CONTROL_RADIUS, fill);
+                    ui.painter()
+                        .rect_filled(rect, appearance::CONTROL_RADIUS, fill);
                 }
+                response.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name)
+                });
+                shell::symbol(
+                    ui,
+                    ICONS[tab],
+                    egui::Rect::from_center_size(
+                        rect.left_center() + egui::vec2(17., 0.),
+                        egui::vec2(15., 15.),
+                    ),
+                    ui.visuals().text_color(),
+                );
                 let label = RichText::new(name).size(13.);
                 let text = egui::WidgetText::from(if active { label.strong() } else { label });
                 let galley = text.into_galley(
@@ -75,53 +108,26 @@ impl App {
                     egui::TextStyle::Button,
                 );
                 ui.painter().galley(
-                    rect.left_center() + egui::vec2(9., -galley.size().y * 0.5),
+                    rect.left_center() + egui::vec2(34., -galley.size().y * 0.5),
                     galley,
                     ui.visuals().text_color(),
                 );
+                response.context_menu(|ui| {
+                    if ui.button(format!("Open {name}")).clicked() {
+                        self.destination(tab);
+                        ui.close_menu();
+                    }
+                    if ui.button("Hide sidebar").clicked() {
+                        self.sidebar = false;
+                        self.shell.close_left();
+                        ui.close_menu();
+                    }
+                });
                 if response
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .clicked()
                 {
-                    match tab {
-                        8 => self.jobs.status = self.library.open(&self.jobs),
-                        10 => self.studies_open = true,
-                        9 | 0 => {
-                            if self.system==4 && self.study.page==4 {
-                                self.study.labels=tab==9;
-                            } else if tab != 0 && self.system == 4 {
-                                self.system = 0;
-                                self.pose = 0;
-                                self.trial = 0;
-                            }
-                            self.pocket.active = tab == 9;
-                            self.open_tab(0);
-                            if tab == 9 {
-                                if self.v.style == 2 { self.v.style = 0; }
-                                self.heatmap = false;
-                                self.show_field = false;
-                                self.iso = false;
-                            }
-                        }
-                        11 => {
-                            let data = match self.system {
-                                0 => &self.d.cp,
-                                1 => &self.d.cf,
-                                2 => &self.d.abl,
-                                3 => &self.d.tv,
-                                _ => &self.jobs.custom,
-                            };
-                            self.jobs.status = if self.system==4 && data["action"]!="dock" {
-                                "Complete a study before exporting results.".into()
-                            } else if data.is_null() {
-                                "Choose a saved study first.".into()
-                            } else {
-                                save("study.json", &serde_json::to_vec(data).unwrap())
-                            };
-                        }
-                        12 => self.guide = true,
-                        k => self.open_tab(k),
-                    }
+                    self.destination(tab);
                     ui.close_menu();
                 }
             }
@@ -132,7 +138,11 @@ impl App {
         ui.horizontal(|ui| {
             let old = ui.ctx().zoom_factor();
             let mut scale = old;
-            if ui.add_enabled(old > 0.851, egui::Button::new("−")).on_hover_text("Smaller text").clicked() {
+            if ui
+                .add_enabled(old > 0.851, egui::Button::new("−"))
+                .on_hover_text("Smaller text")
+                .clicked()
+            {
                 scale -= 0.05;
             }
             if ui
@@ -142,7 +152,11 @@ impl App {
             {
                 scale = 1.;
             }
-            if ui.add_enabled(old < 1.299, egui::Button::new("+")).on_hover_text("Larger text").clicked() {
+            if ui
+                .add_enabled(old < 1.299, egui::Button::new("+"))
+                .on_hover_text("Larger text")
+                .clicked()
+            {
                 scale += 0.05;
             }
             if old != scale {
@@ -166,14 +180,20 @@ impl App {
             egui::Window::new("Saved Studies")
                 .open(&mut open)
                 .resizable(false)
+                .default_width(410.)
+                .vscroll(true)
                 .show(ctx, |ui| {
-                    if jobs::extended_reader() && self.custom.is_none() && !self.jobs.busy() &&
-                            ui.button("Open local study JSON…").clicked(){
+                    self.recovery_panel(ui);
+                    if jobs::extended_reader()
+                        && self.custom.is_none()
+                        && !self.jobs.busy()
+                        && ui.button("Open local study JSON…").clicked()
+                    {
                         self.open_tab(0);
-                        self.system=4;
-                        self.pocket.active=false;
-                        self.heatmap=false;
-                        self.studies_open=false;
+                        self.system = 4;
+                        self.pocket.active = false;
+                        self.heatmap = false;
+                        self.studies_open = false;
                         self.reopen_study();
                     }
                     for (i, s) in SYSTEMS[..4].iter().enumerate() {
@@ -188,68 +208,141 @@ impl App {
                             self.heatmap = false;
                             self.sterics.clear_selection();
                             self.scope = orientations::Scope::All;
+                            self.v.reset();
                             self.studies_open = false;
                         }
                     }
                 });
             self.studies_open &= open;
         }
-        let compact = ctx.screen_rect().width() < 1160.;
-        egui::TopBottomPanel::top("navigation")
-            .frame(
-                egui::Frame::new()
-                    .fill(ctx.style().visuals.panel_fill)
-                    .inner_margin(egui::Margin::symmetric(16, 7)),
-            )
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if compact {
-                        ui.menu_button("Navigate", |ui| {
-                            egui::ScrollArea::vertical()
-                                .max_height(ctx.screen_rect().height() - 100.)
-                                .show(ui, |ui| self.destinations(ui));
-                        });
-                    } else if ui
-                        .button(if self.sidebar {
-                            "Hide sidebar"
-                        } else {
-                            "Show sidebar"
-                        })
-                        .clicked()
-                    {
-                        self.sidebar = !self.sidebar;
+        self.chrome(ctx);
+    }
+
+    fn destination(&mut self, tab: usize) {
+        self.shell.close_left();
+        match tab {
+            8 => self.jobs.status = self.library.open(&self.jobs),
+            10 => self.studies_open = true,
+            9 | 0 => {
+                if tab == 0 && self.tab != 0 {
+                    self.open_tab(0);
+                    return;
+                }
+                if self.system == 4 && self.study.page == 4 {
+                    self.study.labels = tab == 9;
+                } else if tab != 0 && self.system == 4 {
+                    self.system = 0;
+                    self.pose = 0;
+                    self.trial = 0;
+                }
+                self.pocket.active = tab == 9;
+                self.open_tab(0);
+                if tab == 9 {
+                    self.inspector = true;
+                    if self.v.style == 2 {
+                        self.v.style = 0;
                     }
-                    ui.strong(if self.tab == 0 && self.pocket.active {
-                        "Binding Analysis"
-                    } else {
-                        TABS[self.tab]
-                    });
-                    if matches!(self.tab, 0 | 1 | 4 | 5) {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui
-                                .button(if self.inspector {
-                                    "Hide inspector"
-                                } else {
-                                    "Show inspector"
-                                })
-                                .on_hover_text("Drag the inspector edge to resize")
-                                .clicked()
-                            {
-                                self.inspector = !self.inspector;
-                            }
-                        });
-                    }
-                });
+                    self.heatmap = false;
+                    self.show_field = false;
+                    self.iso = false;
+                }
+            }
+            11 => {
+                let data = match self.system {
+                    0 => &self.d.cp,
+                    1 => &self.d.cf,
+                    2 => &self.d.abl,
+                    3 => &self.d.tv,
+                    _ => &self.jobs.custom,
+                };
+                self.jobs.status = if self.system == 4 && data["action"] != "dock" {
+                    "Complete a study before exporting results.".into()
+                } else if data.is_null() {
+                    "Choose a saved study first.".into()
+                } else {
+                    save("study.json", &serde_json::to_vec(data).unwrap())
+                };
+            }
+            12 => self.guide = true,
+            k => self.open_tab(k),
+        }
+    }
+    pub fn palette(&mut self, ctx: &egui::Context) {
+        let mut choice = None;
+        let modal = egui::Modal::new(egui::Id::new("command-palette")).show(ctx, |ui| {
+            ui.set_width(410.);
+            let input = appearance::entry(
+                ui,
+                ui.available_width(),
+                egui::TextEdit::singleline(&mut self.shell.query),
+                "Find a page or command…",
+                false,
+            );
+            input.request_focus();
+            if input.changed() {
+                self.shell.row = 0;
+            }
+            let query = self.shell.query.trim().to_lowercase();
+            let rows: Vec<_> = GROUPS
+                .iter()
+                .flat_map(|(_, g)| g.iter())
+                .chain(ACTIONS)
+                .filter(|(id, name)| {
+                    name.to_lowercase().contains(&query)
+                        && (*id != 28 || matches!(self.tab, 0 | 1 | 4 | 5))
+                        && (!matches!(*id, 29 | 30) || self.has_model())
+                })
+                .collect();
+            if rows.is_empty() {
+                ui.label("No matching commands");
+                return;
+            }
+            let row = &mut self.shell.row;
+            *row = (*row).min(rows.len() - 1);
+            let moved = ctx.input(|i| {
+                if i.key_pressed(egui::Key::ArrowDown) {
+                    *row = (*row + 1) % rows.len();
+                    true
+                } else if i.key_pressed(egui::Key::ArrowUp) {
+                    *row = (*row + rows.len() - 1) % rows.len();
+                    true
+                } else {
+                    false
+                }
             });
-        if self.sidebar && !compact {
-            egui::SidePanel::left("sections")
-                .exact_width(207.)
-                .resizable(false)
-                .frame(appearance::side_frame(ctx.style().visuals.panel_fill))
-                .show(ctx, |ui| {
-                    appearance::inspector_background(ui);
-                    egui::ScrollArea::vertical().show(ui, |ui| self.destinations(ui));
+            if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+                choice = Some(rows[*row].0);
+            }
+            ui.separator();
+            egui::ScrollArea::vertical()
+                .max_height(272.)
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 3.;
+                    for (i, &&(id, name)) in rows.iter().enumerate() {
+                        let r = ui.add_sized(
+                            [ui.available_width(), 30.],
+                            egui::SelectableLabel::new(i == *row, name),
+                        );
+                        if i == *row && (moved || input.changed()) {
+                            r.scroll_to_me(None);
+                        }
+                        if r.clicked() {
+                            choice = Some(id);
+                        }
+                    }
                 });
+            small(ui, "↑ ↓  Navigate      Return  Open      Esc  Dismiss");
+        });
+        if choice.is_some()
+            || modal.should_close()
+            || ctx.input(|i| i.key_pressed(egui::Key::Escape))
+        {
+            self.shell.palette = false;
+        }
+        match choice {
+            Some(id) if id >= 20 => self.command(ctx, (id - 19) as u8),
+            Some(id) => self.destination(id),
+            None => (),
         }
     }
 }

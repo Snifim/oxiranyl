@@ -1,16 +1,18 @@
 [package]
 name = "oxiranyl"
-version = "0.8.0"
+version = "0.8.3"
 edition = "2021"
 publish = false
 
 [dependencies]
 eframe = { version = "0.31.1", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
 wgpu = "24.0"
-glam = {version="0.30", features=["bytemuck"]}
+glam = {version="0.30", features=["bytemuck","serde"]}
 bytemuck = {version="1.22", features=["derive"]}
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
 rfd = "0.15"
+png = "0.18"
+serde = { version="1.0", features=["derive"] }
 base64 = "0.22"
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]

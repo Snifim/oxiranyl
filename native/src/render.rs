@@ -33,7 +33,7 @@ impl Renderer {
        label:Some("Oxiranyl molecular scene"),layout:None,
        vertex:w::VertexState{module:&shader,entry_point:Some("vs"),compilation_options:Default::default(),buffers:&[w::VertexBufferLayout{
        array_stride:std::mem::size_of::<Vertex>() as u64,step_mode:w::VertexStepMode::Vertex,
-       attributes:&w::vertex_attr_array![0=>Float32x3,1=>Float32x3,2=>Float32x3,3=>Float32]}]},
+       attributes:&w::vertex_attr_array![0=>Float32x3,1=>Float32x3,2=>Float32x3,3=>Float32,4=>Float32]}]},
        fragment:Some(w::FragmentState{module:&shader,entry_point:Some("fs"),compilation_options:Default::default(),
            targets:&[Some(w::ColorTargetState { format:state.target_format, blend:Some(w::BlendState::ALPHA_BLENDING),write_mask })]}),
        primitive:Default::default(),depth_stencil:Some(w::DepthStencilState{format:w::TextureFormat::Depth24Plus,
@@ -224,9 +224,11 @@ impl Renderer {
         })
     }
 }
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Camera {
     pub rot: Quat,
     pub zoom: f32,
+    #[serde(with = "pan")]
     pub pan: egui::Vec2,
     pub section: usize,
     pub clip: f32,
@@ -235,6 +237,35 @@ pub struct Camera {
     pub ribbons: f32,
     pub strength: f32,
     pub fill_cut: bool,
+    pub light: f32,
+    pub shadow: f32,
+    pub cloud_focus: bool,
+}
+mod pan {
+    use super::egui;
+    use serde::{Deserialize, Serialize};
+    pub fn serialize<S: serde::Serializer>(v: &egui::Vec2, s: S) -> Result<S::Ok, S::Error> {
+        [v.x, v.y].serialize(s)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<egui::Vec2, D::Error> {
+        let [x, y] = <[f32; 2]>::deserialize(d)?;
+        Ok(egui::vec2(x, y))
+    }
+}
+impl Camera {
+    pub fn valid(&self) -> bool {
+        self.rot.is_normalized()
+            && self.pan.is_finite()
+            && self.pan.length() < 1e6
+            && (0.1..=40.).contains(&self.zoom)
+            && self.section <= 2
+            && self.clip.abs() <= 150.
+            && (0.5..=40.).contains(&self.thickness)
+            && self.light.abs() <= 180.
+            && [self.surface, self.ribbons, self.strength, self.shadow]
+                .iter()
+                .all(|x| (0.0..=1.).contains(x))
+    }
 }
 impl Default for Camera {
     fn default() -> Self {
@@ -249,10 +280,40 @@ impl Default for Camera {
             ribbons: 1.,
             strength: 0.85,
             fill_cut: true,
+            light: -34.,
+            shadow: 0.56,
+            cloud_focus: false,
         }
     }
 }
+// Display transfer only. Per-pose weights and score colors remain unchanged.
+fn cloud_gain(x: f32) -> f32 {
+    let x = x.clamp(0., 1.);
+    x * (1. + 5. * x.powi(3))
+}
 impl Camera {
+    fn display_opacities(&self, cloud: bool) -> (f32, f32) {
+        if cloud && self.cloud_focus {
+            (self.surface.min(0.12), self.ribbons.min(0.25))
+        } else {
+            (self.surface, self.ribbons)
+        }
+    }
+    pub fn cloud_controls(&mut self, ui: &mut egui::Ui, opacity: &mut f32) {
+        ui.label("Cloud opacity");
+        ui.add(egui::Slider::new(opacity, 0.0..=1.).fixed_decimals(2));
+        ui.toggle_value(&mut self.cloud_focus, "Focus cloud")
+            .on_hover_text(
+                "Temporarily dim the protein to reveal the cloud. Click again to restore it.",
+            );
+        if self.cloud_focus && *opacity > 0. {
+            crate::small(
+                ui,
+                "Cloud focus caps surface at 12% and ribbons at 25%. Layer settings are preserved.",
+            );
+        }
+        crate::small(ui,"Cyan to gold shows lower to higher local mean scores. Shading emphasizes overlap and saturates at high opacity.");
+    }
     pub fn limits(&self) -> (f32, f32) {
         match self.section {
             1 => (-1e6, self.clip),
@@ -271,6 +332,9 @@ impl Camera {
             ribbons: self.ribbons,
             strength: self.strength,
             fill_cut: self.fill_cut,
+            light: self.light,
+            shadow: self.shadow,
+            cloud_focus: self.cloud_focus,
             ..Self::default()
         };
     }
@@ -328,6 +392,24 @@ impl Camera {
             if style == 3 && ui.button("Translucent surface · 35%").clicked() {
                 self.surface = 0.35;
             }
+            ui.collapsing("Lighting and shadows", |ui| {
+                ui.label("Light direction");
+                ui.add(
+                    egui::Slider::new(&mut self.light, -180.0..=180.)
+                        .suffix("°")
+                        .fixed_decimals(0),
+                );
+                if style != 1 {
+                    ui.label("Ambient occlusion");
+                    ui.add(egui::Slider::new(&mut self.shadow, 0.0..=1.).fixed_decimals(2));
+                }
+                if ui.button("Reset lighting").clicked() {
+                    let defaults = Self::default();
+                    self.light = defaults.light;
+                    self.shadow = defaults.shadow;
+                    self.strength = defaults.strength;
+                }
+            });
             ui.label("Contrast");
             ui.add(
                 egui::Slider::new(&mut self.strength, 0.1..=1.)
@@ -511,8 +593,9 @@ impl Camera {
             -2. * self.pan.y / h,
         ];
         let (back, front) = self.limits();
-        uniform[6] = [front, self.strength, opacity, self.surface];
-        uniform[7] = [back, self.ribbons, 0., 0.];
+        let (alpha, ribbons) = self.display_opacities(volume.is_some() && opacity > 0.);
+        uniform[6] = [front, self.strength, cloud_gain(opacity), alpha];
+        uniform[7] = [back, ribbons, self.light.to_radians(), self.shadow];
         ui.painter().add(egui_wgpu::Callback::new_paint_callback(
             rect,
             Frame {
@@ -600,6 +683,25 @@ impl CallbackTrait for Frame {
     }
 }
 
+#[test]
+fn focus_is_reversible_and_gain_preserves_zero_and_order() {
+    let mut c = Camera {
+        surface: 0.83,
+        ribbons: 0.54,
+        ..Default::default()
+    };
+    assert_eq!(cloud_gain(0.), 0.);
+    assert_eq!(cloud_gain(1.), 6.);
+    for i in 1..=100 {
+        assert!(cloud_gain(i as f32 / 100.) > cloud_gain((i - 1) as f32 / 100.));
+    }
+    assert_eq!(c.display_opacities(true), (0.83, 0.54));
+    c.cloud_focus = true;
+    assert_eq!(c.display_opacities(true), (0.12, 0.25));
+    assert_eq!(c.display_opacities(false), (0.83, 0.54));
+    c.cloud_focus = false;
+    assert_eq!(c.display_opacities(true), (0.83, 0.54));
+}
 #[test]
 fn limits_and_reset_use_physical_scene_depth() {
     let mut camera = Camera::default();

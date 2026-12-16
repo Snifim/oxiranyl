@@ -4,7 +4,7 @@ use egui::{pos2, vec2, Pos2, Rect};
 use glam::Vec3;
 use std::collections::BTreeSet;
 
-#[derive(Clone)]
+#[derive(Clone,serde::Serialize,serde::Deserialize)]
 struct Atom {
     name: String,
     xyz: Vec3,
@@ -164,8 +164,10 @@ fn nearby(catalog: &Catalog, mol: &Molecule) -> Vec<Contact> {
     result
 }
 
+#[derive(serde::Serialize,serde::Deserialize)]
 pub struct Pocket {
     pub active: bool,
+    #[serde(skip)]
     pub key: String,
     source: String,
     pub isolate: bool,
@@ -180,10 +182,12 @@ pub struct Pocket {
     hide_all: bool,
     highlight: Option<usize>,
     name: String,
+    #[serde(skip)]
     contacts: Vec<Contact>,
     pub details: bool,
     measure: usize,
     points: Vec<Atom>,
+    #[serde(skip)]
     notice: String,
 }
 
@@ -230,6 +234,26 @@ fn measurement(points: &[Atom]) -> Option<String> {
 }
 
 impl Pocket {
+    // Rebind annotations only to atoms that still exist in this exact frame.
+    pub fn rebind(&mut self,catalog:&Catalog,key:String,mol:&Molecule){
+        if self.source!=catalog.hash || self.mode>5 || !(3.0..=10.).contains(&self.radius) ||
+            !matches!(self.measure,0|2|3) || self.points.len()>self.measure ||
+            self.pinned.len()+self.hidden.len()>2*catalog.rows.len() {
+            *self=Self{active:self.active,..Default::default()};
+            self.update(catalog,key,mol);return;
+        }
+        let mut names=std::collections::HashSet::new();
+        for r in &catalog.rows {names.insert(r.id.as_str());}
+        self.pinned.retain(|s|names.contains(s.as_str()));
+        self.hidden.retain(|s|names.contains(s.as_str()));
+        self.highlight=self.highlight.filter(|i|*i<catalog.rows.len());
+        let atom_exists=|p:Vec3|catalog.rows.iter().any(|r|r.atoms.iter().any(|a|a.xyz==p));
+        self.center=self.center.filter(|&c|atom_exists(c));
+        if !self.points.iter().all(|a|atom_exists(a.xyz) || mol.xyz.contains(&a.xyz)){self.points.clear();}
+        self.contacts=nearby(catalog,mol);
+        self.key=key;
+    }
+
     pub fn update(&mut self, catalog: &Catalog, key: String, mol: &Molecule) {
         if self.key == key && self.source == catalog.hash {
             return;
@@ -309,7 +333,8 @@ impl Pocket {
             return;
         }
         if self.inspector(ui, model, &mut v.style, system) {
-            v.reset();
+            // Move the focus without discarding the user's camera orientation.
+            v.focus_residue();
         }
     }
 
@@ -328,7 +353,6 @@ impl Pocket {
             self.backbone = true;
             self.side = true;
         }
-        self.recenter();
         ligand_only
     }
 
@@ -354,7 +378,7 @@ impl Pocket {
             if ui.button(if paused {"Show residues"} else {"Hide all residues"})
                 .on_hover_text("Toggle residue labels, atom markers and measurements. Pins and individual visibility are kept.")
                 .clicked() {
-                reset = self.toggle_residues(style);
+                self.toggle_residues(style);
             }
             if ui.button("Recenter").clicked() {
                 self.recenter();
@@ -386,7 +410,7 @@ impl Pocket {
                 )
                 .changed()
             {
-                self.clear_focus();
+                self.points.clear();
             }
             small(ui,"Nearest heavy atoms. Interacting uses ≤4 Å within the radius. Proximity alone cannot establish binding.");
             if self.mode == 4 {
@@ -407,7 +431,7 @@ impl Pocket {
                     changed |= ui.checkbox(&mut self.extras, "Water / metal").changed();
                 }
                 if changed {
-                    self.clear_focus();
+                    self.points.clear();
                 }
             });
         }
@@ -580,7 +604,6 @@ impl Pocket {
                         self.points.clear();
                         if self.highlight == Some(c.row) {
                             self.highlight = None;
-                            self.center = None;
                         }
                     }
                 });
@@ -762,6 +785,13 @@ impl Pocket {
                 .iter()
                 .map(|&xyz| Rect::from_center_size(project(xyz), vec2(14., 14.))),
         );
+        // Keep text off bonds as well as atom centers, even when zoomed in.
+        for &[a,b] in &mol.bonds {
+            let (a,b)=(project(mol.xyz[a]),project(mol.xyz[b]));
+            if Rect::from_two_pos(a,b).intersects(rect) {
+                used.push(Rect::from_two_pos(a,b).expand(3.));
+            }
+        }
         for line in self.points.windows(2) {
             paint.line_segment(
                 [project(line[0].xyz), project(line[1].xyz)],
@@ -797,10 +827,12 @@ impl Pocket {
             let r = &model.rows[c.row];
             let text = if self.details {format!("{}   ·   {}   {:.2} Å",r.id,c.kind,c.distance)}
                        else {format!("{}   {:.2} Å", r.id, c.distance)};
-            let color = if pinned || highlighted {
-                Color32::GOLD
-            } else {
-                Color32::WHITE
+            let dark=ui.visuals().dark_mode;
+            let color=match (pinned || highlighted,dark) {
+                (true,true)=>Color32::from_rgb(255,212,137),
+                (true,false)=>Color32::from_rgb(126,65,3),
+                (false,true)=>Color32::WHITE,
+                (false,false)=>Color32::from_gray(33),
             };
             let galley = paint.layout_no_wrap(text, egui::FontId::proportional(12.), color);
             let size = galley.size() + vec2(16., 10.);
@@ -810,7 +842,7 @@ impl Pocket {
                 paint.rect_filled(
                     box_rect,
                     crate::appearance::CONTROL_RADIUS,
-                    Color32::from_black_alpha(214),
+                    if dark {Color32::from_black_alpha(219)}else{Color32::from_white_alpha(240)},
                 );
                 paint.galley(box_rect.min + vec2(8., 5.), galley, color);
                 used.push(box_rect.expand(3.));
@@ -923,6 +955,14 @@ mod tests {
             }
             click!("A GLY 1");
             assert_eq!(p.center, Some(Vec3::X));
+            click!("Hide all residues");
+            assert_eq!(p.center,Some(Vec3::X));
+            click!("Show residues");
+            click!("Backbone");
+            click!("Backbone");
+            click!("Hide");
+            click!("Show");
+            assert_eq!(p.center,Some(Vec3::X));
             click!("Recenter");
             assert!(p.center.is_none() && p.highlight.is_none());
             click!("Hide");
@@ -953,6 +993,13 @@ mod tests {
             click!("Angle");
             assert_eq!(p.measure, 3);
             p.points.push(atom(Vec3::X));
+            let mut copy: Pocket=serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+            copy.rebind(&model,"one".into(),&mol);
+            assert_eq!(copy.points.len(),1);
+            assert_eq!(copy.center,Some(Vec3::X));
+            copy.source="different frame".into();
+            copy.rebind(&model,"two".into(),&mol);
+            assert!(copy.points.is_empty() && copy.center.is_none());
             click!("Clear");
             assert!(p.points.is_empty());
             click!("Distance");

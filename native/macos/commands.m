@@ -30,6 +30,17 @@ extern void ox_document(const char *path);
 }
 - (void)openDocument:(id)sender { self.send(3); }
 - (void)openLibrary:(id)sender { self.send(4); }
+- (void)viewCommand:(NSMenuItem *)sender { self.send((unsigned char)sender.tag); }
+- (void)preference:(NSButton *)sender {
+    [NSUserDefaults.standardUserDefaults setBool:(sender.state == NSControlStateValueOn) forKey:sender.identifier];
+    self.send(13);
+}
+- (NSButton *)toggle:(NSString *)title key:(NSString *)key {
+    NSButton *button = [NSButton checkboxWithTitle:title target:self action:@selector(preference:)];
+    button.identifier = key;
+    button.state = [NSUserDefaults.standardUserDefaults boolForKey:key] ? NSControlStateValueOn : NSControlStateValueOff;
+    return button;
+}
 - (void)showGuide:(id)sender { self.send(5); }
 - (void)changeMode:(NSSegmentedControl *)sender {
     ox_set_appearance((unsigned char)sender.selectedSegment);
@@ -37,7 +48,7 @@ extern void ox_document(const char *path);
 }
 - (void)showSettings:(id)sender {
     if (!self.settings) {
-        self.settings = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 414, 126)
+        self.settings = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 434, 194)
             styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
             backing:NSBackingStoreBuffered defer:NO];
         self.settings.title = @"Oxiranyl Settings";
@@ -54,7 +65,9 @@ extern void ox_document(const char *path);
         detail.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
         NSStackView *row = [NSStackView stackViewWithViews:@[label, self.appearance]];
         row.spacing = 18;
-        NSStackView *stack = [NSStackView stackViewWithViews:@[row, detail]];
+        NSStackView *stack = [NSStackView stackViewWithViews:@[row, detail,
+            [self toggle:@"Reveal hidden panels at window edges" key:@"OXReveal"],
+            [self toggle:@"Reduce motion" key:@"OXStill"]]];
         stack.orientation = NSUserInterfaceLayoutOrientationVertical;
         stack.alignment = NSLayoutAttributeLeading;
         stack.spacing = 10;
@@ -99,6 +112,7 @@ void ox_install_commands(OXCommand send, unsigned char mode) {
     if (commands.send) return;
     commands.send = send;
     ox_set_appearance(mode);
+    [NSUserDefaults.standardUserDefaults registerDefaults:@{@"OXReveal": @YES}];
     NSMenu *bar = NSApp.mainMenu;
     if (!bar) NSApp.mainMenu = bar = [NSMenu new];
     NSMenu *application = bar.itemArray.firstObject.submenu;
@@ -122,6 +136,19 @@ void ox_install_commands(OXCommand send, unsigned char mode) {
     [file insertItem:item(@"Open…", @selector(openDocument:), @"o") atIndex:0];
     [file insertItem:item(@"Open Structure Library", @selector(openLibrary:), @"") atIndex:1];
     [file insertItem:NSMenuItem.separatorItem atIndex:2];
+    NSMenu *view = [bar itemWithTitle:@"View"].submenu;
+    if (!view) {
+        view = [[NSMenu alloc] initWithTitle:@"View"];
+        [bar insertItemWithTitle:@"View" action:nil keyEquivalent:@"" atIndex:MIN(3, bar.numberOfItems)].submenu = view;
+    }
+    NSArray *actions = @[@"Find Command…", @"Toggle Sidebar", @"Toggle Inspector", @"Presentation Mode", @"Export View as PNG…", @"Saved Studies…"];
+    NSArray *keys = @[@"k", @"1", @"2", @"p", @"e", @"j"];
+    for (NSUInteger i = 0; i < actions.count; i++) {
+        NSMenuItem *entry = item(actions[i], @selector(viewCommand:), keys[i]);
+        entry.tag = 7 + i;
+        if (i == 3 || i == 4) entry.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift;
+        [view addItem:entry];
+    }
     NSMenu *help = NSApp.helpMenu;
     if (!help) {
         help = [[NSMenu alloc] initWithTitle:@"Help"];
@@ -129,4 +156,33 @@ void ox_install_commands(OXCommand send, unsigned char mode) {
         NSApp.helpMenu = help;
     }
     [help insertItem:item(@"Oxiranyl Guide", @selector(showGuide:), @"") atIndex:0];
+}
+
+// Called from the window's main thread. Respect system Reduce Motion even
+// when the application preference is off.
+unsigned char ox_preferences(void) {
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    return ([prefs boolForKey:@"OXReveal"] ? 1 : 0) |
+           (([prefs boolForKey:@"OXStill"] || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) ? 2 : 0);
+}
+
+// Draw template symbols using AppKit. Cache only coverage in the renderer
+// so the same texture works in both appearances.
+void ox_symbol(const char *name, unsigned char *alpha) {
+    @autoreleasepool {
+        NSImage *icon = [NSImage imageWithSystemSymbolName:[NSString stringWithUTF8String:name] accessibilityDescription:nil];
+        if (!icon || icon.size.width <= 0 || icon.size.height <= 0) return;
+        NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+            pixelsWide:48 pixelsHigh:48 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
+            colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:192 bitsPerPixel:32];
+        if (!bitmap) return;
+        [NSGraphicsContext saveGraphicsState];
+        NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+        NSRectFillUsingOperation(NSMakeRect(0,0,48,48), NSCompositingOperationClear);
+        CGFloat scale = 48.0 / MAX(icon.size.width,icon.size.height);
+        CGFloat w = scale * icon.size.width, h = scale * icon.size.height;
+        [icon drawInRect:NSMakeRect((48-w)/2,(48-h)/2,w,h)];
+        [NSGraphicsContext restoreGraphicsState];
+        for (NSUInteger i=0; i<48*48; ++i) alpha[i] = bitmap.bitmapData[4*i+3];
+    }
 }

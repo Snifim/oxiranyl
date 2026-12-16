@@ -3,7 +3,7 @@ struct Camera {
     center: vec4<f32>,
     screen: vec4<f32>,
     style: vec4<f32>, // front depth, contrast, volume opacity, surface opacity
-    layers: vec4<f32>, // back depth, ribbon opacity, reserved
+    layers: vec4<f32>, // back depth, ribbon opacity, light azimuth, ambient occlusion
 }
 @group(0) @binding(0) var<uniform> cam: Camera;
 struct Out {
@@ -12,9 +12,10 @@ struct Out {
     @location(1) color: vec3<f32>,
     @location(2) depth: f32,
     @location(3) layer: f32,
+    @location(4) occlusion: f32,
 }
 @vertex fn vs(@location(0) p:vec3<f32>, @location(1) normal:vec3<f32>,
-              @location(2) color:vec3<f32>, @location(3) layer:f32) -> Out {
+              @location(2) color:vec3<f32>, @location(3) layer:f32, @location(4) occlusion:f32) -> Out {
     let v=(cam.rotation*vec4(p-cam.center.xyz,0.)).xyz;
     var out:Out;
     // Shared camera depth for every element. Never float a ligand above the receptor.
@@ -22,7 +23,7 @@ struct Out {
     out.pos=vec4(v.xy*cam.screen.xy+cam.screen.zw,depth,1.);
     out.color=color;
     out.normal=(cam.rotation*vec4(normal,0.)).xyz;
-    out.depth=v.z;out.layer=layer;
+    out.depth=v.z;out.layer=layer;out.occlusion=occlusion;
     return out;
 }
 @fragment fn fs(i:Out, @builtin(front_facing) front:bool) -> @location(0) vec4<f32>{
@@ -31,19 +32,20 @@ struct Out {
     if protein && (i.depth>cam.style.x || i.depth<cam.layers.x || alpha<=0.) { discard; }
     let n0=normalize(i.normal);
     let n=select(-n0,n0,n0.z>0.);
-    let l=normalize(vec3(-0.48,0.7,0.64));
+    let l=normalize(vec3(0.84*sin(cam.layers.z),0.84*cos(cam.layers.z),0.64));
     let diffuse=max(0.,dot(n,l));
     let spec=pow(max(0.,dot(n,normalize(l+vec3(0.,0.,1.)))),32.);
     let rim=pow(1.-max(0.,n.z),3.);
-    var rgb=i.color*(0.48+0.50*diffuse+0.1*n.z)+vec3(0.32*spec+0.04*rim);
+    var rgb=i.color*(0.48+0.50*diffuse+0.1*n.z)+vec3(select(0.26,0.095,protein)*spec+0.035*rim);
     if protein {
         rgb=mix(rgb,vec3(0.985,0.987,0.995),clamp(1.-cam.style.y+0.009*max(0.,-i.depth),0.,0.88));
+        rgb *= 1. - cam.layers.w * i.occlusion * 0.76;
         // Tone down specular highlights near the cut and give the visible slab depth.
         if cam.style.x < 1e5 && i.layer < 0.05 {
             let d = cam.style.x - i.depth;
             let span = min(18., cam.style.x - cam.layers.x);
             let shade = smoothstep(0., span, d);
-            rgb = (rgb - vec3(0.18 * spec)) * (1. - 0.24 * shade);
+            rgb = (rgb - vec3(0.055 * spec)) * (1. - 0.24 * shade);
             if n0.z < 0. { rgb *= 0.73; }
         }
     }

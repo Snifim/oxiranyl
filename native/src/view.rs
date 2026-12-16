@@ -4,7 +4,7 @@ use crate::{
     mesh::{Mesh, Protein},
     render::{Camera, Draw, Renderer},
 };
-use eframe::egui::Ui;
+use eframe::egui::{self, Ui};
 use glam::Vec3;
 use std::sync::{mpsc, Arc};
 #[derive(Clone, Copy, PartialEq)]
@@ -27,6 +27,12 @@ struct Reply {
     detail: String,
 }
 pub struct View {
+    pub rect: Option<egui::Rect>,
+    pub still: bool,
+    pub pivot: Option<Vec3>,
+    last_origin: Option<Vec3>,
+    glide: Option<(Vec3, egui::Vec2, f64)>,
+    pub fit_ligand: bool,
     pub stack: crate::overlays::Stack,
     pub pick_pose: bool,
     pub pick_site: bool,
@@ -116,6 +122,12 @@ impl View {
             picked: None,
             stereo: vec![],
             field_key: None,
+            rect: None,
+            still: false,
+            pivot: None,
+            last_origin: None,
+            glide: None,
+            fit_ligand: false,
             camera: Camera::default(),
             style: 0,
             layers_open: false,
@@ -140,7 +152,16 @@ impl View {
             loading: false,
         }
     }
+    pub fn focus_residue(&mut self) {
+        self.full = false;
+        self.focus = false;
+        self.fit_ligand = false;
+        self.glide = self.last_origin.map(|p| (p, self.camera.pan, -1.));
+    }
     pub fn reset(&mut self) {
+        self.fit_ligand = false;
+        self.glide = None;
+        self.pivot = None;
         self.full = false;
         self.focus = false;
         self.ligand_depths = None;
@@ -167,53 +188,76 @@ impl View {
         if !has_ligand && self.style == 2 {
             self.style = 0;
         }
-        ui.horizontal_wrapped(|ui| {
-            if representation(ui, &mut self.style, has_ligand) {
-                if self.style == 2 {
-                    self.reset();
-                    pocket.recenter();
-                    self.layers_open = false;
-                } else {
-                    pocket.show_protein();
-                }
-            }
-            if self.style != 2 && layer_button(ui, &mut self.layers_open, inspector) {
-                self.reveal_layers = true;
-            }
-            ui.separator();
-            if ui
-                .selectable_label(!self.full && !self.focus && self.style != 2, "Pocket")
-                .clicked()
-            {
-                self.reset();
-                pocket.recenter();
-                if self.style == 2 {
-                    self.style = 0;
-                    pocket.show_protein();
-                }
-            }
-            if ui.selectable_label(self.full, "Assembly").clicked() {
-                pocket.recenter();
-                pocket.show_protein();
-                self.reset();
-                self.full = true;
-                self.camera.rot = glam::Quat::from_xyzw(-0.5, -0.5, -0.5, 0.5);
-                if self.style == 2 {
-                    self.style = 1
-                }
-            }
-            if has_focus
-                && self.style != 2
-                && ui.selectable_label(self.focus, "Thr1 close-up").clicked()
-            {
-                self.reset();
-                self.focus = true
-            }
-            if ui.button("Reset view").clicked() {
-                pocket.recenter();
-                self.reset()
-            }
-        });
+        let fill = if ui.visuals().dark_mode {
+            egui::Color32::from_gray(41)
+        } else {
+            egui::Color32::from_gray(243)
+        };
+        egui::Frame::new()
+            .fill(fill)
+            .inner_margin(4)
+            .corner_radius(12)
+            .show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(3., 4.);
+                    ui.spacing_mut().button_padding = egui::vec2(8., 4.);
+                    if representation(ui, &mut self.style, has_ligand) {
+                        if self.style == 2 {
+                            self.layers_open = false;
+                        } else {
+                            pocket.show_protein();
+                        }
+                    }
+                    if self.style == 2
+                        && self.stack.count() == 0
+                        && !self.overlay
+                        && ui.button("Fit ligand").clicked()
+                    {
+                        self.focus = false;
+                        self.full = false;
+                        self.fit_ligand = true;
+                        self.camera.zoom = 1.;
+                        self.camera.pan = egui::Vec2::ZERO;
+                        pocket.recenter();
+                    }
+                    if self.style != 2 && layer_button(ui, &mut self.layers_open, inspector) {
+                        self.reveal_layers = true;
+                    }
+                    ui.separator();
+                    if ui
+                        .selectable_label(!self.full && !self.focus && self.style != 2, "Pocket")
+                        .clicked()
+                    {
+                        self.reset();
+                        pocket.recenter();
+                        if self.style == 2 {
+                            self.style = 0;
+                            pocket.show_protein();
+                        }
+                    }
+                    if ui.selectable_label(self.full, "Assembly").clicked() {
+                        pocket.recenter();
+                        pocket.show_protein();
+                        self.reset();
+                        self.full = true;
+                        self.camera.rot = glam::Quat::from_xyzw(-0.5, -0.5, -0.5, 0.5);
+                        if self.style == 2 {
+                            self.style = 1
+                        }
+                    }
+                    if has_focus
+                        && self.style != 2
+                        && ui.selectable_label(self.focus, "Thr1 close-up").clicked()
+                    {
+                        self.reset();
+                        self.focus = true
+                    }
+                    if ui.button("Reset view").clicked() {
+                        pocket.recenter();
+                        self.reset()
+                    }
+                });
+            });
     }
     pub fn render(
         &mut self,
@@ -238,7 +282,8 @@ impl View {
             (p.center, p.extent)
         } else if self.focus && focus.is_some() {
             (focus.unwrap(), 4.2)
-        } else if ligand_only
+        } else if self.fit_ligand
+            && model.is_some()
             && self.stack.count() == 0
             && comparison.is_none()
             && !self.overlay
@@ -252,10 +297,11 @@ impl View {
         let origin = if full || self.focus {
             origin
         } else {
-            pocket
-                .as_ref()
-                .and_then(|(p, _)| p.center)
-                .unwrap_or(origin)
+            if model.is_some() {
+                self.pivot.unwrap_or(origin)
+            } else {
+                origin
+            }
         };
         let key = model
             .as_ref()
@@ -307,6 +353,25 @@ impl View {
         if self.loading {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(16))
+        }
+        let mut origin = origin;
+        if model.is_some() {
+            if let Some((start, pan, time)) = self.glide {
+                let now = ui.input(|i| i.time);
+                let time = if time < 0. { now } else { time };
+                let t = ((now - time) / 0.24).clamp(0., 1.) as f32;
+                if !self.still && t < 1. && !ui.input(|i| i.pointer.any_down()) {
+                    let u = t * t * (3. - 2. * t);
+                    origin = start.lerp(origin, u);
+                    self.camera.pan = pan * (1. - u);
+                    self.glide = Some((start, pan, time));
+                    ui.ctx().request_repaint();
+                } else {
+                    self.glide = None;
+                    self.camera.pan = egui::Vec2::ZERO;
+                }
+            }
+            self.last_origin = Some(origin);
         }
         let show_guides = system == 10 || (self.guides && !ligand_only);
         let stamp = format!(
@@ -369,17 +434,23 @@ impl View {
             origin,
             radius,
         );
+        self.rect = Some(rect);
         self.ligand_depths =
             if key.is_some() && comparison.as_ref().is_none_or(|c| c.selected_visible) {
                 self.camera.depths(origin, &mol.xyz)
             } else {
                 None
             };
-        if system==4 && self.pick_site && self.style!=2 && clicked {
+        if system == 4 && self.pick_site && self.style != 2 && clicked {
             self.picked = None;
-            if let (Some(protein),Some(cursor))=(model.as_ref(),ui.ctx().pointer_interact_pos().filter(|p| rect.contains(*p))) {
-                let points: Vec<_> = protein.atoms.iter().map(|(p,_)|*p).collect();
-                self.picked=pick_atom(&self.camera,rect,origin,radius,&points,cursor);
+            if let (Some(protein), Some(cursor)) = (
+                model.as_ref(),
+                ui.ctx()
+                    .pointer_interact_pos()
+                    .filter(|p| rect.contains(*p)),
+            ) {
+                let points: Vec<_> = protein.atoms.iter().map(|(p, _)| *p).collect();
+                self.picked = pick_atom(&self.camera, rect, origin, radius, &points, cursor);
             }
         }
         if system == 4 && self.pick_pose && clicked {

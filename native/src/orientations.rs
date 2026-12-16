@@ -5,7 +5,7 @@ use crate::{
 };
 use glam::Vec3;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq,serde::Serialize,serde::Deserialize)]
 pub enum Scope {
     All,
     Leaders,

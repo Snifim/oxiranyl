@@ -7,6 +7,9 @@ mod bbb;
 mod variant;
 mod document;
 mod navigation;
+mod shell;
+mod picture;
+mod recovery;
 mod table;
 mod pocket;
 mod study;
@@ -130,6 +133,8 @@ fn group(ui: &Ui) -> egui::Frame {
 }
 
 struct App {
+    shell: shell::Shell,
+    recovery:recovery::Recovery,
     dashboard: validation::Dashboard,
     editor: variant::Editor,
     bbb: J,
@@ -219,18 +224,23 @@ impl App {
                 s.text_styles.get_mut(&t).unwrap().size = 14.;
             }
         });
+        let capture=smoke::Capture::from_args();
+        let recovery=recovery::Recovery::new(capture.is_some());
+        let mut shell=shell::Shell::new();
+        let (sidebar,inspector)=recovery.layout(&mut shell);
         Self {
+            recovery,shell,
             dashboard: Default::default(),
             editor: Default::default(),
             bbb: J::Null,
             bbb_error: None,
             document: Default::default(),
-            sidebar: true,
+            sidebar,
             studies_open: false,
             pocket: Default::default(),
             study: Default::default(),
             reference: None,
-            inspector: true,
+            inspector,
             appearance,
             d: Data::new(),
             display_font: install_fonts(&cc.egui_ctx),
@@ -267,7 +277,7 @@ impl App {
             iso: false,
             cutoff: -0.5,
             stretch: false,
-            capture: smoke::Capture::from_args(),
+            capture,
             heatmap: thermal,
             scope: orientations::Scope::All,
             density: true,
@@ -296,8 +306,7 @@ impl App {
                 self.jobs.report = J::Null;
                 self.jobs.status = format!("Opened {}", self.file);
                 self.v.revision += 1;
-                self.v.reset();
-                self.v.camera.rot = glam::Quat::IDENTITY;
+                self.shell.reset_workspace();
             }
             Err(e) => self.open_error(e),
         }
@@ -370,7 +379,7 @@ impl App {
                     self.request_file(self.file.clone(), self.source.clone(), selected);
                 } else if self.record != old {
                     self.selected = None;
-                    self.v.reset()
+                    self.shell.reset_workspace()
                 }
             }
         });
@@ -540,8 +549,8 @@ impl App {
                 });
                 if self.density {
                     ui.checkbox(&mut self.show_selected, "Selected pose");
-                    ui.add(egui::Slider::new(&mut self.cloud_opacity, 0.0..=1.0).text("Opacity"));
-                    small(ui, "Cyan to gold shows lower to higher local mean scores. Opacity shows overlap, not binding probability.");
+                    self.v.camera.cloud_controls(ui,&mut self.cloud_opacity);
+                    small(ui, "Overlap does not measure binding probability.");
                 } else {
                     small(ui, "Thick sticks show the selection. Pink marks the optional reference.");
                 }
@@ -765,9 +774,70 @@ impl App {
             }
         }
     }
+    fn inspector_contents(&mut self, ui:&mut Ui){
+                    let layers = self.tab == 0 && self.v.layers_open && self.v.style != 2
+                        && (self.system != 4 || self.custom.is_some())
+                        && !(self.system == 2 && !self.heatmap && self.show_field && !self.iso);
+                    let mut scroll = egui::ScrollArea::vertical()
+                        .id_salt(("inspector", self.tab, self.system, self.pocket.active, self.study.page, layers));
+                    if layers && std::mem::take(&mut self.v.reveal_layers) {
+                        scroll = scroll.vertical_scroll_offset(0.);
+                    }
+                    scroll.show(ui, |ui| {
+                            egui::Frame::new().inner_margin(4).show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                if layers {
+                                    ui.horizontal(|ui| {
+                                        ui.heading("Protein layers");
+                                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                            if ui.button("Done").clicked() { self.v.layers_open = false; }
+                                        });
+                                    });
+                                    if self.pocket.active && self.pocket.isolate {
+                                        if ui.button("Show protein layers").clicked() {
+                                            self.pocket.show_protein();
+                                        }
+                                    } else {
+                                        self.v.camera.layers(ui, self.v.style, self.v.full, self.v.ligand_depths);
+                                    }
+                                    ui.separator();
+                                }
+                                match self.tab {
+                                    0 => self.dock_controls(ui),
+                                    1 => self.workspace(ui),
+                                    5 => self.bbb_inspector(ui),
+                                    _ => {
+                                        let kind = "sar";
+                                        self.jobs.form(ui, kind);
+                                        if self.jobs.predictions[kind]["action"] == kind {
+                                            export(
+                                                ui,
+                                                &self.jobs.predictions[kind],
+                                                "result.json",
+                                                &mut self.jobs.status,
+                                            );
+                                            report(ui, &self.jobs.predictions[kind]);
+                                        }
+
+                                    }
+                                }
+                            });
+                        });
+    }
+    fn toggle_labels(&mut self) {
+        self.pocket.active=!self.pocket.active;
+        if self.pocket.active {
+            self.heatmap=false;self.show_field=false;
+            if self.v.style==2 {self.v.style=0;}
+        }
+    }
     fn scene(&mut self, ui: &mut Ui) {
         if self.tab == 1 {
+            let framing=(self.v.focus,self.v.full);
+            std::mem::swap(&mut self.shell.workspace, &mut self.v.camera);
             self.show_document(ui);
+            std::mem::swap(&mut self.shell.workspace, &mut self.v.camera);
+            (self.v.focus,self.v.full)=framing;
             return;
         }
         if self.system == 2 && !self.heatmap && self.show_field && !self.iso {
@@ -904,9 +974,9 @@ impl App {
             self.study.preview.clear();
         }
         let preview=self.system==4 && self.study.page==4 && self.study.preview.active();
-        let selecting=self.system==4 && self.study.page==4 && self.study.edit_visible && self.inspector && !preview && !self.jobs.busy();
+        let selecting=self.system==4 && self.study.page==4 && self.study.edit_visible && (self.inspector || self.shell.right_open()) && !preview && !self.jobs.busy();
         self.v.pick_pose=selecting && self.v.style==2;
-        self.v.pick_site=self.system==4 && self.study.page==2 && self.inspector && !self.jobs.busy();
+        self.v.pick_site=self.system==4 && self.study.page==2 && (self.inspector || self.shell.right_open()) && !self.jobs.busy();
         if self.v.pick_site { self.v.picked=None; }
         if selecting {
             if let Some(&point)=m.xyz.get(self.study.edit_atom){ m.marker=Some((point,point)); }
@@ -915,11 +985,10 @@ impl App {
             self.study.preview.trace(ui,&mut m);
         }
         self.v.stack.activate(overlays::Frame::key(self.system,self.site,&self.jobs.custom));
-        if !m.xyz.is_empty(){
+        if !self.shell.presenting && !m.xyz.is_empty(){
             ui.horizontal_wrapped(|ui|{
                 if self.system!=4 && ui.selectable_label(self.pocket.active,"Pocket labels").on_hover_text("Inspect nearby residues and measure saved coordinates").clicked() {
-                    self.pocket.active = !self.pocket.active;
-                    if self.pocket.active {self.inspector=true;self.heatmap=false;self.show_field=false;if self.v.style == 2 {self.v.style=0;} self.v.reset();}
+                    self.toggle_labels();
                 }
                 let label=match self.system {
                     0 => format!("CP-17 · {} · seed {}",EDITS[self.edit],self.d.cp["variants"][EDITS[self.edit]]["runs"][self.pose]["seed"]),
@@ -935,7 +1004,9 @@ impl App {
                 if !preview { self.v.stack.controls(ui,&label,&m); }
             });
         }
-        self.v.toolbar(ui, focus.is_some(), !m.xyz.is_empty(), &mut self.pocket, &mut self.inspector);
+        if !self.shell.presenting {
+            self.v.toolbar(ui, focus.is_some(), !m.xyz.is_empty(), &mut self.pocket, &mut self.inspector);
+        }
         let custom_result=self.system==4 && self.study.page==4 && !list(&self.jobs.custom["poses"]).is_empty();
         self.v.search_box=if self.system==4 && self.study.box_visible && matches!(self.study.page,2|3){
             Some((glam::Vec3::from_array(self.jobs.center),self.jobs.size))
@@ -943,7 +1014,7 @@ impl App {
         let comparison = if custom_result && self.study.cloud {
             Some(orientations::Comparison {
                 rows:vec![list(&self.jobs.custom["poses"])], selected:(0,self.pose),
-                scope:orientations::Scope::All,cloud:true,selected_visible:true,opacity:self.cloud_opacity
+                scope:orientations::Scope::All,cloud:true,selected_visible:self.show_selected,opacity:self.cloud_opacity
             })
         } else {(self.heatmap && self.system <= 2).then(|| orientations::Comparison {
             rows: orientations::rows(&self.d, self.system, EDITS[self.edit]),
@@ -964,19 +1035,33 @@ impl App {
             comparison.as_ref().map(|c| (c.scope, c.cloud, c.selected_visible))
         );
         let stamp=if preview {format!("{stamp}/trace/{}",self.study.preview.frame)} else {stamp};
-        let pocket = if custom_result && self.study.labels {
-            let catalog=self.study.catalog.as_ref().unwrap();
-            let previous=self.pocket.key.clone();
-            self.pocket.update(catalog,format!("custom/{}/{}/{}",self.v.revision,self.pose,self.study.preview.frame),&m);
-            if previous!=self.pocket.key {ui.ctx().request_repaint();}
-            Some((&mut self.pocket,catalog))
+        // A focused residue is a camera pivot, independent of overlay visibility.
+        let key = if custom_result {
+            format!("custom/{}/{}/{}/{}",self.jobs.custom["model"]["sha256"],self.jobs.custom["outputSHA256"],self.pose,self.study.preview.frame)
+        } else {
+            format!("{}/{}/{}/{}/{}",self.system,self.pose,self.edit,self.site,self.trial)
+        };
+        let catalog=if custom_result && self.study.labels {
+            self.study.catalog.as_ref()
         } else if self.pocket.active && self.system!=4 {
-            let catalog=&self.d.catalogs[usize::from(self.system==2)];
-            let previous=self.pocket.key.clone();
-            self.pocket.update(catalog,format!("{}/{}/{}/{}/{}",self.system,self.pose,self.edit,self.site,self.trial),&m);
-            if previous!=self.pocket.key { ui.ctx().request_repaint(); }
-            Some((&mut self.pocket,catalog))
+            Some(&self.d.catalogs[usize::from(self.system==2)])
         } else {None};
+        if let Some(mut pending)=self.recovery.annotations.take(){
+            let model=if custom_result {self.study.catalog.as_ref()}else if self.system<4{Some(&self.d.catalogs[usize::from(self.system==2)])}else{None};
+            if let Some(model)=model{
+                pending.rebind(model,key.clone(),&m);
+                pending.active=self.pocket.active;
+                self.pocket=pending;
+                ui.ctx().request_repaint();
+            }
+        }
+        if let Some(catalog)=catalog {
+            let changed=self.pocket.key!=key;
+            self.pocket.update(catalog,key.clone(),&m);
+            if changed {ui.ctx().request_repaint();}
+        }
+        self.v.pivot=if self.pocket.key==key {self.pocket.center} else {None};
+        let pocket=catalog.map(|catalog|(&mut self.pocket,catalog));
         self.v.render(
             ui,
             self.system,
@@ -1208,6 +1293,9 @@ impl eframe::App for App {
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
         visuals.panel_fill.to_normalized_gamma_f32()
     }
+    fn raw_input_hook(&mut self,ctx:&egui::Context,input:&mut egui::RawInput) {
+        if let Some(c)=self.capture.as_ref(){c.pointer_input(ctx,input);}
+    }
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         if self.capture.is_none() {
             self.appearance.sync(ctx);
@@ -1221,14 +1309,14 @@ impl eframe::App for App {
                     if !matches!(self.tab, 2 | 5) {
                         self.tab = 1;
                         self.jobs.confirmed = false;
-                        self.selected = None;
-                        self.v.reset();
+
                     }
                     self.open_molecule(None);
                 }
                 3 => self.jobs.status = "Wait for the current task before opening another file.".into(),
                 4 => self.jobs.status = self.library.open(&self.jobs),
                 5 => self.guide = true,
+                7..=13 => self.command(ctx,command),
                 _ => (),
             }
         }
@@ -1257,7 +1345,13 @@ impl eframe::App for App {
                     self.bbb_error = result.is_null().then(||self.jobs.status.clone());
                     self.bbb=result;
                 } else if job=="study_conformer" {self.conformer_ready(result);}
-                else {self.study_reply(&job,result);}
+                else {
+                    let success=!result.is_null();
+                    self.study_reply(&job,result);
+                    if matches!(job.as_str(),"study_structure"|"study_restore"){
+                        self.recovery_reply(success);
+                    }
+                }
             }
             if job == "structure" || job == "dock" {
                 let r = if job == "structure" {
@@ -1274,11 +1368,14 @@ impl eframe::App for App {
             }
         }
         self.finish_document(ctx);
+        self.restore_document_view();
         self.render_check(ctx);
+        self.shortcuts(ctx);
+        self.receive_picture(ctx);
         let canvas = ctx.style().visuals.panel_fill;
         egui::Window::new("Oxiranyl guide").open(&mut self.guide).default_width(440.).vscroll(true).show(ctx,|ui|{
             ui.heading(concat!("Oxiranyl ", env!("CARGO_PKG_VERSION")));
-            ui.label("Choose Navigate in compact windows. Use − and + below Guide for text size. Drag the inspector edge or hide it to widen the view.");
+            ui.label("Hover at the left or right edge to reveal a hidden panel. Pin keeps it visible. Use ⌘1 and ⌘2 to toggle panels or ⌘K to find commands. Use − and + below Guide for text size. Drag the inspector edge to resize it.");
             ui.heading("Structure Library");
             ui.label("Open Structure Library for public models, maps and datasets. Search 4HHB or EMD-1003, select a record, then Preview or Download. Save record stores metadata only. Use My Library for offline files.");
             ui.heading("Create a study on Mac");
@@ -1297,89 +1394,42 @@ impl eframe::App for App {
             ui.heading("Work with your own files");
             ui.label("Use Open structure… in Molecular Workspace for V2000 or V3000 MOL/SDF and expanded CDXML on Mac. Verify the filename and record. Choose Generate 3D for a separate preview of a flat drawing. Use Properties for descriptors, or Stoichiometry to review a reaction and export CSV. New study accepts fitted atomic models and a reviewed rigid receptor for docking.");
             ui.label("On Mac, choose Oxiranyl → Settings… for System, Light or Dark appearance. File → Open… accepts MOL, SDF or CDXML. The installer includes offline file inspection and RDKit properties.");
+            ui.heading("Presentation and recovery");
+            ui.label("Use ⇧⌘P for presentation, Esc to return and ⇧⌘E to export a PNG of the viewer. Select Focus cloud to dim the protein temporarily. Selecting a residue centers it without resetting rotation.");
+            ui.label("Saved Studies (⌘J) contains up to six local recovery copies. Resume loads a copy and clears any earlier approvals. Autosave can be turned off there. Export JSON separately for a permanent record.");
             ui.label("Use Switch study to change examples. In custom Results, open Run details and comparison to check a second Vina file. Save your results before closing. See Validation for the limits of each control.");
         });
+        if !self.shell.presenting && !self.jobs.status.is_empty() {
         egui::TopBottomPanel::bottom("status")
             .frame(egui::Frame::new().fill(canvas).inner_margin(10))
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    if !self.jobs.status.is_empty() {
-                        ui.label(RichText::new(&self.jobs.status).color(ui.visuals().hyperlink_color));
-                    }
-                    small(ui, &self.adapter);
-                    if self.tab == 0 {
-                        small(ui, &self.v.status)
-                    }
-                    if self.tab <= 1 {
-                        let clipping = self.tab == 0 && self.v.style != 2 && !self.pocket.isolate
-                            && !(self.system == 2 && !self.heatmap && self.show_field && !self.iso);
-                        small(ui, &self.v.camera.gesture_hint(clipping))
-                    }
+                    ui.label(RichText::new(&self.jobs.status).color(ui.visuals().hyperlink_color));
+                    if !self.jobs.busy() && ui.small_button("Dismiss").clicked(){self.jobs.status.clear();}
                 });
             });
-        self.header(ctx);
-        if self.inspector && matches!(self.tab, 0 | 1 | 4 | 5) {
+        }
+        if !self.shell.presenting {self.header(ctx);}
+        if !self.shell.presenting && self.inspector && matches!(self.tab, 0 | 1 | 4 | 5) {
             egui::SidePanel::right("inspector")
                 .resizable(true)
-                .default_width(340.)
+                .default_width(self.shell.width)
                 .width_range(270.0..=(ctx.screen_rect().width()*0.43).clamp(285., 540.))
                 .frame(appearance::side_frame(canvas))
                 .show(ctx, |ui| {
                     appearance::inspector_background(ui);
-                    let layers = self.tab == 0 && self.v.layers_open && self.v.style != 2
-                        && (self.system != 4 || self.custom.is_some())
-                        && !(self.system == 2 && !self.heatmap && self.show_field && !self.iso);
-                    let mut scroll = egui::ScrollArea::vertical()
-                        .id_salt(("inspector", self.tab, self.system, self.pocket.active, self.study.page, layers));
-                    if layers && std::mem::take(&mut self.v.reveal_layers) {
-                        scroll = scroll.vertical_scroll_offset(0.);
-                    }
-                    scroll.show(ui, |ui| {
-                            egui::Frame::new().inner_margin(4).show(ui, |ui| {
-                                ui.set_width(ui.available_width());
-                                if layers {
-                                    ui.horizontal(|ui| {
-                                        ui.heading("Protein layers");
-                                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                            if ui.button("Done").clicked() { self.v.layers_open = false; }
-                                        });
-                                    });
-                                    if self.pocket.active && self.pocket.isolate {
-                                        if ui.button("Show protein layers").clicked() {
-                                            self.pocket.show_protein();
-                                        }
-                                    } else {
-                                        self.v.camera.layers(ui, self.v.style, self.v.full, self.v.ligand_depths);
-                                    }
-                                    ui.separator();
-                                }
-                                match self.tab {
-                                    0 => self.dock_controls(ui),
-                                    1 => self.workspace(ui),
-                                    5 => self.bbb_inspector(ui),
-                                    _ => {
-                                        let kind = "sar";
-                                        self.jobs.form(ui, kind);
-                                        if self.jobs.predictions[kind]["action"] == kind {
-                                            export(
-                                                ui,
-                                                &self.jobs.predictions[kind],
-                                                "result.json",
-                                                &mut self.jobs.status,
-                                            );
-                                            report(ui, &self.jobs.predictions[kind]);
-                                        }
-
-                                    }
-                                }
-                            });
-                        });
+                    self.shell.width=ui.available_width()+40.;
+                    self.inspector_contents(ui);
                 });
         }
+        self.v.rect=None;
+        let pad=if self.shell.presenting {0} else if self.tab<=1 {8} else {16};
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(canvas).inner_margin(16))
+            .frame(egui::Frame::new().fill(canvas).inner_margin(pad))
             .show(ctx, |ui| {
-                group(ui).show(ui, |ui| {
+                let mut frame=group(ui);
+                if self.tab<=1 { frame=frame.inner_margin(if self.shell.presenting {0}else{10}); }
+                frame.show(ui, |ui| {
                     ui.set_min_size(ui.available_size());
                     if self.tab <= 1 {
                         self.scene(ui);
@@ -1442,7 +1492,11 @@ impl eframe::App for App {
                         });
                 });
             });
+        if !self.shell.presenting && !self.shell.export.active() {self.drawers(ctx);}
+        self.capture_picture(ctx);
+        self.autosave(ctx);
     }
+    fn on_exit(&mut self){self.finish_recovery();}
 }
 fn main() -> eframe::Result {
     #[cfg(target_os="macos")]

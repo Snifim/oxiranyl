@@ -4,7 +4,7 @@ use eframe::egui::{self, Ui};
 use serde_json::Value as J;
 
 const FORMS: [&str; 4] = ["Solid", "Liquid", "Stock", "Product"];
-#[derive(PartialEq)]
+#[derive(PartialEq,serde::Serialize,serde::Deserialize)]
 struct Row {
     name: String,
     form: usize,
@@ -12,6 +12,7 @@ struct Row {
     eq: f64,
     purity: f64,
     extra: f64,
+    #[serde(skip)]
     svg: String,
 }
 impl Default for Row {
@@ -67,6 +68,7 @@ impl Row {
         a
     }
 }
+#[derive(serde::Serialize,serde::Deserialize)]
 pub struct Sheet {
     scale: f64,
     rows: Vec<Row>,
@@ -200,6 +202,10 @@ impl Row {
     }
 }
 impl Sheet {
+    pub fn valid(&self)->bool{
+        self.rows.len()<=1000 && self.scale.is_finite() && self.rows.iter().all(|r|r.form<FORMS.len() && r.name.len()<4096 &&
+            [r.mw,r.eq,r.purity,r.extra].iter().all(|x|x.is_finite()))
+    }
     pub fn show(&mut self, ui: &mut Ui, j: &mut Jobs) {
         ui.heading("Stoichiometry");
         ui.label("Enter the amount for one equivalent. Review material form, ratios, purity and units before use.");

@@ -109,8 +109,7 @@ impl App {
             self.document.notice.clear();
             self.document.info = info;
             self.v.revision += 1;
-            self.v.reset();
-            self.v.camera.rot = glam::Quat::IDENTITY;
+            self.shell.reset_workspace();
             self.jobs.status = format!("Opened {}", self.file);
             #[cfg(debug_assertions)]
             if std::env::args_os().any(|s| s == "--verify-finder")
@@ -197,8 +196,7 @@ impl App {
             "ETKDGv3   ·   Stereo features checked   {}   ·   Original unchanged",
             result["checked"]
         );
-        self.v.reset();
-        self.v.camera.rot = glam::Quat::IDENTITY;
+        self.shell.reset_workspace();
         self.v.revision += 1;
     }
     pub fn show_document(&mut self, ui: &mut Ui) {
@@ -257,7 +255,7 @@ impl App {
                 }
             }
             if ui.button("Reset view").clicked() {
-                self.v.reset();
+                self.v.camera.reset_view();
                 self.v.camera.rot = glam::Quat::IDENTITY;
             }
         });

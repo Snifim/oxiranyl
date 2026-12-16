@@ -2,6 +2,8 @@
 use super::{egui, orientations::Scope, App};
 #[derive(Default)]
 pub struct Capture {
+    interface:bool,
+    phase_start:Option<f64>,
     repeatability: bool,
     layers: bool,
     dashboard: bool,
@@ -18,7 +20,20 @@ pub struct Capture {
     pending: bool,
 }
 impl Capture {
+    pub fn pointer_input(&self,ctx:&egui::Context,input:&mut egui::RawInput){
+        if !self.interface{return;}
+        // Feed egui raw pointer moves. Do not move the physical cursor or
+        // force the visibility flags that the regression needs to verify.
+        let x=match self.step {
+            12=>4.,
+            13=>ctx.screen_rect().width()-4.,
+            _=>ctx.screen_rect().center().x,
+        };
+        input.focused=true;
+        input.events.push(egui::Event::PointerMoved(egui::pos2(x,130.)));
+    }
     pub fn from_args() -> Option<Self> {
+        let interface=std::env::args_os().any(|s|s=="--check-083");
         let properties = std::env::args_os().any(|s| s == "--check-properties");
         let workspace = properties || std::env::args_os().any(|s| s == "--check-workspace");
         let release = std::env::args_os().any(|s| s == "--check-041");
@@ -30,7 +45,7 @@ impl Capture {
         let repeatability=std::env::args_os().any(|s|s=="--check-080");
         let layout = layers || dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
-        (update
+        (update || interface
             || repeatability
             || layout
             || study
@@ -38,7 +53,7 @@ impl Capture {
             || workspace
             || std::env::args_os().any(|s| s == "--check-thermal"))
         .then_some(Self {
-            repeatability,
+            interface,repeatability,
             layers,
             dashboard,
             cp17,
@@ -55,6 +70,10 @@ impl Capture {
 }
 impl App {
     pub fn render_check(&mut self, ctx: &egui::Context) {
+        if self.capture.as_ref().is_some_and(|s|s.interface){
+            self.interface_check(ctx);
+            return;
+        }
         if self
             .capture
             .as_ref()
@@ -511,5 +530,82 @@ impl App {
             }
         }
         ctx.request_repaint();
+    }
+}
+
+impl App {
+    fn interface_check(&mut self,ctx:&egui::Context){
+        use std::io::Write;
+        let names=["tutorial","recovered","rotated","hidden","shown","labels-off","labels-on",
+                   "cloud-off","cloud-max","cloud-focus","light","compact","peek","inspect","retracted","commands","present"];
+        let state=self.capture.as_mut().unwrap();
+        let step=state.step;
+        ctx.request_repaint();
+        if step==0 && state.frames==0 {
+            ctx.set_theme(egui::Theme::Dark);
+            self.system=4;
+            let saved=include_str!("../../examples/tutorial/07-repeated-study.json");
+            self.jobs.submit(serde_json::json!({"action":"study_restore","saved":saved}));
+            state.frames=1;
+            return;
+        }
+        if self.jobs.busy() || self.v.loading {return;}
+        let moved=super::render::Camera{zoom:1.21,rot:glam::Quat::from_rotation_y(0.45),
+            pan:egui::vec2(23.,-18.),section:1,clip:1.4,surface:0.32,ribbons:0.72,..Default::default()};
+        if step==1 {
+            assert_eq!(self.pose,3);
+            assert!(!self.study.approved && !self.jobs.confirmed);
+            assert_eq!(self.jobs.custom["action"],"dock");
+        }
+        if (1..=6).contains(&step){assert_eq!(self.v.camera,moved);}
+        if (12..=14).contains(&step){
+            let now=ctx.input(|i|i.time);
+            let elapsed=now-*state.phase_start.get_or_insert(now);
+            if elapsed<0.72 {return;}
+            assert_eq!((self.shell.left_open(),self.shell.right_open()),(step==12,step==13));
+        }
+        if !state.pending{
+            state.frames+=1;
+            if state.frames>=12 {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+                state.pending=true;
+            }
+            return;
+        }
+        let Some(image)=ctx.input(|i|i.events.iter().find_map(|e|match e{
+            egui::Event::Screenshot{image,..}=>Some(image.clone()),_=>None
+        }))else{return};
+        let name=names[step];
+        for (suffix,rect) in [("",ctx.screen_rect()),("-model",self.v.rect.unwrap())]{
+            let bytes=super::picture::encode(&image,rect,ctx.pixels_per_point()).unwrap();
+            std::fs::File::create_new(format!("{name}{suffix}.png")).unwrap().write_all(&bytes).unwrap();
+        }
+        println!("{} · {name} · {:?}",self.adapter,self.v.rect);
+        state.phase_start=None;state.frames=0;state.pending=false;state.step+=1;
+        match step {
+            0=>{
+                assert!(super::list(&self.jobs.custom["poses"]).len()>3);
+                self.v.camera=moved;self.pose=3;
+                self.check_recovery();
+            }
+            1=>{
+                self.system=2;self.pose=0;self.trial=0;self.v.style=3;
+                self.pocket.active=true;self.jobs.status.clear();
+            }
+            2|3=>{self.pocket.toggle_residues(&mut self.v.style);}
+            4|5=>self.toggle_labels(),
+            6=>{self.heatmap=true;self.pocket.active=false;self.v.camera.section=0;self.cloud_opacity=0.;}
+            7=>self.cloud_opacity=1.,
+            8=>{self.v.camera.surface=1.;self.v.camera.cloud_focus=true;}
+            9=>ctx.set_theme(egui::Theme::Light),
+            10=>{
+                self.inspector=false;
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(980.,660.)));
+            }
+            11..=13=>{},
+            14=>self.command(ctx,7),
+            15=>{self.shell.palette=false;self.shell.presenting=true;}
+            _=>{self.capture=None;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
+        }
     }
 }

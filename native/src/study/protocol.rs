@@ -1,12 +1,23 @@
 //! Reviewed search settings and read-only result projections.
 use super::*;
 
+type Site = &'static str;
+fn read_site<'de,D:serde::Deserializer<'de>>(d:D)->Result<&'static str,D::Error>{
+    use serde::Deserialize;
+    match String::deserialize(d)?.as_str(){
+        "manual"=>Ok("manual"),"model"=>Ok("model"),"component"=>Ok("component"),"residue"=>Ok("residue"),
+        _=>Err(serde::de::Error::custom("Unknown site"))
+    }
+}
+#[derive(serde::Serialize,serde::Deserialize)]
 pub(super) struct Protocol {
-    pub site: &'static str,
+    #[serde(deserialize_with="read_site")]
+    pub site: Site,
     pub anchor: Option<usize>,
     pub query: String,
     pub reference: String,
     pub name: String,
+    #[serde(skip)]
     pub same_frame: bool,
     pub runs: u32,
     pub seed: u32,
@@ -14,6 +25,7 @@ pub(super) struct Protocol {
     pub effort: u32,
     pub cpu: u32,
     pub cutoff: f32,
+    #[serde(skip)]
     pub family: Option<usize>,
 }
 impl Default for Protocol {

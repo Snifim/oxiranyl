@@ -9,6 +9,7 @@ pub struct Vertex {
     n: V,
     c: V,
     layer: f32,
+    occlusion: f32,
 }
 #[derive(Default)]
 pub struct Mesh {
@@ -62,7 +63,13 @@ pub fn list(a: &Value) -> &[Value] {
 impl Mesh {
     fn point(&mut self, p: V, n: V, c: V, layer: f32) -> u32 {
         let id = self.v.len() as u32;
-        self.v.push(Vertex { p, n, c, layer });
+        self.v.push(Vertex {
+            p,
+            n,
+            c,
+            layer,
+            occlusion: 0.,
+        });
         id
     }
     fn quad(&mut self, a: u32, b: u32, c: u32, d: u32) {
@@ -171,10 +178,8 @@ impl Protein {
                 let p = xyz(i);
                 low = low.min(p);
                 high = high.max(p);
-                s.atoms.push((
-                    p,
-                    crate::sterics::display_radius(sym).unwrap_or(1.70),
-                ));
+                s.atoms
+                    .push((p, crate::sterics::display_radius(sym).unwrap_or(1.70)));
             }
         }
         s.center = (high + low) * 0.5;
@@ -280,7 +285,9 @@ impl Protein {
             .map(|(p, r)| ((*p - origin) / h).extend(*r).to_array())
             .collect();
         let build = |grid: &[f32], label| {
-            (surface_nets(grid, origin, h, n), Envelope::new(grid, center, h, n), label)
+            let mut mesh = surface_nets(grid, origin, h, n);
+            shade_surface(&mut mesh, grid, origin, h, n);
+            (mesh, Envelope::new(grid, center, h, n), label)
         };
         let label = match gpu.map(|g| g.density(&atoms, n as u32, h)) {
             Some(Ok(grid)) => return build(&grid, crate::compute::BACKEND.into()),
@@ -322,6 +329,62 @@ pub fn probe_mesh(grid: &[f32], center: V, cutoff: f32) -> Mesh {
         v.layer = 0.3;
     }
     mesh
+}
+// Smooth only normals across shared edges. Never move vertices or change
+// the isovalue. Estimate local ambient occlusion from the same display grid.
+fn shade_surface(mesh: &mut Mesh, field: &[f32], origin: V, h: f32, n: usize) {
+    let mut normals: Vec<_> = mesh.v.iter().map(|v| v.n * 3.).collect();
+    for tri in mesh.idx.chunks_exact(3) {
+        for j in 0..3 {
+            let (a, b) = (tri[j] as usize, tri[(j + 1) % 3] as usize);
+            if mesh.v[a].n.dot(mesh.v[b].n) > 0.35 {
+                normals[a] += mesh.v[b].n;
+                normals[b] += mesh.v[a].n;
+            }
+        }
+    }
+    let directions: [V; 24] = std::array::from_fn(|i| {
+        let z = (i as f32 + 0.5) / 12. - 1.;
+        let (sin, cos) = (i as f32 * 2.3999631).sin_cos();
+        let r = (1. - z * z).sqrt();
+        V::new(r * cos, r * sin, z)
+    });
+    for (v, normal) in mesh.v.iter_mut().zip(normals) {
+        v.n = normal.normalize_or_zero();
+        let mut total = 0.;
+        let mut blocked = 0.;
+        for dir in directions {
+            let weight = v.n.dot(dir);
+            if weight <= 0. {
+                continue;
+            }
+            total += weight;
+            for distance in [2.4, 4.8] {
+                let q = ((v.p - origin + distance * dir) / h).round();
+                if q.min_element() >= 0. && q.max_element() < n as f32 {
+                    let [x, y, z] = q.as_uvec3().to_array().map(|v| v as usize);
+                    let density = field[x + n * (y + n * z)];
+                    blocked += weight * 0.5 * (density / SURFACE_ISO).clamp(0., 1.);
+                }
+            }
+        }
+        v.occlusion = (blocked / total.max(0.001)).clamp(0., 1.);
+    }
+}
+
+#[test]
+fn surface_shading_only_changes_normals_and_ambient_shadow() {
+    let grid = density_cpu(&[[11., 16., 16., 1.7], [21., 16., 16., 1.7]], 32, 0.4);
+    let mut mesh = surface_nets(&grid, V::ZERO, 0.4, 32);
+    let before: Vec<_> = mesh.v.iter().map(|v| v.p).collect();
+    shade_surface(&mut mesh, &grid, V::ZERO, 0.4, 32);
+    assert!(mesh
+        .v
+        .iter()
+        .zip(before)
+        .all(|(v, p)| v.p == p && v.n.is_finite() && (0.0..=1.).contains(&v.occlusion)));
+    assert!(mesh.v.iter().any(|v| v.occlusion > 0.1));
+    assert!(mesh.v.iter().any(|v| v.occlusion < 0.01));
 }
 fn surface_nets(field: &[f32], origin: V, h: f32, n: usize) -> Mesh {
     let mut m = Mesh::default();

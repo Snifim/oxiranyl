@@ -188,8 +188,8 @@ pub fn group_gap(ui: &mut egui::Ui, height: f32) {
     let y = (y / pixel).round() * pixel;
     let rect =
         egui::Rect::from_x_y_ranges(ui.available_rect_before_wrap().x_range(), y..=y + pixel);
-    ui.painter()
-        .rect_filled(rect, 0., rule_color(ui.visuals().dark_mode, 32));
+    let gray = if ui.visuals().dark_mode { 42 } else { 215 };
+    ui.painter().rect_filled(rect, 0., Color32::from_gray(gray));
     ui.add_space(height);
 }
 
@@ -292,17 +292,15 @@ fn scrollbars_fade_and_keep_room_for_the_grip() {
     }
 }
 
-/// Shade the rounded outline itself so scrolling leaves the gradient in place.
-fn panel_mesh(rect: egui::Rect, dark: bool, scale: f32) -> egui::Mesh {
+pub const DARK_PANEL: Color32 = Color32::from_gray(24);
+
+/// Light mode shades the rounded outline so scrolling leaves its gradient in place.
+fn light_panel_mesh(rect: egui::Rect, scale: f32) -> egui::Mesh {
     let mut mesh = egui::Mesh::default();
     let shape = egui::epaint::RectShape::filled(rect, PANEL_RADIUS, Color32::WHITE);
     egui::epaint::Tessellator::new(scale, Default::default(), [1, 1], vec![])
         .tessellate_rect(&shape, &mut mesh);
-    let (top, tilt, bottom) = if dark {
-        (44., 5., 25.)
-    } else {
-        (255., 3., 240.)
-    };
+    let (top, tilt, bottom) = (255., 3., 240.);
     for v in &mut mesh.vertices {
         let x = egui::remap_clamp(v.pos.x, rect.x_range(), 0.0..=1.0);
         let y = egui::remap_clamp(v.pos.y, rect.y_range(), 0.0..=1.0);
@@ -313,20 +311,42 @@ fn panel_mesh(rect: egui::Rect, dark: bool, scale: f32) -> egui::Mesh {
     mesh
 }
 
+fn panel_shape(rect: egui::Rect, dark: bool, scale: f32) -> egui::Shape {
+    if dark {
+        egui::Shape::rect_filled(rect, PANEL_RADIUS, DARK_PANEL)
+    } else {
+        egui::Shape::mesh(light_panel_mesh(rect, scale))
+    }
+}
+
 pub fn inspector_background(ui: &egui::Ui) {
     let rect = ui.max_rect().expand(12.);
     if rect.is_positive() && rect.is_finite() {
-        let mesh = panel_mesh(rect, ui.visuals().dark_mode, ui.ctx().pixels_per_point());
-        ui.painter().add(egui::Shape::mesh(mesh));
+        ui.painter().add(panel_shape(
+            rect,
+            ui.visuals().dark_mode,
+            ui.ctx().pixels_per_point(),
+        ));
     }
 }
 
 #[test]
-fn side_panels_keep_rounded_corners_and_gradient() {
+fn side_panels_keep_rounded_corners_with_flat_dark_and_shaded_light_fill() {
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(183., 520.));
     for dark in [false, true] {
         for scale in [1., 2.] {
-            let mesh = panel_mesh(rect, dark, scale);
+            let shape = panel_shape(rect, dark, scale);
+            if dark {
+                let egui::Shape::Rect(panel) = shape else {
+                    panic!("Expected a solid dark panel")
+                };
+                assert_eq!(panel.fill, Color32::from_gray(24));
+                assert_eq!(panel.corner_radius, egui::CornerRadius::same(PANEL_RADIUS));
+                continue;
+            }
+            let egui::Shape::Mesh(mesh) = shape else {
+                panic!("Expected the light gradient")
+            };
             let solid: Vec<_> = mesh
                 .vertices
                 .iter()

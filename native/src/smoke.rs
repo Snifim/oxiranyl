@@ -589,6 +589,15 @@ impl App {
             egui::Event::Screenshot{image,..}=>Some(image.clone()),_=>None
         }))else{return};
         let name=names[step];
+        if step == 2 {
+            // Sample the clear outer padding of both cards at three heights.
+            let px = |points: f32| (points * ctx.pixels_per_point()).round() as usize;
+            for x in [px(14.), image.width() - px(14.)] {
+                for y in [px(200.), image.height()/2, image.height()-px(66.)] {
+                    assert_eq!(image[(x, y)].r(), super::appearance::DARK_PANEL.r());
+                }
+            }
+        }
         if step == 6 || step == 10 {
             let x = ((ctx.screen_rect().right() - self.shell.width) * ctx.pixels_per_point()).round() as usize;
             let y = image.height() / 2;

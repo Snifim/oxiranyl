@@ -423,31 +423,32 @@ impl App {
                 .constrain(false)
                 .default_size(size)
                 .show(ctx, |ui| {
-                    egui::Frame::popup(ui.style())
-                        .inner_margin(16)
-                        .corner_radius(16)
-                        .show(ui, |ui| {
-                            let size = size - vec2(34., 34.);
-                            ui.set_min_size(size);
-                            ui.set_max_size(size);
-                            ui.horizontal(|ui| {
-                                ui.strong(if left { "Navigation" } else { "Inspector" });
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        if ui.button("Pin").clicked() {
-                                            self.command(ctx, if left { 8 } else { 9 });
-                                        }
-                                    },
-                                );
-                            });
-                            appearance::group_gap(ui, 9.);
-                            if left {
-                                egui::ScrollArea::vertical().show(ui, |ui| self.destinations(ui));
-                            } else {
-                                self.inspector_contents(ui);
-                            }
+                    let mut frame = egui::Frame::popup(ui.style());
+                    if ui.visuals().dark_mode {
+                        frame = frame.fill(appearance::DARK_PANEL);
+                    }
+                    frame.inner_margin(16).corner_radius(16).show(ui, |ui| {
+                        let size = size - vec2(34., 34.);
+                        ui.set_min_size(size);
+                        ui.set_max_size(size);
+                        ui.horizontal(|ui| {
+                            ui.strong(if left { "Navigation" } else { "Inspector" });
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui.button("Pin").clicked() {
+                                        self.command(ctx, if left { 8 } else { 9 });
+                                    }
+                                },
+                            );
                         });
+                        appearance::group_gap(ui, 9.);
+                        if left {
+                            egui::ScrollArea::vertical().show(ui, |ui| self.destinations(ui));
+                        } else {
+                            self.inspector_contents(ui);
+                        }
+                    });
                 });
         }
     }

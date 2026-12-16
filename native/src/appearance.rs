@@ -34,7 +34,11 @@ mod cocoa {
         fn ox_set_appearance(mode: u8);
     }
     fn index(mode: Mode) -> u8 {
-        match mode { Mode::System => 0, Mode::Light => 1, Mode::Dark => 2 }
+        match mode {
+            Mode::System => 0,
+            Mode::Light => 1,
+            Mode::Dark => 2,
+        }
     }
     extern "C" fn enqueue(command: u8) {
         if let Ok(mut queue) = COMMANDS.lock() {
@@ -73,7 +77,10 @@ impl Appearance {
         ctx.set_theme(mode);
         #[cfg(target_os = "macos")]
         cocoa::install(ctx, mode);
-        Self { mode, focused: false }
+        Self {
+            mode,
+            focused: false,
+        }
     }
 
     pub fn sync(&mut self, ctx: &egui::Context) {
@@ -98,10 +105,13 @@ impl Appearance {
         };
         self.mode = mode;
         ctx.set_theme(mode);
-        if setting().and_then(|p| {
-            fs::create_dir_all(p.parent()?).ok()?;
-            fs::write(p, value).ok()
-        }).is_none() {
+        if setting()
+            .and_then(|p| {
+                fs::create_dir_all(p.parent()?).ok()?;
+                fs::write(p, value).ok()
+            })
+            .is_none()
+        {
             *status = "Theme changed for this session only. Could not save preference.".into();
         }
     }
@@ -124,7 +134,11 @@ impl Appearance {
 }
 
 pub fn surface(dark: bool) -> Color32 {
-    if dark { Color32::from_gray(33) } else { Color32::WHITE }
+    if dark {
+        Color32::from_gray(33)
+    } else {
+        Color32::WHITE
+    }
 }
 
 pub const PANEL_RADIUS: u8 = 16;
@@ -186,9 +200,18 @@ fn side_panels_keep_rounded_corners_and_gradient() {
     for dark in [false, true] {
         for scale in [1., 2.] {
             let mesh = panel_mesh(rect, dark, scale);
-            let solid: Vec<_> = mesh.vertices.iter().filter(|v| v.color.a() == 255).collect();
+            let solid: Vec<_> = mesh
+                .vertices
+                .iter()
+                .filter(|v| v.color.a() == 255)
+                .collect();
             assert!(!solid.is_empty());
-            for corner in [rect.left_top(), rect.right_top(), rect.left_bottom(), rect.right_bottom()] {
+            for corner in [
+                rect.left_top(),
+                rect.right_top(),
+                rect.left_bottom(),
+                rect.right_bottom(),
+            ] {
                 assert!(solid.iter().all(|v| v.pos.distance(corner) > 5.));
             }
             let top = solid.iter().find(|v| v.pos.y < 2.).unwrap();
@@ -199,9 +222,74 @@ fn side_panels_keep_rounded_corners_and_gradient() {
 }
 
 pub fn muted(dark: bool) -> Color32 {
-    if dark { Color32::from_gray(187) } else { Color32::from_gray(85) }
+    if dark {
+        Color32::from_gray(187)
+    } else {
+        Color32::from_gray(85)
+    }
 }
 
 pub fn error(dark: bool) -> Color32 {
-    if dark { Color32::from_rgb(255, 148, 141) } else { Color32::from_rgb(170, 42, 32) }
+    if dark {
+        Color32::from_rgb(255, 148, 141)
+    } else {
+        Color32::from_rgb(170, 42, 32)
+    }
+}
+
+/// Give both sides of every picker room even inside a tightly spaced toolbar.
+pub fn dropdown(
+    ui: &mut egui::Ui,
+    id: &'static str,
+    width: f32,
+    selected: impl Into<egui::WidgetText>,
+    choices: impl FnOnce(&mut egui::Ui),
+) -> egui::Response {
+    ui.scope(|ui| {
+        let width = width.min(ui.available_width()).max(64.);
+        ui.spacing_mut().button_padding = egui::vec2(10., 6.);
+        ui.spacing_mut().icon_spacing = 7.;
+        egui::ComboBox::from_id_salt(id)
+            .width(width)
+            .truncate()
+            .selected_text(selected)
+            .show_ui(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 3.;
+                choices(ui);
+            })
+            .response
+    })
+    .inner
+}
+/// Common text field geometry for data entry and molecule text.
+pub fn entry(
+    ui: &mut egui::Ui,
+    width: f32,
+    edit: egui::TextEdit<'_>,
+    multiline: bool,
+) -> egui::Response {
+    ui.scope(|ui| {
+        let dark = ui.visuals().dark_mode;
+        let fill = Color32::from_gray(if dark { 51 } else { 243 });
+        let edge = Color32::from_gray(if dark { 66 } else { 221 });
+        let widgets = &mut ui.visuals_mut().widgets;
+        for v in [
+            &mut widgets.inactive,
+            &mut widgets.hovered,
+            &mut widgets.active,
+        ] {
+            v.corner_radius = egui::CornerRadius::same(if multiline { 16 } else { 11 });
+            v.bg_stroke = egui::Stroke::new(1_f32, edge);
+        }
+        let field = edit
+            .background_color(fill)
+            .margin(egui::Margin::symmetric(11, if multiline { 10 } else { 5 }))
+            .desired_width((width - 22.).max(18.));
+        if multiline {
+            ui.add(field.desired_rows(3))
+        } else {
+            ui.add_sized([width, 30.], field.vertical_align(egui::Align::Center))
+        }
+    })
+    .inner
 }

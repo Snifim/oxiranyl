@@ -53,4 +53,4 @@ install -m 755 "$cache/vina-1.2.7-arm64" "$bundle/Contents/MacOS/vina"
 test "$(lipo -archs "$bundle/Contents/MacOS/vina")" = arm64
 codesign --verify --strict "$bundle/Contents/MacOS/vina"
 cp "$cache/vina-license" "$props/Vina-LICENSE.txt"
-cp chemflow/{custom.py,mac_study.py,studies.py,sar.py,public-inputs.json} "$props/chemflow/"
+cp chemflow/{custom.py,mac_study.py,local_bbb.py,atom_preview.py,bbb-forest.json.gz,studies.py,sar.py,public-inputs.json} "$props/chemflow/"

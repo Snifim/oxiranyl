@@ -1,5 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod appearance;
+mod bbb;
+mod variant;
 mod document;
 mod navigation;
 mod table;
@@ -125,12 +127,16 @@ fn group(ui: &Ui) -> egui::Frame {
 }
 
 struct App {
+    editor: variant::Editor,
+    bbb: J,
+    bbb_error: Option<String>,
     document: document::Document,
     inspector: bool,
     sidebar: bool,
     studies_open: bool,
     pocket: pocket::Pocket,
     study: study::Wizard,
+    reference: Option<study::Reference>,
     appearance: appearance::Appearance,
     display_font: bool,
     guide: bool,
@@ -209,11 +215,15 @@ impl App {
             }
         });
         Self {
+            editor: Default::default(),
+            bbb: J::Null,
+            bbb_error: None,
             document: Default::default(),
             sidebar: true,
             studies_open: false,
             pocket: Default::default(),
             study: Default::default(),
+            reference: None,
             inspector: true,
             appearance,
             d: Data::new(),
@@ -265,6 +275,9 @@ impl App {
         match read_mols(&text) {
             Ok(records) => {
                 self.document = Default::default();
+                self.editor=Default::default();
+                self.bbb = J::Null;
+                self.bbb_error = None;
                 self.records = records;
                 self.record = 0;
                 self.file_error = None;
@@ -334,9 +347,8 @@ impl App {
             self.document_info(ui);
             if self.records.len() > 1 {
                 let old = self.record;
-                egui::ComboBox::from_label("Record")
-                    .selected_text((self.record + 1).to_string())
-                    .show_ui(ui, |ui| {
+                ui.label("Record");
+                appearance::dropdown(ui, "record", 125., (self.record + 1).to_string(), |ui| {
                         for (i, m) in self.records.iter().enumerate() {
                             ui.selectable_value(
                                 &mut self.record,
@@ -359,6 +371,7 @@ impl App {
     fn workspace(&mut self, ui: &mut Ui) {
         title(ui, "Structure");
         self.files(ui);
+        self.edit_panel(ui);
         let m = &self.records[self.record];
         ui.label(format!(
             "{} atoms   ·   {} {}",
@@ -367,7 +380,9 @@ impl App {
         ));
         small(
             ui,
-            if self.document.has_3d() {
+            if self.editor.active() {
+                "The table and inspection tools below use the source file. Apply the copy to inspect it."
+            } else if self.document.has_3d() {
                 "Showing a generated conformer. The table below retains the original coordinates."
             } else {
                 "Source coordinates only. Check stereochemistry and units against the drawing."
@@ -398,12 +413,13 @@ impl App {
                 ui.end_row();
                 for (i, p) in m.xyz.iter().enumerate() {
                     if ui
-                        .selectable_label(
+                        .add_enabled(!self.editor.active() && !self.jobs.busy(), egui::SelectableLabel::new(
                             self.selected == Some(i),
                             format!("{} {}", i + 1, m.symbols[i]),
-                        )
+                        ))
                         .clicked()
                     {
+                        self.editor.select(&m.symbols[i]);
                         self.document.reveal_coordinates();
                         self.selected = if self.selected == Some(i) {
                             None
@@ -438,11 +454,7 @@ impl App {
                 ui.horizontal(|ui|{
                     ui.scope(|ui|{
                         ui.visuals_mut().override_text_color=Some(accent);
-                        ui.visuals_mut().widgets.inactive.weak_bg_fill=canvas;
-                        ui.spacing_mut().button_padding.x=0.;
-                        egui::ComboBox::from_id_salt("system").width(205.).selected_text(RichText::new(SYSTEMS[self.system]).color(accent).size(14.)).show_ui(ui,|ui|{
-                            for (k,n) in SYSTEMS.iter().enumerate(){ui.selectable_value(&mut self.system,k,*n);}
-                        });
+                        study_picker(ui, &mut self.system);
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
                         if self.system!=4||self.jobs.custom["action"]=="dock"{
@@ -562,13 +574,11 @@ impl App {
                 ui.checkbox(&mut self.v.overlay, "Show comparison");
                 ui.horizontal_wrapped(|ui| {
                     ui.label("Compare with");
-                    egui::ComboBox::from_id_salt("comparison")
-                        .selected_text(if self.compare_parent {
+                    appearance::dropdown(ui, "comparison", 153., if self.compare_parent {
                             "Original CP-17"
                         } else {
                             "8P0T · bound"
-                        })
-                        .show_ui(ui, |ui| {
+                        }, |ui| {
                             ui.selectable_value(&mut self.compare_parent, false, "8P0T · bound");
                             ui.selectable_value(&mut self.compare_parent, true, "Original CP-17");
                         });
@@ -889,6 +899,7 @@ impl App {
                 } else {
                     center = vec3(&self.jobs.custom["center"]);
                     radius = num(&self.jobs.custom["size"]) as f32 * 0.7;
+                    overlay=self.reference.as_ref().and_then(|r|r.overlay(&self.jobs.custom)).cloned();
                     Molecule::pose(&self.jobs.custom, self.pose)
                 }
             }
@@ -1062,6 +1073,14 @@ impl App {
         small(ui,"These checks exercise numerical kernels only. Docking and model jobs keep their original engines. No FEA or molecular dynamics model has been validated.");
     }
 }
+fn study_picker(ui: &mut Ui, selected: &mut usize) -> egui::Response {
+    appearance::dropdown(ui, "system", 238., SYSTEMS[*selected], |ui| {
+        for (k, name) in SYSTEMS.iter().enumerate() {
+            ui.selectable_value(selected, k, *name);
+        }
+    })
+}
+
 fn pose_rows(ui: &mut Ui, runs: &[J], index: &mut usize, metric: Option<&str>) {
     let mut headers = vec!["Pose","kcal/mol"];
     let label = metric.map(|m| format!("{m} Å"));
@@ -1089,7 +1108,7 @@ impl eframe::App for App {
                 0..=2 => self.appearance.choose(ctx, command, &mut self.jobs.status),
                 3 if self.capture.is_none() && !self.jobs.busy() => {
                     self.inspector = true;
-                    if self.tab != 2 {
+                    if !matches!(self.tab, 2 | 5) {
                         self.tab = 1;
                         self.jobs.confirmed = false;
                         self.selected = None;
@@ -1103,7 +1122,7 @@ impl eframe::App for App {
                 _ => (),
             }
         }
-        if matches!(self.tab, 1 | 2) && !self.jobs.busy() && self.capture.is_none() {
+        if matches!(self.tab, 1 | 2 | 5) && !self.jobs.busy() && self.capture.is_none() {
             let dropped = ctx.input(|i| i.raw.dropped_files.clone());
             if !dropped.is_empty() {
                 match dropped.as_slice() {
@@ -1124,7 +1143,10 @@ impl eframe::App for App {
         if let Some(job) = self.jobs.poll(ctx) {
             if job.starts_with("study_") {
                 let result=self.jobs.study.take();
-                if job=="study_conformer" {self.conformer_ready(result);}
+                if job=="study_edit" {self.editor.ready(result,&self.jobs.status);self.v.revision+=1;} else if job == "study_bbb" {
+                    self.bbb_error = result.is_null().then(||self.jobs.status.clone());
+                    self.bbb=result;
+                } else if job=="study_conformer" {self.conformer_ready(result);}
                 else {self.study_reply(&job,result);}
             }
             if job == "structure" || job == "dock" {
@@ -1152,6 +1174,10 @@ impl eframe::App for App {
             ui.heading("Create a study on Mac");
             ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. Select one ligand from Workspace, review the box and confirm before running. Save results before starting over. Scores are exploratory.");
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
+            ui.heading("Edit a molecule");
+            ui.label("Click an atom in the Workspace coordinate view. Choose an element, then Preview. Replay shows the isolated molecule relaxing. Apply as copy uses the final frame. New study results can be compared with Set reference pose.");
+            ui.heading("Blood–brain barrier");
+            ui.label("In BBB, open a public or synthetic molecule, select the record and click Predict BBB. The score is exploratory. False positives are common. Reference benchmark shows group results.");
             ui.heading("Inspect a binding pocket");
             ui.label("Choose a study above the title. Drag to rotate, right-drag to pan and scroll to zoom. Assembly shows the complete model. Reset view returns to the pocket.");
             ui.label("Hide all residues clears markers, labels and measurements from view. Show residues restores them. Ligand only also hides the protein. Choose Pinned to see just the residues you pin.");
@@ -1198,8 +1224,9 @@ impl eframe::App for App {
                                 match self.tab {
                                     0 => self.dock_controls(ui),
                                     1 => self.workspace(ui),
+                                    5 => self.bbb_inspector(ui),
                                     _ => {
-                                        let kind = if self.tab == 5 { "bbb" } else { "sar" };
+                                        let kind = "sar";
                                         self.jobs.form(ui, kind);
                                         if self.jobs.predictions[kind]["action"] == kind {
                                             export(
@@ -1210,9 +1237,7 @@ impl eframe::App for App {
                                             );
                                             report(ui, &self.jobs.predictions[kind]);
                                         }
-                                        if self.tab == 5 {
-                                            self.jobs.pilot(ui, "bbb")
-                                        }
+
                                     }
                                 }
                             });
@@ -1233,15 +1258,8 @@ impl eframe::App for App {
                         .show(ui, |ui| match self.tab {
                             2 => self.properties(ui),
                             3 => self.sheet.show(ui, &mut self.jobs),
-                            4 | 5 => lab::assays(
-                                ui,
-                                self.tab == 5,
-                                if self.tab == 5 {
-                                    &self.d.bbb
-                                } else {
-                                    &self.d.sar
-                                },
-                            ),
+                            4 => lab::assays(ui, false, &self.d.sar),
+                            5 => self.bbb_page(ui),
                             6 => {
                                 if ui.button("Save validation summary").clicked() {
                                     self.jobs.status = save("validation.md", VALIDATION.as_bytes())

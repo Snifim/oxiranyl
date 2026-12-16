@@ -118,6 +118,12 @@ def process(job):
         return library(job, Path.home()/"Library/Application Support/Oxiranyl/Structure Library")
     if action == "study_restore":
         return restore(job["saved"])
+    if action == "study_edit":
+        from .atom_preview import preview
+        return preview(job)
+    if action == "study_bbb":
+        from .local_bbb import predict
+        return predict(job)
     if action == "study_conformer":
         return conformer(graph(job))
     check(action in ("study_structure", "study_review", "study_dock"), "Unsupported study operation.")

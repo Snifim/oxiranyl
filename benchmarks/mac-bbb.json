@@ -1,0 +1,222 @@
+{
+  "training": {
+    "source": 2039,
+    "source_positive": 1560,
+    "conflicting_rows": 29,
+    "duplicates": 82,
+    "included": 1928
+  },
+  "evaluation": {
+    "source": 7807,
+    "source_positive": 4956,
+    "mixtures": 10,
+    "invalid": 2,
+    "duplicates": 3472,
+    "shared_parents": 1756,
+    "shared_scaffolds": 717,
+    "conflicting_rows": 426,
+    "included": 1424
+  },
+  "inputs": {
+    "bbb_martins.tab": "eb32676c7bf6e2bcd98b7625186bbb2ba4e4644c1d1468dfa18b6be665bd5e98",
+    "B3DB.tsv": "47a160aea1551423ead2aab70b301fb1646aea03cf151fd614eb37c78fa55b82"
+  },
+  "rdkit": "2026.09.3",
+  "sklearn": "1.10.0",
+  "all": {
+    "n": 1424,
+    "positive": 677,
+    "negative": 747,
+    "scaffolds": 1135,
+    "coverage": "sufficient counts",
+    "confusion": {
+      "tn": 173,
+      "fp": 574,
+      "fn": 24,
+      "tp": 653
+    },
+    "calibration": [
+      {
+        "bin": 0,
+        "n": 18,
+        "predicted": 0.06425925925925927,
+        "observed": 0.0
+      },
+      {
+        "bin": 1,
+        "n": 34,
+        "predicted": 0.14960784313725495,
+        "observed": 0.029411764705882353
+      },
+      {
+        "bin": 2,
+        "n": 40,
+        "predicted": 0.25383333333333336,
+        "observed": 0.075
+      },
+      {
+        "bin": 3,
+        "n": 40,
+        "predicted": 0.33916666666666667,
+        "observed": 0.125
+      },
+      {
+        "bin": 4,
+        "n": 65,
+        "predicted": 0.44830769230769224,
+        "observed": 0.23076923076923078
+      },
+      {
+        "bin": 5,
+        "n": 98,
+        "predicted": 0.5501020408163265,
+        "observed": 0.24489795918367346
+      },
+      {
+        "bin": 6,
+        "n": 177,
+        "predicted": 0.6568173258003767,
+        "observed": 0.3672316384180791
+      },
+      {
+        "bin": 7,
+        "n": 380,
+        "predicted": 0.7521228070175439,
+        "observed": 0.46842105263157896
+      },
+      {
+        "bin": 8,
+        "n": 417,
+        "predicted": 0.8454996003197441,
+        "observed": 0.657074340527578
+      },
+      {
+        "bin": 9,
+        "n": 155,
+        "predicted": 0.9299784946236558,
+        "observed": 0.7225806451612903
+      }
+    ],
+    "bootstrap_draws": 500,
+    "roc_auc": {
+      "value": 0.7294920697066949,
+      "interval": [
+        0.6976503632201871,
+        0.7610392894989988
+      ]
+    },
+    "average_precision": {
+      "value": 0.674667242600728,
+      "interval": [
+        0.634792004333723,
+        0.7186411352038122
+      ]
+    },
+    "brier": {
+      "value": 0.2661127887016229,
+      "interval": [
+        0.25156054212843804,
+        0.2803057864238157
+      ]
+    }
+  },
+  "excludingPeptideProxy": {
+    "n": 1356,
+    "positive": 667,
+    "negative": 689,
+    "scaffolds": 1077,
+    "coverage": "sufficient counts",
+    "confusion": {
+      "tn": 135,
+      "fp": 554,
+      "fn": 21,
+      "tp": 646
+    },
+    "calibration": [
+      {
+        "bin": 0,
+        "n": 11,
+        "predicted": 0.0703030303030303,
+        "observed": 0.0
+      },
+      {
+        "bin": 1,
+        "n": 28,
+        "predicted": 0.1460714285714286,
+        "observed": 0.03571428571428571
+      },
+      {
+        "bin": 2,
+        "n": 32,
+        "predicted": 0.2553125,
+        "observed": 0.09375
+      },
+      {
+        "bin": 3,
+        "n": 33,
+        "predicted": 0.33868686868686865,
+        "observed": 0.06060606060606061
+      },
+      {
+        "bin": 4,
+        "n": 52,
+        "predicted": 0.4546794871794872,
+        "observed": 0.28846153846153844
+      },
+      {
+        "bin": 5,
+        "n": 87,
+        "predicted": 0.5509961685823754,
+        "observed": 0.27586206896551724
+      },
+      {
+        "bin": 6,
+        "n": 169,
+        "predicted": 0.6569625246548324,
+        "observed": 0.3668639053254438
+      },
+      {
+        "bin": 7,
+        "n": 375,
+        "predicted": 0.7524711111111111,
+        "observed": 0.472
+      },
+      {
+        "bin": 8,
+        "n": 414,
+        "predicted": 0.8454911433172303,
+        "observed": 0.6545893719806763
+      },
+      {
+        "bin": 9,
+        "n": 155,
+        "predicted": 0.9299784946236558,
+        "observed": 0.7225806451612903
+      }
+    ],
+    "bootstrap_draws": 500,
+    "roc_auc": {
+      "value": 0.7134310203388872,
+      "interval": [
+        0.6811105211983194,
+        0.745315378014809
+      ]
+    },
+    "average_precision": {
+      "value": 0.6753767435218707,
+      "interval": [
+        0.6335123765500034,
+        0.7231212872774717
+      ]
+    },
+    "brier": {
+      "value": 0.2700968698787283,
+      "interval": [
+        0.2531417254881782,
+        0.28464709224760404
+      ]
+    }
+  },
+  "sha256": "459471e03d007af59f6d005457f46987a3dfedaa3d1d1ee1b4e4682a806964ea",
+  "maxExportDifference": 0.0
+}

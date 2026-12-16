@@ -7,12 +7,20 @@
 <script defer src="3Dmol-min.js"></script><script defer src="library.js"></script>
 </head>
 <body>
-<header><div><b class="logo">⬡</b> <strong>Oxiranyl</strong> <span>/</span> Structure Library</div><div><label><input type="checkbox" id="offline"> Offline</label>
-<button id="settings">Settings…</button> <button id="import" class="primary">Import Files…</button>
+<header>
+<div class="row">
+<button id="toggleSide" class="icon" aria-label="Toggle sidebar" aria-controls="side" title="Toggle sidebar"></button>
+<strong>Structure Library</strong>
+</div>
+<div class="row">
+<label class="offline"><input type="checkbox" id="offline">Offline</label>
+<button id="settings">Settings…</button>
+<button id="import" class="primary">Import Files…</button>
+<button id="toggleDetail" class="icon" aria-label="Toggle inspector" aria-controls="detail" title="Toggle inspector"></button>
 <input type="file" id="files" hidden multiple accept=".pdb,.cif,.mmcif,.pdbqt,.map,.mrc,.sdf,.mol,.cdxml,.mol2,.xyz,.gz"></div></header>
 <main>
-<aside id="side"><nav></nav><h3>Collections</h3><div id="collections"></div>
-<details open><summary>Filters</summary>
+<aside id="side"><h3>Browse</h3><nav aria-label="Library"></nav><h3>Collections</h3><div id="collections"></div>
+<details id="filters"><summary>Filters <span id="filterCount"></span></summary>
 <label>Source<select id="source"><option>All sources</option><option>RCSB</option><option>EMDB</option><option>Zenodo</option><option>PubChem</option><option>AlphaFold</option><option>Import</option></select></label>
 <label>Method<select id="method"><option value="">All methods</option><option value="electron microscopy">Electron microscopy</option><option value="cryo">Cryo-EM (explicit)</option><option value="x-ray">X-ray crystallography</option><option value="nmr">NMR</option><option value="predicted">Predicted structures</option></select></label>
 <label>Resolution ≤ (Å)<input type="number" id="res" step=".1" min="0" placeholder="Any"></label>
@@ -24,12 +32,23 @@
 <p>Filters refine the current page. Unknown values are excluded when a filter is active.</p>
 </details></aside>
 <div class="handle" id="left" title="Resize navigation"></div>
-<section>
+<section id="content">
 <div id="discovery">
-<form><input id="query" aria-label="Search structures" type="search" maxlength="180" placeholder="Name, organism, keyword, DOI or accession…" required><button class="primary" id="go">Search</button></form>
-<div class="row"><h1 id="heading">Discover</h1><div><button id="tableView">Table</button><button id="cards">Cards</button></div></div>
-<div id="suggestions"><h2>Find a public structure</h2><p>Search by name or choose an example. Each query goes to the selected public sources.</p>
-<div id="examples"></div><p>Use UniProt accessions for AlphaFold and compound names or CIDs for PubChem. Only the query leaves this library.</p></div>
+<div id="intro">
+<h1 id="heading">Discover</h1>
+<p id="guidance"></p>
+</div>
+<form role="search">
+<div id="searchbar"><span id="magnifier"></span><input id="query" aria-label="Search structures" type="search" maxlength="180" placeholder="Name, organism, keyword, DOI or accession…"><kbd id="keyhint">⌘ K</kbd></div>
+<button class="primary" id="go">Search</button>
+</form>
+<div id="suggestions">
+<h2>Try a public search</h2>
+<div id="examples"></div>
+<div id="recent" hidden><h2>Recently saved</h2><div id="recentList"></div></div>
+</div>
+<div class="row" id="resultBar"><span id="total"></span>
+<div class="segment" role="group" aria-label="Result layout"><button id="tableView">Table</button><button id="cards">Cards</button></div></div>
 <div id="messages" role="status"></div><div id="results"></div>
 <div class="row" id="pages" hidden><button id="prev">← Previous</button><span id="page"></span><button id="next">Next →</button></div>
 </div>
@@ -45,7 +64,7 @@
 <div id="downloads" hidden><h1>Downloads</h1><div id="jobs"></div></div>
 </section>
 <div class="handle" id="right" title="Resize details"></div>
-<aside id="detail"></aside>
+<aside id="detail" aria-label="Record details"></aside>
 </main>
 <footer><span id="status" role="status">Ready</span><button id="queue">Downloads</button></footer>
 <div id="context" hidden></div>

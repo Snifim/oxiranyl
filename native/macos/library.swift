@@ -51,7 +51,7 @@ final class LibraryWindow: NSObject, NSApplicationDelegate, WKNavigationDelegate
         view.evaluateJavaScript("document.getElementById('settings').click()")
     }
     @objc func findRecord() {
-        view.evaluateJavaScript("document.getElementById('query').select()")
+        view.evaluateJavaScript("if(tab===4)showTab(0);closeView();document.getElementById('query').select()")
     }
     @objc func importFiles() {
         view.evaluateJavaScript("if (!document.querySelector('dialog[open]')) document.getElementById('files').click()")

@@ -1,4 +1,4 @@
-# Oxiranyl 0.5.2 · Mac user guide
+# Oxiranyl 0.6.0 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
@@ -35,6 +35,26 @@ The app builds one possible conformer using RDKit ETKDGv3. It checks the configu
 
 ![Synthetic V3000 drawing and checked 3D preview with a stereocenter label](figures/mac-stereo.jpg)
 
+## Change an atom and inspect the 3D shape
+
+1. In **Molecular Workspace**, open a public or synthetic molecule. For a short example use **03-ligand.mol** from Tutorial Study.
+2. Click the oxygen in the coordinate view or its row under **Original atom coordinates**. In **Change atom**, choose **N** and click **Preview**. Check that the formula changes from CH4O to CH5N. Implicit hydrogen counts may change.
+3. Use **Replay** or drag **Frame** to inspect the calculated geometry changes. The energy is the MMFF94 force-field energy of the isolated edited molecule. Frames show minimization steps without a physical time scale. Convergence only means the local optimizer stopped. This preview cannot tell you which pose a protein favors.
+4. Choose **Discard**, **Save MOL…** or **Apply as copy**. Applying opens the final frame, even if you paused on an earlier one. **Undo edit** returns to the previous structure while the copy is still open. Save a copy before switching files. The original document stays untouched.
+
+The editor supports one connected molecule of 2–200 atoms and substitutions among C, N, O, F, Cl and Br at eligible neutral sites with single bonds. It rejects unresolved stereo, changes to the set of stereo centers, unsupported groups, invalid valence, fixed hydrogens at the edit site and failed convergence. Review the resulting drawing and hydrogen counts independently.
+
+![A synthetic substitution with the recorded MMFF94 relaxation and its final frame](figures/mac-minimized.jpg)
+
+## Predict the blood–brain barrier class
+
+1. Open **BBB**. Check the displayed filename and record number. Use **Open structure…**, the Workspace record selector or **Load study ligand** when the current study retains its MOL, SDF or CDXML input. A saved-results JSON alone cannot reconstruct the original drawing.
+2. Click **Predict BBB**. This runs the bundled 300-tree Martins random forest on your Mac. The score ranges from zero to one. Scores at or above 0.50 receive BBB+. Lower scores receive BBB−. A score is not a calibrated probability or a brain concentration.
+3. Check the profile and any training overlap warning. Use **Export JSON** for the score, method, structure, input hash and model hash. Changing the file or record clears its prediction. The fingerprint ignores stereo. Peptide-like inputs with two or more backbone matches receive a withheld status.
+4. Expand **Reference benchmark** to see the historical comparison. On the full Mac reference set, the forest called 574 of 747 negatives positive and missed 24 of 677 positives. Treat BBB+ cautiously. These results cannot establish transport mechanism, efficacy or safety.
+
+![The local classifier displaying a synthetic variant and the reference error counts](figures/mac-prediction.jpg)
+
 ## Start a local study
 
 Choose **Docking → New study** or **Custom study** in the study menu. The packaged Apple Silicon app works offline with local files. Use public or synthetic examples only. Show the inspector to see the current step. For the synthetic tutorial, choose **Open saved study…** and select **04-saved-study.json** from the tutorial folder.
@@ -48,6 +68,8 @@ Choose **Docking → New study** or **Custom study** in the study menu. The pack
 5. **Results** — Select a pose and use **Show pocket labels** or **Thermal cloud**. Local labels use author residue IDs. The cloud shows pose overlap colored by relative scores. These exploratory noncovalent poses cannot establish affinity, selectivity or equilibrium populations.
 
 Use **Save JSON** before closing or clearing the study. This file includes model and pose data. Keep the original files separately. On an empty study screen, **Open saved study…** or **Saved Studies → Open local study JSON…** restores a 0.5.x result without rerunning it. **Save poses** exports just the PDBQT output.
+
+**Compare actual poses.** In custom results, select a pose and choose **Set reference pose**. Select another pose and toggle **Overlay reference**. The thinner drawing stays in the original coordinate frame. To compare a change after a live study, save the results first, then **Edit ligand in Workspace** and apply a copy. Return to results, choose **Compare another ligand…** and review the replacement before continuing. The model, prepared receptor and box carry over. Use **Use Workspace record** to select the copy. A new run requires separate review and confirmation. Matching model and receptor hashes are required for the overlay. The app does not infer an atom mapping or animate a path between docking results.
 
 ## Inspect a saved pocket
 
@@ -76,14 +98,18 @@ Use **Save JSON** before closing or clearing the study. This file includes model
 
 ## 2. Find and preview a structure
 
-1. Select **Structure Library** in the top navigation. A separate Oxiranyl window opens. Start in **Discover** and choose **RCSB · 4HHB** for a public hemoglobin structure.
+Choose **Structure Library** in the sidebar. Use the panel buttons at the top to hide or reveal navigation and record details. **Recently saved** opens a record in **My Library**. Search in **My Library** or **Favorites** to filter locally. **Offline** restricts new searches to the cache and saved files.
+
+![Structure Library in dark mode with synthetic recent records](figures/mac-discover.jpg)
+
+1. Open **Discover**. Choose **4HHB** under RCSB for a public hemoglobin structure.
 2. Select the row to see the accession, source, method, available files, authors and publication details. Click **Preview** next to **4HHB.cif**. The viewer uses a temporary copy.
 3. Try **Cartoon**, **Ball and stick** and **Surface**. Choose chain, secondary structure or element coloring. Clear a chain checkbox to hide that chain. Drag to rotate, scroll to zoom and Control-drag to pan.
 4. Use **Expand** to fill the library window. **Reset** restores the starting camera. **PNG** exports the rendered view. **Results** returns to the table.
 
 ![4HHB shown in the native Mac Structure Library window with four chain controls](figures/structure-library.jpg)
 
-**Search shortcuts.** Press Command-K to return to Discover, then type a query. Use a source filter before pressing Search. Choose **Cards** for available thumbnails or click a column heading in **Table** to sort. Right-click a record for favorite, copy and JSON actions. Drag a divider to resize a panel. Escape returns from preview.
+**Search shortcuts.** Press Command-K to focus search in the current section. Open Discover to search public records. Use a source filter before pressing Search. Choose **Cards** for available thumbnails or click a column heading in **Table** to sort. Right-click a record for favorite, copy and JSON actions. Drag a divider to resize a panel. Escape returns from preview.
 
 - **RCSB** accepts a PDB accession, a name, an organism or a publication keyword. Prefix an ambiguous ID with PDB followed by a colon. Prefer mmCIF. Some entries have no legacy PDB file.
 - **EMDB** accepts an EMD accession or search terms. The **Cryo-EM Maps** tab searches EMDB, which also contains other electron microscopy methods. Check the record before identifying its origin.
@@ -119,7 +145,7 @@ The viewer shows the map by itself in a local frame. It does not fit a model int
 - **Transfer interrupted.** Open Downloads and choose **Retry**. A valid remote version identifier and HTTP range support permit resume. Otherwise the transfer restarts. Partial files can occupy disk space. Transfer percentage and ETA need a known size.
 - **Large map.** The preview streams the file and limits each displayed axis to 112 samples. It supports real-valued MRC modes 0, 1, 2 and 6. Coordinate previews are limited to 32 MiB after decompression. Only GZIP decompression is supported. General ZIP and TAR extraction is outside this release.
 - **Viewer unavailable.** Use the packaged Mac app for the bundled viewer. For the browser edition, follow the source installation notes. Use the original file if the viewer does not recognize a representation.
-- **New docking unavailable.** Use the packaged 0.5.2 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
+- **New docking unavailable.** Use the packaged 0.6.0 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
 
 ## 6. Reproducible figures
 

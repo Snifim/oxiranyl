@@ -118,13 +118,8 @@ impl Row {
             );
             match index {
                 0 => {
-                    ui.add_sized(
-                        [w, 30.],
-                        egui::TextEdit::singleline(&mut self.name)
-                            .hint_text("Name")
-                            .vertical_align(egui::Align::Center)
-                            .horizontal_align(egui::Align::Center),
-                    );
+                    crate::appearance::entry(ui, w,
+                        egui::TextEdit::singleline(&mut self.name).hint_text("Name").horizontal_align(egui::Align::Center), false);
                 }
                 1 => {
                     let font_id = egui::TextStyle::Button.resolve(ui.style());
@@ -146,10 +141,7 @@ impl Row {
                             ..Default::default()
                         },
                     );
-                    egui::ComboBox::from_id_salt("form")
-                        .selected_text(title)
-                        .width(w)
-                        .show_ui(ui, |ui| {
+                    crate::appearance::dropdown(ui, "form", w, title, |ui| {
                             for (k, s) in FORMS.iter().enumerate() {
                                 if ui.selectable_value(&mut self.form, k, *s).changed() {
                                     self.extra = 0.;
@@ -254,14 +246,8 @@ impl Sheet {
                         _ => (),
                     }
                 }
-                if ui
-                    .add_sized(
-                        [ui.max_rect().width().min(325.), 30.],
-                        egui::TextEdit::singleline(&mut j.reaction)
-                            .hint_text("Reaction SMILES")
-                            .vertical_align(egui::Align::Center),
-                    )
-                    .changed()
+                if crate::appearance::entry(ui, ui.max_rect().width().min(325.),
+                    egui::TextEdit::singleline(&mut j.reaction).hint_text("Reaction SMILES"),false).changed()
                 {
                     j.scheme = J::Null;
                 }

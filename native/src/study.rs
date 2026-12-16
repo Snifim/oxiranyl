@@ -30,10 +30,19 @@ pub struct Wizard {
     pub labels: bool,
     pub box_visible: bool,
     pub approved: bool,
+    reuse: bool,
     reset: bool,
 }
 
 impl Wizard {
+    pub fn input_molecule(&self) -> Option<(&str, &str, usize)> {
+        (!self.ligand.is_empty()
+            && matches!(
+                suffix(&self.ligand_file).as_str(),
+                ".mol" | ".sdf" | ".cdxml"
+            ))
+        .then_some((&self.ligand_file, &self.ligand, self.record))
+    }
     fn invalidate(&mut self) {
         self.review = J::Null;
         self.approved = false;
@@ -102,6 +111,16 @@ impl App {
                 let result = action != "study_structure";
                 let model = if result { &data["model"] } else { &data };
                 let p = Arc::new(Protein::read(&model["rows"], &model["ranges"]));
+                if action == "study_restore" {
+                    self.study = Wizard::default();
+                }
+                if result && self.system == 4 {
+                    self.v.overlay = self
+                        .reference
+                        .as_ref()
+                        .and_then(|r| r.overlay(&data))
+                        .is_some();
+                }
                 self.study.catalog = Some(pocket::Catalog::custom(model));
                 if !result {
                     self.jobs.center = p.center.to_array();
@@ -344,7 +363,15 @@ impl App {
             w.record = 0;
             w.invalidate();
         }
-        if suffix(&w.ligand_file) == ".smi" && ui.text_edit_multiline(&mut w.ligand).changed() {
+        if suffix(&w.ligand_file) == ".smi"
+            && appearance::entry(
+                ui,
+                ui.available_width(),
+                egui::TextEdit::multiline(&mut w.ligand).hint_text("Isomeric SMILES"),
+                true,
+            )
+            .changed()
+        {
             w.invalidate();
         }
         if !w.ligand.is_empty() {
@@ -454,6 +481,67 @@ impl App {
         ui.heading("Exploratory poses");
         small(ui, "Vina scores   ·   kcal/mol   ·   One search");
         pose_rows(ui, list(&r["poses"]), &mut self.pose, None);
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Set reference pose").clicked() {
+                self.reference = Reference::capture(r, self.pose);
+                self.v.overlay = self.reference.is_some();
+                if self.reference.is_none() {
+                    self.study.error = "Reference needs model and receptor hashes.".into();
+                }
+                self.v.revision += 1;
+            }
+            if self.reference.is_some() && ui.button("Clear reference").clicked() {
+                self.reference = None;
+                self.v.overlay = false;
+                self.v.revision += 1;
+            }
+        });
+        if let Some(reference) = &self.reference {
+            if reference.overlay(r).is_some() {
+                ui.checkbox(
+                    &mut self.v.overlay,
+                    format!("Overlay reference   ·   Pose {}", reference.pose + 1),
+                );
+                small(ui,"The thin reference stays in its original position. Compare another pose or study. A visual overlap does not prove convergence.");
+            } else {
+                small(ui, "Reference hidden. Model or prepared receptor differs.");
+            }
+        }
+        if let Some((name, source, record)) = self.study.input_molecule() {
+            if ui.button("Edit ligand in Workspace").clicked() {
+                self.tab = 1;
+                self.request_file(name.into(), source.into(), record);
+                return;
+            }
+        }
+        if !self.study.receptor.is_empty() && ui.button("Compare another ligand…").clicked() {
+            self.study.reuse = true;
+        }
+        if self.study.reuse {
+            ui.label("Save this study first. Keep the model, receptor and box, then review another ligand. A pinned reference stays available.");
+            if ui.button("Replace results and choose ligand").clicked() {
+                self.study.reuse = false;
+                self.study.reset = false;
+                self.study.invalidate();
+                self.study.ligand.clear();
+                self.study.ligand_file.clear();
+                self.study.record = 0;
+                self.study.page = 1;
+                self.study.cloud = false;
+                self.study.labels = false;
+                self.pocket.active = false;
+                self.pose = 0;
+                self.v.overlay = false;
+                self.v.reset();
+                self.v.revision += 1;
+                self.jobs.custom = r["model"].clone();
+                self.jobs.custom["action"] = json!("structure");
+                return;
+            }
+            if ui.button("Cancel comparison").clicked() {
+                self.study.reuse = false;
+            }
+        }
         ui.checkbox(&mut self.study.cloud, "Thermal cloud");
         if self.study.cloud {
             ui.add(egui::Slider::new(&mut self.cloud_opacity, 0.05..=1.).text("Opacity"));
@@ -541,4 +629,50 @@ pub fn paint_box(
             }
         }
     }
+}
+/// Coordinates are comparable only in the same model and prepared receptor frame.
+pub struct Reference {
+    model: String,
+    receptor: String,
+    pose: usize,
+    ligand: Molecule,
+}
+
+impl Reference {
+    pub fn capture(result: &J, pose: usize) -> Option<Self> {
+        let model = result["model"]["sha256"].as_str()?;
+        let receptor = result["review"]["receptorSHA256"].as_str()?;
+        if ![model, receptor]
+            .iter()
+            .all(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+            || pose >= list(&result["poses"]).len()
+        {
+            return None;
+        }
+        Some(Self {
+            model: model.into(),
+            receptor: receptor.into(),
+            pose,
+            ligand: Molecule::pose(result, pose),
+        })
+    }
+    pub fn overlay(&self, result: &J) -> Option<&Molecule> {
+        (result["model"]["sha256"] == self.model
+            && result["review"]["receptorSHA256"] == self.receptor)
+            .then_some(&self.ligand)
+    }
+}
+
+#[test]
+fn reference_rejects_a_different_protein_or_receptor() {
+    let mut r: J =
+        serde_json::from_str(include_str!("../../examples/tutorial/04-saved-study.json")).unwrap();
+    let saved = Reference::capture(&r, 0).unwrap();
+    assert_eq!(saved.overlay(&r).unwrap().xyz.len(), 2);
+    assert!(Reference::capture(&r, 5).is_none());
+    let original = r["review"]["receptorSHA256"].take();
+    assert!(saved.overlay(&r).is_none());
+    r["review"]["receptorSHA256"] = original;
+    r["model"]["sha256"] = json!("different");
+    assert!(saved.overlay(&r).is_none());
 }

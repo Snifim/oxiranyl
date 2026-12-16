@@ -13,6 +13,86 @@ const tabs=["Discover","My Library","Cryo-EM Maps","Published Datasets","Downloa
 const sources=["RCSB","EMDB","Zenodo","PubChem","AlphaFold"];
 let tab=0,collection="",items=[],saved=[],prefs={},selected,page=1,query="",sort="source",dir=1,epoch=0;
 let next=false,viewer,volume,renderer=0,initialView;
+// Simple local line icons follow the text color in both appearances.
+const glyphs={
+ side:"M3 4h18v16H3z M9 4v16",
+ detail:"M3 4h18v16H3z M15 4v16",
+ search:"M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15l6 6",
+ library:"M3 5h5l2 3h11v12H3z",
+ maps:"M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5",
+ paper:"M5 2h9l5 5v15H5z M14 2v6h5 M8 12h8 M8 16h6",
+ downloads:"M12 3v12m-5-5 5 5 5-5 M4 15v5h16v-5",
+ star:"M12 2l3 7h7l-5.5 5 2 7-6.5-4-6.5 4 2-7L2 9h7z",
+ molecule:"M12 2l9 5v10l-9 5-9-5V7z M7 9v6 M12 18l5-3 M12 6l5 3",
+ protein:"M3 8C4 1 13 5 12 10S3 20 7 21s10-7 9-12-7-6-9 1 11 12 14 4"
+};
+function icon(name){
+ const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
+ svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+ path.setAttribute("d",glyphs[name]);path.setAttribute("stroke","currentColor");path.setAttribute("fill","none");
+ path.setAttribute("stroke-width","1.6");path.setAttribute("stroke-linejoin","round");path.setAttribute("stroke-linecap","round");
+ svg.append(path);return svg
+}
+const main=document.querySelector("main");
+function panels(side,inspector){
+ main.classList.toggle("no-side",!side);main.classList.toggle("inspect",inspector);
+ for(const [id,on] of [["toggleSide",side],["toggleDetail",inspector]]){
+  $(id).classList.toggle("on",on);$(id).setAttribute("aria-expanded",String(on));
+ }
+ requestAnimationFrame(()=>{if(viewer){viewer.resize();viewer.render()}})
+}
+function inspect(show){
+ panels(!main.classList.contains("no-side")&&(!show||innerWidth>1020),show)
+}
+function counts(){
+ const nav=document.querySelectorAll("nav button");
+ for(const [index,n] of [[1,saved.length],[5,saved.filter(x=>x.favorite).length]]){
+  const badge=nav[index]?.querySelector("span");if(badge)badge.textContent=n||""
+ }
+}
+function browse(x){
+ showTab(1);$("query").value=x.accession;details(x);render()
+}
+function layout(data){
+ const local=localTab(),home=!local&&!query;
+ $("discovery").classList.toggle("home",home);
+ $("heading").textContent=collection||tabs[tab];
+ $("query").placeholder=local?"Search names, accessions, notes or tags":"Name, organism, keyword, DOI or accession…";
+ $("guidance").textContent=home?($("offline").checked?"Search cached records or open files from My Library.":tab===2?"Search public density maps in EMDB.":tab===3?"Explore published files and datasets on Zenodo.":"Search public structures, compounds, maps and datasets."):"";
+ $("keyhint").hidden=local;
+ $("go").hidden=local;
+ $("resultBar").hidden=home;
+ $("total").textContent=data.length+(data.length===1?" record":" records");
+ $("filterCount").textContent=["res","org","mass","date","method","format"].filter(id=>$(id).value).length||"";
+ $("tableView").setAttribute("aria-pressed",String(String(prefs.cards).toLowerCase()!=="true"));
+ $("cards").setAttribute("aria-pressed",String(String(prefs.cards).toLowerCase()==="true"));
+ $("recent").hidden=tab!==0||!saved.length;
+ if(home&&tab===0){
+  const recent=saved.slice().sort((a,b)=>String(b.history.at(-1)?.stamp||"").localeCompare(a.history.at(-1)?.stamp||"")).slice(0,3);
+  put("recentList",...recent.map(x=>{
+   const b=action("",()=>browse(x));b.append(icon("library"),node("strong",x.title),node("small",x.source+" · "+x.accession));return b
+  }))
+ }
+ counts()
+}
+function clearFilters(){
+ for(const key of ["res","org","mass","method","date","format"])$(key).value="";
+ if(!$("source").disabled)$("source").value="All sources";
+ render()
+}
+function emptyResults(){
+ const box=node("div",null,"empty");
+ if(localTab()&&!saved.length){
+  box.append(node("h2","Your library is empty"),node("p","Import a local file or save a record from Discover."),action("Import Files…",()=>$("files").click(),"primary"))
+ }else if(tab===5&&!saved.some(x=>x.favorite)){
+  box.append(node("h2","No favorites yet"),node("p","Mark a record as a favorite to find it here."),action("Open My Library",()=>showTab(1)))
+ }else{
+  box.append(node("h2","No matching records"),node("p","Try another search or clear the current filters."));
+  if($("filterCount").textContent||(!$("source").disabled&&$("source").value!=="All sources"))box.append(action("Clear filters",clearFilters))
+ }
+ put("results",box)
+}
+
 const systemDark=window.matchMedia("(prefers-color-scheme: dark)");
 function applyAppearance(mode){
  $("appearance").value=mode;
@@ -54,7 +134,8 @@ async function edit(x,fields){
  items=items.map(r=>r.id===x.id?value:r);await refresh();details(value);render();statusLine("Catalog updated")
 }
 function details(x){
- selected=x;
+ selected=x;inspect(!!x);
+ $("detail").scrollTop=0;
  if(!x){put("detail",node("h2","Record details"),node("p","Choose a result to inspect its source, preview a file or save it to your library."));return}
  const panel=$("detail");panel.replaceChildren(badge(x.source),badge(x.kind),node("h2",x.title),node("p",x.accession));
  const fields={};
@@ -68,8 +149,8 @@ function details(x){
  panel.append(node("h3","Files"));
  const local=(f)=>{const box=node("div",null,"file");box.append(node("b",f.name),node("p",bytes(f.bytes)+" · Saved"),
  action("View",()=>preview(x,f)),action("Reveal",()=>api("reveal",{id:x.id,sha:f.sha})),
- action("Export",()=>download("export/"+x.id+"/"+f.sha,f.name)),node("p","SHA-256 "+f.sha),
- node("small",f.path));panel.append(box)};
+ action("Export",()=>download("export/"+x.id+"/"+f.sha,f.name)));
+ const meta=node("details");meta.append(node("summary","File location and checksum"),node("p","SHA-256 "+f.sha),node("small",f.path));box.append(meta);panel.append(box)};
  x.local.forEach(local);
  x.files.forEach((f,i)=>{
   if(x.local.some(y=>y.url===f.url))return;
@@ -98,12 +179,16 @@ function details(x){
 function showTab(i,g=""){
  epoch++;tab=i;collection=g;page=1;items=[];query="";next=false;
  $("query").value="";$("messages").textContent="";$("go").disabled=false;
- for(const b of $("examples").children)b.hidden=(i===2&&!b.textContent.startsWith("EMDB"))||(i===3&&!b.textContent.startsWith("Zenodo"));
+ for(const b of $("examples").children)b.hidden=(i===2&&b.dataset.source!=="EMDB")||(i===3&&b.dataset.source!=="Zenodo");
  $("heading").textContent=g||tabs[i];$("downloads").hidden=i!==4;
  $("discovery").hidden=i===4;closeView();details();
  $("source").disabled=i===2||i===3;
  $("source").value=i===2?"EMDB":i===3?"Zenodo":"All sources";
- document.querySelectorAll("nav button").forEach((b,j)=>b.classList.toggle("on",i===j));
+ document.querySelectorAll("nav button").forEach((b,j)=>{
+  b.classList.toggle("on",!g&&i===j); b.setAttribute("aria-current",!g&&i===j?"page":"false");
+ });
+ $("content").scrollTop=0;
+ if(innerWidth<=760)panels(false,false);
  render();refresh().then(render)
 }
 const localTab=()=>tab===1||tab===5;
@@ -119,7 +204,7 @@ function scope(q){
 async function search(p=1){
  const id=++epoch;
  query=$("query").value.trim();page=p;next=false;items=[];details();closeView();
- if(localTab()||!query)return render();
+ if(localTab()||!query){$("messages").textContent="";$("go").disabled=false;return render()}
  $("go").disabled=true;$("messages").textContent="Searching public records…";render();
  const notes=[];
  await Promise.all(scope(query).map(async source=>{
@@ -157,18 +242,22 @@ let thumbnails=new IntersectionObserver(events=>events.forEach(async e=>{
 }));
 function render(){
  const data=(localTab()?saved:items).filter(matches).sort((a,b)=>String(a[sort]??"").localeCompare(String(b[sort]??""),undefined,{numeric:true})*dir);
- const cards=prefs.cards==="true";$("cards").classList.toggle("on",cards);$("tableView").classList.toggle("on",!cards);
+ layout(data);
+ const cards=String(prefs.cards).toLowerCase()==="true";$("cards").classList.toggle("on",cards);$("tableView").classList.toggle("on",!cards);
  $("suggestions").hidden=localTab()||!!query;
  $("pages").hidden=localTab()||!query;$("prev").disabled=page===1;$("next").disabled=!next;
  $("page").textContent="Page "+page+" · "+data.length+" shown";
  thumbnails.disconnect();for(const img of $("results").querySelectorAll("img"))URL.revokeObjectURL(img.src);
  put("results");if(!$("suggestions").hidden)return;
- if(!data.length){if(!$("go").disabled)put("results",node("p","No matching records. Try a different query, filter or page."));return}
+ if(!data.length){if(!$("go").disabled)emptyResults();return}
  const wrap=node(cards?"div":"table",null,cards?"cards":""),body=node("tbody");
  if(!cards){
   const header=node("tr");
   for(const [title,key] of [["Source","source"],["Record","title"],["Å","resolution"],["Method","method"],["Date","date"],["Organism","organism"],["Authors","authors"],["Publication","publication"]]){
-   const th=node("th",title+(sort===key?(dir===1?" ↑":" ↓"):""));th.onclick=()=>{dir=sort===key?-dir:1;sort=key;render()};header.append(th)
+   const th=node("th");
+   th.append(action(title+(sort===key?(dir===1?" ↑":" ↓"):""),()=>{dir=sort===key?-dir:1;sort=key;render()}));
+   if(sort===key)th.setAttribute("aria-sort",dir===1?"ascending":"descending");
+   header.append(th)
   }
   wrap.append(node("thead"),body);wrap.firstChild.append(header)
  }
@@ -198,7 +287,7 @@ function render(){
  put("results",wrap)
 }
 function closeView(){
- renderer++;if(viewer){viewer.destroy();viewer=null} $("viewer").hidden=true;$("viewer").classList.remove("big");
+ renderer++;if(viewer){viewer.destroy();viewer=null} $("viewer").hidden=true;$("viewer").classList.remove("big");$("full").textContent="Expand";
  $("discovery").hidden=tab===4;
 
  volume=null
@@ -332,20 +421,30 @@ async function init(){
   try{await prefer("appearance",$("appearance").value);applyAppearance(prefs.appearance)}
   catch(e){applyAppearance(prefs.appearance);$("settingsError").textContent=e.message}
  };
- document.querySelector("nav").append(...tabs.map((name,i)=>action(name,()=>showTab(i))));
+ $("toggleSide").append(icon("side"));$("toggleDetail").append(icon("detail"));$("magnifier").append(icon("search"));
+ $("toggleSide").onclick=()=>panels(main.classList.contains("no-side"),innerWidth>1020&&main.classList.contains("inspect"));
+ $("toggleDetail").onclick=()=>inspect(!main.classList.contains("inspect"));
+ panels(innerWidth>760,false);
+ document.querySelector("nav").append(...tabs.map((name,i)=>{
+  const b=action(name,()=>showTab(i)); b.prepend(icon(["search","library","maps","paper","downloads","star"][i]));
+  if(i===1||i===5)b.append(node("span"));return b
+ }));
  for(const ext of ["pdb","cif","mmcif","pdbqt","map","mrc","sdf","mol","cdxml","mol2","xyz","gz"])$("format").append(node("option",ext));
  for(const [source,q] of [["RCSB","4HHB"],["EMDB","EMD-1003"],["AlphaFold","P69905"],["PubChem","Aspirin"],["Zenodo","protein"]]){
-  $("examples").append(action(source+" · "+q,()=>{$("source").value=tab===2?"EMDB":tab===3?"Zenodo":source;$("query").value=q;return search()}))
+  const b=action("",()=>{$("source").value=source;$("query").value=q;return search()});
+  b.dataset.source=source;b.append(icon(({RCSB:"protein",EMDB:"maps",AlphaFold:"protein",PubChem:"molecule",Zenodo:"paper"})[source]),node("b",q),node("small",source));
+  $("examples").append(b)
  }
  for(const button of $("examples").children)button.title="Search public metadata";
  document.querySelector("form").onsubmit=e=>{e.preventDefault();search()};
  $("prev").onclick=()=>search(page-1);$("next").onclick=()=>search(page+1);
- $("query").oninput=()=>{if(localTab())render()};
+ $("query").oninput=()=>{if(localTab())render();else if(!$("query").value)search()};
+ $("query").onfocus=()=>{if(innerWidth<=760)panels(false,false)};
  $("source").onchange=()=>{prefer("source",$("source").value);render()};
  for(const id of ["res","org","mass","method","date","format"])$(id).oninput=render;
- $("clear").onclick=()=>{for(const key of ["res","org","mass","method","date","format"])$(key).value="";if(!$("source").disabled)$("source").value="All sources";render()};
+ $("clear").onclick=clearFilters;
  $("back").onclick=closeView;$("reset").onclick=()=>{viewer.setView(initialView);viewer.render()};
- $("full").onclick=()=>{$("viewer").classList.toggle("big");viewer.resize();viewer.render()};
+ $("full").onclick=()=>{$("full").textContent=$("viewer").classList.toggle("big")?"Collapse":"Expand";viewer.resize();viewer.render()};
  $("shot").onclick=()=>download(viewer.pngURI(),"oxiranyl.png");
  $("level").onchange=draw;$("style").onchange=draw;$("color").onchange=draw;
  $("queue").onclick=()=>showTab(4);
@@ -372,7 +471,7 @@ async function init(){
  $("storage").oninput=()=>{$("apply").disabled=$("storage").value===prefs.storage};
  $("dismiss").onclick=()=>$("preferences").close();
  $("apply").onclick=async()=>{try{await prefer("storage",$("storage").value);$("preferences").close()}catch(e){$("settingsError").textContent=e.message}};
- for(const id of ["cards","tableView"])$(id).onclick=async()=>{await prefer("cards",id==="cards");render()};
+ for(const id of ["cards","tableView"])$(id).onclick=async()=>{await prefer("cards",String(id==="cards"));render()};
  for(const side of ["left","right"]){
   const update=w=>document.documentElement.style.setProperty("--"+side,w+"px");
   if(+prefs[side])update(+prefs[side]);
@@ -387,10 +486,10 @@ async function init(){
   if($("preferences").open)return;
   if((e.ctrlKey||e.metaKey)&&e.key===","){e.preventDefault();$("settings").click();return}
   if(e.key==="Escape")$("context").hidden=true;
-  if(e.key==="Escape"&&!$("viewer").hidden)closeView();
-  if((e.ctrlKey||e.metaKey)&&e.key==="k"){e.preventDefault();showTab(0);$("query").focus()}
+  if(e.key==="Escape"){if(!$("viewer").hidden)closeView();else if(innerWidth<=760)panels(false,false)}
+  if((e.ctrlKey||e.metaKey)&&e.key==="k"){e.preventDefault();if(tab===4)showTab(0);closeView();$("query").focus()}
  };
  $("offline").onchange=()=>{render();statusLine($("offline").checked?"Offline · cached searches and saved files only. Existing transfers continue.":"Public search enabled")};
- showTab(0);$("source").value=prefs.source||"All sources";await poll();setInterval(()=>poll().catch(fail),1200);
+ showTab(0);$("source").value=prefs.source||"All sources";render();await poll();setInterval(()=>poll().catch(fail),1200);
 }
 init().catch(fail);

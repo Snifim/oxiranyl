@@ -94,6 +94,46 @@ class Packaging(unittest.TestCase):
             self.assertEqual(value["record"],k)
 
 
+    def test_atom_preview_and_identity(self):
+        raw = fixture()["ligand"]
+        change = dict(action="study_edit", ligand=raw, suffix=".mol", record=0, atom=1, element="N")
+        edited = worker(app, change)
+        self.assertEqual((edited["sourceFormula"], edited["formula"]), ("CH4O", "CH5N"))
+        self.assertTrue(edited["converged"])
+        frames = edited["frames"]
+        self.assertGreater(len(frames), 1)
+        self.assertLess(frames[-1]["energy"], frames[0]["energy"])
+        self.assertNotEqual(frames[-1]["xyz"], frames[0]["xyz"])
+        self.assertEqual(edited["block"], worker(app, change)["block"])
+        for bad in (dict(atom=-1), dict(element="O"), dict(element="X"), dict(atom=1, element="F", suffix=".smi",ligand="CCC")):
+            self.assertIn("error", worker(app, dict(change, **bad)))
+        stereo = dict(change, suffix=".smi", ligand="F[C@](Cl)(Br)CC", atom=5, element="O")
+        self.assertIn("@", worker(app, stereo)["smiles"])
+        self.assertIn("error", worker(app, dict(stereo, ligand="FC(Cl)(Br)CC")))
+
+    def test_offline_bbb(self):
+        data=Path("benchmarks/mac-bbb.json")
+        digest=json.loads(data.read_text())["sha256"]
+        source = fixture()["ligand"]
+        other = source.replace("  1  2  1  0", "  1  2  2  0")
+        pair=source+"$$$$\n"+other+"$$$$\n"
+        job=dict(action="study_bbb",ligand=pair,suffix=".sdf")
+        for i, formula in enumerate(("CH4O","CH2O")):
+            r=worker(app,dict(job,record=i))
+            self.assertEqual((r["record"],r["values"]["formula"]),(i+1,formula))
+            self.assertEqual(r["sha256"],hashlib.sha256(pair.encode()).hexdigest())
+            self.assertEqual(r["modelSHA256"],digest)
+            self.assertTrue(0<=r["score"]<=1)
+            self.assertEqual(r["label"], "BBB+" if r["score"]>=.5 else "BBB−")
+            self.assertEqual(r["benchmark"]["n"],1424)
+        self.assertIn("error",worker(app,dict(job,record=2)))
+        for s in ["C.C","C[C](C)C","FC(Cl)(Br)I"]:
+            self.assertIn("error",worker(app,dict(job,ligand=s,suffix=".smi")))
+        withheld=worker(app,dict(job,ligand="NCC(=O)NCC(=O)O",suffix=".smi"))
+        self.assertEqual(withheld["status"],"Withheld")
+        self.assertNotIn("score",withheld)
+
+
 if __name__ == "__main__":
     app = sys.argv.pop(1)
     unittest.main()

@@ -25,6 +25,7 @@ struct Reply {
     detail: String,
 }
 pub struct View {
+    pub picked: Option<usize>,
     pub stereo: Vec<(Vec3, String)>,
     pub search_box: Option<(Vec3, f32)>,
     field: Option<Draw>,
@@ -83,6 +84,7 @@ impl View {
         Self {
             field: None,
             search_box: None,
+            picked: None,
             stereo: vec![],
             field_key: None,
             camera: Camera::default(),
@@ -314,6 +316,15 @@ impl View {
         if system == 10 {
             use eframe::egui::{self, Color32};
             let paint = ui.painter().with_clip_rect(rect);
+            if clicked {
+                if let Some(cursor) = ui
+                    .ctx()
+                    .pointer_interact_pos()
+                    .filter(|p| rect.contains(*p))
+                {
+                    self.picked = pick_atom(&self.camera, rect, origin, radius, &mol.xyz, cursor);
+                }
+            }
             let mut occupied = Vec::new();
             for (xyz, label) in &self.stereo {
                 let p = self.camera.rot * (*xyz - origin);
@@ -371,4 +382,72 @@ impl View {
             );
         }
     }
+}
+fn pick_atom(
+    cam: &Camera,
+    rect: eframe::egui::Rect,
+    center: Vec3,
+    radius: f32,
+    xyz: &[Vec3],
+    cursor: eframe::egui::Pos2,
+) -> Option<usize> {
+    let scale = cam.zoom * rect.width().min(rect.height()) / (2. * radius.max(0.01));
+    let r = 0.17 * 1.34 * scale;
+    let mut hit = None;
+    let mut best = f32::NEG_INFINITY;
+    for (i, pos) in xyz.iter().enumerate() {
+        let v = cam.rot * (*pos - center);
+        let screen = rect.center() + cam.pan + eframe::egui::vec2(v.x, -v.y) * scale;
+        let d = screen.distance(cursor);
+        if d > r.max(6.) {
+            continue;
+        }
+        let z = if d <= r {
+            v.z * scale + (r * r - d * d).sqrt()
+        } else {
+            -1e6 - d
+        };
+        if z > best {
+            best = z;
+            hit = Some(i)
+        }
+    }
+    hit
+}
+
+#[test]
+fn pick_front_atom_after_pan_zoom_and_rotation() {
+    use eframe::egui::{pos2, vec2, Rect};
+    let rect = Rect::from_min_size(pos2(40., 20.), vec2(600., 360.));
+    let cam = Camera {
+        rot: glam::Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+        pan: vec2(15., 7.),
+        zoom: 2.,
+        ..Default::default()
+    };
+    let c = Vec3::new(1., 2., 3.);
+    let atoms = [c + Vec3::X, c + Vec3::X + Vec3::Z, c - Vec3::X];
+    assert_eq!(
+        pick_atom(
+            &cam,
+            rect,
+            c,
+            4.,
+            &atoms,
+            rect.center() + cam.pan - vec2(0., 90.)
+        ),
+        Some(1)
+    );
+    assert_eq!(
+        pick_atom(
+            &cam,
+            rect,
+            c,
+            4.,
+            &atoms,
+            rect.center() + cam.pan + vec2(0., 90.)
+        ),
+        Some(2)
+    );
+    assert_eq!(pick_atom(&cam, rect, c, 4., &atoms, rect.center()), None);
 }

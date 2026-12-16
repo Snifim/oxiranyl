@@ -440,13 +440,8 @@ impl Pocket {
             }
         }
         ui.horizontal_wrapped(|ui| {
-            ui.add_sized(
-                [(ui.available_width() - 148.).max(92.), 29.],
-                egui::TextEdit::singleline(&mut self.name)
-                    .hint_text("Pocket name")
-                    .char_limit(32)
-                    .vertical_align(egui::Align::Center),
-            );
+            appearance::entry(ui, (ui.available_width() - 148.).max(117.),
+                egui::TextEdit::singleline(&mut self.name).hint_text("Pocket name").char_limit(32),false);
             if ui
                 .add_enabled(
                     !self.pinned.is_empty() && !self.name.trim().is_empty(),

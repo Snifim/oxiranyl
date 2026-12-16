@@ -3,6 +3,7 @@ use super::{egui, orientations::Scope, App};
 #[derive(Default)]
 pub struct Capture {
     layout: bool,
+    update: bool,
     workspace: bool,
     study: bool,
     release: bool,
@@ -18,12 +19,15 @@ impl Capture {
         let release = std::env::args_os().any(|s| s == "--check-041");
         let study = std::env::args_os().any(|s| s == "--check-050");
         let layout = std::env::args_os().any(|s| s == "--check-052");
-        (layout
+        let update = std::env::args_os().any(|s| s == "--check-060");
+        (update
+            || layout
             || study
             || release
             || workspace
             || std::env::args_os().any(|s| s == "--check-thermal"))
         .then_some(Self {
+            update,
             layout,
             release,
             study,
@@ -76,6 +80,11 @@ impl App {
         let Some(state) = &mut self.capture else {
             return;
         };
+        if state.update && state.frames == 0 && state.step == 0 {
+            self.tab = 0;
+            self.system = 0;
+            ctx.set_theme(egui::Theme::Dark);
+        }
         if state.layout && state.step == 0 && state.frames == 0 {
             self.tab = 0;
             self.system = 3;
@@ -91,7 +100,16 @@ impl App {
             });
             if let Some(frame) = frame {
                 use std::io::Write;
-                let name = if state.layout {
+                let name = if state.update {
+                    [
+                        "picker",
+                        "editing",
+                        "minimized",
+                        "variant",
+                        "prediction",
+                        "reference",
+                    ][state.step]
+                } else if state.layout {
                     [
                         "visible",
                         "hidden",
@@ -126,7 +144,34 @@ impl App {
                 state.step += 1;
                 state.pending = false;
                 state.frames = 0;
-                if state.layout {
+                if state.update {
+                    match state.step {
+                        1 => {
+                            self.tab=1;
+                            self.request_file("Synthetic.mol".into(),include_str!("../../examples/synthetic.mol").into(),0);
+                            ctx.request_repaint();return;
+                        }
+                        2 => self.jobs.submit(serde_json::json!({"action":"study_edit","ligand":self.source,"suffix":".mol","atom":1,"element":"N"})),
+                        3 => {
+                            assert!(self.editor.active());
+                            let block=self.editor.preview["block"].as_str().unwrap().to_owned();
+                            self.request_file("Variant.mol".into(),block,0);
+                            ctx.request_repaint();return;
+                        }
+                        4 => {
+                            self.tab=5;
+                            ctx.set_theme(egui::Theme::Light);
+                            assert!(!self.editor.active() && self.bbb.is_null());
+                            self.predict_bbb();
+                            ctx.request_repaint();return;
+                        }
+                        5 => {
+                            self.tab=0;self.system=4;
+                            self.jobs.submit(serde_json::json!({"action":"study_restore","saved":include_str!("../../examples/tutorial/04-saved-study.json")}));
+                        }
+                        _=>{self.capture=None;ctx.send_viewport_cmd(egui::ViewportCommand::Close);return}
+                    }
+                } else if state.layout {
                     match state.step {
                         1 => {
                             self.pocket.toggle_residues(&mut self.v.style);
@@ -213,7 +258,33 @@ impl App {
                 }
             }
         }
-        if state.layout {
+        if state.update {
+            if self.jobs.busy() || (self.tab == 0 && self.v.loading) {
+                ctx.request_repaint();
+                return;
+            }
+            match state.step {
+                1 => {
+                    assert_eq!(self.records[0].symbols, ["C", "O"]);
+                    self.selected = Some(1);
+                    self.editor.select("O");
+                }
+                2 => assert!(self.editor.active(), "{}", self.jobs.status),
+                3 => assert_eq!(self.records[0].symbols, ["C", "N"]),
+                4 => assert_eq!(
+                    self.bbb["values"]["formula"], "CH5N",
+                    "{}",
+                    self.jobs.status
+                ),
+                5 if self.reference.is_none() => {
+                    self.reference = super::study::Reference::capture(&self.jobs.custom, 0);
+                    assert!(self.reference.is_some());
+                    self.v.overlay = true;
+                    self.pose = 1;
+                }
+                _ => (),
+            }
+        } else if state.layout {
             if self.tab == 0 && self.v.style != 2 && (self.v.loading || self.v.status.is_empty()) {
                 ctx.request_repaint();
                 return;
@@ -271,7 +342,8 @@ impl App {
             assert_eq!(self.jobs.props["records"][0]["values"]["formula"], "CH4O");
         }
         if !state.pending
-            && (state.layout
+            && (state.update
+                || state.layout
                 || state.study
                 || state.release
                 || state.workspace

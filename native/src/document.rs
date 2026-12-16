@@ -98,6 +98,9 @@ impl App {
             self.file = name;
             self.source = text;
             self.records = records;
+            self.editor.loaded();
+            self.bbb = J::Null;
+            self.bbb_error = None;
             self.record = index;
             self.selected = None;
             self.document.drawing = drawing;
@@ -121,7 +124,7 @@ impl App {
         if self.capture.is_none() {
             let files = std::mem::take(&mut *OPEN.lock().unwrap());
             if !files.is_empty() {
-                if self.tab != 2 {
+                if !matches!(self.tab, 2 | 5) {
                     self.tab = 1;
                 }
                 self.inspector = true;
@@ -200,6 +203,26 @@ impl App {
     }
     pub fn show_document(&mut self, ui: &mut Ui) {
         let mut m = self.records[self.record].clone();
+        if self.editor.active() {
+            self.editor.trace(ui, &mut m);
+            self.v.stereo.clear();
+            let (c, r) = m.display_bounds(self.v.camera.rot);
+            self.v.render(
+                ui,
+                10,
+                None,
+                c,
+                r,
+                None,
+                format!("edit/{}", self.editor.frame),
+                &m,
+                None,
+                None,
+                None,
+            );
+            self.v.picked = None;
+            return;
+        }
 
         let doc = &mut self.document;
         let wide = ui.available_width() >= 510.;
@@ -306,6 +329,12 @@ impl App {
             }
         } else {
             coords(ui);
+        }
+        if let Some(i) = self.v.picked.take().filter(|_| !self.jobs.busy()) {
+            self.editor.select(&m.symbols[i]);
+            self.selected = Some(i);
+            self.inspector = true;
+            ui.ctx().request_repaint();
         }
     }
 }

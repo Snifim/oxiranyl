@@ -29,6 +29,7 @@ struct Reply {
 pub struct View {
     pub stack: crate::overlays::Stack,
     pub pick_pose: bool,
+    pub pick_site: bool,
     pub picked: Option<usize>,
     pub stereo: Vec<(Vec3, String)>,
     pub search_box: Option<(Vec3, f32)>,
@@ -111,6 +112,7 @@ impl View {
             field: None,
             search_box: None,
             pick_pose: false,
+            pick_site: false,
             picked: None,
             stereo: vec![],
             field_key: None,
@@ -277,7 +279,7 @@ impl View {
                     .tx
                     .send(Request {
                         key,
-                        protein: model.unwrap(),
+                        protein: model.as_ref().unwrap().clone(),
                     })
                     .is_ok();
                 self.status = if self.loading {
@@ -373,6 +375,13 @@ impl View {
             } else {
                 None
             };
+        if system==4 && self.pick_site && self.style!=2 && clicked {
+            self.picked = None;
+            if let (Some(protein),Some(cursor))=(model.as_ref(),ui.ctx().pointer_interact_pos().filter(|p| rect.contains(*p))) {
+                let points: Vec<_> = protein.atoms.iter().map(|(p,_)|*p).collect();
+                self.picked=pick_atom(&self.camera,rect,origin,radius,&points,cursor);
+            }
+        }
         if system == 4 && self.pick_pose && clicked {
             self.picked = ui
                 .ctx()

@@ -75,14 +75,27 @@ def coordinates(job):
         sha = digest(f"oxiranyl-model/1:{source_sha}:{index}")
     rows,ranges,other,lookup=[],[],Counter(),{}
     names=set()
+    components, partial = [], []
     for chain in model:
         for res in chain:
             if res.het_flag!="A":
                 other[res.name]+=1
+                if job.get("action","").startswith("study_"):
+                    atoms=[a for a in res if not a.element.is_hydrogen]
+                    usable=bool(atoms) and all(
+                        a.occ>0 and not a.altloc.strip("\0 ") and
+                        all(math.isfinite(x) and abs(x)<100000 for x in a.pos.tolist())
+                        for a in atoms)
+                    center=([round(sum(a.pos.tolist()[i] for a in atoms)/len(atoms), 4)
+                             for i in range(3)] if usable else None)
+                    components.append(dict(chain=chain.name, number=res.seqid.num, name=res.name,
+                        insertion=res.seqid.icode.strip(), heavy=len(atoms), center=center,
+                        alt=sorted({a.altloc.strip("\0 ") for a in atoms if a.altloc.strip("\0 ")}),
+                        occupancy=sorted({round(a.occ, 4) for a in atoms if math.isfinite(a.occ)})))
                 continue
             num=res.seqid.num
             check((chain.name,num) not in names and not res.seqid.icode.strip(),
-                  "Resolve insertion codes or duplicate residue numbers before import.")
+                  f"Resolve insertion code or duplicate at {chain.name} {res.name} {num}{res.seqid.icode.strip()} before import.")
             names.add((chain.name,num))
             atoms=[a for a in res if not a.element.is_hydrogen]
             atoms.sort(key=lambda a:{"N":0,"CA":1,"C":2,"O":3}.get(a.name,4))
@@ -93,7 +106,9 @@ def coordinates(job):
             for a in atoms:
                 k=(chain.name,num,res.name,a.name)
                 check(not a.altloc.strip("\0 ") and a.occ>0 and k not in lookup,
-                      "Resolve alternate locations, duplicate atoms and zero occupancy first.")
+                      f"Resolve alternate location {a.altloc.strip(chr(0))}, duplicate or occupancy {a.occ:g} at {chain.name} {res.name} {num} {a.name}.")
+                if abs(a.occ-1)>1e-4:
+                    partial.append([*k,round(a.occ,4)])
                 xyz=a.pos.tolist()
                 check(all(math.isfinite(x) and abs(x)<100000 for x in xyz),"Invalid protein coordinates.")
                 lookup[k]=xyz
@@ -106,7 +121,11 @@ def coordinates(job):
         start,end=a.res_id.seqid.num,b.res_id.seqid.num
         if a.chain_name==b.chain_name and 0<=end-start<=15000:
             ranges.append([a.chain_name,start,end,kind])
-    return dict(rows=rows,ranges=ranges,sha256=sha,source=key,excluded=dict(other),
+    inventory = {}
+    if job.get("action","").startswith("study_"):
+        check(len(components)<=50000, "Choose a model with at most 50,000 excluded components.")
+        inventory=dict(components=components,partialOccupancy=partial)
+    return dict(**inventory,rows=rows,ranges=ranges,sha256=sha,source=key,excluded=dict(other),
                 modelIndex=index,modelCount=count,fileSHA256=source_sha,
                 chains=len(set(r[0] for r in rows)),residues=len(rows),heavyAtoms=len(lookup),
                 resolution=structure.resolution or None),lookup
@@ -170,7 +189,7 @@ def xyz(line):
     return [float(line[i:i+8]) for i in (30,38,46)]
 
 
-def validate_receptor(text,lookup,center,size):
+def validate_receptor(text,lookup,center,size,*,inventory=None):
     check(isinstance(text,str) and len(text)<=12000000,"Provide a reviewed rigid PDBQT.")
     check(len(center)==3 and all(math.isfinite(x) for x in center) and 8<=size<=32,
           "Specify X, Y and Z and a box side between 8 and 32 Å.")
@@ -182,17 +201,31 @@ def validate_receptor(text,lookup,center,size):
         check(line.startswith(("ATOM  ","HETATM")),"Rigid receptor atoms only. Review the PDBQT.")
         point=xyz(line)
         check(all(math.isfinite(v) for v in point),"Invalid PDBQT coordinates.")
+        if inventory is not None:
+            check(not line[26:27].strip() and not line[16:17].strip(),
+                  "Resolve alternate or insertion identifiers in the prepared receptor.")
         if line.split()[-1] in ("HD","H","HS"):
+            if inventory is not None:
+                inventory["hydrogens"] += 1
             continue
         k=(line[21].strip(),int(line[22:26]),line[17:20].strip(),line[12:16].strip())
         check(k in lookup and k not in seen and math.dist(point,lookup[k])<=.02,
               "Prepared receptor heavy atoms must match the model by chain, residue, name and position within 0.02 Å.")
+        if inventory is not None:
+            expected=inventory["elements"][k]
+            actual=line.split()[-1]
+            element={"A":"C","NA":"N","NS":"N","OA":"O","OS":"O","SA":"S"}.get(actual,actual)
+            check(element.upper()==expected.upper(),"Prepared receptor atom type differs from the model.")
         seen.add(k)
         close+=int(math.dist(point,center)<=size/2+4)
     check(close>=5,"No substantial protein near the search center.")
     missing=sum(1 for k,p in lookup.items() if k not in seen and
                 all(abs(x-c)<=size/2+5 for x,c in zip(p,center)))
     check(not missing,"The PDBQT omits protein heavy atoms in or near the search box.")
+    if inventory is not None:
+        inventory.pop("elements")
+        inventory["omitted"]=[list(k) for k in lookup if k not in seen]
+        inventory["matched"]=len(seen)
     return len(seen)
 
 
@@ -224,15 +257,10 @@ def engine():
     return path
 
 
-def dock(job,mol):
+def prepare_ligand(mol):
     import meeko
     from rdkit import Chem
     from rdkit.Chem import AllChem
-    info,lookup=coordinates(job)
-    receptor=job["receptor"]
-    center,size=list(map(float,job["center"])),float(job["size"])
-    retained=validate_receptor(receptor,lookup,center,size)
-    vina=engine()
     ligand=Chem.AddHs(mol)
     params=AllChem.ETKDGv3()
     params.randomSeed=1700
@@ -241,6 +269,16 @@ def dock(job,mol):
     setup,=meeko.MoleculePreparation().prepare(ligand)
     body,ok,_=meeko.PDBQTWriterLegacy.write_string(setup,add_index_map=True)
     check(ok,"Ligand PDBQT preparation failed.")
+    return body
+
+
+def dock(job,mol):
+    info,lookup=coordinates(job)
+    receptor=job["receptor"]
+    center,size=list(map(float,job["center"])),float(job["size"])
+    retained=validate_receptor(receptor,lookup,center,size)
+    vina=engine()
+    body=prepare_ligand(mol)
     with TemporaryDirectory(prefix="oxiranyl-study-") as folder:
         work=Path(folder)
         (work/"receptor.pdbqt").write_text(receptor,encoding="utf8")

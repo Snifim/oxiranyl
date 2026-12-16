@@ -2,6 +2,8 @@
 use super::*;
 use glam::Vec3;
 use serde_json::json;
+mod protocol;
+pub(crate) use protocol::dashboard;
 
 pub fn suffix(name: &str) -> String {
     format!(
@@ -13,6 +15,7 @@ pub fn suffix(name: &str) -> String {
 #[derive(Default)]
 pub struct Wizard {
     pub page: usize,
+    protocol: protocol::Protocol,
     protein: String,
     coordinates: String,
     model_index: usize,
@@ -62,7 +65,8 @@ impl Wizard {
            "modelIndex":self.model_index,"originalSHA256":self.original_sha,"receptor":self.receptor,
            "ligand":self.ligand,"suffix":suffix(&self.ligand_file),"record":self.record,
            "center":jobs.center,"size":jobs.size,"confirmed":action=="study_dock" && self.approved,
-           "review":self.review["review"]})
+           "site":self.protocol.site,"anchor":self.protocol.anchor,"settings":self.protocol.settings(),
+           "reference":self.protocol.reference,"sameFrame":self.protocol.same_frame,"review":self.review["review"]})
     }
 }
 
@@ -155,7 +159,12 @@ impl App {
                 self.custom = Some(p);
                 self.jobs.custom = data;
                 self.study.page = if result { 4 } else { 0 };
-                self.study.labels = result;
+                self.study.protocol.family=None;
+                self.study.labels = result && !list(&self.jobs.custom["poses"]).is_empty();
+                if result {
+                    self.jobs.center=vec3(&self.jobs.custom["center"]).to_array();
+                    self.jobs.size=num(&self.jobs.custom["size"]) as f32;
+                }
                 self.study.approved = false;
                 self.study.box_visible = false;
                 self.v.revision += 1;
@@ -168,6 +177,8 @@ impl App {
                 }
                 self.jobs.status = if action == "study_restore" {
                     "Opened saved study. No calculation performed."
+                } else if result && self.jobs.custom["status"]=="Incomplete" {
+                    "Incomplete batch. Save the search history before starting over."
                 } else if result {
                     "Docking complete. Save results before starting over."
                 } else {
@@ -318,6 +329,7 @@ impl App {
             small(ui,"In file order. Changing models clears the receptor, box and review.");
             if chosen!=self.study.model_index+1 {
                 self.study.model_index=chosen-1;
+                self.study.protocol=Default::default();
                 self.study.invalidate();
                 self.study.prepared.clear();
                 self.study.receptor.clear();
@@ -444,7 +456,7 @@ impl App {
 
     fn box_page(&mut self, ui: &mut Ui) {
         ui.strong("Search region");
-        small(ui,"Enter the box center in the model frame. The starting point is the center of the entire model.");
+        self.site_controls(ui);
         let mut changed = false;
         for (i, label) in ["X", "Y", "Z"].iter().enumerate() {
             ui.horizontal(|ui| {
@@ -458,6 +470,10 @@ impl App {
                     )
                     .changed();
             });
+        }
+        if changed{
+            self.study.protocol.anchor=None;
+            self.study.protocol.site="manual";
         }
         changed |= ui
             .add(
@@ -479,8 +495,10 @@ impl App {
                 self.v.full = true;
             }
         });
+        self.search_controls(ui);
+        let allowed=self.study.protocol.reference.is_empty()||self.study.protocol.same_frame;
         if ui
-            .add(primary_button(ui, "Check inputs and review"))
+            .add_enabled(allowed,primary_button(ui, "Check inputs and review"))
             .clicked()
         {
             self.study.invalidate();
@@ -506,11 +524,10 @@ impl App {
             "{} matched heavy atoms\nCenter {} Å   ·   Side {} Å",
             r["retained"], r["center"], r["size"]
         ));
-        small(ui, &format!("Excluded hetero records   {}", r["excluded"]));
-        small(ui,"Vina 1.2.7   ·   Rigid receptor, noncovalent   ·   One seeded search, up to five poses. Scores cannot establish binding or selectivity.");
+        protocol::review(ui,r,&self.jobs.custom);
         ui.checkbox(
             &mut w.approved,
-            "I reviewed the model, ligand, receptor and box and authorize this local run.",
+            "I reviewed the preparation, site and settings and authorize all listed searches.",
         );
         if ui
             .add_enabled(
@@ -547,8 +564,21 @@ impl App {
         if let Some(n)=r["model"]["modelCount"].as_u64().filter(|n|*n>1) {
             ui.label(format!("Conformation {} of {n}",r["model"]["modelIndex"].as_u64().unwrap_or(0)+1));
         }
-        small(ui, "Vina scores   ·   kcal/mol   ·   One search");
-        pose_rows(ui, list(&r["poses"]), &mut self.pose, None);
+        let multi=r["analysis"].is_object();
+        if multi{
+            protocol::results(ui,r,&mut self.study.protocol,&mut self.pose,&mut self.jobs.status);
+            if list(&r["poses"]).is_empty(){
+                small(ui,"No completed poses. Save the history before clearing this study.");
+                if ui.button("Clear and start over").clicked(){
+                    self.study=Wizard::default();self.custom=None;
+                    self.jobs.custom=J::Null;self.v.reset();self.v.revision+=1;
+                }
+                return;
+            }
+        }else{
+            small(ui, "Legacy study · Vina scores in kcal/mol · repeatability unrecorded");
+            pose_rows(ui, list(&r["poses"]), &mut self.pose, None);
+        }
         let mut request=None;
         let edit=ui.collapsing("Preview an atom change",|ui|{
             small(ui,"Choose an atom by number or switch to Ligand only and click it. For a reopened study, open the original file in Workspace first.");
@@ -640,6 +670,9 @@ impl App {
                 self.study.ligand_file.clear();
                 self.study.record = 0;
                 self.study.page = 1;
+                self.study.protocol.reference.clear();
+                self.study.protocol.name.clear();
+                self.study.protocol.same_frame=false;
                 self.study.cloud = false;
                 self.study.labels = false;
                 self.pocket.active = false;
@@ -661,10 +694,10 @@ impl App {
             small(ui,"Pose overlap colored by relative score. No equilibrium or affinity interpretation.");
         }
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Save JSON").clicked() {
+            if !multi && ui.button("Save JSON").clicked() {
                 self.jobs.status = save("study.json", &serde_json::to_vec_pretty(r).unwrap());
             }
-            if ui.button("Save poses").clicked() {
+            if ui.button(if multi {"Save all raw poses…"}else{"Save poses"}).clicked() {
                 self.jobs.status = save("poses.pdbqt", r["pdbqt"].as_str().unwrap().as_bytes());
             }
         });
@@ -816,6 +849,9 @@ fn run_details(ui: &mut Ui, r: &J, comparison: &mut String) {
         "Center {} Å   ·   Side {} Å",
         r["center"], r["size"]
     ));
+    if r["analysis"].is_object(){
+        small(ui,"Settings below describe the first search. Seed list and run details are stored with the study. Raw output concatenates successful searches in plan order.");
+    }
     let args = r["command"]
         .as_array()
         .map(Vec::as_slice)

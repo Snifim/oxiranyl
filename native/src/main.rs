@@ -458,7 +458,7 @@ impl App {
                         0 => &self.d.cp, 1 => &self.d.cf, 2 => &self.d.abl,
                         3 => &self.d.tv, _ => &self.jobs.custom,
                     };
-                    self.jobs.status = save("study.json", &serde_json::to_vec_pretty(data).unwrap());
+                    self.jobs.status = save("study.json", &serde_json::to_vec(data).unwrap());
                 }
                 if old!=self.system{
                     self.heatmap=false;
@@ -883,7 +883,7 @@ impl App {
                     return;
                 };
                 model = p.clone();
-                if self.jobs.custom["action"] == "structure" {
+                if self.jobs.custom["action"] == "structure" || list(&self.jobs.custom["poses"]).is_empty() {
                     if self.study.page>=2 {
                         center=glam::Vec3::from_array(self.jobs.center);
                         radius=self.jobs.size*0.96;
@@ -906,6 +906,8 @@ impl App {
         let preview=self.system==4 && self.study.page==4 && self.study.preview.active();
         let selecting=self.system==4 && self.study.page==4 && self.study.edit_visible && self.inspector && !preview && !self.jobs.busy();
         self.v.pick_pose=selecting && self.v.style==2;
+        self.v.pick_site=self.system==4 && self.study.page==2 && self.inspector && !self.jobs.busy();
+        if self.v.pick_site { self.v.picked=None; }
         if selecting {
             if let Some(&point)=m.xyz.get(self.study.edit_atom){ m.marker=Some((point,point)); }
         }
@@ -924,13 +926,17 @@ impl App {
                     1 => format!("Carfilzomib · pose {}",self.pose+1),
                     2 => format!("Imatinib · run {} · pose {}",self.trial+1,self.pose+1),
                     3 => "Experimental X5C · L".into(),
+                    _ if self.jobs.custom["poses"][self.pose]["run"].is_number() => {
+                        let x=&self.jobs.custom["poses"][self.pose];
+                        format!("{} · run {} · rank {}",self.jobs.custom["formula"].as_str().unwrap_or("Study"),x["run"],x["rank"])
+                    }
                     _ => format!("{} · pose {}",self.jobs.custom["formula"].as_str().unwrap_or("Study"),self.pose+1),
                 };
                 if !preview { self.v.stack.controls(ui,&label,&m); }
             });
         }
         self.v.toolbar(ui, focus.is_some(), !m.xyz.is_empty(), &mut self.pocket, &mut self.inspector);
-        let custom_result=self.system==4 && self.study.page==4;
+        let custom_result=self.system==4 && self.study.page==4 && !list(&self.jobs.custom["poses"]).is_empty();
         self.v.search_box=if self.system==4 && self.study.box_visible && matches!(self.study.page,2|3){
             Some((glam::Vec3::from_array(self.jobs.center),self.jobs.size))
         } else {None};
@@ -984,6 +990,12 @@ impl App {
             comparison,
             pocket,
         );
+        if self.v.pick_site {
+            if let Some(i)=self.v.picked.take() {
+                self.pick_study_site(i);
+                ui.ctx().request_repaint();
+            }
+        }
         if self.v.pick_pose {
             if let Some(index)=self.v.picked.take() {
                 self.study.edit_atom=index;
@@ -1270,7 +1282,7 @@ impl eframe::App for App {
             ui.heading("Structure Library");
             ui.label("Open Structure Library for public models, maps and datasets. Search 4HHB or EMD-1003, select a record, then Preview or Download. Save record stores metadata only. Use My Library for offline files.");
             ui.heading("Create a study on Mac");
-            ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. Select one ligand from Workspace, review the box and confirm before running. Save results before starting over. Scores are exploratory.");
+            ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. Select a ligand and click a residue or choose an excluded ligand to center the box. Review preparation, seeds and limits before running. Save the study before starting over. Open Validation → Current study for recurrence and reference ranks. Scores are exploratory.");
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
             ui.heading("Edit a molecule");
             ui.label("Click an atom in the Workspace coordinate view. Choose an element, then Preview. Replay shows the isolated molecule relaxing. Apply as copy uses the final frame. New study results can be compared with Set reference pose.");

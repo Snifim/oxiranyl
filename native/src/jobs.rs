@@ -174,9 +174,14 @@ fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> Result<J, St
                 extern "C" {fn killpg(group:i32,signal:i32)->i32;}
                 killpg(child.id() as i32,15);
             }
-            let _=child.wait();
-            let _=read.join();
-            return Err("Docking cancelled.".into());
+            // A running batch returns its completed ranks and cancellation ledger.
+            // A cancellation during input verification may have no result yet.
+            let status=child.wait().map_err(|_| "Cancelled during review")?;
+            if !status.success() {
+                let _=read.join();
+                return Err("Cancelled before the first search.".into());
+            }
+            break status;
         }
         std::thread::sleep(std::time::Duration::from_millis(70));
     };

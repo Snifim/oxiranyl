@@ -6,6 +6,7 @@ const AUDIT: &str = include_str!("../../benchmarks/pose-audit.json");
 #[derive(Default)]
 pub struct Dashboard {
     pub panel: bool,
+    current: bool,
     external: External,
     cp: bool,
     selected: [usize; 2],
@@ -218,19 +219,28 @@ impl Dashboard {
     pub fn controls(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
         if jobs::extended_reader() {
             ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut self.panel, false, "Public pilots");
-                ui.selectable_value(&mut self.panel, true, "External panel");
+                if ui.selectable_label(!self.panel,"Public pilots").clicked(){self.panel=false;self.current=false;}
+                if ui.selectable_label(self.panel && !self.current,"External panel").clicked(){self.panel=true;self.current=false;}
+                if ui.selectable_label(self.current,"Current study").clicked(){self.panel=true;self.current=true;}
             });
         }
-        if self.panel {
+        if self.current{
+            study::dashboard(ui,&jobs.custom,&mut jobs.status);
+        }else if self.panel {
             self.external.show(ui, jobs);
         }
     }
 }
 
 impl Dashboard {
+    pub fn open_current(&mut self){
+        self.panel=true;
+        self.current=true;
+    }
+
     pub fn try_example(&mut self, jobs: &mut Jobs) {
         self.panel = true;
+        self.current = false;
         self.external.load_example();
         self.external.evaluate(jobs);
     }

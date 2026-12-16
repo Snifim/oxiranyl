@@ -116,7 +116,7 @@ impl App {
                             } else if data.is_null() {
                                 "Choose a saved study first.".into()
                             } else {
-                                save("study.json", &serde_json::to_vec_pretty(data).unwrap())
+                                save("study.json", &serde_json::to_vec(data).unwrap())
                             };
                         }
                         12 => self.guide = true,

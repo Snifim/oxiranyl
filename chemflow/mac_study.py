@@ -5,10 +5,9 @@ import hashlib
 from importlib.metadata import version
 import json
 from pathlib import Path
-import platform
 import sqlite3
 
-from . import custom
+from . import custom, study_plan
 from .sar import check
 
 LIMIT = 24_000_000
@@ -136,66 +135,46 @@ def process(job):
     model, lookup = model_for(job)
     if action == "study_structure":
         return dict(model, action="structure")
-    from rdkit import Chem
-    from rdkit.Chem.rdMolDescriptors import CalcMolFormula
     mol = custom.checked_ligand(graph(job))
-    center = list(map(float, job["center"]))
-    size = float(job["size"])
-    retained = custom.validate_receptor(job["receptor"], lookup, center, size)
-    custom.engine()
-    summary = dict(modelSHA256=model["sha256"], receptorSHA256=custom.digest(job["receptor"]),
-                   ligandSHA256=custom.digest(job["ligand"]), record=job.get("record", 0),
-                   smiles=Chem.MolToSmiles(mol), formula=CalcMolFormula(mol),
-                   charge=Chem.GetFormalCharge(mol), heavyAtoms=mol.GetNumHeavyAtoms(),
-                   retained=retained, excluded=model["excluded"], center=center, size=size,
-                   vinaSHA256=custom.MAC_VINA_SHA, rdkit=version("rdkit"), meeko=version("meeko"),
-                   python=platform.python_version(), gemmi=version("gemmi"))
-    if model["modelCount"] > 1:
-        summary.update(modelIndex=model["modelIndex"], fileSHA256=model["fileSHA256"])
-    summary["review"] = custom.digest(json.dumps(summary, sort_keys=True, allow_nan=False))
+    plan, prepared, exe = study_plan.resolve(job, model, lookup, mol)
     if action == "study_review":
-        return summary
-    check(job.get("confirmed") is True and job.get("review") == summary["review"],
-          "Review the current inputs and explicitly authorize this run.")
-    import signal
-    def cancelled(*_):
-        raise ValueError("Docking cancelled.")
-    signal.signal(signal.SIGTERM, cancelled)
-    result = custom.dock(job, mol)
-    check(result["source"]["sha256"] == model["sha256"], "Source frame changed.")
-    result.update(action="dock", schema="oxiranyl-mac-study/1", model=model,
-                review=summary, engine="AutoDock Vina 1.2.7",
-                formula=summary["formula"], smiles=summary["smiles"],
-                ligandSHA256=summary["ligandSHA256"], outputSHA256=custom.digest(result["pdbqt"]),
-                originalSHA256=job.get("originalSHA256") or model["fileSHA256"])
-    result["viewSHA256"]=view_digest(result)
-    return result
+        return plan
+    return study_plan.execute(job, plan, prepared, exe, model)
 
 
 def restore(raw):
     """Limit saved studies to the view data shape. Never execute saved commands."""
     import math
 
-    result = json.loads(raw)
-    message = "Invalid or inconsistent Oxiranyl 0.5 study."
+    check(len(raw.encode())<=64_000_000, "Saved study exceeds 64 MB.")
+    def unique(pairs):
+        record = dict(pairs)
+        check(len(record)==len(pairs), "Duplicate archive field.")
+        return record
+    result = json.loads(raw, object_pairs_hook=unique)
+    message = "Invalid or inconsistent Oxiranyl study."
+    multi = result["schema"] == study_plan.SCHEMA
     def point(p):
         return (isinstance(p,list) and len(p)==3 and
                 all(isinstance(x,(int,float)) and not isinstance(x,bool)
                     and math.isfinite(x) and abs(x)<100000 for x in p))
 
-    check(result["schema"] == "oxiranyl-mac-study/1" and result["action"]=="dock", message)
+    check((multi or result["schema"] == "oxiranyl-mac-study/1") and result["action"]=="dock", message)
     check(result["outputSHA256"] == custom.digest(result["pdbqt"]), message)
     check(point(result["center"]) and 8 <= result["size"] <= 32, message)
-    poses=result["poses"]
-    n=len(poses[0]["atoms"])
-    check(1<=len(poses)<=5 and 1<=n<=200 and len(result["bonds"])<=1000, message)
-    for edge in result["bonds"]:
-        check(len(edge)==2 and edge[0]!=edge[1] and all(type(i) is int and 0<=i<n for i in edge),message)
-    for pose in poses:
-        check(len(pose["atoms"])==n and type(pose["score"]) in (int,float)
-              and math.isfinite(pose["score"]) and abs(pose["score"])<1e6 and "xyz" not in pose,message)
-        for label, xyz in pose["atoms"]:
-            check(isinstance(label,str) and point(xyz),message)
+    if multi:
+        result = study_plan.restore(result)
+    else:
+        poses=result["poses"]
+        n=len(poses[0]["atoms"])
+        check(1<=len(poses)<=5 and 1<=n<=200 and len(result["bonds"])<=1000, message)
+        for edge in result["bonds"]:
+            check(len(edge)==2 and edge[0]!=edge[1] and all(type(i) is int and 0<=i<n for i in edge),message)
+        for pose in poses:
+            check(len(pose["atoms"])==n and type(pose["score"]) in (int,float)
+                  and math.isfinite(pose["score"]) and abs(pose["score"])<1e6 and "xyz" not in pose,message)
+            for label, xyz in pose["atoms"]:
+                check(isinstance(label,str) and point(xyz),message)
     model=result["model"]
     check(2 <= len(model["rows"]) == len(model["labels"]) <= 15000, message)
     check(model["sha256"] == result["source"]["sha256"] == result["review"]["modelSHA256"],message)
@@ -217,4 +196,6 @@ def restore(raw):
 def view_digest(result):
     # Hash the rendering inputs too, including the complete residue / atom labels.
     data={key:result[key] for key in ("model","poses","bonds","center","size","outputSHA256")}
+    if result.get("viewVersion")==2:
+        data["viewVersion"] = 2
     return custom.digest(json.dumps(data,sort_keys=True,allow_nan=False))

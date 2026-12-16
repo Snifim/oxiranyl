@@ -2,6 +2,7 @@
 use super::{egui, orientations::Scope, App};
 #[derive(Default)]
 pub struct Capture {
+    repeatability: bool,
     layers: bool,
     dashboard: bool,
     cp17: bool,
@@ -26,15 +27,18 @@ impl Capture {
         let cp17 = std::env::args_os().any(|s| s == "--check-062");
         let dashboard = std::env::args_os().any(|s|s=="--check-070");
         let layers = std::env::args_os().any(|s| s == "--check-071");
+        let repeatability=std::env::args_os().any(|s|s=="--check-080");
         let layout = layers || dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
         (update
+            || repeatability
             || layout
             || study
             || release
             || workspace
             || std::env::args_os().any(|s| s == "--check-thermal"))
         .then_some(Self {
+            repeatability,
             layers,
             dashboard,
             cp17,
@@ -92,6 +96,16 @@ impl App {
         let Some(state) = &mut self.capture else {
             return;
         };
+        if state.repeatability && state.frames==0 && state.step==0 {
+            // Explicit render harness. Reopen a synthetic archive through the standard reader.
+            let saved=std::fs::read_to_string("test-study.json").expect("Supply synthetic test-study.json");
+            self.system=4;
+            self.tab=0;
+            self.inspector=true;
+            ctx.set_theme(egui::Theme::Dark);
+            self.jobs.submit(serde_json::json!({"action":"study_restore","saved":saved}));
+            state.frames=1;
+        }
         if state.update && state.frames == 0 && state.step == 0 {
             self.tab = 0;
             self.system = 0;
@@ -120,7 +134,9 @@ impl App {
             });
             if let Some(frame) = frame {
                 use std::io::Write;
-                let name = if state.layers {
+                let name = if state.repeatability {
+                    ["search-results","search-dashboard","search-box"][state.step]
+                } else if state.layers {
                     ["combined", "surface", "returned", "cut", "cut-open", "slab", "slab-open",
                      "transparent", "transparent-open", "compact"][state.step]
                 } else if state.dashboard {
@@ -173,7 +189,21 @@ impl App {
                 state.step += 1;
                 state.pending = false;
                 state.frames = 0;
-                if state.layers {
+                if state.repeatability {
+                    match state.step{
+                        1=>{self.tab=6;self.dashboard.open_current();ctx.set_theme(egui::Theme::Light);}
+                        2=>{
+                            self.tab=0;
+                            self.study.page=2;
+                            self.study.box_visible=true;
+                            self.jobs.custom=self.jobs.custom["model"].clone();
+                            self.jobs.custom["action"]=serde_json::json!("structure");
+                            self.v.full=true;
+                            ctx.set_theme(egui::Theme::Dark);
+                        }
+                        _=>{self.capture=None;ctx.send_viewport_cmd(egui::ViewportCommand::Close);return;}
+                    }
+                }else if state.layers {
                     let camera = &mut self.v.camera;
                     if state.step <= 3 {
                         assert_eq!((camera.surface, camera.ribbons), (0.37, 0.72));
@@ -364,7 +394,12 @@ impl App {
                 }
             }
         }
-        if state.update {
+        if state.repeatability{
+            if self.jobs.busy() || self.v.loading{ctx.request_repaint();return;}
+            if state.step<2{
+                assert!(self.jobs.custom["analysis"].is_object(),"{}",self.jobs.status);
+            }
+        }else if state.update {
             if self.jobs.busy() || (self.tab == 0 && self.v.loading) {
                 ctx.request_repaint();
                 return;
@@ -457,6 +492,7 @@ impl App {
         }
         if !state.pending
             && (state.update
+                || state.repeatability
                 || state.layout
                 || state.study
                 || state.release

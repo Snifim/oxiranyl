@@ -1,5 +1,9 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod appearance;
+mod document;
+mod navigation;
+mod table;
+mod pocket;
 mod compute;
 mod density;
 mod data;
@@ -86,13 +90,13 @@ fn install_fonts(ctx: &egui::Context) -> bool {
 }
 fn title(ui: &mut Ui, t: &str) {
     ui.add_space(8.);
-    ui.label(RichText::new(t).strong().size(23.));
+    ui.label(RichText::new(t).strong().size(21.));
     ui.add_space(4.);
 }
 fn small(ui: &mut Ui, s: &str) {
     ui.label(
         RichText::new(s)
-            .size(13.)
+            .size(12.)
             .color(appearance::muted(ui.visuals().dark_mode)),
     );
 }
@@ -118,6 +122,11 @@ fn group(ui: &Ui) -> egui::Frame {
 }
 
 struct App {
+    document: document::Document,
+    inspector: bool,
+    sidebar: bool,
+    studies_open: bool,
+    pocket: pocket::Pocket,
     appearance: appearance::Appearance,
     display_font: bool,
     guide: bool,
@@ -162,6 +171,7 @@ impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let state = cc.wgpu_render_state.as_ref().expect("wgpu is required");
         let gpu = state.adapter.get_info();
+        cc.egui_ctx.set_zoom_factor(navigation::initial_scale());
         let thermal = std::env::args_os().any(|s| s == "--show-thermal");
         let adapter = format!("{:?}  ·  {}", gpu.backend, gpu.name);
         let appearance = appearance::Appearance::new(&cc.egui_ctx);
@@ -188,11 +198,19 @@ impl App {
             s.visuals.widgets.noninteractive.bg_stroke = egui::Stroke::NONE;
             s.visuals.widgets.inactive.weak_bg_fill = if dark { Color32::from_gray(48) } else { Color32::from_gray(241) };
             s.visuals.widgets.hovered.weak_bg_fill = if dark { Color32::from_gray(59) } else { Color32::from_gray(232) };
+            s.wrap_mode = Some(egui::TextWrapMode::Wrap);
+            s.text_styles.get_mut(&egui::TextStyle::Heading).unwrap().size = 16.;
+            s.text_styles.get_mut(&egui::TextStyle::Small).unwrap().size = 12.;
             for t in [egui::TextStyle::Body, egui::TextStyle::Button] {
                 s.text_styles.get_mut(&t).unwrap().size = 14.;
             }
         });
         Self {
+            document: Default::default(),
+            sidebar: true,
+            studies_open: false,
+            pocket: Default::default(),
+            inspector: true,
             appearance,
             d: Data::new(),
             display_font: install_fonts(&cc.egui_ctx),
@@ -242,6 +260,7 @@ impl App {
     fn load(&mut self, name: String, text: String) {
         match read_mols(&text) {
             Ok(records) => {
+                self.document = Default::default();
                 self.records = records;
                 self.record = 0;
                 self.file_error = None;
@@ -254,6 +273,7 @@ impl App {
                 self.jobs.status = format!("Opened {}", self.file);
                 self.v.revision += 1;
                 self.v.reset();
+                self.v.camera.rot = glam::Quat::IDENTITY;
             }
             Err(e) => self.open_error(e),
         }
@@ -265,15 +285,15 @@ impl App {
     fn open_molecule(&mut self, path: Option<&std::path::Path>) {
         const LIMIT: u64 = 8 * 1024 * 1024;
         let result = match path {
-            None => pick(&["mol", "sdf"], LIMIT),
+            None => pick(&["mol", "sdf", "cdxml"], LIMIT),
             Some(p) => match p.extension().and_then(|s| s.to_str()) {
-                Some(ext) if ext.eq_ignore_ascii_case("mol") || ext.eq_ignore_ascii_case("sdf") =>
+                Some(ext) if ext.eq_ignore_ascii_case("mol") || ext.eq_ignore_ascii_case("sdf") || ext.eq_ignore_ascii_case("cdxml") =>
                     jobs::read_text_file(p, LIMIT).map(Some),
-                _ => Err("Drop a single .mol or .sdf file.".into()),
+                _ => Err("Drop one MOL, SDF or CDXML file.".into()),
             },
         };
         match result {
-            Ok(Some((name, text))) => self.load(name, text),
+            Ok(Some((name, text))) => self.request_file(name, text, 0),
             Err(e) => self.open_error(e),
             Ok(None) => (),
         }
@@ -281,15 +301,15 @@ impl App {
     fn files(&mut self, ui: &mut Ui) {
         ui.add_enabled_ui(!self.jobs.busy(), |ui| {
             let open = if self.tab == 1 {
-                primary_button(ui, "Open MOL or SDF…")
+                primary_button(ui, "Open structure…")
             } else {
-                egui::Button::new("Open MOL or SDF…")
+                egui::Button::new("Open structure…")
             };
-            if ui.add(open).on_hover_text("Choose a local MOL or SDF file").clicked() {
+            if ui.add(open).on_hover_text("Choose a local MOL, SDF or CDXML file").clicked() {
                 self.open_molecule(None);
                 ui.ctx().request_repaint();
             }
-            small(ui, "ChemDraw · MDL V2000 · UTF-8 · up to 8 MiB");
+            small(ui, if jobs::extended_reader() {"MOL / SDF · V2000 / V3000 · CDXML · UTF-8 · 8 MiB"} else {"MOL / SDF · V2000 · UTF-8 · 8 MiB"});
             small(ui, if cfg!(target_os = "macos") { "Drop a file here or press ⌘O." } else { "Drop a file here or press Ctrl+O." });
             if let Some(reason) = &self.file_error {
                 ui.colored_label(appearance::error(ui.visuals().dark_mode),
@@ -297,16 +317,17 @@ impl App {
             }
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Aster-01").clicked() {
-                    self.load("Aster-01.mol".into(), SAMPLE.into())
+                    self.request_file("Aster-01.mol".into(), SAMPLE.into(), 0)
                 }
                 if ui.button("Benzoic acid").clicked() {
-                    self.load(
+                    self.request_file(
                         "Benzoic-acid.mol".into(),
-                        include_str!("../../chemflow/web/Benzoic-acid.mol").into(),
+                        include_str!("../../chemflow/web/Benzoic-acid.mol").into(), 0,
                     )
                 }
             });
             ui.strong(&self.file);
+            self.document_info(ui);
             if self.records.len() > 1 {
                 let old = self.record;
                 egui::ComboBox::from_label("Record")
@@ -320,7 +341,11 @@ impl App {
                             );
                         }
                     });
-                if self.record != old {
+                if self.record != old && !self.document_is_legacy() {
+                    let selected = self.record;
+                    self.record = old;
+                    self.request_file(self.file.clone(), self.source.clone(), selected);
+                } else if self.record != old {
                     self.selected = None;
                     self.v.reset()
                 }
@@ -332,9 +357,9 @@ impl App {
         self.files(ui);
         let m = &self.records[self.record];
         ui.label(format!(
-            "{} atoms   ·   {} bonds",
+            "{} atoms   ·   {} {}",
             m.xyz.len(),
-            m.bonds.len()
+            m.bonds.len(), if m.bonds.len()==1 {"bond"} else {"bonds"}
         ));
         small(
             ui,
@@ -352,7 +377,9 @@ impl App {
             ui.collapsing("Layout report", |ui| report(ui, &self.jobs.report));
         }
         ui.collapsing("Source", |ui| {
-            ui.monospace(&self.source);
+            egui::ScrollArea::both().max_height(230.).show(ui,|ui| {
+                ui.add(egui::Label::new(RichText::new(&self.source).monospace()).extend());
+            });
         });
         ui.strong("Atom coordinates");
         egui::Grid::new("coords").striped(true).show(ui, |ui| {
@@ -386,72 +413,9 @@ impl App {
         let canvas = visuals.panel_fill;
         let surface = appearance::surface(visuals.dark_mode);
         let ink = visuals.text_color();
-        let muted = appearance::muted(visuals.dark_mode);
         let accent = visuals.hyperlink_color;
         let margin = ((ctx.screen_rect().width() * 0.04).clamp(20., 64.)) as i8;
-        egui::TopBottomPanel::top("navigation")
-            .frame(
-                egui::Frame::new()
-                    .fill(surface)
-                    .inner_margin(egui::Margin::symmetric(margin, 6)),
-            )
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if ui.available_width() < 1060. { ui.spacing_mut().button_padding.x = 3.; }
-                    ui.spacing_mut().item_spacing.x = if ui.available_width() < 1130. { 3. } else { 14. };
-                    if ui.add(egui::Button::new(RichText::new("Structure Library").size(13.).color(accent)).frame(false))
-                        .on_hover_text("Open public structures, density maps and saved files").clicked() {
-                        self.jobs.status = self.library.open(&self.jobs);
-                    }
-                    ui.separator();
-                    let old = self.tab;
-                    for k in [1, 2, 3, 0, 4, 5, 6] {
-                        let active = self.tab == k;
-                        let label = RichText::new(TABS[k]).size(13.);
-                        let response = ui.add(
-                            egui::Button::new(if active { label.strong().color(ink) } else { label.color(muted) })
-                                .corner_radius(egui::CornerRadius::same(9))
-                                .fill(if active { visuals.selection.bg_fill } else { Color32::TRANSPARENT }),
-                        );
-                        if response.clicked() {
-                            self.tab = k
-                        }
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        #[cfg(not(target_os = "macos"))]
-                        self.appearance.menu(ui, &mut self.jobs.status);
-                        if ui
-                            .add(egui::Button::new(RichText::new("Guide").size(13.)).frame(false))
-                            .clicked()
-                        {
-                            self.guide = true
-                        }
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new("Compute").size(13.).color(if self.tab == 7 {
-                                        accent
-                                    } else {
-                                        muted
-                                    }),
-                                )
-                                .frame(false),
-                            )
-                            .clicked()
-                        {
-                            self.tab = 7
-                        }
-                    });
-                    if self.tab != old {
-                        self.jobs.confirmed = false;
-                        if !self.jobs.busy() {
-                            self.jobs.status.clear()
-                        }
-                        self.v.reset();
-                        self.selected = None;
-                    }
-                });
-            });
+        self.navigation(ctx);
         if self.tab != 0 {
             return;
         }
@@ -480,6 +444,7 @@ impl App {
                     });
                 });
                 if old!=self.system{
+                    if self.system==4 { self.pocket.active=false; }
                     self.sterics.clear_selection();
                     self.scope=orientations::Scope::All;
                     self.pose=0;self.trial=0;self.v.reset();self.v.overlay=false;
@@ -493,7 +458,7 @@ impl App {
                     3=>("CP-17 in the Tv20S proteasome","Trichomonas vaginalis   ·   8P0T   ·   Deposited covalent adduct"),
                     _=>("New study","Public or synthetic inputs   ·   Session results stay separate from benchmarks")
                 };
-                let mut label=RichText::new(heading).size(26.).color(ink);
+                let mut label=RichText::new(heading).size(21.).color(ink);
                 if self.display_font{label=label.family(egui::FontFamily::Name("display".into()));}
                 ui.label(label);small(ui,meta);
             });
@@ -513,11 +478,18 @@ impl App {
             }
             return;
         }
+        if self.pocket.active {
+            self.pocket.controls(ui, &self.d.catalogs[usize::from(self.system==2)], &mut self.v, self.system==2);
+            ui.separator();
+            ui.heading("Saved pose");
+        }
         let mut reference = None;
         if self.system <= 2 {
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut self.heatmap, false, "Pose list");
-                ui.selectable_value(&mut self.heatmap, true, "Pose heatmap");
+                if ui.selectable_value(&mut self.heatmap, true, "Pose heatmap").clicked() {
+                    self.pocket.active = false;
+                }
             });
             if self.heatmap {
                 let rows = orientations::rows(&self.d, self.system, EDITS[self.edit]);
@@ -741,13 +713,13 @@ impl App {
                     1 => self.d.cf_pose(self.pose),
                     _ => self.d.reference(s["chain"].as_str().unwrap()),
                 };
-                ui.collapsing("Nearby residues · heavy atoms",|ui|{
+                ui.collapsing("Nearby residues · PDB label numbers",|ui|{
            let mut contacts=vec![];
            let residues=if self.system==3{&s["residues"]}else{&self.d.cp["residues"]};
            for r in list(residues){
               let mut dist=f32::INFINITY;
               for a in r["atoms"].as_object().unwrap().values(){let p=vec3(a);for b in &m.xyz{dist=dist.min(p.distance(*b))}}
-              if dist<=4.{contacts.push((dist,format!("{}   {} {}",r["chain"].as_str().unwrap(),r["code"].as_str().unwrap(),r["author"])))}
+              if dist<=4.{contacts.push((dist,format!("{}   {} {}",r["chain"].as_str().unwrap(),r["code"].as_str().unwrap(),r["number"])))}
            }
            contacts.sort_by(|a,b|a.0.total_cmp(&b.0));
            for (dist,name) in contacts{ui.label(format!("{name}    {dist:.2} Å"));}
@@ -760,23 +732,7 @@ impl App {
     }
     fn scene(&mut self, ui: &mut Ui) {
         if self.tab == 1 {
-            let mut m = self.records[self.record].clone();
-            let (c, r) = m.bounds();
-            if let Some(i) = self.selected {
-                m.guides.push((m.xyz[i], m.xyz[i]))
-            }
-            self.v.render(
-                ui,
-                10,
-                None,
-                c,
-                r,
-                None,
-                format!("{}{:?}", self.record, self.selected),
-                &m,
-                None,
-                None,
-            );
+            self.show_document(ui);
             return;
         }
         if self.system == 2 && !self.heatmap && self.show_field && !self.iso {
@@ -902,6 +858,10 @@ impl App {
                 }
             }
         };
+        if self.system!=4 && ui.selectable_label(self.pocket.active,"Pocket labels").on_hover_text("Inspect nearby residues and measure saved coordinates").clicked() {
+            self.pocket.active = !self.pocket.active;
+            if self.pocket.active {self.inspector=true;self.heatmap=false;self.show_field=false;self.v.reset();}
+        }
         self.v.toolbar(ui, focus.is_some());
         let comparison = (self.heatmap && self.system <= 2).then(|| orientations::Comparison {
             rows: orientations::rows(&self.d, self.system, EDITS[self.edit]),
@@ -921,6 +881,13 @@ impl App {
             m.marker,
             comparison.as_ref().map(|c| (c.scope, c.cloud, c.selected_visible))
         );
+        let pocket = if self.pocket.active && self.system!=4 {
+            let catalog=&self.d.catalogs[usize::from(self.system==2)];
+            let previous=self.pocket.key.clone();
+            self.pocket.update(catalog,format!("{}/{}",self.system,stamp),&m);
+            if previous!=self.pocket.key { ui.ctx().request_repaint(); }
+            Some((&mut self.pocket,catalog))
+        } else {None};
         self.v.render(
             ui,
             self.system,
@@ -932,6 +899,7 @@ impl App {
             &m,
             overlay.as_ref(),
             comparison,
+            pocket,
         );
     }
     fn properties(&mut self, ui: &mut Ui) {
@@ -1036,30 +1004,17 @@ impl App {
     }
 }
 fn pose_rows(ui: &mut Ui, runs: &[J], index: &mut usize, metric: Option<&str>) {
-    egui::Grid::new("poses")
-        .striped(true)
-        .spacing([18., 6.])
-        .show(ui, |ui| {
-            ui.strong("Pose");
-            ui.strong("kcal/mol");
-            if let Some(t) = metric {
-                ui.strong(format!("{t} Å"));
-            }
-            ui.end_row();
-            for (i, p) in runs.iter().enumerate() {
-                let text = if p["seed"].is_number() {
-                    format!("Seed {}", p["seed"])
-                } else {
-                    format!("Pose {}", i + 1)
-                };
-                ui.selectable_value(index, i, text);
-                ui.monospace(format!("{:.3}", num(&p["score"])));
-                if metric.is_some() {
-                    ui.monospace(format!("{:.2}", num(&p["rmsd"])));
-                }
-                ui.end_row();
-            }
-        });
+    let mut headers = vec!["Pose","kcal/mol"];
+    let label = metric.map(|m| format!("{m} Å"));
+    if let Some(t) = &label { headers.push(t); }
+    let rows = runs.iter().enumerate().map(|(i,p)| {
+        let text = if p["seed"].is_number() { format!("Seed {}",p["seed"]) }
+                   else { format!("Pose {}",i+1) };
+        let mut row = vec![text,format!("{:.3}",num(&p["score"]))];
+        if metric.is_some() { row.push(format!("{:.2}",num(&p["rmsd"]))); }
+        row
+    }).collect::<Vec<_>>();
+    table::show(ui,"poses",&headers,&rows,Some(index));
 }
 impl eframe::App for App {
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
@@ -1074,6 +1029,7 @@ impl eframe::App for App {
             match command {
                 0..=2 => self.appearance.choose(ctx, command, &mut self.jobs.status),
                 3 if self.capture.is_none() && !self.jobs.busy() => {
+                    self.inspector = true;
                     if self.tab != 2 {
                         self.tab = 1;
                         self.jobs.confirmed = false;
@@ -1121,18 +1077,22 @@ impl eframe::App for App {
                 self.v.style = if self.v.full { 1 } else { 0 };
             }
         }
+        self.finish_document(ctx);
         self.render_check(ctx);
         self.header(ctx);
         let canvas = ctx.style().visuals.panel_fill;
-        egui::Window::new("Oxiranyl guide").open(&mut self.guide).default_width(440.).show(ctx,|ui|{
+        egui::Window::new("Oxiranyl guide").open(&mut self.guide).default_width(440.).vscroll(true).show(ctx,|ui|{
+            ui.heading("Oxiranyl 0.4.1");
+            ui.label("Choose Navigate in compact windows. Use − and + below Guide for text size. Drag the inspector edge or hide it to widen the view.");
             ui.heading("Structure Library");
             ui.label("Open Structure Library for public models, maps and datasets. Search 4HHB or EMD-1003, select a record, then Preview or Download. Save record stores metadata only. Use My Library for offline files.");
             ui.heading("Inspect a binding pocket");
             ui.label("Choose a study above the title. Drag to rotate, right-drag to pan and scroll to zoom. Assembly shows the complete model. Reset view returns to the pocket.");
+            ui.label("Binding Analysis shows heavy-atom distances for the saved pose. Interacting is a 4 Å proximity filter only. Click a residue to center it. Pin markers and name the pocket to save a selection. For angles, pick the vertex second.");
             ui.label("CP-17 edits load saved searches. Carfilzomib distance guides use the reacted positions in CP-17. Choose the experimental study to inspect its deposited bonds.");
             ui.heading("Work with your own files");
-            ui.label("Open MOL or SDF in Workspace. Use Properties for descriptors, or Stoichiometry to review a reaction and export CSV. New study accepts fitted atomic models and a reviewed rigid receptor for docking.");
-            ui.label("On Mac, choose Oxiranyl → Settings… for System, Light or Dark appearance. File → Open… opens a MOL or SDF. The installer includes offline file inspection and RDKit properties.");
+            ui.label("Use Open structure… in Molecular Workspace for V2000 or V3000 MOL/SDF and expanded CDXML on Mac. Verify the filename and record. Flat drawings stay flat. Use Properties for descriptors, or Stoichiometry to review a reaction and export CSV. New study accepts fitted atomic models and a reviewed rigid receptor for docking.");
+            ui.label("On Mac, choose Oxiranyl → Settings… for System, Light or Dark appearance. File → Open… accepts MOL, SDF or CDXML. The installer includes offline file inspection and RDKit properties.");
             ui.label("Export results before closing. See Validation for evidence and Compute for diagnostics.");
         });
         egui::TopBottomPanel::bottom("status")
@@ -1154,19 +1114,19 @@ impl eframe::App for App {
                     }
                 });
             });
-        if matches!(self.tab, 0 | 1 | 4 | 5) {
+        if self.inspector && matches!(self.tab, 0 | 1 | 4 | 5) {
             egui::SidePanel::right("inspector")
                 .resizable(true)
-                .default_width(385.)
-                .width_range(310.0..=520.)
+                .default_width(340.)
+                .width_range(270.0..=(ctx.screen_rect().width()*0.43).clamp(285., 540.))
                 .frame(egui::Frame::new().fill(canvas).inner_margin(16))
                 .show(ctx, |ui| {
                     appearance::inspector_background(ui);
                     egui::ScrollArea::vertical()
                         .id_salt(self.tab)
                         .show(ui, |ui| {
-                            egui::Frame::new().inner_margin(18).show(ui, |ui| {
-                                ui.set_min_width(ui.available_width());
+                            egui::Frame::new().inner_margin(4).show(ui, |ui| {
+                                ui.set_width(ui.available_width());
                                 match self.tab {
                                     0 => self.dock_controls(ui),
                                     1 => self.workspace(ui),
@@ -1246,6 +1206,11 @@ impl eframe::App for App {
     }
 }
 fn main() -> eframe::Result {
+    #[cfg(target_os="macos")]
+    unsafe {
+        extern "C" { fn ox_prepare_documents(); }
+        ox_prepare_documents();
+    }
     let mut opt = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1420., 900.])

@@ -17,7 +17,7 @@ from urllib.error import HTTPError
 from . import maps, sources
 
 CHUNK=256*1024
-FORMATS={"cif","mmcif","pdb","pdbqt","mrc","map","mol","mol2","sdf","xyz","gz"}
+FORMATS={"cif","mmcif","pdb","pdbqt","mrc","map","mol","cdxml","mol2","sdf","xyz","gz"}
 
 
 def now():

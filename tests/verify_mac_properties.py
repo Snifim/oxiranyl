@@ -35,6 +35,53 @@ class MacWorker(unittest.TestCase):
         with ZipFile(io.BytesIO(base64.b64decode(bundle["zip"]))) as archive:
             self.assertEqual(archive.read("source.mol"), data)
 
+    def test_v3000_mixed_and_source(self):
+        v3 = Path("examples/synthetic-v3000.mol").read_bytes()
+        source = b"\xef\xbb\xbf"+v3.replace(b"\n", b"\r\n")
+        record = self.run_job("preview", source)["records"][0]
+        self.assertEqual(record["format"], "V3000")
+        self.assertEqual(record["atoms"], ["C", "O"])
+        self.assertEqual(record["xyz"][1], [1.4, 0, 0])
+        self.assertEqual(record["bonds"][0][:3], [0, 1, 1])
+        self.assertEqual(self.run_job("properties", source)["records"][0]["values"]["formula"], "CH4O")
+        bundle = self.run_job("bundle", source)
+        with ZipFile(io.BytesIO(base64.b64decode(bundle["zip"]))) as archive:
+            self.assertEqual(archive.read("source.mol"), source)
+            self.assertEqual(json.loads(archive.read("report.json"))["configuration"], "offline-structure/2")
+        raw = Path("examples/pair.sdf").read_bytes()+v3+b"$$$$\n"
+        report = self.run_job("report", raw, "mixed.sdf")
+        self.assertEqual([r["format"] for r in report["records"]], ["V2000", "V2000", "V3000"])
+        self.assertEqual(report["records"][0]["fields"][0]["value"], "Demo 1")
+        self.assertEqual(len(self.run_job("properties", raw, "mixed.sdf")["records"]), 3)
+        self.assertIn("error", self.run_job("preview", raw[:-5], "mixed.sdf"))
+
+    def test_annotations_and_failures(self):
+        raw = Path("examples/synthetic-v3000.mol").read_bytes()
+        tagged = raw.replace(b"C 0 0 0 0", b"C 0 0 0 0 MASS=13").replace(
+            b"O 1.4 0 0 0", b"O 1.4 0 0 0 CHG=-1")
+        labels = self.run_job("preview", tagged)["records"][0]["labels"]
+        self.assertEqual(labels[0]["isotope"], 13)
+        self.assertEqual(labels[1]["charge"], -1)
+        double = self.run_job("preview", raw.replace(b"1 1 1 2", b"1 2 1 2"))
+        self.assertEqual(double["records"][0]["bonds"][0][2], 2)
+        stereo = raw.replace(b"1 1 1 2", b"1 1 1 2 CFG=1")
+        self.assertIn(b"CFG=1", stereo)
+        with ZipFile(io.BytesIO(base64.b64decode(self.run_job("bundle", stereo)["zip"]))) as archive:
+            self.assertEqual(archive.read("source.mol"), stereo)
+        for bad in [raw.replace(b"2 O", b"2 *"), raw.replace(b"COUNTS 2", b"COUNTS 3"),
+                    raw.replace(b"M  END", b""), raw.replace(b"1 1 1 2", b"1 1 1 3")]:
+            self.assertIn("error", self.run_job("preview", bad))
+
+    def test_expanded_cdxml(self):
+        raw = b'''<CDXML BondLength="14.4"><page id="1"><fragment id="2">
+            <n id="3" p="0 0"/><n id="4" p="12 0" Element="8"/>
+            <b id="5" B="3" E="4"/></fragment></page></CDXML>'''
+        self.assertEqual(self.run_job("preview", raw, "draw.cdxml")["records"][0]["atoms"], ["C", "O"])
+        self.assertEqual(self.run_job("properties", raw, "draw.cdxml")["records"][0]["values"]["formula"], "CH4O")
+        for bad in [raw.replace(b"Element", b'NodeType="Nickname" Element'),
+                    b'<!DOCTYPE CDXML [<!ENTITY test "entity">]>'+raw]:
+            self.assertIn("error", self.run_job("preview", bad, "draw.cdxml"))
+
     def test_pair_and_errors(self):
         raw = Path("examples/pair.sdf").read_bytes()
         for action in ("report", "properties"):

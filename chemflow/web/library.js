@@ -211,10 +211,10 @@ function draw(){
   viewer.addIsosurface(volume,{isoval:iso,color:"#358abe",opacity:0.86,smoothness:1});
  }else{
   const chains=[...$("chains").querySelectorAll("input:checked")].map(c=>c.value);
-  const filter=$("chains").childElementCount?{chain:chains}:{};
+  const filter=$("chains").querySelector("input")?{chain:chains}:{};
   const scheme=["chain","ssPyMol","Jmol"][$("color").selectedIndex];
   viewer.setStyle({},{});
-  if(!$("chains").childElementCount||chains.length){
+  if(!$("chains").querySelector("input")||chains.length){
    const shape=$("style").selectedIndex;
    if(shape===0){
     viewer.setStyle(filter,{cartoon:{colorscheme:scheme}});
@@ -247,7 +247,29 @@ async function preview(x,f,index){
    volume=new $3Dmol.VolumeData(new Uint8Array(raw),"ccp4");
    $("level").min=min;$("level").max=max;$("level").value=avg+(max-avg)*.18;
    $("stride").textContent="Display stride "+response.headers.get("X-Stride")+" · local frame";
+  }else if(response.headers.get("X-Structure")==="records"){
+   const {records}=JSON.parse(raw);
+   const select=node("select");
+   records.forEach((r,i)=>select.append(node("option",(i+1)+" · "+(r.name||"Untitled")+" · "+r.format)));
+   function display(){
+    const r=records[select.selectedIndex];
+    const atoms=r.atoms.map((elem,i)=>{
+     const [x,y,z]=r.xyz[i];
+     return {elem,x,y,z,atom:elem,index:i,serial:i+1,hetflag:true,bonds:[],bondOrder:[],properties:r.labels[i]};
+    });
+    for(const [a,b,order] of r.bonds){
+     atoms[a].bonds.push(b);atoms[a].bondOrder.push(order);
+     atoms[b].bonds.push(a);atoms[b].bondOrder.push(order);
+    }
+    viewer.clear();viewer.addModel().addAtoms(atoms);
+    $("style").selectedIndex=1;
+    draw();viewer.zoomTo();viewer.render();initialView=viewer.getView()
+   }
+   select.onchange=display;
+   $("chains").append(select);
+   display();
   }else{
+   if(fmt==="cdxml")throw Error("Use the bundled Mac reader for CDXML.");
    // MDL MOL is one mol block. Keep its three header lines, even for untitled exports.
    let text=raw;
    if(fmt==="mol"){
@@ -311,7 +333,7 @@ async function init(){
   catch(e){applyAppearance(prefs.appearance);$("settingsError").textContent=e.message}
  };
  document.querySelector("nav").append(...tabs.map((name,i)=>action(name,()=>showTab(i))));
- for(const ext of ["pdb","cif","mmcif","pdbqt","map","mrc","sdf","mol","mol2","xyz","gz"])$("format").append(node("option",ext));
+ for(const ext of ["pdb","cif","mmcif","pdbqt","map","mrc","sdf","mol","cdxml","mol2","xyz","gz"])$("format").append(node("option",ext));
  for(const [source,q] of [["RCSB","4HHB"],["EMDB","EMD-1003"],["AlphaFold","P69905"],["PubChem","Aspirin"],["Zenodo","protein"]]){
   $("examples").append(action(source+" · "+q,()=>{$("source").value=tab===2?"EMDB":tab===3?"Zenodo":source;$("query").value=q;return search()}))
  }
@@ -335,7 +357,7 @@ async function init(){
    try{
     const record=await api("import",file,false,true);
     await refresh();showTab(1);details(record);statusLine("Verified and stored "+file.name);
-    if(files.length===1&&format(file.name)==="mol"){
+    if(files.length===1&&["mol","sdf","cdxml"].includes(format(file.name))){
      const local=record.local.find(f=>f.name===file.name);
      if(local)await preview(record,local)
     }

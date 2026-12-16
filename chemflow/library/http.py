@@ -1,5 +1,6 @@
 """Library-only loopback routes shared by the browser and desktop."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import base64
 import json
 import logging
 import os
@@ -132,6 +133,23 @@ def route(h):
                         if attempt==2:
                             raise ValueError("Transfer interrupted. Download the file to retry with resume support.")
                         time.sleep(2**attempt)
+            suffix = Path(name.lower().removesuffix(".gz")).suffix.lower()
+            if suffix in (".mol", ".sdf", ".cdxml") and sys.flags.isolated:
+                worker = WEB.parents[2]/"properties/worker.py"
+                if not worker.is_file() or len(data) > 8*1024*1024:
+                    raise ValueError("Use the Mac app and a structure up to 8 MiB.")
+                payload = dict(action="preview", name="preview"+suffix,
+                               bytes=base64.b64encode(data).decode("ascii"))
+                try:
+                    proc = subprocess.run([sys.executable, "-I", "-B", str(worker)],
+                                          input=json.dumps(payload).encode(), capture_output=True,
+                                          check=True, timeout=45)
+                    result = json.loads(proc.stdout)
+                except subprocess.SubprocessError as exc:
+                    raise ValueError("Local structure preview failed.") from exc
+                if "error" in result:
+                    raise ValueError(result["error"])
+                return reply(h, proc.stdout, "application/json", **{"X-Structure": "records"})
             return reply(h,data,"application/octet-stream",**{"X-Stride":stride})
         else:
             raise ValueError("Unknown operation.")

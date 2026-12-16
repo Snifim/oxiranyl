@@ -37,5 +37,5 @@ fetch 'https://files.pythonhosted.org/packages/8a/92/6de34324a266b73c04ba977db58
 unzip -qo "$cache/numpy-a3856a97e4.whl" -d "$props"
 fetch 'https://files.pythonhosted.org/packages/39/4b/f2ed53d83aa44ac19599ac0a54897f867fafb95f406980d1e24083f8cbe3/pillow-13.0.0-cp312-cp312-macosx_11_0_arm64.whl' pillow-fc481f742c.whl fc481f742ccda20e9ed760b8f978dff50f2a4e9bc253ac167fb0a05b0783ef52
 unzip -qo "$cache/pillow-fc481f742c.whl" -d "$props"
-cp chemflow/{__init__.py,intake.py,report.py,lab.py,lab-reference.zip,properties.py} "$props/chemflow/"
+cp chemflow/{__init__.py,intake.py,report.py,lab.py,lab-reference.zip,properties.py,molecules.py,scheme.py} "$props/chemflow/"
 cp native/worker.py "$props/"

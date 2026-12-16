@@ -137,7 +137,7 @@ pub fn show(ui: &mut Ui, rows: &[&[J]], trial: &mut usize, pose: &mut usize) {
                     )
                     .fill(thermal(t));
                     if (i, j) == (*trial, *pose) {
-                        cell = cell.stroke(egui::Stroke::new(2.5, INK));
+                        cell = cell.stroke(egui::Stroke::new(2.5_f32, INK));
                     }
                     if ui.add_sized([47., 32.], cell).clicked() {
                         *trial = i;

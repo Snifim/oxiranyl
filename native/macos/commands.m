@@ -18,7 +18,16 @@ void ox_set_appearance(unsigned char mode) {
     commands.appearance.selectedSegment = mode;
 }
 
+extern void ox_document(const char *path);
 @implementation OXCommands
+- (void)openFilesEvent:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply {
+    NSAppleEventDescriptor *files = [event paramDescriptorForKeyword:keyDirectObject];
+    for (NSInteger i = 1; i <= files.numberOfItems; i++) {
+        NSURL *url = [[files descriptorAtIndex:i] fileURLValue];
+        if (url.isFileURL) ox_document(url.fileSystemRepresentation);
+    }
+    if (self.send) self.send(6);
+}
 - (void)openDocument:(id)sender { self.send(3); }
 - (void)openLibrary:(id)sender { self.send(4); }
 - (void)showGuide:(id)sender { self.send(5); }
@@ -67,9 +76,27 @@ static NSMenuItem *item(NSString *title, SEL action, NSString *key) {
     return result;
 }
 
+// Register before AppKit delivers the launch document. Keep cold opens queued
+// until the renderer and menu callback are ready.
+void ox_prepare_documents(void) {
+    @autoreleasepool {
+        if (!commands) {
+            commands = [OXCommands new];
+            // AppKit installs its own default handler as NSApplication starts.
+            [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationWillFinishLaunchingNotification
+                object:nil queue:nil usingBlock:^(NSNotification *note) {
+                    ox_prepare_documents();
+                }];
+        }
+        [NSAppleEventManager.sharedAppleEventManager setEventHandler:commands
+            andSelector:@selector(openFilesEvent:reply:) forEventClass:kCoreEventClass
+            andEventID:kAEOpenDocuments];
+    }
+}
+
 void ox_install_commands(OXCommand send, unsigned char mode) {
-    if (commands) return;
-    commands = [OXCommands new];
+    ox_prepare_documents();
+    if (commands.send) return;
     commands.send = send;
     ox_set_appearance(mode);
     NSMenu *bar = NSApp.mainMenu;

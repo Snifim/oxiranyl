@@ -37,5 +37,5 @@ struct Out {
     if protein {
         rgb=mix(rgb,vec3(0.985,0.987,0.995),clamp(1.-cam.style.y+0.009*max(0.,-i.depth),0.,0.88));
     }
-    return vec4(rgb,1.);
+    return vec4(rgb,select(1.,cam.style.w,protein));
 }

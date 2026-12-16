@@ -19,6 +19,7 @@ results/
 *.cif
 *.mmcif
 !examples/synthetic.mol
+!examples/synthetic-v3000.mol
 !examples/invalid.mol
 !examples/pair.sdf
 !chemflow/web/Aster-01.mol

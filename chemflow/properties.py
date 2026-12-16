@@ -23,6 +23,10 @@ def _read_graph(block, record, Chem, desc):
         bond = mol.GetBondBetweenAtoms(a-1, b-1)
         if bond is None or bond.GetBondTypeAsDouble() != (1.5 if kind == 4 else kind):
             raise ValueError("Bond connectivity or type changed on import")
+    return _checked_mol(mol, Chem, desc)
+
+
+def _checked_mol(mol, Chem, desc):
     if any(a.HasQuery() or not a.GetAtomicNum() for a in mol.GetAtoms()):
         raise ValueError("Query atoms and placeholders require review")
     if len(Chem.GetMolFrags(mol)) != 1:
@@ -40,11 +44,12 @@ def _read_graph(block, record, Chem, desc):
     return mol, formula
 
 
-def _describe(block, record):
+def _describe(block, record, graph=None):
     from rdkit import Chem
     from rdkit.Chem import Crippen, Descriptors, rdMolDescriptors as desc
 
-    mol, formula = _read_graph(block, record, Chem, desc)
+    mol, formula = (_read_graph(block, record, Chem, desc) if graph is None else
+                    _checked_mol(Chem.Mol(graph), Chem, desc))
     values = {
         "molar_mass_g_mol": Descriptors.MolWt(mol),
         "clogp": Crippen.MolLogP(mol),
@@ -59,7 +64,7 @@ def _describe(block, record):
     return dict(formula=formula, **values), lab.key_for(mol), desc.CalcExactMolWt(mol)
 
 
-def properties_json(path, raw, records):
+def properties_json(path, raw, records, graphs=None):
     try:
         from rdkit import rdBase
     except (ImportError, OSError) as exc:
@@ -67,12 +72,13 @@ def properties_json(path, raw, records):
 
     lines = raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n").split("\n")
     rows, references = [], {}
-    for record in records:
+    for i, record in enumerate(records):
         start = record["first_line"] - 1
         end = start + 5 + record["atoms"] + record["bonds"]
         row = dict(id=record["id"], title=record["title"], first_line=start + 1)
         try:
-            values, key, exact_mass = _describe(lines[start:end], record)
+            values, key, exact_mass = _describe(lines[start:end], record,
+                                                None if graphs is None else graphs[i])
         except (ImportError, OSError) as exc:
             raise ValueError("RDKit descriptor modules unavailable. Check the RDKit environment.") from exc
         except ValueError as exc:

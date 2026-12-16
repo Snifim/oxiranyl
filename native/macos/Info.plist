@@ -8,10 +8,26 @@
     <key>CFBundleIdentifier</key><string>io.github.snifim.oxiranyl</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>Oxiranyl.icns</string>
-    <key>CFBundleShortVersionString</key><string>0.3.5</string>
-    <key>CFBundleVersion</key><string>8</string>
+    <key>CFBundleShortVersionString</key><string>0.4.1</string>
+    <key>CFBundleVersion</key><string>10</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
+    <key>CFBundleDocumentTypes</key>
+    <array><dict>
+        <key>CFBundleTypeName</key><string>Molecular structure</string>
+        <key>CFBundleTypeRole</key><string>Viewer</string>
+        <key>LSHandlerRank</key><string>Alternate</string>
+        <key>LSItemContentTypes</key><array><string>io.github.snifim.oxiranyl.molecule</string></array>
+        <key>CFBundleTypeExtensions</key><array><string>mol</string><string>sdf</string><string>cdxml</string></array>
+    </dict></array>
+    <key>UTImportedTypeDeclarations</key>
+    <array><dict>
+        <key>UTTypeIdentifier</key><string>io.github.snifim.oxiranyl.molecule</string>
+        <key>UTTypeConformsTo</key><array><string>public.text</string></array>
+        <key>UTTypeTagSpecification</key><dict>
+            <key>public.filename-extension</key><array><string>mol</string><string>sdf</string><string>cdxml</string></array>
+        </dict>
+    </dict></array>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>

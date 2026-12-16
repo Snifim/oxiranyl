@@ -103,9 +103,16 @@ fn bundled_files() -> Option<(PathBuf, PathBuf)> {
     (python.is_file() && script.is_file()).then_some((python, script))
 }
 
+pub fn extended_reader() -> bool {
+    #[cfg(target_os = "macos")]
+    { bundled_files().is_some() }
+    #[cfg(not(target_os = "macos"))]
+    { false }
+}
+
 fn worker_command(action: &str, project: Option<PathBuf>) -> Result<Command, String> {
     #[cfg(target_os = "macos")]
-    if matches!(action, "properties" | "report" | "bundle") {
+    if matches!(action, "properties" | "report" | "bundle" | "preview") {
         if let Some((python, script)) = bundled_files() {
             let mut cmd = Command::new(python);
             cmd.current_dir(script.parent().unwrap())
@@ -170,6 +177,7 @@ pub struct Jobs {
     pub predictions: J,
     pub props: J,
     pub report: J,
+    pub preview: J,
     pub scheme: J,
     pub step: usize,
     pub reaction: String,
@@ -259,6 +267,15 @@ impl Jobs {
             let _ = tx.send(invoke(job, project));
         });
     }
+    pub fn preview_file(&mut self, name: &str, data: &str, index: usize) -> bool {
+        #[cfg(target_os = "macos")]
+        if bundled_files().is_some() {
+            self.submit(json!({"action":"preview","name":name,"bytes":STANDARD.encode(data),"index":index}));
+            return true;
+        }
+        let _ = (name, data, index);
+        false
+    }
     pub fn file(&mut self, action: &str, name: &str, data: &str) {
         if action == "properties" {
             self.props = J::Null;
@@ -298,6 +315,7 @@ impl Jobs {
             }
             "properties" => self.props = v,
             "report" => self.report = v,
+            "preview" => self.preview = v,
             "scheme" => {
                 self.scheme = v;
                 self.step = 0;

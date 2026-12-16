@@ -2,7 +2,7 @@
 use eframe::egui::{self, Color32, ThemePreference as Mode};
 use std::{fs, path::PathBuf};
 
-fn setting() -> Option<PathBuf> {
+pub(crate) fn setting() -> Option<PathBuf> {
     let home = if cfg!(target_os = "macos") {
         PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support")
     } else {

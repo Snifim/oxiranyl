@@ -15,6 +15,8 @@ pub struct Draw {
 }
 pub struct Renderer {
     pipeline: w::RenderPipeline,
+    depth_pipeline: w::RenderPipeline,
+    depth_bindings: w::BindGroup,
     volume_pipeline: w::RenderPipeline,
     queue: w::Queue,
     camera: w::Buffer,
@@ -25,16 +27,18 @@ impl Renderer {
     pub fn new(state: &RenderState) -> Arc<Self> {
         let d = &state.device;
         let shader = d.create_shader_module(w::include_wgsl!("scene.wgsl"));
-        let pipeline=d.create_render_pipeline(&w::RenderPipelineDescriptor{
+        let make_pipeline=|write_mask,depth_compare| d.create_render_pipeline(&w::RenderPipelineDescriptor{
        label:Some("Oxiranyl molecular scene"),layout:None,
        vertex:w::VertexState{module:&shader,entry_point:Some("vs"),compilation_options:Default::default(),buffers:&[w::VertexBufferLayout{
        array_stride:std::mem::size_of::<Vertex>() as u64,step_mode:w::VertexStepMode::Vertex,
        attributes:&w::vertex_attr_array![0=>Float32x3,1=>Float32x3,2=>Float32x3,3=>Float32]}]},
        fragment:Some(w::FragmentState{module:&shader,entry_point:Some("fs"),compilation_options:Default::default(),
-           targets:&[Some(state.target_format.into())]}),
+           targets:&[Some(w::ColorTargetState { format:state.target_format, blend:Some(w::BlendState::ALPHA_BLENDING),write_mask })]}),
        primitive:Default::default(),depth_stencil:Some(w::DepthStencilState{format:w::TextureFormat::Depth24Plus,
-           depth_write_enabled:true,depth_compare:w::CompareFunction::Less,stencil:Default::default(),bias:Default::default()}),
+           depth_write_enabled:true,depth_compare,stencil:Default::default(),bias:Default::default()}),
        multisample:w::MultisampleState{count:4,..Default::default()},multiview:None,cache:None});
+        let pipeline=make_pipeline(w::ColorWrites::ALL,w::CompareFunction::LessEqual);
+        let depth_pipeline=make_pipeline(w::ColorWrites::empty(),w::CompareFunction::Less);
         let volume_shader = d.create_shader_module(w::include_wgsl!("density.wgsl"));
         let volume_pipeline = d.create_render_pipeline(&w::RenderPipelineDescriptor {
             label: Some("Pose density"),
@@ -84,8 +88,12 @@ impl Renderer {
                 resource: camera.as_entire_binding(),
             }],
         });
+        let depth_bindings=d.create_bind_group(&w::BindGroupDescriptor{
+            label:None,layout:&depth_pipeline.get_bind_group_layout(0),
+            entries:&[w::BindGroupEntry{binding:0,resource:camera.as_entire_binding()}],
+        });
         Arc::new(Self {
-            pipeline,
+            pipeline, depth_pipeline, depth_bindings,
             volume_pipeline,
             queue: state.queue.clone(),
             camera,
@@ -198,10 +206,11 @@ impl Camera {
         center: Vec3,
         extent: f32,
         clip: bool,
-    ) {
+        protein_opacity: f32,
+    ) -> (egui::Rect,bool) {
         let (rect, r) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         if rect.width() < 1. || rect.height() < 1. {
-            return;
+            return (rect,false);
         }
         let delta = r.drag_delta();
         if r.dragged_by(egui::PointerButton::Secondary) || ui.input(|i| i.modifiers.shift) {
@@ -235,7 +244,7 @@ impl Camera {
             if clip { self.clip } else { 1e6 },
             self.strength,
             opacity,
-            0.,
+            protein_opacity,
         ];
         ui.painter().add(egui_wgpu::Callback::new_paint_callback(
             rect,
@@ -246,7 +255,9 @@ impl Camera {
                 uniform,
             },
         ));
+        let clicked = r.clicked();
         r.on_hover_cursor(egui::CursorIcon::Grab);
+        (rect,clicked)
     }
 }
 struct Frame {
@@ -273,6 +284,16 @@ impl CallbackTrait for Frame {
         p: &mut w::RenderPass<'static>,
         _: &CallbackResources,
     ) {
+        // Only blend the nearest surviving surface at each sample.
+        if self.uniform[6][3] < 1. && self.uniform[6][3] > 0. {
+            p.set_pipeline(&self.renderer.depth_pipeline);
+            p.set_bind_group(0,&self.renderer.depth_bindings,&[]);
+            for d in &self.draws {
+                p.set_vertex_buffer(0,d.vertex.slice(..));
+                p.set_index_buffer(d.index.slice(..),w::IndexFormat::Uint32);
+                p.draw_indexed(0..d.count,0,0..1);
+            }
+        }
         p.set_pipeline(&self.renderer.pipeline);
         p.set_bind_group(0, &self.renderer.bindings, &[]);
         for d in &self.draws {

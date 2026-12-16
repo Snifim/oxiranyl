@@ -159,6 +159,7 @@ impl View {
         mol: &Molecule,
         overlay: Option<&Molecule>,
         comparison: Option<crate::orientations::Comparison<'_>>,
+        pocket: Option<(&mut crate::pocket::Pocket, &crate::pocket::Catalog)>,
     ) {
         let full = self.full && model.is_some();
         let (origin, radius) = if full {
@@ -169,7 +170,11 @@ impl View {
         } else {
             (center, extent)
         };
-        let key = model.as_ref().filter(|_| self.style != 2).map(|_| Key {
+        let opacity_protein = pocket.as_ref().map_or(1., |(p,_)| if p.isolate {0.} else {p.opacity});
+        let origin = if full || self.focus { origin } else {
+            pocket.as_ref().and_then(|(p,_)|p.center).unwrap_or(origin)
+        };
+        let key = model.as_ref().filter(|_| self.style != 2 && opacity_protein>0.).map(|_| Key {
             system,
             style: self.style,
             full,
@@ -245,7 +250,7 @@ impl View {
             .cloned()
             .collect();
         let opacity = comparison.as_ref().map_or(0., |c| c.opacity);
-        self.camera.show(
+        let (rect,clicked) = self.camera.show(
             ui,
             &self.renderer,
             draws,
@@ -254,6 +259,10 @@ impl View {
             origin,
             radius,
             !full,
+            opacity_protein,
         );
+        if let Some((p,catalog))=pocket {
+            p.paint(ui,catalog,mol,&self.camera,origin,radius,rect,clicked);
+        }
     }
 }

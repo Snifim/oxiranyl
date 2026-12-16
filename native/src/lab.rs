@@ -313,36 +313,20 @@ pub fn assays(ui: &mut Ui, bbb: bool, data: &J) {
     if bbb {
         ui.label("B3DB   ·   1,424 evaluation structures   ·   Binary classification");
         ui.label(data["results"]["limitation"].as_str().unwrap_or_default());
-        egui::Grid::new("metrics")
-            .striped(true)
-            .spacing([24., 14.])
-            .show(ui, |ui| {
-                for h in [
-                    "Classifier",
-                    "ROC AUC",
-                    "Avg. precision",
-                    "Brier",
-                    "Sensitivity",
-                    "Specificity",
-                ] {
-                    ui.strong(h);
-                }
-                ui.end_row();
-                for (name, m) in data["results"]["models"].as_object().unwrap() {
-                    ui.label(name);
-                    for k in ["roc_auc", "average_precision", "brier"] {
-                        ui.monospace(format!("{:.3}", m[k]["value"].as_f64().unwrap()));
-                    }
-                    let count = |s: &str| m["confusion"][s].as_f64().unwrap();
-                    for (ok, miss) in [("tp", "fn"), ("tn", "fp")] {
-                        ui.monospace(format!(
-                            "{:.1}%",
-                            100. * count(ok) / (count(ok) + count(miss))
-                        ));
-                    }
-                    ui.end_row()
-                }
-            });
+        let mut rows = Vec::new();
+        for (name, m) in data["results"]["models"].as_object().unwrap() {
+            let mut row = vec![name.clone()];
+            for k in ["roc_auc", "average_precision", "brier"] {
+                row.push(format!("{:.3}", m[k]["value"].as_f64().unwrap()));
+            }
+            let count = |s: &str| m["confusion"][s].as_f64().unwrap();
+            for (ok, miss) in [("tp", "fn"), ("tn", "fp")] {
+                row.push(format!("{:.1}%", 100. * count(ok) / (count(ok) + count(miss))));
+            }
+            rows.push(row);
+        }
+        crate::table::show(ui, "metrics", &["Classifier", "ROC AUC", "Avg. precision",
+            "Brier", "Sensitivity", "Specificity"], &rows, None);
         ui.add_space(12.);
         ui.heading("Calibration");
         ui.label(
@@ -466,53 +450,28 @@ pub fn assays(ui: &mut Ui, bbb: bool, data: &J) {
             let source = &data["sources"][i];
             ui.label(source["assay"].as_str().unwrap_or_default());
             ui.label(source["link"].as_str().unwrap_or_default());
-            egui::Grid::new(*key)
-                .striped(true)
-                .spacing([22., 9.])
-                .show(ui, |ui| {
-                    let headers: &[&str] = if i == 0 {
-                        &["Compound", "Tv β5 · nM", "Human β5 · nM", "Selectivity"]
-                    } else {
-                        &["Compound", "HEK293T CC₅₀ · µM", "SD"]
-                    };
-                    for h in headers {
-                        ui.strong(*h);
+            let headers: &[&str] = if i == 0 {
+                &["Compound", "Tv β5 · nM", "Human β5 · nM", "Selectivity"]
+            } else {
+                &["Compound", "HEK293T CC₅₀ · µM", "SD"]
+            };
+            let mut rows = Vec::new();
+            for r in list(&data[*key]) {
+                let mut row = vec![r["name"].as_str().unwrap_or_default().to_string()];
+                if i == 0 {
+                    for col in ["tv", "human"] {
+                        let v = &r[col];
+                        row.push(if v.is_array() { format!("{} ± {}", v[0],v[1]) } else { "—".into() });
                     }
-                    ui.end_row();
-                    for r in list(&data[*key]) {
-                        ui.label(r["name"].as_str().unwrap_or_default());
-                        if i == 0 {
-                            for col in ["tv", "human"] {
-                                let v = &r[col];
-                                ui.label(if v.is_array() {
-                                    format!("{} ± {}", v[0], v[1])
-                                } else {
-                                    "—".into()
-                                });
-                            }
-                            ui.label(
-                                r["ratio"]
-                                    .as_f64()
-                                    .map(|v| format!("{v:.2}"))
-                                    .unwrap_or_else(|| {
-                                        r["published"].as_str().unwrap_or("—").into()
-                                    }),
-                            );
-                        } else {
-                            ui.label(format!(
-                                "{} {}",
-                                r["relation"].as_str().unwrap_or(""),
-                                r["value"]
-                            ));
-                            ui.label(if r["sd"].is_null() {
-                                "—".into()
-                            } else {
-                                r["sd"].to_string()
-                            });
-                        }
-                        ui.end_row();
-                    }
-                });
+                    row.push(r["ratio"].as_f64().map(|v|format!("{v:.2}"))
+                        .unwrap_or_else(|| r["published"].as_str().unwrap_or("—").into()));
+                } else {
+                    row.push(format!("{} {}",r["relation"].as_str().unwrap_or(""),r["value"]).trim().into());
+                    row.push(if r["sd"].is_null() { "—".into() } else { r["sd"].to_string() });
+                }
+                rows.push(row);
+            }
+            crate::table::show(ui, key, headers, &rows, None);
         }
     }
 }

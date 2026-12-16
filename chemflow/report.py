@@ -11,7 +11,7 @@ def report_files(path, raw, records):
         input=path.name, sha256=hashlib.sha256(raw).hexdigest(), bytes=len(raw),
         archive="source" + path.suffix.lower(), records=records,
         chemflow=__version__, python=platform.python_version(), schema=1,
-        configuration="offline-v2000/1", validation="Supported layout checks passed",
+        configuration="offline-structure/2" if records and "format" in records[0] else "offline-v2000/1", validation="Supported layout checks passed",
         evidence=["references.md#scope"],
         limitations=["No chemical validation, modeling or predictions"],
         endpoints={name: "unassessed" for name in (

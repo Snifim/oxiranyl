@@ -19,7 +19,7 @@ from chemflow.report import report_files
 
 def dispatch(job):
     action = job["action"]
-    if BUNDLED and action not in ("report", "bundle", "properties"):
+    if BUNDLED and action not in ("report", "bundle", "properties", "preview"):
         raise ValueError("Unsupported bundled file operation")
     if not BUNDLED and action in custom.TOOLS:
         if action != "dock":
@@ -46,10 +46,17 @@ def dispatch(job):
     if action == "scheme":
         from chemflow.scheme import scheme_json
         return scheme_json(raw, path.suffix.lower())
-    records = records_from_bytes(raw, path.suffix.lower())
+    graphs = None
+    if BUNDLED or action == "preview":
+        from chemflow.molecules import read, preview
+        records, graphs = read(raw, path.suffix.lower())
+        if action == "preview":
+            return preview(records, graphs, job.get("index"))
+    else:
+        records = records_from_bytes(raw, path.suffix.lower())
     if action == "properties":
         from chemflow.properties import properties_json
-        return properties_json(path, raw, records)
+        return properties_json(path, raw, records, graphs)
     files = report_files(path, raw, records)
     if action == "bundle":
         archive = io.BytesIO()

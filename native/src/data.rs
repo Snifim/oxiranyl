@@ -14,6 +14,7 @@ pub struct Data {
     pub abl_sha: J,
     pub bbb: J,
     pub sar: J,
+    pub catalogs: [crate::pocket::Catalog; 2],
     pub structures: [Arc<Protein>; 2],
 }
 impl Data {
@@ -50,6 +51,7 @@ impl Data {
             abl_sha: receptor["sha256"].clone(),
             bbb,
             sar,
+            catalogs: [crate::pocket::Catalog::read("8p0t",model),crate::pocket::Catalog::read("1iep",&receptor)],
             structures,
         }
     }

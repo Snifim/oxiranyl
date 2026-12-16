@@ -1,4 +1,4 @@
-# Oxiranyl 0.3 · Mac user guide
+# Oxiranyl 0.4.1 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
@@ -8,13 +8,26 @@ Use public or synthetic examples in this edition. The library stores its files l
 
 On Mac, press **⌘,** or choose **Oxiranyl → Settings… → Appearance** from the menu bar. **Light** uses charcoal controls on white. **Dark** uses a charcoal workspace, graphite selections and soft white text. **System** follows the Mac appearance by default. In the Structure Library window, press **⌘,** to find appearance and storage settings. In a browser, click **Settings…**. The desktop app and Structure Library share this choice. Switch back to the other window to refresh it. The side panels have a subtle gradient. Molecules and density maps keep a flat background, and the pose score scale keeps its scientific colors.
 
+## Adjust the workspace
+
+Use **Hide sidebar** to give the viewer more space. Narrow windows use **Navigate**. The minus, percentage and plus buttons below **Guide** change or reset the text size. Drag the inspector’s inside edge to resize it or click **Hide inspector**. Wide tables scroll horizontally. The headers stay visible when scrolling within a table. Hover over a row to see its values with units.
+
 ## Open a ChemDraw file
 
-In Oxiranyl 0.3.5, **File → Open…** (**⌘O**) opens a file in Workspace, or in Properties if that tab is active. In either tab you can also choose **Open MOL or SDF…** or drop one local file. Choose an MDL V2000 MOL or SDF file in UTF-8 up to 8 MiB. An empty title is fine. Check the bold filename and atom count after opening. If a file fails, the reason appears by the Open button and the previous structure stays visible.
+1. In **Molecular Workspace** or **Properties**, click **Open structure…**, press **⌘O** or drop one file. Finder also offers **Open With → Oxiranyl**. To keep a catalog copy, use **Structure Library → Import Files…**. A single supported structure opens its preview automatically.
+2. Choose UTF-8 **MOL** or **SDF** with V2000 or V3000 records, or expanded **CDXML**. Keep the original. Blank titles are allowed. For binary CDX, export a separate MOL or expanded CDXML. Use Stoichiometry for reaction steps. The Mac reader accepts up to 8 MiB, 256 MDL records, 4,096 atoms per MDL record and 32,000 atoms per document. CDXML supports 48 expanded fragments with up to 300 atoms each.
+3. Verify the **filename**, **record**, atom count, charges, isotopes and stereochemistry against the source. The selector changes the displayed record. Workspace can show a separate 2D depiction alongside the rotatable coordinates. A flat drawing stays flat. No conformer is generated. The drawing uses a sanitized copy and is limited to 500 atoms. Check **Source** before relying on a simplified drawing or the atom and bond list. **Save inspection ZIP** preserves the original bytes.
+4. Open **Properties → Calculate properties** to calculate local RDKit descriptors for the file. Check each record’s status. Multiple components, radicals and sanitization failures require review. Synthetic checks do not establish identity or scientific validity.
 
-The preview displays the supplied coordinates. A 2D drawing stays planar. For V3000 or native ChemDraw documents, preserve the original and use a V2000 copy only after checking that the export retains the intended chemistry. For a local catalog copy, use **Structure Library → Import Files…**. A single MOL import opens its preview automatically.
+Failed imports leave the previous structure visible with an error. Check the filename before continuing. Expand abbreviations or query groups at the source. Avoid converting to V2000 if that loses information. The command-line inspector and standalone viewer retain narrower format support.
 
-To calculate descriptors, select **Properties**, verify the displayed filename and atom count, then click **Calculate properties**. The packaged Mac app runs RDKit locally. No project selection is needed. Opening a file and calculating are separate steps. For SDF, select the desired record. If a calculation is rejected, read the reason before proceeding. The strict inspection and descriptor parser can reject a previewable structure, including extra property blocks. Keep the original unchanged. The descriptor checks cover synthetic examples only.
+## Inspect a saved pocket
+
+1. Choose a saved study and pose, then **Binding Analysis** or **Pocket labels**. The displayed distance is the minimum heavy-atom separation from that pose. 1IEP uses author numbering. 8P0T uses PDB label chains and sequence numbers, which can differ from author numbering.
+2. Set a **3–10 Å radius**. **Nearby** prioritizes up to eight labels. **Interacting** is a geometric filter within 4 Å and the chosen radius. It cannot establish a bond, binding energy, affinity or mechanism. **Hover**, **Pinned**, **All** and **Off** change which labels appear. Crowded labels are skipped. Rotate, zoom or use the inspector to see more.
+3. Click a residue name to center and highlight it. Click a marker in **Pin** mode or use **Pin** and **Hide** in the inspector. **Backbone** and **Side chains** control atom markers. **Isolate pocket** hides the bulk protein. **Water / metal** appears only when the verified source includes supported sites. Marker overlays can show atoms behind the cutaway. Use **Recenter** to reset the view.
+4. Select **Distance** and pick two atom markers, or **Angle** and pick three with the vertex second. Check the atom names in the inspector. Changing poses clears measurements. Distances are in Å and angles in degrees.
+5. Pin residues, enter a name and **Save** a JSON selection. **Restore** checks the public coordinate archive hash and residue IDs. It restores pins and radius on the current pose. Record the study and pose separately. Pins outside the radius are retained.
 
 ## 1. See the thermal cloud
 
@@ -65,7 +78,7 @@ The viewer shows the map by itself in a local frame. It does not fit a model int
 2. Open **My Library**. Select a record, enter a collection name, tags and notes, then choose **Save changes**. Use the star for **Favorites**. **Archive** hides the record and retains its bytes. A subsequent search for the accession can bring the record back.
 3. Switch on **Offline**. Open a saved record and select **View**. Existing transfers continue. Offline searches require a previously cached query and page. Saved files can be found directly through My Library.
 4. Choose **Reveal** to see the stored file in Finder, **Export** for a byte-preserving copy, or **JSON** or **CSV** to export metadata. Metadata can contain notes and local paths. Review it before sharing.
-5. Use **Import Files…** for public or synthetic PDB, CIF, mmCIF, PDBQT, MAP, MRC, MOL, SDF, MOL2, XYZ or GZIP files. Imports keep the user-imported origin. A filename alone cannot establish a method or experimental identity.
+5. Use **Import Files…** for public or synthetic PDB, CIF, mmCIF, PDBQT, MAP, MRC, MOL, SDF, CDXML, MOL2, XYZ or GZIP files. Imports keep the user-imported origin. A filename alone cannot establish a method or experimental identity.
 
 **Storage.** By default the catalog is under `~/Library/Application Support/Oxiranyl/Structure Library`. Back up this folder while the window is closed. If you changed the storage folder in **Settings…**, back up each original file directory as well. Changing storage affects new files only. Renaming or editing a managed original can prevent integrity checks from passing.
 

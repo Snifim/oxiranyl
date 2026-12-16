@@ -117,7 +117,11 @@ Use a new directory such as build/repeat on every rerun. Exit 0 means success, 1
 
 Native Windows CPU inspection is the measured path. WSL2 and macOS need separate verification. Keep scientific packages in separate approved environments. If PowerShell blocks activation, invoke .\.venv\Scripts\python.exe directly. If local wheels are missing, use the module without installation.
 
-## Inputs and reports
+## Mac document support
+
+The [0.4.1 Mac user guide](docs/structure-library.md) covers V2000 and V3000 MOL/SDF, expanded CDXML, local descriptors and display-only pocket labels. In the packaged Mac app, use **Molecular Workspace → Open structure…** or **⌘O**.
+
+## Command-line inputs and reports
 
 In ChemDraw use Save As or Export on a copy, choose MDL Molfile V2000 for one structure or SDfile V2000 for multiple records when supported. Preserve originals. Use UTF-8 text, three header lines, fixed-width counts, coordinates and bonds (types 1–4), then M  END. End each SDF record with $$$$ on its own line. Separate named >  <ID> fields with blank lines. Re-export unsupported V3000 or property blocks only if a chemist verifies information preservation.
 

@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+In **0.7.1**, open **Docking → Layers** to adjust the protein in the right inspector. Surface and ribbon opacities stay set when you switch representations. [Cutaway and Slice](docs/structure-library.md#see-the-pocket-in-3d) follow trackpad scrolling and can fit the selected ligand. See the [Mac viewer checks](docs/viewer-071.md).
+
 The [0.7.0 dashboard and validation record](docs/validation-070.md) cover pose recovery and the offline external panel. Start with **Validation → External panel → Try synthetic panel** on a packaged Mac. In Docking, use **Both → Layers** for independent opacity controls and slices, **Overlays** for matching ligand poses and **Pocket labels → Contact types** for distance cues. The [illustrated guide](docs/structure-library.md#preview-a-local-ligand-edit) shows isolated ligand relaxation in the pocket frame.
 
 The [CP-17 comparison](docs/cp17-comparison.md) reproduces three saved RMSD measurements in PyMOL and documents the unresolved chemical identity that blocks the covalent study.
@@ -127,7 +129,7 @@ Read [the Mac comparison, evidence limits and roadmap](docs/mac-docking-check.md
 
 The Apple Silicon app includes a guided offline **Docking → New study** flow for public or synthetic inputs. It needs a local model and a separately reviewed rigid PDBQT. Try the [synthetic tutorial](examples/tutorial/README.md) or see [the Mac study guide](docs/structure-library.md#start-a-local-study). In Molecular Workspace, **Generate 3D** creates a separate conformer and checks specified stereochemistry.
 
-The [0.7.0 Mac user guide](docs/structure-library.md) covers V2000 and V3000 MOL/SDF, expanded CDXML, local descriptors and display-only pocket labels. In the packaged Mac app, use **Molecular Workspace → Open structure…** or **⌘O**.
+The [0.7.1 Mac user guide](docs/structure-library.md) covers V2000 and V3000 MOL/SDF, expanded CDXML, local descriptors and display-only pocket labels. In the packaged Mac app, use **Molecular Workspace → Open structure…** or **⌘O**.
 
 In **Molecular Workspace**, click a coordinate atom to preview a neutral substitution. Replay shows an isolated MMFF94 minimization. **Apply as copy** opens a separate variant. In **BBB**, select the record and choose **Predict BBB** for a local, experimental blood–brain barrier class. The [Mac model report](benchmarks/mac-bbb.md) describes the high false-positive rate. In custom study results, **Set reference pose** stores a visual comparison in the original coordinate frame.
 

@@ -18,6 +18,7 @@ pub struct Renderer {
     depth_pipeline: w::RenderPipeline,
     depth_bindings: w::BindGroup,
     volume_pipeline: w::RenderPipeline,
+    section_pipeline: w::RenderPipeline,
     queue: w::Queue,
     camera: w::Buffer,
     bindings: w::BindGroup,
@@ -41,41 +42,54 @@ impl Renderer {
         };
         let pipeline = make_pipeline(w::ColorWrites::ALL, w::CompareFunction::LessEqual);
         let depth_pipeline = make_pipeline(w::ColorWrites::empty(), w::CompareFunction::Less);
-        let volume_shader = d.create_shader_module(w::include_wgsl!("density.wgsl"));
-        let volume_pipeline = d.create_render_pipeline(&w::RenderPipelineDescriptor {
-            label: Some("Pose density"),
-            layout: None,
-            vertex: w::VertexState {
-                module: &volume_shader,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            fragment: Some(w::FragmentState {
-                module: &volume_shader,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(w::ColorTargetState {
-                    format: state.target_format,
-                    blend: Some(w::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                    write_mask: w::ColorWrites::ALL,
-                })],
-            }),
-            primitive: Default::default(),
-            depth_stencil: Some(w::DepthStencilState {
-                format: w::TextureFormat::Depth24Plus,
-                depth_write_enabled: false,
-                depth_compare: w::CompareFunction::Less,
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: w::MultisampleState {
-                count: 4,
-                ..Default::default()
-            },
-            multiview: None,
-            cache: None,
-        });
+        let plane_pipeline = |label, module: &w::ShaderModule, blend, write_depth| {
+            d.create_render_pipeline(&w::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: None,
+                vertex: w::VertexState {
+                    module,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                fragment: Some(w::FragmentState {
+                    module,
+                    entry_point: Some("fs"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(w::ColorTargetState {
+                        format: state.target_format,
+                        blend: Some(blend),
+                        write_mask: w::ColorWrites::ALL,
+                    })],
+                }),
+                primitive: Default::default(),
+                depth_stencil: Some(w::DepthStencilState {
+                    format: w::TextureFormat::Depth24Plus,
+                    depth_write_enabled: write_depth,
+                    depth_compare: w::CompareFunction::Less,
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: w::MultisampleState {
+                    count: 4,
+                    ..Default::default()
+                },
+                multiview: None,
+                cache: None,
+            })
+        };
+        let volume_pipeline = plane_pipeline(
+            "Pose density",
+            &d.create_shader_module(w::include_wgsl!("density.wgsl")),
+            w::BlendState::PREMULTIPLIED_ALPHA_BLENDING,
+            false,
+        );
+        let section_pipeline = plane_pipeline(
+            "Protein cut face",
+            &d.create_shader_module(w::include_wgsl!("section.wgsl")),
+            w::BlendState::ALPHA_BLENDING,
+            true,
+        );
         let camera = d.create_buffer(&w::BufferDescriptor {
             label: Some("Camera"),
             size: 128,
@@ -103,6 +117,7 @@ impl Renderer {
             depth_pipeline,
             depth_bindings,
             volume_pipeline,
+            section_pipeline,
             queue: state.queue.clone(),
             camera,
             bindings,
@@ -110,11 +125,35 @@ impl Renderer {
         })
     }
     pub fn upload_volume(&self, v: &crate::density::Volume) -> w::BindGroup {
-        let n = v.n as u32;
+        self.upload_grid(
+            &self.volume_pipeline,
+            w::TextureFormat::Rgba8Unorm,
+            v.n as u32,
+            v.center.extend(v.side).to_array(),
+            &v.texels(),
+        )
+    }
+    pub fn upload_envelope(&self, v: &crate::mesh::Envelope) -> w::BindGroup {
+        self.upload_grid(
+            &self.section_pipeline,
+            w::TextureFormat::R8Unorm,
+            v.n as u32,
+            v.center.extend(v.side).to_array(),
+            &v.texels,
+        )
+    }
+    fn upload_grid(
+        &self,
+        pipeline: &w::RenderPipeline,
+        format: w::TextureFormat,
+        n: u32,
+        bounds: [f32; 4],
+        data: &[u8],
+    ) -> w::BindGroup {
         let texture = self.device.create_texture_with_data(
             &self.queue,
             &w::TextureDescriptor {
-                label: Some("Pose occupancy and score"),
+                label: Some("Viewer grid"),
                 size: w::Extent3d {
                     width: n,
                     height: n,
@@ -123,12 +162,12 @@ impl Renderer {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: w::TextureDimension::D3,
-                format: w::TextureFormat::Rgba8Unorm,
+                format,
                 usage: w::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             },
             w::util::TextureDataOrder::LayerMajor,
-            &v.texels(),
+            data,
         );
         let view = texture.create_view(&Default::default());
         let sampler = self.device.create_sampler(&w::SamplerDescriptor {
@@ -139,13 +178,13 @@ impl Renderer {
         let bounds = self
             .device
             .create_buffer_init(&w::util::BufferInitDescriptor {
-                label: Some("Pose grid bounds"),
-                contents: bytemuck::bytes_of(&v.center.extend(v.side).to_array()),
+                label: Some("Viewer grid bounds"),
+                contents: bytemuck::bytes_of(&bounds),
                 usage: w::BufferUsages::UNIFORM,
             });
         self.device.create_bind_group(&w::BindGroupDescriptor {
-            label: Some("Pose volume"),
-            layout: &self.volume_pipeline.get_bind_group_layout(0),
+            label: Some("Viewer grid"),
+            layout: &pipeline.get_bind_group_layout(0),
             entries: &[
                 w::BindGroupEntry {
                     binding: 0,
@@ -195,6 +234,7 @@ pub struct Camera {
     pub surface: f32,
     pub ribbons: f32,
     pub strength: f32,
+    pub fill_cut: bool,
 }
 impl Default for Camera {
     fn default() -> Self {
@@ -208,6 +248,7 @@ impl Default for Camera {
             surface: 1.,
             ribbons: 1.,
             strength: 0.85,
+            fill_cut: true,
         }
     }
 }
@@ -223,37 +264,202 @@ impl Camera {
         }
     }
 
-    pub fn layers(&mut self, ui: &mut egui::Ui, style: usize, full: bool) {
-        ui.set_min_width(245.);
-        ui.heading("Protein layers");
-        if style != 1 {
-            ui.label("Surface opacity");
-            ui.add(egui::Slider::new(&mut self.surface, 0.0..=1.).fixed_decimals(2));
+    // Reframing a structure must never change the layer appearance.
+    pub fn reset_view(&mut self) {
+        *self = Self {
+            surface: self.surface,
+            ribbons: self.ribbons,
+            strength: self.strength,
+            fill_cut: self.fill_cut,
+            ..Self::default()
+        };
+    }
+
+    fn span(full: bool) -> f32 {
+        if full {
+            150.
+        } else {
+            24.
         }
-        if style != 0 {
-            ui.label("Ribbon opacity");
-            ui.add(egui::Slider::new(&mut self.ribbons, 0.0..=1.).fixed_decimals(2));
+    }
+
+    pub fn gesture_hint(&self, protein: bool) -> String {
+        match (protein, self.section) {
+            (true, 1) => format!("Cutaway {:+.1} Å   ·   Scroll to move cut   ·   Pinch to zoom", self.clip),
+            (true, 2) => format!("Slice {:+.1} Å   ·   Width {:.1} Å   ·   Scroll to resize   ·   Shift-scroll to move   ·   Pinch to zoom", self.clip, self.thickness),
+            _ => "Drag to rotate   ·   Right-drag to pan   ·   Scroll or pinch to zoom".into(),
         }
-        ui.add(egui::Slider::new(&mut self.strength, 0.1..=1.).text("Contrast"));
-        ui.separator();
-        ui.horizontal(|ui| {
-            for (i, label) in ["Whole", "Cutaway", "Slice"].iter().enumerate() {
-                ui.selectable_value(&mut self.section, i, *label);
+    }
+
+    pub fn depths(&self, origin: Vec3, atoms: &[Vec3]) -> Option<(f32, f32)> {
+        atoms
+            .iter()
+            .map(|p| (self.rot * (*p - origin)).z)
+            .filter(|z| z.is_finite())
+            .map(|z| (z, z))
+            .reduce(|(lo, hi), (z, _)| (lo.min(z), hi.max(z)))
+    }
+
+    pub fn layers(
+        &mut self,
+        ui: &mut egui::Ui,
+        style: usize,
+        full: bool,
+        ligand: Option<(f32, f32)>,
+    ) {
+        ui.scope(|ui| {
+            ui.spacing_mut().slider_width = (ui.available_width() - 92.).clamp(95., 270.);
+            if style != 1 {
+                ui.label("Surface opacity");
+                ui.add(
+                    egui::Slider::new(&mut self.surface, 0.0..=1.)
+                        .clamping(egui::SliderClamping::Edits)
+                        .fixed_decimals(2),
+                );
+            }
+            if style != 0 {
+                ui.label("Ribbon opacity");
+                ui.add(
+                    egui::Slider::new(&mut self.ribbons, 0.0..=1.)
+                        .clamping(egui::SliderClamping::Edits)
+                        .fixed_decimals(2),
+                );
+            }
+            if style == 3 && ui.button("Translucent surface · 35%").clicked() {
+                self.surface = 0.35;
+            }
+            ui.label("Contrast");
+            ui.add(
+                egui::Slider::new(&mut self.strength, 0.1..=1.)
+                    .clamping(egui::SliderClamping::Edits)
+                    .fixed_decimals(2),
+            );
+            ui.separator();
+            ui.horizontal_wrapped(|ui| {
+                for (i, label) in ["Whole", "Cutaway", "Slice"].iter().enumerate() {
+                    ui.selectable_value(&mut self.section, i, *label);
+                }
+            });
+            if self.section != 0 {
+                let span = Self::span(full);
+                let slice = self.section == 2;
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(if slice { "Slice center" } else { "Cut depth" });
+                    if ui.button("Center").clicked() {
+                        self.clip = 0.;
+                    }
+                });
+                ui.add(
+                    egui::Slider::new(&mut self.clip, -span..=span)
+                        .clamping(egui::SliderClamping::Edits)
+                        .fixed_decimals(1)
+                        .suffix(" Å"),
+                );
+                if slice {
+                    ui.label("Slice width");
+                    ui.add(
+                        egui::Slider::new(&mut self.thickness, 0.5..=40.)
+                            .clamping(egui::SliderClamping::Edits)
+                            .fixed_decimals(1)
+                            .suffix(" Å"),
+                    );
+                    let (back, front) = self.limits();
+                    ui.small(format!("Back {back:+.1} Å     Front {front:+.1} Å"));
+                }
+                if let Some((lo, hi)) = ligand {
+                    ui.small(format!("Ligand atoms {lo:+.1} to {hi:+.1} Å"));
+                    // A display margin around atom centers, independent of the zoom factor.
+                    let depth = if slice { (lo + hi) * 0.5 } else { lo - 0.5 };
+                    let width = hi - lo + 1.;
+                    let fits = depth.abs() <= span && (!slice || width <= 40.);
+                    let label = if slice {
+                        "Fit slice to ligand"
+                    } else {
+                        "Cut behind ligand"
+                    };
+                    let hint = if slice {
+                        "Include the selected ligand's depth range plus 0.5 Å on each side."
+                    } else {
+                        "Move the plane 0.5 Å behind the deepest selected ligand atom."
+                    };
+                    if ui
+                        .add_enabled(fits, egui::Button::new(label))
+                        .on_hover_text(hint)
+                        .on_disabled_hover_text(
+                            "Outside the depth limits. Try another view or orientation.",
+                        )
+                        .clicked()
+                    {
+                        self.clip = depth;
+                        if slice {
+                            self.thickness = width;
+                        }
+                    }
+                }
+                if style != 1 {
+                    ui.checkbox(&mut self.fill_cut, "Fill cut face")
+                        .on_hover_text("Gray marks the protein envelope at the front plane.");
+                }
+                ui.small(if slice {
+                    "Scroll over the model to change width. Shift-scroll moves the slice."
+                } else {
+                    "Scroll over the model to move the cut. Positive depth is toward you."
+                });
+                ui.small(if cfg!(target_os = "macos") {
+                    "Pinch or Option-scroll to zoom. The ligand stays whole."
+                } else {
+                    "Alt-scroll to zoom. The ligand stays whole."
+                });
+            }
+            if ui.button("Restore opaque view").clicked() {
+                self.surface = 1.;
+                self.ribbons = 1.;
+                self.section = 0;
+                self.strength = 0.85;
+                self.clip = 0.;
+                self.thickness = 6.;
+                self.fill_cut = true;
             }
         });
-        if self.section != 0 {
-            let span = if full { 150. } else { 24. };
-            ui.add(egui::Slider::new(&mut self.clip, -span..=span).text("Depth · Å"));
-            if self.section == 2 {
-                ui.add(egui::Slider::new(&mut self.thickness, 0.5..=40.).text("Width · Å"));
+    }
+
+    // Use each event's own modifiers. A released Shift must not turn the tail
+    // of an egui-smoothed slab translation into a width change.
+    fn gestures(&mut self, events: &[egui::Event], protein: Option<bool>) {
+        for event in events {
+            match event {
+                egui::Event::Zoom(factor) => self.zoom = (self.zoom * factor).clamp(0.1, 40.),
+                egui::Event::MouseWheel {
+                    unit,
+                    delta,
+                    modifiers,
+                } => {
+                    let points = match unit {
+                        egui::MouseWheelUnit::Point => 1.,
+                        egui::MouseWheelUnit::Line => 30.,
+                        egui::MouseWheelUnit::Page => 120.,
+                    };
+                    // macOS may send Shift-wheel as a horizontal event.
+                    let dy = if modifiers.shift && delta.x.abs() > delta.y.abs() {
+                        delta.x
+                    } else {
+                        delta.y
+                    } * points;
+                    if let Some(full) = protein.filter(|_| {
+                        self.section != 0 && !(modifiers.alt || modifiers.ctrl || modifiers.command)
+                    }) {
+                        if self.section == 2 && !modifiers.shift {
+                            self.thickness = (self.thickness + dy * 0.025).clamp(0.5, 40.);
+                        } else {
+                            let span = Self::span(full);
+                            self.clip = (self.clip + dy * span / 960.).clamp(-span, span);
+                        }
+                    } else {
+                        self.zoom = (self.zoom * (dy * 0.0025).exp()).clamp(0.1, 40.);
+                    }
+                }
+                _ => {}
             }
-            ui.small("Protein only. Rotate to change the plane.");
-        }
-        if ui.button("Restore opaque view").clicked() {
-            self.surface = 1.;
-            self.ribbons = 1.;
-            self.section = 0;
-            self.strength = 0.85;
         }
     }
 
@@ -262,7 +468,10 @@ impl Camera {
         ui: &mut egui::Ui,
         renderer: &Arc<Renderer>,
         draws: Vec<Draw>,
-        layers: Vec<Draw>,
+        ribbon: Option<Draw>,
+        surface: Option<Draw>,
+        envelope: Option<&w::BindGroup>,
+        protein: Option<bool>,
         volume: Option<w::BindGroup>,
         opacity: f32,
         center: Vec3,
@@ -273,7 +482,9 @@ impl Camera {
             return (rect, false);
         }
         let delta = r.drag_delta();
-        if r.dragged_by(egui::PointerButton::Secondary) || ui.input(|i| i.modifiers.shift) {
+        if r.dragged_by(egui::PointerButton::Secondary)
+            || (r.dragged() && ui.input(|i| i.modifiers.shift))
+        {
             self.pan += delta
         } else if r.dragged() {
             self.rot = (Quat::from_rotation_y(delta.x * 0.009)
@@ -282,11 +493,10 @@ impl Camera {
                 .normalize()
         }
         if r.hovered() {
-            self.zoom = (self.zoom * ui.input(|i| (i.smooth_scroll_delta.y * 0.0025).exp()))
-                .clamp(0.1, 40.);
+            ui.input(|i| self.gestures(&i.events, protein));
         }
         if r.double_clicked() {
-            *self = Self::default()
+            self.reset_view()
         }
         let w = rect.width();
         let h = rect.height();
@@ -308,7 +518,11 @@ impl Camera {
             Frame {
                 renderer: renderer.clone(),
                 draws,
-                layers,
+                ribbon,
+                surface,
+                cut: envelope
+                    .filter(|_| self.section != 0 && self.fill_cut && self.surface > 0.)
+                    .cloned(),
                 volume,
                 uniform,
             },
@@ -321,7 +535,9 @@ impl Camera {
 struct Frame {
     renderer: Arc<Renderer>,
     draws: Vec<Draw>,
-    layers: Vec<Draw>,
+    ribbon: Option<Draw>,
+    surface: Option<Draw>,
+    cut: Option<w::BindGroup>,
     volume: Option<w::BindGroup>,
     uniform: [[f32; 4]; 8],
 }
@@ -358,7 +574,7 @@ impl CallbackTrait for Frame {
         }
         // Composite the nearest fragment of each layer, ribbons inside the shell.
         // The depth prepass discards clipped/zero-alpha fragments in the same shader.
-        for layer in &self.layers {
+        let draw_layer = |p: &mut w::RenderPass<'static>, layer: &Draw| {
             p.set_vertex_buffer(0, layer.vertex.slice(..));
             p.set_index_buffer(layer.index.slice(..), w::IndexFormat::Uint32);
             p.set_pipeline(&self.renderer.depth_pipeline);
@@ -367,6 +583,19 @@ impl CallbackTrait for Frame {
             p.set_pipeline(&self.renderer.pipeline);
             p.set_bind_group(0, &self.renderer.bindings, &[]);
             p.draw_indexed(0..layer.count, 0, 0..1);
+        };
+        if let Some(layer) = &self.ribbon {
+            draw_layer(p, layer);
+        }
+        // The cut face writes front-plane depth before the remaining shell,
+        // so two sides of a translucent surface never blend at the same pixel.
+        if let Some(cut) = &self.cut {
+            p.set_pipeline(&self.renderer.section_pipeline);
+            p.set_bind_group(0, cut, &[]);
+            p.draw(0..3, 0..1);
+        }
+        if let Some(layer) = &self.surface {
+            draw_layer(p, layer);
         }
     }
 }
@@ -376,18 +605,105 @@ fn limits_and_reset_use_physical_scene_depth() {
     let mut camera = Camera::default();
     assert_eq!(camera.limits(), (-1e6, 1e6));
     let mut p = crate::ui_test::Panel::new(310.);
-    p.click("Slice", |ui| camera.layers(ui, 3, false));
+    p.click("Slice", |ui| camera.layers(ui, 3, false, None));
     assert_eq!(camera.limits(), (-3., 3.));
     camera.clip = 2.;
     camera.thickness = 1.;
     assert_eq!(camera.limits(), (1.5, 2.5));
-    p.click("Cutaway", |ui| camera.layers(ui, 3, false));
+    p.click("Cutaway", |ui| camera.layers(ui, 3, false, None));
     assert_eq!(camera.limits(), (-1e6, 2.));
     camera.ribbons = 0.3;
     camera.surface = 0.2;
-    p.click("Restore opaque view", |ui| camera.layers(ui, 3, false));
+    p.click("Restore opaque view", |ui| {
+        camera.layers(ui, 3, false, None)
+    });
     assert_eq!(
         (camera.surface, camera.ribbons, camera.section),
         (1., 1., 0)
     );
+}
+
+#[test]
+fn trackpad_scroll_pinch_and_shift_use_independent_axes() {
+    let mut cam = Camera::default();
+    let wheel = |x, y, modifiers| egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(x, y),
+        modifiers,
+    };
+    let vertical = |y| wheel(0., y, egui::Modifiers::NONE);
+    cam.gestures(&[vertical(40.)], Some(false));
+    assert!(cam.zoom > 1.);
+    let zoom = cam.zoom;
+    cam.section = 1;
+    cam.gestures(&[vertical(-40.)], Some(false));
+    assert_eq!((cam.clip, cam.thickness, cam.zoom), (-1., 6., zoom));
+    cam.section = 2;
+    cam.gestures(&[vertical(40.)], Some(false));
+    assert_eq!((cam.clip, cam.thickness, cam.zoom), (-1., 7., zoom));
+    for (x, y) in [(40., 0.), (0., 40.)] {
+        cam.gestures(&[wheel(x, y, egui::Modifiers::SHIFT)], Some(false));
+    }
+    assert_eq!((cam.clip, cam.thickness, cam.zoom), (1., 7., zoom));
+    cam.gestures(&[egui::Event::Zoom(1.5)], Some(false));
+    assert_eq!(cam.zoom, zoom * 1.5);
+    cam.gestures(&[wheel(0., 40., egui::Modifiers::ALT)], Some(false));
+    assert!(cam.zoom > zoom * 1.5);
+    let zoom = cam.zoom;
+    cam.gestures(&[vertical(40.)], None); // Workspace and ligand-only views
+    assert!(cam.zoom > zoom);
+    assert_eq!((cam.clip, cam.thickness), (1., 7.));
+    cam.gestures(
+        &[vertical(-5000.), wheel(5000., 0., egui::Modifiers::SHIFT)],
+        Some(false),
+    );
+    assert_eq!((cam.clip, cam.thickness), (24., 0.5));
+    cam.gestures(
+        &[vertical(5000.), wheel(-5000., 0., egui::Modifiers::SHIFT)],
+        Some(true),
+    );
+    assert_eq!((cam.clip, cam.thickness), (-150., 40.));
+}
+
+#[test]
+fn fine_scroll_survives_inspector_redraw_and_ligand_fit_tracks_rotation() {
+    let mut cam = Camera {
+        section: 2,
+        ..Default::default()
+    };
+    let origin = Vec3::new(17., 2., 6.);
+    let atoms = [
+        origin + Vec3::new(-4., 1., 2.),
+        origin + Vec3::new(2., -2., 4.),
+    ];
+    let depths = cam.depths(origin, &atoms);
+    assert_eq!(depths, Some((-2., 1.)));
+    assert_eq!(cam.depths(origin, &[]), None);
+    let mut panel = crate::ui_test::Panel::new(245.);
+    for _ in 0..4 {
+        cam.gestures(
+            &[egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0., 1.),
+                modifiers: egui::Modifiers::NONE,
+            }],
+            Some(false),
+        );
+        panel.show(|ui| cam.layers(ui, 3, false, depths));
+    }
+    assert!((cam.thickness - 6.1).abs() < 0.0001);
+    panel.click("Fit slice to ligand", |ui| cam.layers(ui, 3, false, depths));
+    assert_eq!(cam.limits(), (-2.5, 1.5));
+    cam.rot = glam::Quat::IDENTITY;
+    let depths = cam.depths(origin, &atoms);
+    panel.click("Cutaway", |ui| cam.layers(ui, 3, false, depths));
+    panel.click("Cut behind ligand", |ui| cam.layers(ui, 3, false, depths));
+    assert_eq!(cam.limits(), (-1e6, 1.5));
+    panel.click("Center", |ui| cam.layers(ui, 3, false, depths));
+    assert_eq!(cam.clip, 0.);
+    panel.click("Fill cut face", |ui| cam.layers(ui, 3, false, depths));
+    assert!(!cam.fill_cut);
+    for (text, rect, clip) in &panel.labels {
+        assert!(rect.right() <= clip.right() + 1., "clipped {text:?}");
+    }
 }

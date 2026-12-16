@@ -929,7 +929,7 @@ impl App {
                 if !preview { self.v.stack.controls(ui,&label,&m); }
             });
         }
-        self.v.toolbar(ui, focus.is_some(), !m.xyz.is_empty(), &mut self.pocket);
+        self.v.toolbar(ui, focus.is_some(), !m.xyz.is_empty(), &mut self.pocket, &mut self.inspector);
         let custom_result=self.system==4 && self.study.page==4;
         self.v.search_box=if self.system==4 && self.study.box_visible && matches!(self.study.page,2|3){
             Some((glam::Vec3::from_array(self.jobs.center),self.jobs.size))
@@ -1277,7 +1277,8 @@ impl eframe::App for App {
             ui.heading("Blood–brain barrier");
             ui.label("In BBB, open a public or synthetic molecule, select the record and click Predict BBB. The score is exploratory. False positives are common. Reference benchmark shows group results.");
             ui.heading("Inspect a binding pocket");
-            ui.label("Choose a study above the title. Drag to rotate, right-drag to pan and scroll to zoom. Assembly shows the complete model. Reset view returns to the pocket.");
+            ui.label("Drag to rotate, right-drag to pan and pinch to zoom. Assembly shows the complete model. Reset view returns to the pocket and keeps both opacities.");
+            ui.label("Layers opens in the right inspector. Scroll over the model to zoom in Whole, move the front plane in Cutaway or change width in Slice. Shift-scroll moves the slice. Option-scroll zooms in any mode. A shaded cut face shows where the front plane meets the protein envelope.");
             ui.label("Hide all residues clears markers, labels and measurements from view. Show residues restores them. Ligand only also hides the protein. Choose Pinned to see just the residues you pin.");
             ui.label("Binding Analysis shows heavy-atom distances for the saved pose. Interacting is a 4 Å proximity filter only. Click a residue to center it. Pin markers and name the pocket to save a selection. For angles, pick the vertex second.");
             ui.label("CP-17 edits load saved searches. Carfilzomib distance guides use the reacted positions in CP-17. Choose the experimental study to inspect its deposited bonds.");
@@ -1298,10 +1299,9 @@ impl eframe::App for App {
                         small(ui, &self.v.status)
                     }
                     if self.tab <= 1 {
-                        small(
-                            ui,
-                            "Drag to rotate   ·   Right-drag to pan   ·   Scroll to zoom",
-                        )
+                        let clipping = self.tab == 0 && self.v.style != 2 && !self.pocket.isolate
+                            && !(self.system == 2 && !self.heatmap && self.show_field && !self.iso);
+                        small(ui, &self.v.camera.gesture_hint(clipping))
                     }
                 });
             });
@@ -1314,11 +1314,33 @@ impl eframe::App for App {
                 .frame(appearance::side_frame(canvas))
                 .show(ctx, |ui| {
                     appearance::inspector_background(ui);
-                    egui::ScrollArea::vertical()
-                        .id_salt(("inspector", self.tab, self.system, self.pocket.active, self.study.page))
-                        .show(ui, |ui| {
+                    let layers = self.tab == 0 && self.v.layers_open && self.v.style != 2
+                        && (self.system != 4 || self.custom.is_some())
+                        && !(self.system == 2 && !self.heatmap && self.show_field && !self.iso);
+                    let mut scroll = egui::ScrollArea::vertical()
+                        .id_salt(("inspector", self.tab, self.system, self.pocket.active, self.study.page, layers));
+                    if layers && std::mem::take(&mut self.v.reveal_layers) {
+                        scroll = scroll.vertical_scroll_offset(0.);
+                    }
+                    scroll.show(ui, |ui| {
                             egui::Frame::new().inner_margin(4).show(ui, |ui| {
                                 ui.set_width(ui.available_width());
+                                if layers {
+                                    ui.horizontal(|ui| {
+                                        ui.heading("Protein layers");
+                                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                            if ui.button("Done").clicked() { self.v.layers_open = false; }
+                                        });
+                                    });
+                                    if self.pocket.active && self.pocket.isolate {
+                                        if ui.button("Show protein layers").clicked() {
+                                            self.pocket.show_protein();
+                                        }
+                                    } else {
+                                        self.v.camera.layers(ui, self.v.style, self.v.full, self.v.ligand_depths);
+                                    }
+                                    ui.separator();
+                                }
                                 match self.tab {
                                     0 => self.dock_controls(ui),
                                     1 => self.workspace(ui),

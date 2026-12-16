@@ -38,6 +38,14 @@ struct Out {
     var rgb=i.color*(0.48+0.50*diffuse+0.1*n.z)+vec3(0.32*spec+0.04*rim);
     if protein {
         rgb=mix(rgb,vec3(0.985,0.987,0.995),clamp(1.-cam.style.y+0.009*max(0.,-i.depth),0.,0.88));
+        // Tone down specular highlights near the cut and give the visible slab depth.
+        if cam.style.x < 1e5 && i.layer < 0.05 {
+            let d = cam.style.x - i.depth;
+            let span = min(18., cam.style.x - cam.layers.x);
+            let shade = smoothstep(0., span, d);
+            rgb = (rgb - vec3(0.18 * spec)) * (1. - 0.24 * shade);
+            if n0.z < 0. { rgb *= 0.73; }
+        }
     }
     return vec4(rgb,select(1.,alpha,protein));
 }

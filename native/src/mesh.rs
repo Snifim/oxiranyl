@@ -15,6 +15,31 @@ pub struct Mesh {
     pub v: Vec<Vertex>,
     pub idx: Vec<u32>,
 }
+// A compact copy of the display envelope. The front plane can be sampled on
+// the GPU while rotating or scrolling, without rebuilding the surface mesh.
+const SURFACE_ISO: f32 = 0.31640625; // (3/4)^4
+pub struct Envelope {
+    pub center: V,
+    pub side: f32,
+    pub n: usize,
+    pub texels: Vec<u8>,
+}
+impl Envelope {
+    fn new(grid: &[f32], center: V, h: f32, n: usize) -> Self {
+        debug_assert_eq!(grid.len(), n * n * n);
+        // Half intensity is the same isovalue used by surface_nets.
+        let texels = grid
+            .iter()
+            .map(|v| (v * (127.5 / SURFACE_ISO)).round() as u8)
+            .collect();
+        Self {
+            center,
+            side: (n - 1) as f32 * h,
+            n,
+            texels,
+        }
+    }
+}
 pub const GOLD: V = V::new(1., 0.59, 0.095);
 pub const TEAL: V = V::new(0.04, 0.71, 0.63);
 pub const VIOLET: V = V::new(0.59, 0.32, 1.);
@@ -240,7 +265,7 @@ impl Protein {
         }
         m
     }
-    pub fn surface(&self, center: V, full: bool, gpu: Option<&Engine>) -> (Mesh, String) {
+    pub fn surface(&self, center: V, full: bool, gpu: Option<&Engine>) -> (Mesh, Envelope, String) {
         let n = if full { 160usize } else { 112 };
         let h = if full {
             2. * self.extent / (n - 1) as f32
@@ -254,21 +279,15 @@ impl Protein {
             .filter(|a| full || a.0.distance(center) < 19.)
             .map(|(p, r)| ((*p - origin) / h).extend(*r).to_array())
             .collect();
-        let result = gpu.map(|g| g.density(&atoms, n as u32, h));
-        let label = match result {
-            Some(Ok(grid)) => {
-                return (
-                    surface_nets(&grid, origin, h, n),
-                    crate::compute::BACKEND.into(),
-                )
-            }
+        let build = |grid: &[f32], label| {
+            (surface_nets(grid, origin, h, n), Envelope::new(grid, center, h, n), label)
+        };
+        let label = match gpu.map(|g| g.density(&atoms, n as u32, h)) {
+            Some(Ok(grid)) => return build(&grid, crate::compute::BACKEND.into()),
             Some(Err(e)) => format!("CPU fallback · {e}"),
             _ => "CPU".into(),
         };
-        (
-            surface_nets(&density_cpu(&atoms, n, h), origin, h, n),
-            label,
-        )
+        build(&density_cpu(&atoms, n, h), label)
     }
 }
 fn density_cpu(a: &[[f32; 4]], n: usize, h: f32) -> Vec<f32> {
@@ -295,7 +314,7 @@ pub fn probe_mesh(grid: &[f32], center: V, cutoff: f32) -> Mesh {
     }
     let f: Vec<_> = grid
         .iter()
-        .map(|&value| 0.75f32.powi(4) + cutoff - value)
+        .map(|&value| SURFACE_ISO + cutoff - value)
         .collect();
     let mut mesh = surface_nets(&f, center - V::splat(27. * 0.375), 0.375, 55);
     for v in &mut mesh.v {
@@ -309,7 +328,7 @@ fn surface_nets(field: &[f32], origin: V, h: f32, n: usize) -> Mesh {
     let mut ids = vec![u32::MAX; field.len()];
     let step = [1, n, n * n];
     let offsets = [0, 1, n, n + 1, n * n, n * n + 1, n * n + n, n * n + n + 1];
-    let iso = 0.75f32.powi(4);
+    let iso = SURFACE_ISO;
     for z in 0..n - 1 {
         for y in 0..n - 1 {
             for x in 0..n - 1 {
@@ -361,6 +380,21 @@ fn surface_nets(field: &[f32], origin: V, h: f32, n: usize) -> Mesh {
     }
     m
 }
+#[test]
+fn cut_face_matches_shell_threshold_and_world_bounds() {
+    let n = 25;
+    let h = 0.25;
+    let center = V::new(2., 5., -1.);
+    let grid = density_cpu(&[[12., 12., 12., 1.75]], n, h);
+    let envelope = Envelope::new(&grid, center, h, n);
+    assert_eq!(envelope.side, 6.);
+    assert_eq!(envelope.center, center);
+    assert_eq!(envelope.texels.len(), grid.len());
+    for (value, byte) in grid.iter().zip(envelope.texels) {
+        assert_eq!(*value >= SURFACE_ISO, byte >= 128);
+    }
+}
+
 #[test]
 fn single_atom_surface() {
     let n = 24;

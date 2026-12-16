@@ -22,6 +22,7 @@ struct Request {
 struct Reply {
     key: Key,
     mesh: Mesh,
+    envelope: Option<crate::mesh::Envelope>,
     ribbon: Mesh,
     detail: String,
 }
@@ -35,6 +36,9 @@ pub struct View {
     field_key: Option<(usize, i32)>,
     pub camera: Camera,
     pub style: usize,
+    pub layers_open: bool,
+    pub reveal_layers: bool,
+    pub ligand_depths: Option<(f32, f32)>,
     pub full: bool,
     pub focus: bool,
     pub overlay: bool,
@@ -44,6 +48,7 @@ pub struct View {
     tx: mpsc::Sender<Request>,
     rx: mpsc::Receiver<Reply>,
     protein: Option<Draw>,
+    envelope: Option<wgpu::BindGroup>,
     ribbon: Option<Draw>,
     ligand: Option<Draw>,
     volume: Option<wgpu::BindGroup>,
@@ -69,10 +74,12 @@ impl View {
                 } else {
                     Mesh::default()
                 };
-                let (mesh, mut label) = if key.style != 1 {
-                    req.protein.surface(key.center, key.full, gpu.as_ref().ok())
+                let (mesh, envelope, mut label) = if key.style != 1 {
+                    let (mesh, grid, label) =
+                        req.protein.surface(key.center, key.full, gpu.as_ref().ok());
+                    (mesh, Some(grid), label)
                 } else {
-                    (Mesh::default(), "Ribbon".into())
+                    (Mesh::default(), None, "Ribbon".into())
                 };
                 if key.style != 1 {
                     if let Err(ref e) = gpu {
@@ -89,6 +96,7 @@ impl View {
                     .send(Reply {
                         key,
                         mesh,
+                        envelope,
                         ribbon,
                         detail,
                     })
@@ -108,6 +116,9 @@ impl View {
             field_key: None,
             camera: Camera::default(),
             style: 0,
+            layers_open: false,
+            reveal_layers: false,
+            ligand_depths: None,
             full: false,
             focus: false,
             overlay: false,
@@ -117,6 +128,7 @@ impl View {
             tx,
             rx,
             protein: None,
+            envelope: None,
             ribbon: None,
             ligand: None,
             volume: None,
@@ -129,7 +141,8 @@ impl View {
     pub fn reset(&mut self) {
         self.full = false;
         self.focus = false;
-        self.camera = Camera::default()
+        self.ligand_depths = None;
+        self.camera.reset_view()
     }
     pub fn field(&mut self, grid: &[f32], probe: usize, center: Vec3, cutoff: f32) {
         let key = (grid.len() == 55 * 55 * 55).then_some((probe, (cutoff * 100.).round() as i32));
@@ -147,42 +160,23 @@ impl View {
         has_focus: bool,
         has_ligand: bool,
         pocket: &mut crate::pocket::Pocket,
+        inspector: &mut bool,
     ) {
         if !has_ligand && self.style == 2 {
             self.style = 0;
         }
         ui.horizontal_wrapped(|ui| {
-            for (i, n) in [
-                (0, "Surface"),
-                (1, "Ribbons"),
-                (3, "Both"),
-                (2, "Ligand only"),
-            ] {
-                if i == 2 && !has_ligand {
-                    continue;
-                }
-                if ui.selectable_value(&mut self.style, i, n).clicked() {
-                    if i == 2 {
-                        self.reset();
-                        pocket.recenter();
-                    } else {
-                        pocket.show_protein();
-                        if i == 3 && self.camera.surface == 1. {
-                            self.camera.surface = 0.35;
-                        }
-                        if i == 0 && self.camera.surface == 0. {
-                            self.camera.surface = 1.;
-                        }
-                        if i == 1 && self.camera.ribbons == 0. {
-                            self.camera.ribbons = 1.;
-                        }
-                    }
+            if representation(ui, &mut self.style, has_ligand) {
+                if self.style == 2 {
+                    self.reset();
+                    pocket.recenter();
+                    self.layers_open = false;
+                } else {
+                    pocket.show_protein();
                 }
             }
-            if self.style != 2 {
-                ui.menu_button(["Layers", "Cutaway", "Slice"][self.camera.section], |ui| {
-                    self.camera.layers(ui, self.style, self.full);
-                });
+            if self.style != 2 && layer_button(ui, &mut self.layers_open, inspector) {
+                self.reveal_layers = true;
             }
             ui.separator();
             if ui
@@ -274,6 +268,7 @@ impl View {
         if self.last != key {
             self.last = key;
             self.protein = None;
+            self.envelope = None;
             self.ribbon = None;
             self.loading = false;
             self.status.clear();
@@ -297,6 +292,11 @@ impl View {
             if Some(res.key) == key {
                 self.loading = false;
                 self.protein = self.renderer.upload(&res.mesh);
+                self.envelope = res
+                    .envelope
+                    .as_ref()
+                    .filter(|_| self.protein.is_some())
+                    .map(|grid| self.renderer.upload_envelope(grid));
                 self.ribbon = self.renderer.upload(&res.ribbon);
                 self.status = res.detail;
                 ui.ctx().request_repaint();
@@ -346,12 +346,6 @@ impl View {
             self.ligand = self.renderer.upload(&mesh);
             self.stamp = stamp;
         }
-        let layers = self
-            .ribbon
-            .iter()
-            .chain(self.protein.iter())
-            .cloned()
-            .collect();
         let draws = self
             .field
             .iter()
@@ -364,12 +358,21 @@ impl View {
             ui,
             &self.renderer,
             draws,
-            layers,
+            self.ribbon.clone(),
+            self.protein.clone(),
+            self.envelope.as_ref(),
+            key.is_some().then_some(full),
             self.volume.clone(),
             opacity,
             origin,
             radius,
         );
+        self.ligand_depths =
+            if key.is_some() && comparison.as_ref().is_none_or(|c| c.selected_visible) {
+                self.camera.depths(origin, &mol.xyz)
+            } else {
+                None
+            };
         if system == 4 && self.pick_pose && clicked {
             self.picked = ui
                 .ctx()
@@ -447,6 +450,37 @@ impl View {
         }
     }
 }
+
+// Representation changes affect visibility only. Opacity belongs to the inspector.
+fn representation(ui: &mut Ui, style: &mut usize, has_ligand: bool) -> bool {
+    let mut clicked = false;
+    for (i, name) in [
+        (0, "Surface"),
+        (1, "Ribbons"),
+        (3, "Both"),
+        (2, "Ligand only"),
+    ] {
+        if i != 2 || has_ligand {
+            clicked |= ui.selectable_value(style, i, name).clicked();
+        }
+    }
+    clicked
+}
+
+fn layer_button(ui: &mut Ui, open: &mut bool, inspector: &mut bool) -> bool {
+    let visible = *open && *inspector;
+    if ui
+        .selectable_label(visible, "Layers")
+        .on_hover_text("Show or hide protein layers in the inspector")
+        .clicked()
+    {
+        *open = !visible;
+        *inspector = true;
+        return *open;
+    }
+    false
+}
+
 fn pick_atom(
     cam: &Camera,
     rect: eframe::egui::Rect,
@@ -514,4 +548,43 @@ fn pick_front_atom_after_pan_zoom_and_rotation() {
         Some(2)
     );
     assert_eq!(pick_atom(&cam, rect, c, 4., &atoms, rect.center()), None);
+}
+
+#[test]
+fn layers_reopen_hidden_inspector_and_style_round_trip_preserves_opacity() {
+    let mut panel = crate::ui_test::Panel::new(470.);
+    let (mut open, mut inspector) = (false, false);
+    for want in [true, false, true] {
+        panel.click("Layers", |ui| {
+            layer_button(ui, &mut open, &mut inspector);
+        });
+        assert_eq!((open, inspector), (want, true));
+    }
+    inspector = false;
+    panel.click("Layers", |ui| {
+        layer_button(ui, &mut open, &mut inspector);
+    });
+    assert!(open && inspector);
+    let mut style = 3;
+    let mut camera = Camera::default();
+    for (surface, ribbons) in [(0., 1.), (0.37, 0.72), (1., 0.)] {
+        camera.surface = surface;
+        camera.ribbons = ribbons;
+        for (label, expected) in [("Surface", 0), ("Both", 3), ("Ribbons", 1), ("Both", 3)] {
+            panel.click(label, |ui| {
+                ui.horizontal(|ui| {
+                    representation(ui, &mut style, true);
+                });
+                camera.layers(ui, style, false, None);
+            });
+            assert_eq!(style, expected);
+            assert_eq!((camera.surface, camera.ribbons), (surface, ribbons));
+        }
+        camera.reset_view();
+        assert_eq!((camera.surface, camera.ribbons), (surface, ribbons));
+    }
+    panel.click("Translucent surface · 35%", |ui| {
+        camera.layers(ui, 3, false, None)
+    });
+    assert_eq!((camera.surface, camera.ribbons), (0.35, 0.));
 }

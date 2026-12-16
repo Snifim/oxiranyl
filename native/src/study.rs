@@ -110,8 +110,6 @@ impl App {
                     self.study.preview.play_from_pose();
                     self.study.edit_visible=false;
                     self.v.style=3;
-                    self.v.camera.surface=0.28;
-                    self.v.camera.ribbons=0.8;
                     self.pocket.details=true;
                     self.study.cloud=false;
                     self.study.labels=true;

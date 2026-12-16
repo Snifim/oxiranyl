@@ -2,6 +2,7 @@
 use super::{egui, orientations::Scope, App};
 #[derive(Default)]
 pub struct Capture {
+    layers: bool,
     dashboard: bool,
     cp17: bool,
     header: bool,
@@ -24,7 +25,8 @@ impl Capture {
         let header = std::env::args_os().any(|s| s == "--check-061");
         let cp17 = std::env::args_os().any(|s| s == "--check-062");
         let dashboard = std::env::args_os().any(|s|s=="--check-070");
-        let layout = dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
+        let layers = std::env::args_os().any(|s| s == "--check-071");
+        let layout = layers || dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
         (update
             || layout
@@ -33,6 +35,7 @@ impl Capture {
             || workspace
             || std::env::args_os().any(|s| s == "--check-thermal"))
         .then_some(Self {
+            layers,
             dashboard,
             cp17,
             header,
@@ -96,8 +99,14 @@ impl App {
         }
         if state.layout && state.step == 0 && state.frames == 0 {
             self.tab = if state.dashboard {6} else {0};
-            self.system = if state.dashboard {2} else if state.header || state.cp17 { 0 } else { 3 };
-            self.pocket.active = !state.dashboard && !state.header && !state.cp17;
+            self.system = if state.dashboard || state.layers {2} else if state.header || state.cp17 { 0 } else { 3 };
+            self.pocket.active = !state.layers && !state.dashboard && !state.header && !state.cp17;
+            if state.layers {
+                self.v.layers_open = true;
+                self.v.style = 3;
+                self.v.camera.surface = 0.37;
+                self.v.camera.ribbons = 0.72;
+            }
             self.cp_check = state.cp17;
             self.v.overlay = state.cp17;
             ctx.set_theme(egui::Theme::Dark);
@@ -111,7 +120,10 @@ impl App {
             });
             if let Some(frame) = frame {
                 use std::io::Write;
-                let name = if state.dashboard {
+                let name = if state.layers {
+                    ["combined", "surface", "returned", "cut", "cut-open", "slab", "slab-open",
+                     "transparent", "transparent-open", "compact"][state.step]
+                } else if state.dashboard {
                     ["dashboard","opaque","clear","both","slice","contacts","light","thermal","external"][state.step]
                 } else if state.cp17 {
                     ["cp17-match", "cp17-second", "cp17-third"][state.step]
@@ -161,7 +173,31 @@ impl App {
                 state.step += 1;
                 state.pending = false;
                 state.frames = 0;
-                if state.dashboard {
+                if state.layers {
+                    let camera = &mut self.v.camera;
+                    if state.step <= 3 {
+                        assert_eq!((camera.surface, camera.ribbons), (0.37, 0.72));
+                    }
+                    match state.step {
+                        1 => self.v.style = 0,
+                        2 => self.v.style = 3,
+                        3 => { camera.section = 1; camera.surface = 1.; self.v.style = 0; }
+                        4 => camera.fill_cut = false,
+                        5 => { camera.section = 2; camera.fill_cut = true; }
+                        6 => camera.fill_cut = false,
+                        7 => { camera.surface = 0.; camera.fill_cut = true; }
+                        8 => camera.fill_cut = false,
+                        9 => {
+                            self.v.style = 3;
+                            camera.surface = 0.65;
+                            camera.fill_cut = true;
+                            camera.clip = -1.5;
+                            ctx.set_theme(egui::Theme::Light);
+                            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(980., 660.)));
+                        }
+                        _ => { self.capture = None; ctx.send_viewport_cmd(egui::ViewportCommand::Close); return; }
+                    }
+                } else if state.dashboard {
                     match state.step {
                         1 => { self.tab=0; self.v.style=0; }
                         2 => self.v.camera.surface=0.,

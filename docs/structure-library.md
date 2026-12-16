@@ -1,4 +1,4 @@
-# Oxiranyl 0.7.0 · Mac user guide
+# Oxiranyl 0.7.1 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
@@ -6,10 +6,19 @@ Use public or synthetic examples in this edition. The library stores its files l
 
 ## See the pocket in 3D
 
-1. Open **Docking** and select **Imatinib** under **Switch study**. The protein now occludes the ligand. If the ligand is buried, select **Both**. Open **Layers** to adjust the surface and ribbon opacity separately.
-2. Choose **Cutaway** to remove foreground protein or **Slice** to see a slab. Set depth and width in Å. Rotate to change its orientation. The ligand remains whole. The Layers button displays the active section name. Choose **Restore opaque view** to close the cut.
-3. Turn on **Pocket labels → Contact types**. Dashes connect the nearest visible heavy-atom pairs within 4 Å and the selected radius. Polar and carbon labels are distance cues. They cannot establish a hydrogen bond, its direction, or a binding energy. Labels and measuring markers are screen annotations. Hide them for an unobstructed depth check.
-4. Choose **Overlays → Pin current ligand** and then change poses. For different saved ligands, pin a CP-17 pose and switch to carfilzomib in the same 8P0T pocket. Use the colored checkboxes or **Remove** for each layer. Up to four pins stay available during the session. Pinned poses retain their original coordinates. For custom studies the model, prepared receptor and box must match. Measurements refer to the current ligand.
+1. Open **Docking** and choose **Imatinib** under **Switch study**. Select **Both → Layers**. In the right inspector, try **Translucent surface · 35%**. Adjust ribbon opacity independently. Switching between **Surface**, **Ribbons** and **Both** keeps both values for this session, including zero. **Done** closes the controls and leaves your view in place.
+2. Choose **Cutaway → Cut behind ligand** to expose the selected pose. With the pointer over the model, scroll with two fingers to move the cut. Rotate to change its orientation. Gray fill marks the front plane through the displayed protein envelope. Turn off **Fill cut face** to see the open shell.
+3. For a thin section, choose **Slice**. Scroll to change width. Hold **Shift** and scroll to move the entire slice. **Fit slice to ligand** brackets the selected atom centers with 0.5 Å of extra space on each side. The inspector shows their depth range and the back and front limits in Å. Positive depth is toward you. **Center** moves the section to the current view origin.
+4. Pinch or **Option-scroll** to zoom in any mode. **Whole** removes the cut and returns scrolling to zoom. **Reset view** keeps opacity. **Restore opaque view** explicitly sets both opacities to 1.00 and clears the section.
+
+Only the protein is sectioned. The ligand stays whole and can still be hidden by opaque protein. The cut face illustrates the same smoothed envelope used for the surface. Its shading has no energy or experimental density scale.
+
+![Slice controls in the right inspector with the protein cut face shaded gray](figures/mac-071-slice.jpg)
+
+## Compare poses and contacts
+
+1. Turn on **Pocket labels → Contact types**. Dashes connect the nearest visible heavy-atom pairs within 4 Å and the selected radius. Polar and carbon labels are distance cues. They cannot establish a hydrogen bond, its direction, or a binding energy. Labels and measuring markers are screen annotations. Hide them for an unobstructed depth check.
+2. Choose **Overlays → Pin current ligand** and then change poses. For different saved ligands, pin a CP-17 pose and switch to carfilzomib in the same 8P0T pocket. Use the colored checkboxes or **Remove** for each layer. Up to four pins stay available during the session. Pinned poses retain their original coordinates. For custom studies the model, prepared receptor and box must match. Measurements refer to the current ligand.
 
 ![Combined surface and ribbons with a cutaway and nearest-pair descriptions](figures/mac-070-contacts.jpg)
 
@@ -189,7 +198,7 @@ The viewer shows the map by itself in a local frame. It does not fit a model int
 - **Transfer interrupted.** Open Downloads and choose **Retry**. A valid remote version identifier and HTTP range support permit resume. Otherwise the transfer restarts. Partial files can occupy disk space. Transfer percentage and ETA need a known size.
 - **Large map.** The preview streams the file and limits each displayed axis to 112 samples. It supports real-valued MRC modes 0, 1, 2 and 6. Coordinate previews are limited to 32 MiB after decompression. Only GZIP decompression is supported. General ZIP and TAR extraction is outside this release.
 - **Viewer unavailable.** Use the packaged Mac app for the bundled viewer. For the browser edition, follow the source installation notes. Use the original file if the viewer does not recognize a representation.
-- **New docking unavailable.** Use the packaged 0.7.0 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
+- **New docking unavailable.** Use the packaged 0.7.1 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
 
 ## 6. Reproducible figures
 

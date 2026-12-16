@@ -63,8 +63,16 @@ def coordinates(job):
         sha=digest(text)
         structure=(gemmi.read_pdb_string(text) if key=="pdb" else
                    gemmi.make_structure_from_block(gemmi.cif.read_string(text).sole_block()))
-    check(len(structure)==1,"Select exactly one coordinate model before import.")
-    model=structure[0]
+    count = len(structure)
+    index = job.get("modelIndex", 0)
+    if count != 1:
+        check(key in ("pdb", "cif") and "modelIndex" in job,
+              "Select exactly one coordinate model before import.")
+    check(type(index) is int and 0 <= index < count, "Invalid conformation number.")
+    model = structure[index]
+    source_sha = sha
+    if count > 1:
+        sha = digest(f"oxiranyl-model/1:{source_sha}:{index}")
     rows,ranges,other,lookup=[],[],Counter(),{}
     names=set()
     for chain in model:
@@ -99,6 +107,7 @@ def coordinates(job):
         if a.chain_name==b.chain_name and 0<=end-start<=15000:
             ranges.append([a.chain_name,start,end,kind])
     return dict(rows=rows,ranges=ranges,sha256=sha,source=key,excluded=dict(other),
+                modelIndex=index,modelCount=count,fileSHA256=source_sha,
                 chains=len(set(r[0] for r in rows)),residues=len(rows),heavyAtoms=len(lookup),
                 resolution=structure.resolution or None),lookup
 

@@ -47,7 +47,7 @@ fn identity(ui: &mut Ui, cp: &J, tv: &J) {
     }
     small(
         ui,
-        "The product identity needs chemistry review. No covalent search was run.",
+        "X5C assigns carbon to C46 next to C45. The proposed mapping expects oxygen there. Product identity needs review. No covalent search was run.",
     );
 }
 

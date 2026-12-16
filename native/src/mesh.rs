@@ -228,7 +228,7 @@ impl Protein {
                         point + width * c * across + s * 0.15 * normal,
                         (normal * s * width + across * c * 0.15).normalize_or_zero(),
                         color,
-                        0.,
+                        0.1,
                     );
                     if joined && side > 0 {
                         m.quad(k - 8, k - 7, k, k - 1)

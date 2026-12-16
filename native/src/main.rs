@@ -1,6 +1,8 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod appearance;
 mod cp17;
+mod validation;
+mod overlays;
 mod bbb;
 mod variant;
 mod document;
@@ -128,6 +130,7 @@ fn group(ui: &Ui) -> egui::Frame {
 }
 
 struct App {
+    dashboard: validation::Dashboard,
     editor: variant::Editor,
     bbb: J,
     bbb_error: Option<String>,
@@ -217,6 +220,7 @@ impl App {
             }
         });
         Self {
+            dashboard: Default::default(),
             editor: Default::default(),
             bbb: J::Null,
             bbb_error: None,
@@ -760,11 +764,6 @@ impl App {
         });
             }
         }
-        let protein_visible = self.v.style != 2 && (!self.pocket.active || (!self.pocket.isolate && self.pocket.opacity > 0.));
-        ui.add_enabled(protein_visible && !self.v.full, egui::Slider::new(&mut self.v.camera.clip, -12.0..=18.0).text("Cutaway"))
-            .on_disabled_hover_text("Cutaway applies to a visible protein in pocket view.");
-        ui.add_enabled(protein_visible, egui::Slider::new(&mut self.v.camera.strength, 0.1..=1.0).text("Contrast"))
-            .on_disabled_hover_text("Contrast applies to a visible protein.");
     }
     fn scene(&mut self, ui: &mut Ui) {
         if self.tab == 1 {
@@ -821,7 +820,7 @@ impl App {
         let mut overlay = None;
         let mut focus = None;
         let mut radius = 12.5;
-        let m = match self.system {
+        let mut m = match self.system {
             0 | 1 | 3 => {
                 let chain = if self.system == 3 {
                     ["L", "Z", "I", "W"][self.site]
@@ -901,9 +900,34 @@ impl App {
                 }
             }
         };
-        if self.system!=4 && ui.selectable_label(self.pocket.active,"Pocket labels").on_hover_text("Inspect nearby residues and measure saved coordinates").clicked() {
-            self.pocket.active = !self.pocket.active;
-            if self.pocket.active {self.inspector=true;self.heatmap=false;self.show_field=false;if self.v.style == 2 {self.v.style=0;} self.v.reset();}
+        if self.system==4 && self.study.preview.active() && self.study.preview.preview["pose"]!=self.pose {
+            self.study.preview.clear();
+        }
+        let preview=self.system==4 && self.study.page==4 && self.study.preview.active();
+        let selecting=self.system==4 && self.study.page==4 && self.study.edit_visible && self.inspector && !preview && !self.jobs.busy();
+        self.v.pick_pose=selecting && self.v.style==2;
+        if selecting {
+            if let Some(&point)=m.xyz.get(self.study.edit_atom){ m.marker=Some((point,point)); }
+        }
+        if preview {
+            self.study.preview.trace(ui,&mut m);
+        }
+        self.v.stack.activate(overlays::Frame::key(self.system,self.site,&self.jobs.custom));
+        if !m.xyz.is_empty(){
+            ui.horizontal_wrapped(|ui|{
+                if self.system!=4 && ui.selectable_label(self.pocket.active,"Pocket labels").on_hover_text("Inspect nearby residues and measure saved coordinates").clicked() {
+                    self.pocket.active = !self.pocket.active;
+                    if self.pocket.active {self.inspector=true;self.heatmap=false;self.show_field=false;if self.v.style == 2 {self.v.style=0;} self.v.reset();}
+                }
+                let label=match self.system {
+                    0 => format!("CP-17 · {} · seed {}",EDITS[self.edit],self.d.cp["variants"][EDITS[self.edit]]["runs"][self.pose]["seed"]),
+                    1 => format!("Carfilzomib · pose {}",self.pose+1),
+                    2 => format!("Imatinib · run {} · pose {}",self.trial+1,self.pose+1),
+                    3 => "Experimental X5C · L".into(),
+                    _ => format!("{} · pose {}",self.jobs.custom["formula"].as_str().unwrap_or("Study"),self.pose+1),
+                };
+                if !preview { self.v.stack.controls(ui,&label,&m); }
+            });
         }
         self.v.toolbar(ui, focus.is_some(), !m.xyz.is_empty(), &mut self.pocket);
         let custom_result=self.system==4 && self.study.page==4;
@@ -933,10 +957,11 @@ impl App {
             m.marker,
             comparison.as_ref().map(|c| (c.scope, c.cloud, c.selected_visible))
         );
+        let stamp=if preview {format!("{stamp}/trace/{}",self.study.preview.frame)} else {stamp};
         let pocket = if custom_result && self.study.labels {
             let catalog=self.study.catalog.as_ref().unwrap();
             let previous=self.pocket.key.clone();
-            self.pocket.update(catalog,format!("custom/{}/{}",self.v.revision,self.pose),&m);
+            self.pocket.update(catalog,format!("custom/{}/{}/{}",self.v.revision,self.pose,self.study.preview.frame),&m);
             if previous!=self.pocket.key {ui.ctx().request_repaint();}
             Some((&mut self.pocket,catalog))
         } else if self.pocket.active && self.system!=4 {
@@ -959,6 +984,12 @@ impl App {
             comparison,
             pocket,
         );
+        if self.v.pick_pose {
+            if let Some(index)=self.v.picked.take() {
+                self.study.edit_atom=index;
+                ui.ctx().request_repaint();
+            }
+        }
     }
     fn properties(&mut self, ui: &mut Ui) {
         title(ui, "Molecular properties");
@@ -1210,7 +1241,7 @@ impl eframe::App for App {
         if let Some(job) = self.jobs.poll(ctx) {
             if job.starts_with("study_") {
                 let result=self.jobs.study.take();
-                if job=="study_edit" {self.editor.ready(result,&self.jobs.status);self.v.revision+=1;} else if job == "study_bbb" {
+                if job=="study_panel" {self.dashboard.ready(result,&self.jobs.status);} else if job=="study_edit" {self.editor.ready(result,&self.jobs.status);self.v.revision+=1;} else if job == "study_bbb" {
                     self.bbb_error = result.is_null().then(||self.jobs.status.clone());
                     self.bbb=result;
                 } else if job=="study_conformer" {self.conformer_ready(result);}
@@ -1328,6 +1359,26 @@ impl eframe::App for App {
                             4 => lab::assays(ui, false, &self.d.sar),
                             5 => self.bbb_page(ui),
                             6 => {
+                                self.dashboard.controls(ui,&mut self.jobs);
+                                if self.dashboard.panel {return;}
+                                if let Some((system, index)) = self.dashboard.show(ui, &mut self.jobs.status) {
+                                    self.tab=0;
+                                    self.system=system;
+                                    self.inspector=true;
+                                    self.pose=if system==0 {index} else {0};
+                                    self.trial=if system==2 {index} else {0};
+                                    self.edit=0;
+                                    self.draft=0;
+                                    self.cp_check=system==0;
+                                    self.heatmap=false;
+                                    self.show_field=false;
+                                    self.pocket.active=false;
+                                    self.sterics.clear_selection();
+                                    self.v.reset();
+                                    self.v.style=1;
+                                    self.v.overlay=true;
+                                }
+                                ui.collapsing("Earlier validation summary", |ui| {
                                 if ui.button("Save validation summary").clicked() {
                                     self.jobs.status = save("validation.md", VALIDATION.as_bytes())
                                 }
@@ -1351,6 +1402,7 @@ impl eframe::App for App {
                                         ui.label(line.replace("**", ""));
                                     }
                                 }
+                                });
                             }
                             _ => self.compute(ui),
                         });

@@ -1,8 +1,34 @@
-# Oxiranyl 0.6.2 · Mac user guide
+# Oxiranyl 0.7.0 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
 Use public or synthetic examples in this edition. The library stores its files locally. Searching sends your query to the selected public providers. Loading a thumbnail or preview requests that public resource. No local structure bytes, notes or tags are sent to those providers.
+
+## See the pocket in 3D
+
+1. Open **Docking** and select **Imatinib** under **Switch study**. The protein now occludes the ligand. If the ligand is buried, select **Both**. Open **Layers** to adjust the surface and ribbon opacity separately.
+2. Choose **Cutaway** to remove foreground protein or **Slice** to see a slab. Set depth and width in Å. Rotate to change its orientation. The ligand remains whole. The Layers button displays the active section name. Choose **Restore opaque view** to close the cut.
+3. Turn on **Pocket labels → Contact types**. Dashes connect the nearest visible heavy-atom pairs within 4 Å and the selected radius. Polar and carbon labels are distance cues. They cannot establish a hydrogen bond, its direction, or a binding energy. Labels and measuring markers are screen annotations. Hide them for an unobstructed depth check.
+4. Choose **Overlays → Pin current ligand** and then change poses. For different saved ligands, pin a CP-17 pose and switch to carfilzomib in the same 8P0T pocket. Use the colored checkboxes or **Remove** for each layer. Up to four pins stay available during the session. Pinned poses retain their original coordinates. For custom studies the model, prepared receptor and box must match. Measurements refer to the current ligand.
+
+![Combined surface and ribbons with a cutaway and nearest-pair descriptions](figures/mac-070-contacts.jpg)
+
+## Read the validation dashboard
+
+Open **Validation → Public pilots**. Choose a study, select a run, hover over an atom bar and choose **Open 3D comparison**. RMSD measures displacement in the original protein frame. The **Best** column uses the closest saved pose, including lower ranks when available. Precision measures the share of predicted contacts that match the reference. Recall measures the share of reference contacts recovered. **Save audit JSON** exports both studies and input digests.
+
+![Saved imatinib results with each seed and the selected leader’s atom errors](figures/mac-070-dashboard.jpg)
+
+In **External panel**, choose **Try synthetic panel**. One run passes, one has a match only at rank two, and one is missing. That case should fail. The example checks the software only. For a reviewed public panel choose **Open plan**, **Open ranked results**, paste the plan SHA-256 recorded before unblinding, then choose **Evaluate panel**. Save the report before opening another plan. The file examples are in the repository under `examples/validation`.
+
+![Synthetic panel with a lower-rank match and a missing run](figures/mac-070-panel.jpg)
+
+## Preview a local ligand edit
+
+1. To practice without a search, open **03-ligand.mol** from the synthetic tutorial in **Molecular Workspace**, then **Docking → New study → Open saved study** and select **04-saved-study.json**.
+2. In **Results → Preview an atom change**, use **Pick in ligand view** and click the oxygen, or select pose atom 2. Choose N and **Preview in pocket**. The app checks the original file digest, atom mapping, connectivity and stereochemistry before displaying the edit.
+3. Scrub the frame slider, pause or replay. The protein is visible as context while the isolated ligand relaxes. Changes in displayed contacts describe those frames only. The calculation has no protein forces, physical clock or new docking score.
+4. **Save variant MOL** exports a separate structure. **Return to saved pose** restores the untouched result. A new predicted binding pose needs its own reviewed study. The built-in CP-17 terminal edits still show archived searches.
 
 ## Choose a theme
 
@@ -65,7 +91,7 @@ Choose **Docking → New study** or **Switch study → Custom study**. The packa
 
 ![New study on Apple Silicon with local file and Structure Library choices](figures/mac-study.jpg)
 
-1. **Protein** — Choose **Open protein file…** for PDB or mmCIF. For a file already saved in Structure Library, choose **Choose from Structure Library** and select its name in the inspector. **Refresh local files** reloads the list. Preview the model and note any excluded records. To continue, use **Open reviewed PDBQT…** for a separately prepared rigid receptor matching that model. The app checks atom correspondence and coordinates. You must review the chemistry separately.
+1. **Protein** — Choose **Open protein file…** for PDB or mmCIF. For a file already saved in Structure Library, choose **Choose from Structure Library** and select its name in the inspector. **Refresh local files** reloads the list. Preview the model and note any excluded records. For files with multiple models, select a conformation in file order with **Previous** or **Next**. Changing models clears the reviewed receptor and resets the box. The viewer does not generate an ensemble. To continue, use **Open reviewed PDBQT…** for a separately prepared rigid receptor matching that model. The app checks atom correspondence and coordinates. You must review the chemistry separately.
 2. **Ligand** — Open your file in **Molecular Workspace**, select the intended record, return to **Docking** and click **Use Workspace record**. This takes a snapshot. Later edits require a new selection. The study uses the molecular graph independently of the 3D preview. You can also import a single MOL, SDF or SMI file directly.
 3. **Box** — Check the displayed region against your study plan. The starting center is the whole model’s center. **Focus box** and **Fit model** change the view. Choose **Check inputs and review** when ready.
 4. **Review** — Check the files, selected record, charge, structure, excluded records and box. Return to an earlier step to correct a mismatch. A run requires your confirmation and a click on **Run docking**. **Cancel run** stops the local job.
@@ -163,7 +189,7 @@ The viewer shows the map by itself in a local frame. It does not fit a model int
 - **Transfer interrupted.** Open Downloads and choose **Retry**. A valid remote version identifier and HTTP range support permit resume. Otherwise the transfer restarts. Partial files can occupy disk space. Transfer percentage and ETA need a known size.
 - **Large map.** The preview streams the file and limits each displayed axis to 112 samples. It supports real-valued MRC modes 0, 1, 2 and 6. Coordinate previews are limited to 32 MiB after decompression. Only GZIP decompression is supported. General ZIP and TAR extraction is outside this release.
 - **Viewer unavailable.** Use the packaged Mac app for the bundled viewer. For the browser edition, follow the source installation notes. Use the original file if the viewer does not recognize a representation.
-- **New docking unavailable.** Use the packaged 0.6.2 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
+- **New docking unavailable.** Use the packaged 0.7.0 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
 
 ## 6. Reproducible figures
 

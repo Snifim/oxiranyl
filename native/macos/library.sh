@@ -39,6 +39,7 @@ fetch 'https://files.pythonhosted.org/packages/39/4b/f2ed53d83aa44ac19599ac0a548
 unzip -qo "$cache/pillow-fc481f742c.whl" -d "$props"
 cp chemflow/{__init__.py,intake.py,report.py,lab.py,lab-reference.zip,properties.py,molecules.py,scheme.py} "$props/chemflow/"
 cp native/worker.py "$props/"
+cp benchmarks/pose_audit.py "$props/chemflow/"
 
 # Pinned Apple Silicon components. CI stages arm64 binaries even on an Intel host.
 fetch 'https://files.pythonhosted.org/packages/b0/3e/a6497e1c2c9bc6ed2b79e0f2d31a4ce509fd2a9eed4e4f7ac63eda8113cb/gemmi-0.7.5-cp312-cp312-macosx_11_0_arm64.whl' gemmi-5682920985.whl 5682920985109c6a08616ae9aae080f8b46a9714534dc864b535e3e6d203d5b8

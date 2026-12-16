@@ -1,0 +1,23 @@
+{
+  "chemistry": "noncovalent",
+  "task": "redock",
+  "engine": "Synthetic arithmetic fixture",
+  "settings": "No search. Two points in a fixed frame.",
+  "seeds": [1, 2, 3],
+  "development": {"id": [], "family": [], "scaffold": []},
+  "cases": [
+    {
+      "id": "Synthetic A",
+      "family": "Example",
+      "scaffold": "Two points",
+      "frame": "original",
+      "atoms": ["a", "b"],
+      "identityReviewed": true,
+      "referenceReviewed": true,
+      "reference": [[0,0,0],[1,0,0]],
+      "maps": [[0,1]],
+      "fixed": [],
+      "contacts": ["X"]
+    }
+  ]
+}

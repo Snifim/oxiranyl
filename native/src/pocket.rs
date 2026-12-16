@@ -111,7 +111,20 @@ impl Catalog {
     }
 }
 
+// Nearest heavy-atom geometry only. Atom names give standard protein elements.
+fn pair_type(protein:&str, ligand:&str, distance:f32, extra:bool)->&'static str {
+    if extra { return "Water / ion proximity"; }
+    if distance < 2. {return "Short pair · review";}
+    if distance <= 3.5 && protein.starts_with(['N','O']) && matches!(ligand,"N"|"O"|"NA"|"OA"|"NS"|"OS") {
+        "Polar pair"
+    } else if distance <= 4. && protein.starts_with('C') && matches!(ligand,"C"|"A") {
+        "Carbon contact"
+    } else if distance <= 4. { "Close contact" } else { "Nearby" }
+}
+
 struct Contact {
+    kind: &'static str,
+    symbol: String,
     row: usize,
     atom: usize,
     ligand: usize,
@@ -136,7 +149,10 @@ fn nearby(catalog: &Catalog, mol: &Molecule) -> Vec<Contact> {
             }
         }
         if best <= 100. {
+            let symbol=mol.symbols[pair.1].clone();
             result.push(Contact {
+                kind: pair_type(&r.atoms[pair.0].name,&symbol,best.sqrt(),r.extra),
+                symbol,
                 row,
                 atom: pair.0,
                 ligand: pair.1,
@@ -153,7 +169,6 @@ pub struct Pocket {
     pub key: String,
     source: String,
     pub isolate: bool,
-    pub opacity: f32,
     pub center: Option<Vec3>,
     radius: f32,
     mode: usize,
@@ -166,6 +181,7 @@ pub struct Pocket {
     highlight: Option<usize>,
     name: String,
     contacts: Vec<Contact>,
+    pub details: bool,
     measure: usize,
     points: Vec<Atom>,
     notice: String,
@@ -178,7 +194,6 @@ impl Default for Pocket {
             key: String::new(),
             source: String::new(),
             isolate: false,
-            opacity: 0.62,
             center: None,
             radius: 5.,
             mode: 2,
@@ -191,6 +206,7 @@ impl Default for Pocket {
             highlight: None,
             name: String::new(),
             contacts: Vec::new(),
+            details: false,
             measure: 0,
             points: Vec::new(),
             notice: String::new(),
@@ -299,9 +315,6 @@ impl Pocket {
 
     pub fn show_protein(&mut self) {
         self.isolate = false;
-        if self.opacity == 0. {
-            self.opacity = 0.62;
-        }
     }
 
     pub fn toggle_residues(&mut self, style: &mut usize) -> bool {
@@ -382,6 +395,10 @@ impl Pocket {
                     "Only pinned residues are shown. Pin a row below or choose Nearby.",
                 );
             }
+            ui.checkbox(&mut self.details,"Contact types");
+            if self.details {
+                small(ui,"Nearest pair only. Polar pairs are N/O within 3.5 Å. Carbon pairs within 4 Å suggest packing. Charges, H positions and angles are unverified. Distances alone cannot identify bonds.");
+            }
             ui.strong("Atom markers");
             ui.horizontal_wrapped(|ui| {
                 let mut changed = ui.checkbox(&mut self.backbone, "Backbone").changed();
@@ -398,10 +415,6 @@ impl Pocket {
             .on_hover_text(
                 "Hide the protein surface or ribbons and keep the visible pocket markers.",
             );
-        ui.add_enabled(
-            !self.isolate,
-            egui::Slider::new(&mut self.opacity, 0.0..=1.).text("Protein opacity"),
-        );
         if self.hide_all {
             return reset;
         }
@@ -571,6 +584,9 @@ impl Pocket {
                         }
                     }
                 });
+                if self.details && !hidden {
+                    small(ui,&format!("{}   ·   {} ↔ {} {}",c.kind,r.atoms[c.atom].name,c.symbol,c.ligand+1));
+                }
             });
         }
         if visible == 0 {
@@ -583,6 +599,24 @@ impl Pocket {
             );
         }
         reset
+    }
+
+    pub fn draw_contacts(&self, model:&Catalog, mol:&Molecule, mesh:&mut mesh::Mesh) {
+        if !self.details || self.hide_all {return;}
+        for c in &self.contacts {
+            let r=&model.rows[c.row];
+            let a=&r.atoms[c.atom];
+            let main=matches!(a.name.as_str(),"N"|"C"|"CA"|"O"|"OXT");
+            if c.distance>self.radius.min(4.) || self.hidden.contains(&r.id)
+                || (self.mode==4 && !self.pinned.contains(&r.id))
+                || (r.extra && !self.extras) || (!r.extra && !(if main{self.backbone}else{self.side})) {continue;}
+            mesh.dash(a.xyz,mol.xyz[c.ligand]);
+        }
+    }
+
+    pub fn contact_stamp(&self)->String{
+        if !self.details || self.hide_all {return String::new();}
+        format!("{}-{}-{}-{}-{}-{}-{:?}-{:?}",self.key,self.radius,self.mode,self.backbone,self.side,self.extras,self.hidden,self.pinned)
     }
 
     pub fn paint(
@@ -642,6 +676,8 @@ impl Pocket {
                 if !r.extra && !(if main { self.backbone } else { self.side }) {
                     continue;
                 }
+                let (back,front)=cam.limits();
+                if !self.isolate && !(back..=front).contains(&(cam.rot*(a.xyz-origin)).z) {continue;}
                 let p = project(a.xyz);
                 if !rect.contains(p) {
                     continue;
@@ -759,7 +795,8 @@ impl Pocket {
                 continue;
             }
             let r = &model.rows[c.row];
-            let text = format!("{}   {:.2} Å", r.id, c.distance);
+            let text = if self.details {format!("{}   ·   {}   {:.2} Å",r.id,c.kind,c.distance)}
+                       else {format!("{}   {:.2} Å", r.id, c.distance)};
             let color = if pinned || highlighted {
                 Color32::GOLD
             } else {
@@ -996,4 +1033,13 @@ mod tests {
         let b = place_label(frame, &[a], frame.center(), vec2(116., 24.)).unwrap();
         assert!(!a.intersects(b) && frame.contains_rect(b));
     }
+}
+
+#[test]
+fn contact_classes_are_restricted_to_nearest_pair_evidence(){
+    assert_eq!(pair_type("CA","A",4.,false),"Carbon contact");
+    assert_eq!(pair_type("O","NA",3.5,false),"Polar pair");
+    assert_eq!(pair_type("N","OA",3.51,false),"Close contact");
+    assert_eq!(pair_type("N","OA",1.9,false),"Short pair · review");
+    assert_eq!(pair_type("O","N",3.,true),"Water / ion proximity");
 }

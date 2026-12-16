@@ -2,7 +2,8 @@ struct Camera {
     rotation: mat4x4<f32>,
     center: vec4<f32>,
     screen: vec4<f32>,
-    style: vec4<f32>,
+    style: vec4<f32>, // front depth, contrast, volume opacity, surface opacity
+    layers: vec4<f32>, // back depth, ribbon opacity, reserved
 }
 @group(0) @binding(0) var<uniform> cam: Camera;
 struct Out {
@@ -16,8 +17,8 @@ struct Out {
               @location(2) color:vec3<f32>, @location(3) layer:f32) -> Out {
     let v=(cam.rotation*vec4(p-cam.center.xyz,0.)).xyz;
     var out:Out;
-    // Separate depth ranges keep the ligand legible in a cutaway.
-    let depth=select(select(0.74,0.56,layer>0.2),0.24,layer>0.5)-clamp(v.z*cam.center.w,-0.23,0.23);
+    // Shared camera depth for every element. Never float a ligand above the receptor.
+    let depth=0.5-clamp(v.z*cam.center.w,-0.49,0.49);
     out.pos=vec4(v.xy*cam.screen.xy+cam.screen.zw,depth,1.);
     out.color=color;
     out.normal=(cam.rotation*vec4(normal,0.)).xyz;
@@ -26,7 +27,8 @@ struct Out {
 }
 @fragment fn fs(i:Out, @builtin(front_facing) front:bool) -> @location(0) vec4<f32>{
     let protein=i.layer<0.2;
-    if protein && i.depth>cam.style.x { discard; }
+    let alpha=select(cam.style.w,cam.layers.y,i.layer>0.05);
+    if protein && (i.depth>cam.style.x || i.depth<cam.layers.x || alpha<=0.) { discard; }
     let n0=normalize(i.normal);
     let n=select(-n0,n0,n0.z>0.);
     let l=normalize(vec3(-0.48,0.7,0.64));
@@ -37,5 +39,5 @@ struct Out {
     if protein {
         rgb=mix(rgb,vec3(0.985,0.987,0.995),clamp(1.-cam.style.y+0.009*max(0.,-i.depth),0.,0.88));
     }
-    return vec4(rgb,select(1.,cam.style.w,protein));
+    return vec4(rgb,select(1.,alpha,protein));
 }

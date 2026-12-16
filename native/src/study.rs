@@ -15,6 +15,12 @@ pub struct Wizard {
     pub page: usize,
     protein: String,
     coordinates: String,
+    model_index: usize,
+    model_count: usize,
+    pub preview: variant::Editor,
+    pub edit_atom: usize,
+    pub edit_visible: bool,
+    edit_element: usize,
     filename: String,
     original_sha: String,
     receptor: String,
@@ -53,7 +59,7 @@ impl Wizard {
 
     fn payload(&self, jobs: &Jobs, action: &str) -> J {
         json!({"action":action,"protein":self.protein,"coordinates":self.coordinates,
-           "originalSHA256":self.original_sha,"receptor":self.receptor,
+           "modelIndex":self.model_index,"originalSHA256":self.original_sha,"receptor":self.receptor,
            "ligand":self.ligand,"suffix":suffix(&self.ligand_file),"record":self.record,
            "center":jobs.center,"size":jobs.size,"confirmed":action=="study_dock" && self.approved,
            "review":self.review["review"]})
@@ -98,6 +104,24 @@ impl App {
         }
         self.study.error.clear();
         match action {
+            "study_pose_edit" => {
+                if self.system==4 && self.tab==0 && data["outputSHA256"]==self.jobs.custom["outputSHA256"] && data["pose"]==self.pose {
+                    self.study.preview.ready(data,&self.jobs.status);
+                    self.study.preview.play_from_pose();
+                    self.study.edit_visible=false;
+                    self.v.style=3;
+                    self.v.camera.surface=0.28;
+                    self.v.camera.ribbons=0.8;
+                    self.pocket.details=true;
+                    self.study.cloud=false;
+                    self.study.labels=true;
+                    self.pocket.active=true;
+                    self.v.overlay=false;
+                    self.v.revision+=1;
+                } else {
+                    self.study.error="The pose changed. Preview discarded.".into();
+                }
+            }
             "study_library" => {
                 if list(&data["entries"]).is_empty() {
                     self.study.error="No local protein files. Import or download a PDB or mmCIF in Structure Library, then refresh.".into();
@@ -126,6 +150,7 @@ impl App {
                 self.study.comparison.clear();
                 self.study.catalog = Some(pocket::Catalog::custom(model));
                 if !result {
+                    self.study.model_count=model["modelCount"].as_u64().unwrap_or(1) as usize;
                     self.jobs.center = p.center.to_array();
                     self.jobs.size = 20.;
                 }
@@ -283,6 +308,28 @@ impl App {
                         }
                     }
                 });
+        }
+        if self.study.model_count > 1 {
+            ui.label(format!("Protein conformation   ·   {} models", self.study.model_count));
+            let mut chosen=self.study.model_index+1;
+            ui.horizontal_wrapped(|ui|{
+                if ui.add_enabled(chosen>1,egui::Button::new("Previous")).clicked(){chosen-=1;}
+                ui.add(egui::DragValue::new(&mut chosen).range(1..=self.study.model_count));
+                if ui.add_enabled(chosen<self.study.model_count,egui::Button::new("Next")).clicked(){chosen+=1;}
+            });
+            small(ui,"In file order. Changing models clears the receptor, box and review.");
+            if chosen!=self.study.model_index+1 {
+                self.study.model_index=chosen-1;
+                self.study.invalidate();
+                self.study.prepared.clear();
+                self.study.receptor.clear();
+                self.study.catalog=None;
+                self.custom=None;
+                self.jobs.custom=J::Null;
+                self.v.revision+=1;
+                self.jobs.submit(self.study.payload(&self.jobs,"study_structure"));
+                return;
+            }
         }
         if self.custom.is_none() {
             small(ui,"Only local protein files appear here. Save a coordinate file in Structure Library first, then refresh.");
@@ -481,9 +528,69 @@ impl App {
 
     fn results_page(&mut self, ui: &mut Ui) {
         let r = &self.jobs.custom;
+        if self.study.preview.active() {
+            let p=&self.study.preview.preview;
+            ui.heading("Ligand preview");
+            ui.label(format!("Atom {}   ·   {} → {}",self.study.edit_atom+1,p["before"].as_str().unwrap(),p["element"].as_str().unwrap()));
+            ui.label(format!("{} → {}",p["sourceFormula"].as_str().unwrap(),p["formula"].as_str().unwrap()));
+            small(ui,"Isolated ligand relaxation at the saved pose. Contacts follow the preview. Original scores and files are unchanged.");
+            if ui.button("Save variant MOL…").clicked(){
+                self.jobs.status=save("ligand-variant.mol",p["block"].as_str().unwrap().as_bytes());
+            }
+            if ui.button("Return to saved pose").clicked(){
+                self.study.preview.clear();
+                self.v.revision+=1;
+                return;
+            }
+            if let Some(c)=&self.study.catalog { self.pocket.controls(ui,c,&mut self.v,4); }
+            return;
+        }
         ui.heading("Exploratory poses");
+        if let Some(n)=r["model"]["modelCount"].as_u64().filter(|n|*n>1) {
+            ui.label(format!("Conformation {} of {n}",r["model"]["modelIndex"].as_u64().unwrap_or(0)+1));
+        }
         small(ui, "Vina scores   ·   kcal/mol   ·   One search");
         pose_rows(ui, list(&r["poses"]), &mut self.pose, None);
+        let mut request=None;
+        let edit=ui.collapsing("Preview an atom change",|ui|{
+            small(ui,"Choose an atom by number or switch to Ligand only and click it. For a reopened study, open the original file in Workspace first.");
+            if self.v.style!=2 && ui.button("Pick in ligand view").clicked() {
+                self.v.style=2;
+                self.v.reset();
+                self.v.overlay=false;
+                self.study.cloud=false;
+            }
+            let atoms=list(&r["poses"][self.pose]["atoms"]);
+            let mut atom=(self.study.edit_atom+1).min(atoms.len());
+            ui.horizontal_wrapped(|ui|{
+                ui.label("Pose atom");
+                ui.add(egui::DragValue::new(&mut atom).range(1..=atoms.len()));
+                ui.label(atoms[atom-1][0].as_str().unwrap());
+            });
+            self.study.edit_atom=atom-1;
+            let before=match atoms[atom-1][0].as_str().unwrap(){
+                "NA"|"NS"=>"N","OA"|"OS"=>"O","A"=>"C",s=>s,
+            };
+            if variant::ELEMENTS[self.study.edit_element]==before{
+                self.study.edit_element=usize::from(before=="C");
+            }
+            ui.horizontal_wrapped(|ui|{
+                for (i,s) in variant::ELEMENTS.iter().enumerate(){
+                    ui.add_enabled_ui(*s!=before,|ui| {ui.selectable_value(&mut self.study.edit_element,i,*s);});
+                }
+            });
+            if ui.add_enabled(self.file_error.is_none() || !self.study.ligand.is_empty(),egui::Button::new("Preview in pocket")).on_disabled_hover_text("Open the matching original ligand in Workspace.").clicked() {
+                let (file,src,record)=if self.study.ligand.is_empty(){
+                    (&self.file,&self.source,self.record)
+                } else {(&self.study.ligand_file,&self.study.ligand,self.study.record)};
+                request=Some(json!({"action":"study_pose_edit","suffix":suffix(file),"record":record,
+                    "ligand":src,"ligandSHA256":r["ligandSHA256"],"pdbqt":r["pdbqt"],"outputSHA256":r["outputSHA256"],
+                    "atoms":atoms,"bonds":r["bonds"],"smiles":r["smiles"],"pose":self.pose,"atom":atom-1,
+                    "element":variant::ELEMENTS[self.study.edit_element]}));
+            }
+        });
+        self.study.edit_visible=edit.body_returned.is_some();
+        if let Some(job)=request {self.jobs.submit(job);return;}
         ui.push_id(r["outputSHA256"].as_str(), |ui| {
             ui.collapsing("Run details and comparison", |ui| {
                 run_details(ui, r, &mut self.study.comparison);

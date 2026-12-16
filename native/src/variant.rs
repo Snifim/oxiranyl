@@ -1,6 +1,6 @@
 use super::*;
 
-const ELEMENTS: [&str; 6] = ["C", "N", "O", "F", "Cl", "Br"];
+pub const ELEMENTS: [&str; 6] = ["C", "N", "O", "F", "Cl", "Br"];
 type Source = (String, String, usize);
 
 #[derive(Default)]
@@ -49,6 +49,11 @@ impl Editor {
         }
     }
 
+    pub fn play_from_pose(&mut self) {
+        self.frame=0;
+        self.next=Some(0.);
+    }
+
     pub fn trace(&mut self, ui: &mut Ui, m: &mut Molecule) {
         let now = ui.input(|i| i.time);
         let rows = list(&self.preview["frames"]);
@@ -56,7 +61,7 @@ impl Editor {
         let a = self.preview["atom"].as_u64().unwrap() as usize;
         m.symbols[a] = self.preview["element"].as_str().unwrap().into();
         if let Some(next) = self.next {
-            if now >= next {
+            if next==0. { self.next=Some(now+0.12); } else if now >= next {
                 self.frame = (self.frame + 1).min(last);
                 self.next = (self.frame < last).then_some(now + 0.12);
             }
@@ -95,7 +100,11 @@ impl Editor {
                 num(&rows[self.frame]["energy"])
             ));
         });
-        small(ui,"Isolated molecule   ·   Recorded minimization steps. No protein, binding energy or time scale.");
+        if self.preview["pose"].is_number(){
+            small(ui,"Isolated MMFF94 steps in the original frame. The protein exerts no forces. This is not a docking search or dynamics.");
+        } else {
+            small(ui,"Isolated molecule   ·   Recorded minimization steps. No protein, binding energy or time scale.");
+        }
         m.xyz = list(&rows[self.frame]["xyz"]).iter().map(vec3).collect();
     }
 }

@@ -22,9 +22,12 @@ struct Request {
 struct Reply {
     key: Key,
     mesh: Mesh,
+    ribbon: Mesh,
     detail: String,
 }
 pub struct View {
+    pub stack: crate::overlays::Stack,
+    pub pick_pose: bool,
     pub picked: Option<usize>,
     pub stereo: Vec<(Vec3, String)>,
     pub search_box: Option<(Vec3, f32)>,
@@ -41,6 +44,7 @@ pub struct View {
     tx: mpsc::Sender<Request>,
     rx: mpsc::Receiver<Reply>,
     protein: Option<Draw>,
+    ribbon: Option<Draw>,
     ligand: Option<Draw>,
     volume: Option<wgpu::BindGroup>,
     stamp: String,
@@ -60,12 +64,17 @@ impl View {
                 }
                 let key = req.key;
                 let now = std::time::Instant::now();
-                let (mesh, mut label) = if key.style == 0 {
+                let ribbon = if matches!(key.style, 1 | 3) {
+                    req.protein.ribbon(key.center, key.full)
+                } else {
+                    Mesh::default()
+                };
+                let (mesh, mut label) = if key.style != 1 {
                     req.protein.surface(key.center, key.full, gpu.as_ref().ok())
                 } else {
-                    (req.protein.ribbon(key.center, key.full), "Ribbon".into())
+                    (Mesh::default(), "Ribbon".into())
                 };
-                if key.style == 0 {
+                if key.style != 1 {
                     if let Err(ref e) = gpu {
                         label += &format!(" · {e}")
                     }
@@ -73,17 +82,27 @@ impl View {
                 let detail = format!(
                     "{} · {} triangles · {:.1} ms build",
                     label,
-                    mesh.idx.len() / 3,
+                    (mesh.idx.len() + ribbon.idx.len()) / 3,
                     now.elapsed().as_secs_f64() * 1000.
                 );
-                if out.send(Reply { key, mesh, detail }).is_err() {
+                if out
+                    .send(Reply {
+                        key,
+                        mesh,
+                        ribbon,
+                        detail,
+                    })
+                    .is_err()
+                {
                     break;
                 }
             }
         });
         Self {
+            stack: Default::default(),
             field: None,
             search_box: None,
+            pick_pose: false,
             picked: None,
             stereo: vec![],
             field_key: None,
@@ -98,6 +117,7 @@ impl View {
             tx,
             rx,
             protein: None,
+            ribbon: None,
             ligand: None,
             volume: None,
             stamp: String::new(),
@@ -132,10 +152,12 @@ impl View {
             self.style = 0;
         }
         ui.horizontal_wrapped(|ui| {
-            for (i, n) in ["Surface", "Ribbons", "Ligand only"]
-                .into_iter()
-                .enumerate()
-            {
+            for (i, n) in [
+                (0, "Surface"),
+                (1, "Ribbons"),
+                (3, "Both"),
+                (2, "Ligand only"),
+            ] {
                 if i == 2 && !has_ligand {
                     continue;
                 }
@@ -145,8 +167,22 @@ impl View {
                         pocket.recenter();
                     } else {
                         pocket.show_protein();
+                        if i == 3 && self.camera.surface == 1. {
+                            self.camera.surface = 0.35;
+                        }
+                        if i == 0 && self.camera.surface == 0. {
+                            self.camera.surface = 1.;
+                        }
+                        if i == 1 && self.camera.ribbons == 0. {
+                            self.camera.ribbons = 1.;
+                        }
                     }
                 }
+            }
+            if self.style != 2 {
+                ui.menu_button(["Layers", "Cutaway", "Slice"][self.camera.section], |ui| {
+                    self.camera.layers(ui, self.style, self.full);
+                });
             }
             ui.separator();
             if ui
@@ -206,14 +242,17 @@ impl View {
             (p.center, p.extent)
         } else if self.focus && focus.is_some() {
             (focus.unwrap(), 4.2)
-        } else if ligand_only && comparison.is_none() && !self.overlay && !mol.xyz.is_empty() {
+        } else if ligand_only
+            && self.stack.count() == 0
+            && comparison.is_none()
+            && !self.overlay
+            && !mol.xyz.is_empty()
+        {
             mol.display_bounds(self.camera.rot)
         } else {
             (center, extent)
         };
-        let opacity_protein = pocket
-            .as_ref()
-            .map_or(1., |(p, _)| if p.isolate { 0. } else { p.opacity });
+        let isolated = pocket.as_ref().is_some_and(|(p, _)| p.isolate);
         let origin = if full || self.focus {
             origin
         } else {
@@ -224,7 +263,7 @@ impl View {
         };
         let key = model
             .as_ref()
-            .filter(|_| self.style != 2 && opacity_protein > 0.)
+            .filter(|_| self.style != 2 && !isolated)
             .map(|_| Key {
                 system,
                 style: self.style,
@@ -235,6 +274,7 @@ impl View {
         if self.last != key {
             self.last = key;
             self.protein = None;
+            self.ribbon = None;
             self.loading = false;
             self.status.clear();
             if let Some(key) = key {
@@ -257,6 +297,7 @@ impl View {
             if Some(res.key) == key {
                 self.loading = false;
                 self.protein = self.renderer.upload(&res.mesh);
+                self.ribbon = self.renderer.upload(&res.ribbon);
                 self.status = res.detail;
                 ui.ctx().request_repaint();
             }
@@ -267,9 +308,14 @@ impl View {
         }
         let show_guides = system == 10 || (self.guides && !ligand_only);
         let stamp = format!(
-            "{system}/{stamp}/{}/{}/{}",
-            self.overlay, show_guides, self.revision
+            "{system}/{stamp}/{}/{}/{}/{}",
+            self.stack.version, self.overlay, show_guides, self.revision
         );
+        let stamp = if let Some((p, _)) = &pocket {
+            format!("{stamp}/{}", p.contact_stamp())
+        } else {
+            stamp
+        };
         if self.stamp != stamp {
             let mut mesh = Mesh::default();
             self.volume = comparison
@@ -291,13 +337,25 @@ impl View {
                     tint.map(|_| Vec3::new(0.84, 0.30, 0.64)),
                 )
             }
+            if let Some((p, c)) = &pocket {
+                p.draw_contacts(c, mol, &mut mesh);
+            }
+            if system != 10 {
+                self.stack.paint(&mut mesh);
+            }
             self.ligand = self.renderer.upload(&mesh);
             self.stamp = stamp;
         }
-        let draws = self
-            .protein
+        let layers = self
+            .ribbon
             .iter()
-            .chain(self.field.iter().filter(|_| system == 2))
+            .chain(self.protein.iter())
+            .cloned()
+            .collect();
+        let draws = self
+            .field
+            .iter()
+            .filter(|_| system == 2)
             .chain(self.ligand.iter())
             .cloned()
             .collect();
@@ -306,13 +364,19 @@ impl View {
             ui,
             &self.renderer,
             draws,
+            layers,
             self.volume.clone(),
             opacity,
             origin,
             radius,
-            !full,
-            opacity_protein,
         );
+        if system == 4 && self.pick_pose && clicked {
+            self.picked = ui
+                .ctx()
+                .pointer_interact_pos()
+                .filter(|p| rect.contains(*p))
+                .and_then(|cursor| pick_atom(&self.camera, rect, origin, radius, &mol.xyz, cursor));
+        }
         if system == 10 {
             use eframe::egui::{self, Color32};
             let paint = ui.painter().with_clip_rect(rect);

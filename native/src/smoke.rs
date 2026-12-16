@@ -2,6 +2,7 @@
 use super::{egui, orientations::Scope, App};
 #[derive(Default)]
 pub struct Capture {
+    dashboard: bool,
     cp17: bool,
     header: bool,
     layout: bool,
@@ -22,7 +23,8 @@ impl Capture {
         let study = std::env::args_os().any(|s| s == "--check-050");
         let header = std::env::args_os().any(|s| s == "--check-061");
         let cp17 = std::env::args_os().any(|s| s == "--check-062");
-        let layout = cp17 || header || std::env::args_os().any(|s| s == "--check-052");
+        let dashboard = std::env::args_os().any(|s|s=="--check-070");
+        let layout = dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
         (update
             || layout
@@ -31,6 +33,7 @@ impl Capture {
             || workspace
             || std::env::args_os().any(|s| s == "--check-thermal"))
         .then_some(Self {
+            dashboard,
             cp17,
             header,
             update,
@@ -92,9 +95,9 @@ impl App {
             ctx.set_theme(egui::Theme::Dark);
         }
         if state.layout && state.step == 0 && state.frames == 0 {
-            self.tab = 0;
-            self.system = if state.header || state.cp17 { 0 } else { 3 };
-            self.pocket.active = !state.header && !state.cp17;
+            self.tab = if state.dashboard {6} else {0};
+            self.system = if state.dashboard {2} else if state.header || state.cp17 { 0 } else { 3 };
+            self.pocket.active = !state.dashboard && !state.header && !state.cp17;
             self.cp_check = state.cp17;
             self.v.overlay = state.cp17;
             ctx.set_theme(egui::Theme::Dark);
@@ -108,7 +111,9 @@ impl App {
             });
             if let Some(frame) = frame {
                 use std::io::Write;
-                let name = if state.cp17 {
+                let name = if state.dashboard {
+                    ["dashboard","opaque","clear","both","slice","contacts","light","thermal","external"][state.step]
+                } else if state.cp17 {
                     ["cp17-match", "cp17-second", "cp17-third"][state.step]
                 } else if state.header {
                     ["title", "empty-dark", "empty-light", "compact-title", "tutorial-result"][state.step]
@@ -156,7 +161,32 @@ impl App {
                 state.step += 1;
                 state.pending = false;
                 state.frames = 0;
-                if state.cp17 {
+                if state.dashboard {
+                    match state.step {
+                        1 => { self.tab=0; self.v.style=0; }
+                        2 => self.v.camera.surface=0.,
+                        3 => {self.v.style=3; self.v.camera.surface=0.25; self.v.overlay=true;}
+                        4 => {self.v.camera.section=2; self.v.camera.surface=0.84;}
+                        5 => {
+                            self.v.camera.section=1; self.v.camera.surface=0.35;
+                            self.pocket.active=true;self.pocket.details=true;
+                        }
+                        6 => {
+                            ctx.set_theme(egui::Theme::Light);self.tab=6;
+                            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(980.,660.)));
+                        }
+                        7 => {
+                            self.tab=0;self.heatmap=true;self.pocket.active=false;
+                            self.v.camera.surface=0.25;self.v.camera.section=0;
+                        }
+                        8 => {
+                            self.tab=6;
+                            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(1370.,900.)));
+                            self.dashboard.try_example(&mut self.jobs);
+                        }
+                        _ => { self.capture=None;ctx.send_viewport_cmd(egui::ViewportCommand::Close);return; }
+                    }
+                } else if state.cp17 {
                     if state.step == 3 {
                         self.capture = None;
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -325,6 +355,10 @@ impl App {
                 _ => (),
             }
         } else if state.layout {
+            if state.dashboard && state.step==8 {
+                if self.jobs.busy() {ctx.request_repaint();return;}
+                assert!(self.dashboard.checked_synthetic_panel(),"{}",self.jobs.status);
+            }
             if state.header && state.step == 4 {
                 if self.jobs.busy() { ctx.request_repaint(); return; }
                 assert_eq!(self.jobs.custom["action"], "dock", "{}", self.jobs.status);

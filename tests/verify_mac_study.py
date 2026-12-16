@@ -31,6 +31,45 @@ def worker(app, payload):
 
 
 class Packaging(unittest.TestCase):
+    def test_external_audit(self):
+        folder = Path("examples/validation")
+        job = dict(action="study_panel", plan=(folder/"plan.json").read_text(),
+                   ranked=(folder/"ranked.json").read_text(), expected=(folder/"plan.sha256").read_text().strip())
+        result = worker(app, job)
+        self.assertEqual(result["recovered"], 0)
+        self.assertTrue(result["cases"][0]["runs"][1]["anyPassed"])
+        self.assertTrue(result["cases"][0]["runs"][2]["missing"])
+        self.assertIn("error",worker(app,dict(job, plan=job["plan"]+" ")))
+
+    def test_pose_trace(self):
+        root = Path("examples/tutorial")
+        study = json.loads((root/"04-saved-study.json").read_text())
+        job = dict(action="study_pose_edit", ligand=(root/"03-ligand.mol").read_text(),
+                   atom=1, element="N", suffix=".mol", pose=0, atoms=study["poses"][0]["atoms"],
+                   **{k:study[k] for k in ("pdbqt","bonds","smiles","ligandSHA256","outputSHA256")})
+        result = worker(app, job)
+        self.assertEqual(result["formula"], "CH5N")
+        self.assertEqual(result["frames"][0]["xyz"], [p for _,p in job["atoms"]])
+        self.assertTrue(result["converged"])
+        for bad in (dict(ligand=job["ligand"]+" "), dict(bonds=[]),dict(atoms=job["atoms"][::-1]),
+                    dict(smiles="CC"),dict(outputSHA256="x")):
+            self.assertIn("error",worker(app, {**job,**bad}))
+
+    def test_conformations_are_separate(self):
+        source = fixture()
+        text = source["coordinates"].split("END")[0]
+        second = text.replace("-4.000", "-8.000")
+        models = f"MODEL        1\n{text}ENDMDL\nMODEL        2\n{second}ENDMDL\nEND\n"
+        job = dict(source, action="study_structure", coordinates=models)
+        a, b = [worker(app, dict(job, modelIndex=i)) for i in range(2)]
+        self.assertEqual((a["modelCount"], b["modelIndex"]), (2,1))
+        self.assertEqual(a["fileSHA256"], b["fileSHA256"])
+        self.assertNotEqual(a["sha256"], b["sha256"])
+        self.assertNotEqual(a["rows"], b["rows"])
+        for index in (-1,2,False):
+            self.assertIn("error", worker(app, dict(job, modelIndex=index)))
+        self.assertIn("error", worker(app, dict(job, modelIndex=1, action="study_review")))
+
     def test_model_and_review(self):
         source = fixture()
         m = worker(app, dict(source, action="study_structure"))

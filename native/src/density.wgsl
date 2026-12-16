@@ -21,8 +21,8 @@ struct Ray {
     let plane = (ndc - cam.screen.zw) / cam.screen.xy;
     let inv = transpose(cam.rotation);
     var ray: Ray;
-    // In front of the pocket cutaway and behind solid ligand sticks.
-    ray.pos = vec4<f32>(ndc, 0.49, 1.0);
+    // Screen-space overlay behind opaque sticks. Receptor layers are composited last.
+    ray.pos = vec4<f32>(ndc, 0.999, 1.0);
     ray.origin = (cam.center.xyz - bounds.xyz + (inv * vec4<f32>(plane, 0., 0.)).xyz) / bounds.w + vec3<f32>(0.5);
     ray.direction = (inv * vec4<f32>(0.,0.,1.,0.)).xyz;
     return ray;

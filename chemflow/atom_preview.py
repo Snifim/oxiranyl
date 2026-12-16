@@ -25,7 +25,7 @@ def _validate(mol):
     return {(str(t.type), t.centeredOn) for t in stereo}
 
 
-def preview(job):
+def preview(job, *, start_points=None):
     mol = graph(job)
     original = _validate(mol)
     index, symbol = job["atom"], job["element"]
@@ -41,7 +41,9 @@ def preview(job):
     check(site.GetDegree() <= dict(C=4, N=3, O=2, F=1, Cl=1, Br=1)[symbol],
           "That element cannot retain these bonds in a neutral structure.")
     parent_formula = rdMolDescriptors.CalcMolFormula(mol)
-    if mol.GetNumConformers() and mol.GetConformer().Is3D():
+    if start_points is not None:
+        start = start_points
+    elif mol.GetNumConformers() and mol.GetConformer().Is3D():
         start = mol.GetConformer().GetPositions().tolist()
     else:
         start = conformer(mol)["xyz"]
@@ -89,3 +91,57 @@ def preview(job):
     return dict(atom=index, before=before, element=symbol, frames=frames, sourceFormula=parent_formula,
                 formula=rdMolDescriptors.CalcMolFormula(mol), smiles=expected, block=block,
                 rdkit=rdBase.rdkitVersion, method="MMFF94", converged=True)
+
+
+def pose_preview(job):
+    """Start the isolated edit trace at an existing pose, using its original serial map."""
+    from .custom import digest, xyz
+    check(digest(job["ligand"]) == job["ligandSHA256"] and
+          digest(job["pdbqt"]) == job["outputSHA256"], "Choose the exact original ligand and pose file.")
+    mol = graph(job)
+    _validate(mol)
+    check(Chem.MolToSmiles(mol) == job["smiles"], "Source ligand identity changed.")
+    lines = job["pdbqt"].split("ENDMDL")[job["pose"]].splitlines()
+    serials, heavy = {}, []
+    for line in lines:
+        if line.startswith("REMARK INDEX MAP "):
+            fields = list(map(int, line.split()[3:]))
+            for idx, serial in zip(fields[::2], fields[1::2], strict=True):
+                check(idx not in serials, "Duplicate index map entry.")
+                serials[idx] = serial
+        if line.startswith(("ATOM  ", "HETATM")) and line.split()[-1] not in ("HD", "H", "HS"):
+            heavy.append((int(line[6:11]), line.split()[-1], xyz(line)))
+    check(len(set(serials.values())) == len(serials), "Duplicate serial number.")
+    n = mol.GetNumAtoms()
+    check(n == len(heavy) and [[sym, p] for _, sym, p in heavy] == job["atoms"],
+          "Saved coordinates do not match the raw pose.")
+    order = {serial: i for i, (serial, _, _) in enumerate(heavy)}
+    check(len(order) == n and all(serials.get(i+1) in order for i in range(n)),
+          "Incomplete heavy-atom mapping.")
+    # Source graph index to displayed pose index.
+    ids = [order[serials[i+1]] for i in range(n)]
+    edges = [[ids[b.GetBeginAtomIdx()], ids[b.GetEndAtomIdx()]] for b in mol.GetBonds()]
+    check(edges == job["bonds"], "Saved connectivity changed.")
+    labels = {"A":"C", "NA":"N", "NS":"N", "OA":"O", "OS":"O", "SA":"S"}
+    points = []
+    for i, slot in enumerate(ids):
+        _, sym, p = heavy[slot]
+        check(labels.get(sym, sym) == mol.GetAtomWithIdx(i).GetSymbol()
+              and all(math.isfinite(x) and abs(x)<100000 for x in p), "Pose element mismatch.")
+        points.append(p)
+    original = Chem.Mol(mol)
+    original.RemoveAllConformers()
+    conf = Chem.Conformer(n)
+    for i, point in enumerate(points):
+        conf.SetAtomPosition(i, point)
+    conf.Set3D(True)
+    original.AddConformer(conf)
+    Chem.RemoveStereochemistry(original)
+    Chem.AssignStereochemistryFrom3D(original, replaceExistingTags=True)
+    check(Chem.MolToSmiles(original) == job["smiles"], "Pose stereo differs from the source.")
+    index = ids.index(job["atom"])
+    result = preview(dict(job, atom=index), start_points=points)
+    for frame in result["frames"]:
+        frame["xyz"] = [frame["xyz"][i] for i in sorted(range(n), key=ids.__getitem__)]
+    result.update(atom=job["atom"], pose=job["pose"], outputSHA256=job["outputSHA256"])
+    return result

@@ -118,6 +118,12 @@ def process(job):
         return library(job, Path.home()/"Library/Application Support/Oxiranyl/Structure Library")
     if action == "study_restore":
         return restore(job["saved"])
+    if action == "study_panel":
+        from .pose_audit import evaluate
+        return evaluate(job["plan"].encode(), job["expected"], job["ranked"].encode())
+    if action == "study_pose_edit":
+        from .atom_preview import pose_preview
+        return pose_preview(job)
     if action == "study_edit":
         from .atom_preview import preview
         return preview(job)
@@ -144,6 +150,8 @@ def process(job):
                    retained=retained, excluded=model["excluded"], center=center, size=size,
                    vinaSHA256=custom.MAC_VINA_SHA, rdkit=version("rdkit"), meeko=version("meeko"),
                    python=platform.python_version(), gemmi=version("gemmi"))
+    if model["modelCount"] > 1:
+        summary.update(modelIndex=model["modelIndex"], fileSHA256=model["fileSHA256"])
     summary["review"] = custom.digest(json.dumps(summary, sort_keys=True, allow_nan=False))
     if action == "study_review":
         return summary
@@ -159,7 +167,7 @@ def process(job):
                 review=summary, engine="AutoDock Vina 1.2.7",
                 formula=summary["formula"], smiles=summary["smiles"],
                 ligandSHA256=summary["ligandSHA256"], outputSHA256=custom.digest(result["pdbqt"]),
-                originalSHA256=job.get("originalSHA256") or model["sha256"])
+                originalSHA256=job.get("originalSHA256") or model["fileSHA256"])
     result["viewSHA256"]=view_digest(result)
     return result
 

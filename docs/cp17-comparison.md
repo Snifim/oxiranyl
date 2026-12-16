@@ -42,3 +42,15 @@ The discrepancy is a stop condition under the [project's chemical identity and c
 ## Reproducibility
 
 The [read-only script](../benchmarks/cp17_check.py) takes the pinned 8p0t.cif.gz, a directory containing X5C.cif and report.xml.gz, and a new output directory. It uses the PyMOL Python environment, never submits structures and produces a new comparison.json and scene file. The [result record](../benchmarks/cp17-pymol.json) lists source hashes and controls. Only the report and code are versioned. The binary session stays local. Public records were checked on 16 December 2026. Independent review remains pending.
+
+## 0.7.0 identity follow-up
+
+On 16 December 2026 the offline audit narrowed the discrepancy to one substituent under the proposed correspondence. The [paper](https://doi.org/10.1038/s41467-024-53022-w) describes a morpholino adduct. Starting at shared scaffold atom C37, the next carbon in the saved parent graph has a terminal oxygen. In the [deposited X5C dictionary](https://files.rcsb.org/ligands/download/X5C.cif), the corresponding C45 neighbors are C37, O47, C54 and C46. The dictionary explicitly labels C46 as carbon, bonded to C45 and three hydrogens. Both the atom and the bonds support the deposited methyl assignment. The proposed correspondence would require oxygen at that position. This accounts for the elemental difference under that hypothesis. It does not establish a corrected structure.
+
+The four archived C45–C46 distances span 1.469–1.472 Å. These are model distances in copies of the same deposition. They cannot independently identify the element. No local map was interpreted, coordinates changed, chemical graph repaired or covalent search run. The [audit](../benchmarks/pose_audit.py) checks the archived parent graph, shared scaffold and X5C neighborhood. The pinned dictionary hash is in the [input record](../benchmarks/cp17-pymol.json).
+
+**Question for the depositors or wwPDB, pending researcher follow-up**
+
+> Could you confirm the element, connectivity and atom correspondence intended at X5C C46 adjacent to C45 in 8P0T, and provide the refinement restraint dictionary or an authoritative revision? The archived dictionary encodes a methyl group at that site, while the proposed correspondence to the free inhibitor accounts for an oxygen there.
+
+Keep the reference unassessed for covalent recovery until independent chemistry and local density review agree. This discrepancy does not explain the noncovalent misses by itself.

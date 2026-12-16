@@ -24,7 +24,7 @@ def dispatch(job):
         with redirect_stdout(sys.stderr):
             from chemflow.mac_study import process
             return json.dumps(process(job), allow_nan=False).encode()
-    if BUNDLED and action not in ("report", "bundle", "properties", "preview"):
+    if BUNDLED and action not in ("report", "bundle", "properties", "preview", "scheme"):
         raise ValueError("Unsupported bundled file operation")
     if not BUNDLED and action in custom.TOOLS:
         if action != "dock":

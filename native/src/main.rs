@@ -17,6 +17,8 @@ mod render;
 mod sterics;
 mod smoke;
 mod view;
+#[cfg(test)]
+mod ui_test;
 
 use data::{read_mols, Data, Molecule};
 use eframe::{
@@ -388,30 +390,33 @@ impl App {
             });
         });
         ui.strong("Original atom coordinates");
-        egui::Grid::new("coords").striped(true).show(ui, |ui| {
-            for s in ["Atom", "X", "Y", "Z"] {
-                ui.strong(s);
-            }
-            ui.end_row();
-            for (i, p) in m.xyz.iter().enumerate() {
-                if ui
-                    .selectable_label(
-                        self.selected == Some(i),
-                        format!("{} {}", i + 1, m.symbols[i]),
-                    )
-                    .clicked()
-                {
-                    self.selected = if self.selected == Some(i) {
-                        None
-                    } else {
-                        Some(i)
-                    }
-                }
-                for x in p.to_array() {
-                    ui.monospace(format!("{x:.2}"));
+        egui::ScrollArea::horizontal().id_salt("coordinate columns").show(ui, |ui| {
+            egui::Grid::new("coords").striped(true).show(ui, |ui| {
+                for s in ["Atom", "X", "Y", "Z"] {
+                    ui.strong(s);
                 }
                 ui.end_row();
-            }
+                for (i, p) in m.xyz.iter().enumerate() {
+                    if ui
+                        .selectable_label(
+                            self.selected == Some(i),
+                            format!("{} {}", i + 1, m.symbols[i]),
+                        )
+                        .clicked()
+                    {
+                        self.document.reveal_coordinates();
+                        self.selected = if self.selected == Some(i) {
+                            None
+                        } else {
+                            Some(i)
+                        }
+                    }
+                    for x in p.to_array() {
+                        ui.monospace(format!("{x:.2}"));
+                    }
+                    ui.end_row();
+                }
+            });
         });
     }
     fn header(&mut self, ctx: &egui::Context) {
@@ -501,7 +506,7 @@ impl App {
         }
         let mut reference = None;
         if self.system <= 2 {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut self.heatmap, false, "Pose list");
                 if ui.selectable_value(&mut self.heatmap, true, "Pose heatmap").clicked() {
                     self.pocket.active = false;
@@ -509,7 +514,7 @@ impl App {
             });
             if self.heatmap {
                 let rows = orientations::rows(&self.d, self.system, EDITS[self.edit]);
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.selectable_value(&mut self.density, true, "Density cloud");
                     ui.selectable_value(&mut self.density, false, "Pose sticks");
                 });
@@ -555,7 +560,7 @@ impl App {
                     pose_rows(ui, list(&v["runs"]), &mut self.pose, Some("RMSD"));
                 }
                 ui.checkbox(&mut self.v.overlay, "Show comparison");
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label("Compare with");
                     egui::ComboBox::from_id_salt("comparison")
                         .selected_text(if self.compare_parent {
@@ -621,7 +626,7 @@ impl App {
                         ui.colored_label(appearance::error(ui.visuals().dark_mode), "Severe overlap with the reference");
                     }
                 }
-                ui.checkbox(&mut self.v.guides, "Show distance guides");
+                ui.add_enabled(self.v.style != 2, egui::Checkbox::new(&mut self.v.guides, "Show distance guides"));
                 ui.checkbox(&mut self.v.overlay, "Overlay CP-17 adduct");
                 small(ui,"Dashes measure distances to reacted Thr1 positions from CP-17. No covalent product was predicted.");
             }
@@ -648,7 +653,10 @@ impl App {
                     "Contact recall   {:.1}%",
                     num(&poses[self.pose]["recall"]) * 100.
                 ));
-                if self.heatmap && self.density && !self.show_selected {
+                if self.v.style == 2 {
+                    small(ui, "Switch to Surface or Ribbons to inspect steric overlaps.");
+                    self.sterics.clear_selection();
+                } else if self.heatmap && self.density && !self.show_selected {
                     small(ui, "Enable Selected pose to inspect steric overlaps.");
                     self.sterics.clear_selection();
                 } else if !self.heatmap && self.show_field && !self.iso {
@@ -665,7 +673,9 @@ impl App {
                     small(ui,"Stretch penalty · teal 0, violet 1.5, red ≥3 kcal/mol. No binding free energy.");
                 }
                 if !self.heatmap {
-                    ui.checkbox(&mut self.show_field, "Vina probe field");
+                    let tools=jobs::worker(self.jobs.project.clone());
+                    ui.add_enabled(tools.is_ok() || self.show_field, egui::Checkbox::new(&mut self.show_field,"Vina probe field"))
+                        .on_disabled_hover_text(tools.err().unwrap_or_default());
                 }
                 if self.show_field && !self.heatmap {
                     ui.checkbox(&mut self.iso, "3D isosurface");
@@ -706,7 +716,7 @@ impl App {
                 for (&[i, j], label) in r.highlights.iter().zip(["C45 – O47", "C54 – N53"]) {
                     ui.label(format!("{label}    {:.2} Å", r.xyz[i].distance(r.xyz[j])));
                 }
-                ui.checkbox(&mut self.v.guides, "Highlight covalent bonds");
+                ui.add_enabled(self.v.style != 2, egui::Checkbox::new(&mut self.v.guides, "Highlight covalent bonds"));
                 small(ui,"Solid violet bonds follow the deposited six-membered ring. This is a structural reference.");
             }
         };
@@ -743,8 +753,11 @@ impl App {
         });
             }
         }
-        ui.add(egui::Slider::new(&mut self.v.camera.clip, -12.0..=18.0).text("Cutaway"));
-        ui.add(egui::Slider::new(&mut self.v.camera.strength, 0.1..=1.0).text("Contrast"));
+        let protein_visible = self.v.style != 2 && (!self.pocket.active || (!self.pocket.isolate && self.pocket.opacity > 0.));
+        ui.add_enabled(protein_visible && !self.v.full, egui::Slider::new(&mut self.v.camera.clip, -12.0..=18.0).text("Cutaway"))
+            .on_disabled_hover_text("Cutaway applies to a visible protein in pocket view.");
+        ui.add_enabled(protein_visible, egui::Slider::new(&mut self.v.camera.strength, 0.1..=1.0).text("Contrast"))
+            .on_disabled_hover_text("Contrast applies to a visible protein.");
     }
     fn scene(&mut self, ui: &mut Ui) {
         if self.tab == 1 {
@@ -791,10 +804,9 @@ impl App {
             title(ui, "Vina probe field");
             ui.label(format!("{}    YZ slice at X = {:.3} Å    ·    Teal −1.2   /   White 0   /   Red ≥15 kcal/mol",jobs::PROBES[self.jobs.probe],num(&self.d.abl["results"]["grid_center"][0])+(x as f64-27.)*0.375));
             let size = ui.available_size().min_elem().max(1.);
-            ui.image((
-                self.grid_image.as_ref().unwrap().2.id(),
-                egui::Vec2::splat(size),
-            ));
+            ui.centered_and_justified(|ui| {
+                ui.image((self.grid_image.as_ref().unwrap().2.id(), egui::Vec2::splat(size)));
+            });
             return;
         }
         let mut model = self.d.structures[usize::from(self.system == 2)].clone();
@@ -850,7 +862,7 @@ impl App {
                 );
                 let mut ligand =
                     Molecule::from(v, &v["runs"][self.trial]["poses"][self.pose]["xyz"]);
-                ligand.marker = self.sterics.marker((self.trial, self.pose), &self.d);
+                if self.v.style != 2 { ligand.marker = self.sterics.marker((self.trial, self.pose), &self.d); }
                 if self.stretch && !self.heatmap {
                     ligand.stretch = ligand.stretch_penalties(&v["bonds"])
                 }
@@ -883,9 +895,9 @@ impl App {
         };
         if self.system!=4 && ui.selectable_label(self.pocket.active,"Pocket labels").on_hover_text("Inspect nearby residues and measure saved coordinates").clicked() {
             self.pocket.active = !self.pocket.active;
-            if self.pocket.active {self.inspector=true;self.heatmap=false;self.show_field=false;self.v.reset();}
+            if self.pocket.active {self.inspector=true;self.heatmap=false;self.show_field=false;if self.v.style == 2 {self.v.style=0;} self.v.reset();}
         }
-        self.v.toolbar(ui, focus.is_some());
+        self.v.toolbar(ui, focus.is_some(), !m.xyz.is_empty(), &mut self.pocket);
         let custom_result=self.system==4 && self.study.page==4;
         self.v.search_box=if self.system==4 && self.study.box_visible && matches!(self.study.page,2|3){
             Some((glam::Vec3::from_array(self.jobs.center),self.jobs.size))
@@ -916,13 +928,13 @@ impl App {
         let pocket = if custom_result && self.study.labels {
             let catalog=self.study.catalog.as_ref().unwrap();
             let previous=self.pocket.key.clone();
-            self.pocket.update(catalog,format!("custom/{}/{stamp}",self.v.revision),&m);
+            self.pocket.update(catalog,format!("custom/{}/{}",self.v.revision,self.pose),&m);
             if previous!=self.pocket.key {ui.ctx().request_repaint();}
             Some((&mut self.pocket,catalog))
         } else if self.pocket.active && self.system!=4 {
             let catalog=&self.d.catalogs[usize::from(self.system==2)];
             let previous=self.pocket.key.clone();
-            self.pocket.update(catalog,format!("{}/{}",self.system,stamp),&m);
+            self.pocket.update(catalog,format!("{}/{}/{}/{}/{}",self.system,self.pose,self.edit,self.site,self.trial),&m);
             if previous!=self.pocket.key { ui.ctx().request_repaint(); }
             Some((&mut self.pocket,catalog))
         } else {None};
@@ -1142,6 +1154,7 @@ impl eframe::App for App {
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
             ui.heading("Inspect a binding pocket");
             ui.label("Choose a study above the title. Drag to rotate, right-drag to pan and scroll to zoom. Assembly shows the complete model. Reset view returns to the pocket.");
+            ui.label("Hide all residues clears markers, labels and measurements from view. Show residues restores them. Ligand only also hides the protein. Choose Pinned to see just the residues you pin.");
             ui.label("Binding Analysis shows heavy-atom distances for the saved pose. Interacting is a 4 Å proximity filter only. Click a residue to center it. Pin markers and name the pocket to save a selection. For angles, pick the vertex second.");
             ui.label("CP-17 edits load saved searches. Carfilzomib distance guides use the reacted positions in CP-17. Choose the experimental study to inspect its deposited bonds.");
             ui.heading("Work with your own files");
@@ -1178,7 +1191,7 @@ impl eframe::App for App {
                 .show(ctx, |ui| {
                     appearance::inspector_background(ui);
                     egui::ScrollArea::vertical()
-                        .id_salt(self.tab)
+                        .id_salt(("inspector", self.tab, self.system, self.pocket.active, self.study.page))
                         .show(ui, |ui| {
                             egui::Frame::new().inner_margin(4).show(ui, |ui| {
                                 ui.set_width(ui.available_width());

@@ -2,6 +2,7 @@
 use super::{egui, orientations::Scope, App};
 #[derive(Default)]
 pub struct Capture {
+    layout: bool,
     workspace: bool,
     study: bool,
     release: bool,
@@ -16,14 +17,20 @@ impl Capture {
         let workspace = properties || std::env::args_os().any(|s| s == "--check-workspace");
         let release = std::env::args_os().any(|s| s == "--check-041");
         let study = std::env::args_os().any(|s| s == "--check-050");
-        (study || release || workspace || std::env::args_os().any(|s| s == "--check-thermal"))
-            .then_some(Self {
-                release,
-                study,
-                workspace,
-                properties,
-                ..Self::default()
-            })
+        let layout = std::env::args_os().any(|s| s == "--check-052");
+        (layout
+            || study
+            || release
+            || workspace
+            || std::env::args_os().any(|s| s == "--check-thermal"))
+        .then_some(Self {
+            layout,
+            release,
+            study,
+            workspace,
+            properties,
+            ..Self::default()
+        })
     }
 }
 impl App {
@@ -69,6 +76,12 @@ impl App {
         let Some(state) = &mut self.capture else {
             return;
         };
+        if state.layout && state.step == 0 && state.frames == 0 {
+            self.tab = 0;
+            self.system = 3;
+            self.pocket.active = true;
+            ctx.set_theme(egui::Theme::Dark);
+        }
         if state.pending {
             let frame = ctx.input(|i| {
                 i.events.iter().find_map(|e| match e {
@@ -78,7 +91,18 @@ impl App {
             });
             if let Some(frame) = frame {
                 use std::io::Write;
-                let name = if state.study {
+                let name = if state.layout {
+                    [
+                        "visible",
+                        "hidden",
+                        "ligand",
+                        "restored",
+                        "sheet",
+                        "compact-sheet",
+                        "compact-pocket",
+                        "compact-assays",
+                    ][state.step]
+                } else if state.study {
                     ["start", "stereo", "results", "cloud", "assays"][state.step]
                 } else if state.release {
                     ["v3000", "pocket", "sar", "bbb", "8p0t"][state.step]
@@ -102,7 +126,42 @@ impl App {
                 state.step += 1;
                 state.pending = false;
                 state.frames = 0;
-                if state.study && state.step < 5 {
+                if state.layout {
+                    match state.step {
+                        1 => {
+                            self.pocket.toggle_residues(&mut self.v.style);
+                        }
+                        2 => {
+                            self.pocket.toggle_residues(&mut self.v.style);
+                            self.v.style = 2;
+                            self.v.reset();
+                        }
+                        3 => {
+                            assert!(self.pocket.toggle_residues(&mut self.v.style));
+                            self.v.reset();
+                        }
+                        4 => self.tab = 3,
+                        5 => {
+                            ctx.set_theme(egui::Theme::Light);
+                            ctx.set_zoom_factor(1.2);
+                            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(
+                                815., 550.,
+                            )));
+                        }
+                        6 => {
+                            ctx.set_zoom_factor(1.0);
+                            self.tab = 0;
+                            self.system = 2;
+                            self.v.reset();
+                        }
+                        7 => self.tab = 4,
+                        _ => {
+                            self.capture = None;
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                            return;
+                        }
+                    }
+                } else if state.study && state.step < 5 {
                     match state.step {
                         1 => {
                             self.tab = 1;
@@ -154,7 +213,12 @@ impl App {
                 }
             }
         }
-        if state.study {
+        if state.layout {
+            if self.tab == 0 && self.v.style != 2 && (self.v.loading || self.v.status.is_empty()) {
+                ctx.request_repaint();
+                return;
+            }
+        } else if state.study {
             if self.jobs.busy() {
                 ctx.request_repaint();
                 return;
@@ -207,7 +271,8 @@ impl App {
             assert_eq!(self.jobs.props["records"][0]["values"]["formula"], "CH4O");
         }
         if !state.pending
-            && (state.study
+            && (state.layout
+                || state.study
                 || state.release
                 || state.workspace
                 || (!self.v.loading && !self.v.status.is_empty()))

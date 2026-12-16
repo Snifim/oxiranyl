@@ -25,8 +25,8 @@ struct Reply {
     detail: String,
 }
 pub struct View {
-    pub stereo: Vec<(Vec3,String)>,
-    pub search_box: Option<(Vec3,f32)>,
+    pub stereo: Vec<(Vec3, String)>,
+    pub search_box: Option<(Vec3, f32)>,
     field: Option<Draw>,
     field_key: Option<(usize, i32)>,
     pub camera: Camera,
@@ -83,7 +83,7 @@ impl View {
         Self {
             field: None,
             search_box: None,
-            stereo:vec![],
+            stereo: vec![],
             field_key: None,
             camera: Camera::default(),
             style: 0,
@@ -119,22 +119,48 @@ impl View {
             });
         }
     }
-    pub fn toolbar(&mut self, ui: &mut Ui, has_focus: bool) {
+    pub fn toolbar(
+        &mut self,
+        ui: &mut Ui,
+        has_focus: bool,
+        has_ligand: bool,
+        pocket: &mut crate::pocket::Pocket,
+    ) {
+        if !has_ligand && self.style == 2 {
+            self.style = 0;
+        }
         ui.horizontal_wrapped(|ui| {
             for (i, n) in ["Surface", "Ribbons", "Ligand only"]
                 .into_iter()
                 .enumerate()
             {
-                ui.selectable_value(&mut self.style, i, n);
+                if i == 2 && !has_ligand {
+                    continue;
+                }
+                if ui.selectable_value(&mut self.style, i, n).clicked() {
+                    if i == 2 {
+                        self.reset();
+                        pocket.recenter();
+                    } else {
+                        pocket.show_protein();
+                    }
+                }
             }
             ui.separator();
             if ui
-                .selectable_label(!self.full && !self.focus, "Pocket")
+                .selectable_label(!self.full && !self.focus && self.style != 2, "Pocket")
                 .clicked()
             {
-                self.reset()
+                self.reset();
+                pocket.recenter();
+                if self.style == 2 {
+                    self.style = 0;
+                    pocket.show_protein();
+                }
             }
             if ui.selectable_label(self.full, "Assembly").clicked() {
+                pocket.recenter();
+                pocket.show_protein();
                 self.reset();
                 self.full = true;
                 self.camera.rot = glam::Quat::from_xyzw(-0.5, -0.5, -0.5, 0.5);
@@ -142,11 +168,15 @@ impl View {
                     self.style = 1
                 }
             }
-            if has_focus && ui.selectable_label(self.focus, "Thr1 close-up").clicked() {
+            if has_focus
+                && self.style != 2
+                && ui.selectable_label(self.focus, "Thr1 close-up").clicked()
+            {
                 self.reset();
                 self.focus = true
             }
             if ui.button("Reset view").clicked() {
+                pocket.recenter();
                 self.reset()
             }
         });
@@ -165,26 +195,41 @@ impl View {
         comparison: Option<crate::orientations::Comparison<'_>>,
         pocket: Option<(&mut crate::pocket::Pocket, &crate::pocket::Catalog)>,
     ) {
+        // The Workspace shares this camera but does not use the docking toolbar.
+        let ligand_only = model.is_some() && self.style == 2;
+        let pocket = pocket.filter(|_| !ligand_only);
         let full = self.full && model.is_some();
         let (origin, radius) = if full {
             let p = model.as_ref().unwrap();
             (p.center, p.extent)
         } else if self.focus && focus.is_some() {
             (focus.unwrap(), 4.2)
+        } else if ligand_only && comparison.is_none() && !self.overlay && !mol.xyz.is_empty() {
+            mol.display_bounds(self.camera.rot)
         } else {
             (center, extent)
         };
-        let opacity_protein = pocket.as_ref().map_or(1., |(p,_)| if p.isolate {0.} else {p.opacity});
-        let origin = if full || self.focus { origin } else {
-            pocket.as_ref().and_then(|(p,_)|p.center).unwrap_or(origin)
+        let opacity_protein = pocket
+            .as_ref()
+            .map_or(1., |(p, _)| if p.isolate { 0. } else { p.opacity });
+        let origin = if full || self.focus {
+            origin
+        } else {
+            pocket
+                .as_ref()
+                .and_then(|(p, _)| p.center)
+                .unwrap_or(origin)
         };
-        let key = model.as_ref().filter(|_| self.style != 2 && opacity_protein>0.).map(|_| Key {
-            system,
-            style: self.style,
-            full,
-            center: if full { origin } else { center },
-            revision: self.revision,
-        });
+        let key = model
+            .as_ref()
+            .filter(|_| self.style != 2 && opacity_protein > 0.)
+            .map(|_| Key {
+                system,
+                style: self.style,
+                full,
+                center: if full { origin } else { center },
+                revision: self.revision,
+            });
         if self.last != key {
             self.last = key;
             self.protein = None;
@@ -218,9 +263,10 @@ impl View {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(16))
         }
+        let show_guides = system == 10 || (self.guides && !ligand_only);
         let stamp = format!(
             "{system}/{stamp}/{}/{}/{}",
-            self.overlay, self.guides, self.revision
+            self.overlay, show_guides, self.revision
         );
         if self.stamp != stamp {
             let mut mesh = Mesh::default();
@@ -233,13 +279,13 @@ impl View {
                 .as_ref()
                 .and_then(|c| c.draw_traces(&mut mesh, mol));
             if comparison.as_ref().is_none_or(|c| c.selected_visible) {
-                mol.draw_tinted(&mut mesh, false, self.guides, tint);
+                mol.draw_tinted(&mut mesh, false, show_guides, tint);
             }
             if let Some(other) = overlay.filter(|_| self.overlay) {
                 other.draw_tinted(
                     &mut mesh,
                     true,
-                    self.guides,
+                    show_guides,
                     tint.map(|_| Vec3::new(0.84, 0.30, 0.64)),
                 )
             }
@@ -254,7 +300,7 @@ impl View {
             .cloned()
             .collect();
         let opacity = comparison.as_ref().map_or(0., |c| c.opacity);
-        let (rect,clicked) = self.camera.show(
+        let (rect, clicked) = self.camera.show(
             ui,
             &self.renderer,
             draws,
@@ -265,34 +311,64 @@ impl View {
             !full,
             opacity_protein,
         );
-        if system==10 {
-            use eframe::egui::{self,Color32};
-            let paint=ui.painter().with_clip_rect(rect);
-            let mut occupied=Vec::new();
-            for (xyz,label) in &self.stereo {
-                let p=self.camera.rot*(*xyz-origin);
-                let point=rect.center()+self.camera.pan+egui::vec2(p.x,-p.y)*self.camera.zoom*rect.width().min(rect.height())/(2.*radius);
-                if !rect.contains(point){continue;}
-                for offset in [[17.,-18.],[-17.,-18.],[17.,18.],[-17.,18.]]{
-                    let target=point+egui::Vec2::from(offset);
-                    let bounds=egui::Rect::from_center_size(target,egui::Vec2::splat(23.));
-                    if !rect.contains_rect(bounds) || occupied.iter().any(|b|bounds.intersects(*b)){continue;}
+        if system == 10 {
+            use eframe::egui::{self, Color32};
+            let paint = ui.painter().with_clip_rect(rect);
+            let mut occupied = Vec::new();
+            for (xyz, label) in &self.stereo {
+                let p = self.camera.rot * (*xyz - origin);
+                let point = rect.center()
+                    + self.camera.pan
+                    + egui::vec2(p.x, -p.y) * self.camera.zoom * rect.width().min(rect.height())
+                        / (2. * radius);
+                if !rect.contains(point) {
+                    continue;
+                }
+                for offset in [[17., -18.], [-17., -18.], [17., 18.], [-17., 18.]] {
+                    let target = point + egui::Vec2::from(offset);
+                    let bounds = egui::Rect::from_center_size(target, egui::Vec2::splat(23.));
+                    if !rect.contains_rect(bounds) || occupied.iter().any(|b| bounds.intersects(*b))
+                    {
+                        continue;
+                    }
                     occupied.push(bounds);
-                    paint.line_segment([point,target],egui::Stroke::new(1_f32,ui.visuals().text_color()));
-                    paint.circle_filled(target,11.,Color32::from_gray(48));
-                    paint.circle_stroke(target,11.,egui::Stroke::new(1_f32,Color32::from_gray(191)));
-                    paint.text(target,egui::Align2::CENTER_CENTER,label,egui::FontId::proportional(13.),Color32::WHITE);
+                    paint.line_segment(
+                        [point, target],
+                        egui::Stroke::new(1_f32, ui.visuals().text_color()),
+                    );
+                    paint.circle_filled(target, 11., Color32::from_gray(48));
+                    paint.circle_stroke(
+                        target,
+                        11.,
+                        egui::Stroke::new(1_f32, Color32::from_gray(191)),
+                    );
+                    paint.text(
+                        target,
+                        egui::Align2::CENTER_CENTER,
+                        label,
+                        egui::FontId::proportional(13.),
+                        Color32::WHITE,
+                    );
                     break;
                 }
             }
         }
-        if system==4 {
-            if let Some((point,side))=self.search_box {
-                crate::study::paint_box(ui,rect,&self.camera,origin,radius,point,side);
+        if system == 4 {
+            if let Some((point, side)) = self.search_box {
+                crate::study::paint_box(ui, rect, &self.camera, origin, radius, point, side);
             }
         }
-        if let Some((p,catalog))=pocket {
-            p.paint(ui,catalog,mol,&self.camera,origin,radius,rect,clicked);
+        if let Some((p, catalog)) = pocket {
+            p.paint(
+                ui,
+                catalog,
+                mol,
+                &self.camera,
+                origin,
+                radius,
+                rect,
+                clicked,
+            );
         }
     }
 }

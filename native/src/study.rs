@@ -113,13 +113,13 @@ impl App {
                 self.study.labels = result;
                 self.study.approved = false;
                 self.study.box_visible = false;
+                self.v.revision += 1;
                 if self.system == 4 {
                     self.pose = 0;
                     self.trial = 0;
                     self.v.reset();
                     self.v.full = !result;
                     self.v.style = 0;
-                    self.v.revision += 1;
                 }
                 self.jobs.status = if action == "study_restore" {
                     "Opened saved study. No calculation performed."
@@ -467,7 +467,15 @@ impl App {
                 self.jobs.status = save("poses.pdbqt", r["pdbqt"].as_str().unwrap().as_bytes());
             }
         });
-        ui.checkbox(&mut self.study.labels, "Show pocket labels");
+        if ui
+            .checkbox(&mut self.study.labels, "Show pocket labels")
+            .changed()
+        {
+            if self.study.labels && self.v.style == 2 {
+                self.v.style = 0;
+            }
+            self.pocket.active = self.study.labels;
+        }
         if self.study.labels {
             if let Some(c) = &self.study.catalog {
                 self.pocket.controls(ui, c, &mut self.v, 4);
@@ -480,6 +488,7 @@ impl App {
             ui.label("Replacing this session clears its results. Save a copy first.");
             if ui.button("Clear and start over").clicked() {
                 self.study = Wizard::default();
+                self.pocket.active = false;
                 self.jobs.custom = J::Null;
                 self.custom = None;
                 self.pose = 0;

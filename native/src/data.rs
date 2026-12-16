@@ -132,6 +132,18 @@ impl Molecule {
             ..Default::default()
         }
     }
+    // Center the visible silhouette without changing any source coordinates.
+    pub fn display_bounds(&self, rotation: glam::Quat) -> (V, f32) {
+        if self.xyz.is_empty() { return (V::ZERO, 1.); }
+        let (min, max) = self.xyz.iter().map(|p| rotation * *p).fold(
+            (V::splat(f32::MAX), V::splat(f32::MIN)),
+            |(min, max), p| (min.min(p), max.max(p)),
+        );
+        let center = rotation.inverse() * ((min + max) * 0.5);
+        let radius = self.xyz.iter().map(|p| p.distance(center)).fold(0., f32::max);
+        (center, (radius * 1.13 + 0.55).max(1.))
+    }
+
     pub fn bounds(&self) -> (V, f32) {
         let c = self.xyz.iter().sum::<V>() / self.xyz.len() as f32;
         (

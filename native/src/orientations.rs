@@ -124,7 +124,7 @@ pub fn show(ui: &mut Ui, rows: &[&[J]], trial: &mut usize, pose: &mut usize) {
         egui::Grid::new("thermal").spacing([3., 4.]).show(ui, |ui| {
             ui.small(if rows.len() > 1 { "Run" } else { "" });
             for j in 1..=cols {
-                ui.small(format!("#{j}"));
+                ui.add_sized([47.,20.],egui::Label::new(RichText::new(format!("#{j}")).small()));
             }
             ui.end_row();
             for (i, row) in rows.iter().enumerate() {

@@ -23,15 +23,38 @@ pub struct Catalog {
 
 impl Catalog {
     pub fn custom(model: &J) -> Self {
-        let rows = list(&model["rows"]).iter().zip(list(&model["labels"])).map(|(r,names)| {
-            let id = format!("{} {} {}", r[0].as_str().unwrap_or_default(), names[0].as_str().unwrap_or_default(),r[1]);
-            let atoms=list(names).iter().skip(1).enumerate().map(|(k,n)|Atom {
-                name:n.as_str().unwrap_or_default().into(),
-                xyz: Vec3::from_array(std::array::from_fn(|j|num(&r[3+3*k+j]) as f32*0.001)),
-            }).collect();
-            Residue{id,atoms,extra:false}
-        }).collect();
-        Self {hash:model["sha256"].as_str().unwrap_or_default().into(),rows}
+        let rows = list(&model["rows"])
+            .iter()
+            .zip(list(&model["labels"]))
+            .map(|(r, names)| {
+                let id = format!(
+                    "{} {} {}",
+                    r[0].as_str().unwrap_or_default(),
+                    names[0].as_str().unwrap_or_default(),
+                    r[1]
+                );
+                let atoms = list(names)
+                    .iter()
+                    .skip(1)
+                    .enumerate()
+                    .map(|(k, n)| Atom {
+                        name: n.as_str().unwrap_or_default().into(),
+                        xyz: Vec3::from_array(std::array::from_fn(|j| {
+                            num(&r[3 + 3 * k + j]) as f32 * 0.001
+                        })),
+                    })
+                    .collect();
+                Residue {
+                    id,
+                    atoms,
+                    extra: false,
+                }
+            })
+            .collect();
+        Self {
+            hash: model["sha256"].as_str().unwrap_or_default().into(),
+            rows,
+        }
     }
     pub fn read(code: &str, model: &J) -> Self {
         let labels = &data::json(include_str!("../data/labels.json"))[code];
@@ -139,6 +162,7 @@ pub struct Pocket {
     extras: bool,
     pinned: BTreeSet<String>,
     hidden: BTreeSet<String>,
+    hide_all: bool,
     highlight: Option<usize>,
     name: String,
     contacts: Vec<Contact>,
@@ -163,6 +187,7 @@ impl Default for Pocket {
             extras: false,
             pinned: Default::default(),
             hidden: Default::default(),
+            hide_all: false,
             highlight: None,
             name: String::new(),
             contacts: Vec::new(),
@@ -190,11 +215,15 @@ fn measurement(points: &[Atom]) -> Option<String> {
 
 impl Pocket {
     pub fn update(&mut self, catalog: &Catalog, key: String, mol: &Molecule) {
-        if self.key == key {
+        if self.key == key && self.source == catalog.hash {
             return;
         }
         if self.source != catalog.hash {
             self.pinned.clear();
+            if self.mode == 4 {
+                self.mode = 2;
+            }
+            self.hide_all = false;
             self.hidden.clear();
             self.name.clear();
             self.source = catalog.hash.clone();
@@ -240,71 +269,168 @@ impl Pocket {
             .iter()
             .any(|r| r.extra && self.pinned.contains(&r.id));
         self.mode = 4;
+        self.hide_all = false;
+        self.backbone = true;
+        self.side = true;
+        self.clear_focus();
         Ok(())
     }
 
+    fn clear_focus(&mut self) {
+        self.center = None;
+        self.highlight = None;
+        self.points.clear();
+    }
+
+    pub fn recenter(&mut self) {
+        self.center = None;
+        self.highlight = None;
+    }
+
     pub fn controls(&mut self, ui: &mut Ui, model: &Catalog, v: &mut View, system: usize) {
-        ui.heading("Pocket labels");
-        small(
-            ui,
-            if system == 4 {"Imported model   ·   Author residue IDs"} else if system==2 {
-                "1IEP   ·   Author chain and residue number"
-            } else {
-                "8P0T   ·   PDB label chain and sequence number"
-            },
-        );
         if self.source != model.hash {
             ui.ctx().request_repaint();
             return;
         }
-        ui.horizontal_wrapped(|ui| {
-            for (i, name) in ["Off", "Hover", "Nearby", "Interacting", "Pinned", "All"]
-                .iter()
-                .enumerate()
-            {
-                ui.selectable_value(&mut self.mode, i, *name);
-            }
-        });
-        ui.add(
-            egui::Slider::new(&mut self.radius, 3.0..=10.0)
-                .step_by(0.5)
-                .suffix(" Å")
-                .text("Radius"),
+        if self.inspector(ui, model, &mut v.style, system) {
+            v.reset();
+        }
+    }
+
+    pub fn show_protein(&mut self) {
+        self.isolate = false;
+        if self.opacity == 0. {
+            self.opacity = 0.62;
+        }
+    }
+
+    pub fn toggle_residues(&mut self, style: &mut usize) -> bool {
+        let ligand_only = *style == 2;
+        self.hide_all = !ligand_only && !self.hide_all;
+        if ligand_only {
+            *style = 0;
+            self.show_protein();
+        }
+        if !self.hide_all && !self.backbone && !self.side {
+            self.backbone = true;
+            self.side = true;
+        }
+        self.recenter();
+        ligand_only
+    }
+
+    fn inspector(
+        &mut self,
+        ui: &mut Ui,
+        model: &Catalog,
+        style: &mut usize,
+        system: usize,
+    ) -> bool {
+        let mut reset = false;
+        ui.heading("Pocket labels");
+        small(
+            ui,
+            match system {
+                4 => "Imported model   ·   Author residue IDs",
+                2 => "1IEP   ·   Author chain and residue number",
+                _ => "8P0T   ·   PDB label chain and sequence number",
+            },
         );
-        small(ui,"Nearest heavy atoms. Interacting uses ≤4 Å within the radius. Proximity alone cannot establish binding.");
+        let paused = *style == 2 || self.hide_all;
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut self.isolate, "Isolate pocket");
+            if ui.button(if paused {"Show residues"} else {"Hide all residues"})
+                .on_hover_text("Toggle residue labels, atom markers and measurements. Pins and individual visibility are kept.")
+                .clicked() {
+                reset = self.toggle_residues(style);
+            }
             if ui.button("Recenter").clicked() {
-                self.center = None;
-                v.reset();
+                self.recenter();
+                reset = true;
             }
         });
-        ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut self.backbone, "Backbone");
-            ui.checkbox(&mut self.side, "Side chains");
-            if model.rows.iter().any(|r| r.extra) {
-                ui.checkbox(&mut self.extras, "Water / metal");
+        if *style == 2 {
+            small(ui, "Ligand only. Show residues to return to the pocket.");
+            return reset;
+        }
+        if self.hide_all {
+            small(ui,"Residue markers and measurements are hidden. Choose Ligand only to hide the protein too.");
+        } else {
+            ui.strong("Label text");
+            ui.horizontal_wrapped(|ui| {
+                for (i, name) in ["Off", "Hover", "Nearby", "Interacting", "Pinned", "All"]
+                    .iter()
+                    .enumerate()
+                {
+                    ui.selectable_value(&mut self.mode, i, *name);
+                }
+            });
+            if ui
+                .add(
+                    egui::Slider::new(&mut self.radius, 3.0..=10.0)
+                        .step_by(0.5)
+                        .suffix(" Å")
+                        .text("Radius"),
+                )
+                .changed()
+            {
+                self.clear_focus();
             }
-        });
+            small(ui,"Nearest heavy atoms. Interacting uses ≤4 Å within the radius. Proximity alone cannot establish binding.");
+            if self.mode == 4 {
+                small(
+                    ui,
+                    "Only pinned residues are shown. Pin a row below or choose Nearby.",
+                );
+            }
+            ui.strong("Atom markers");
+            ui.horizontal_wrapped(|ui| {
+                let mut changed = ui.checkbox(&mut self.backbone, "Backbone").changed();
+                changed |= ui.checkbox(&mut self.side, "Side chains").changed();
+                if model.rows.iter().any(|r| r.extra) {
+                    changed |= ui.checkbox(&mut self.extras, "Water / metal").changed();
+                }
+                if changed {
+                    self.clear_focus();
+                }
+            });
+        }
+        ui.checkbox(&mut self.isolate, "Isolate pocket")
+            .on_hover_text(
+                "Hide the protein surface or ribbons and keep the visible pocket markers.",
+            );
         ui.add_enabled(
             !self.isolate,
             egui::Slider::new(&mut self.opacity, 0.0..=1.).text("Protein opacity"),
         );
+        if self.hide_all {
+            return reset;
+        }
+
+        ui.separator();
         ui.horizontal_wrapped(|ui| {
-            for (n, s) in [(0, "Pin"), (2, "Distance"), (3, "Angle")] {
+            for (n, s) in [(0, "Pin mode"), (2, "Distance"), (3, "Angle")] {
                 if ui.selectable_value(&mut self.measure, n, s).changed() {
                     self.points.clear();
                 }
             }
-            if ui.button("Clear").clicked() {
-                self.points.clear();
-                self.highlight = None;
+            if ui
+                .add_enabled(
+                    !self.points.is_empty() || self.highlight.is_some(),
+                    egui::Button::new("Clear"),
+                )
+                .clicked()
+            {
+                self.clear_focus();
             }
         });
         if self.measure > 0 {
             small(
                 ui,
-                "Click atom markers. The second atom is the angle vertex.",
+                if self.measure == 2 {
+                    "Click two atom markers."
+                } else {
+                    "Click three atom markers. The second atom is the vertex."
+                },
             );
             for (i, p) in self.points.iter().enumerate() {
                 ui.label(format!("{}   {}", i + 1, p.name));
@@ -314,17 +440,19 @@ impl Pocket {
             }
         }
         ui.horizontal_wrapped(|ui| {
-            ui.add(
+            ui.add_sized(
+                [(ui.available_width() - 148.).max(92.), 29.],
                 egui::TextEdit::singleline(&mut self.name)
-                    .desired_width(115.)
                     .hint_text("Pocket name")
-                    .char_limit(32),
+                    .char_limit(32)
+                    .vertical_align(egui::Align::Center),
             );
             if ui
                 .add_enabled(
                     !self.pinned.is_empty() && !self.name.trim().is_empty(),
                     egui::Button::new("Save"),
                 )
+                .on_disabled_hover_text("Pin at least one residue and enter a pocket name.")
                 .clicked()
             {
                 let obj = serde_json::json!({"schema":"oxiranyl-pocket/1","source":model.hash,
@@ -333,13 +461,13 @@ impl Pocket {
             }
             if ui.button("Restore").clicked() {
                 match pick(&["json"], 65536) {
-                    Ok(Some((_, s))) => {
-                        self.notice = self
-                            .restore(model, &s)
-                            .err()
-                            .unwrap_or("Selection restored")
-                            .into()
-                    }
+                    Ok(Some((_, s))) => match self.restore(model, &s) {
+                        Ok(()) => {
+                            self.notice = "Selection restored".into();
+                            reset = true;
+                        }
+                        Err(e) => self.notice = e.into(),
+                    },
                     Err(e) => self.notice = e,
                     _ => (),
                 }
@@ -349,61 +477,109 @@ impl Pocket {
             ui.label(&self.notice);
         }
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Show hidden").clicked() {
+            if ui
+                .add_enabled(!self.hidden.is_empty(), egui::Button::new("Show hidden"))
+                .clicked()
+            {
                 self.hidden.clear();
             }
-            if ui.button("Unpin all").clicked() {
+            if ui
+                .add_enabled(!self.pinned.is_empty(), egui::Button::new("Unpin all"))
+                .clicked()
+            {
                 self.pinned.clear();
+                if self.mode == 4 {
+                    self.mode = 2;
+                }
             }
         });
         let mut count = 0;
+        let mut visible = 0;
+        // Keep the action columns stationary as the text changes between Pin and Unpin.
         for c in &self.contacts {
             let r = &model.rows[c.row];
             if c.distance > self.radius || (r.extra && !self.extras) {
                 continue;
             }
             let pinned = self.pinned.contains(&r.id);
-            if pinned {
+            let hidden = self.hidden.contains(&r.id);
+            if pinned && !hidden {
                 count += 1;
             }
-            let hidden = self.hidden.contains(&r.id);
-            ui.horizontal_wrapped(|ui| {
-                if ui
-                    .selectable_label(
-                        self.highlight == Some(c.row),
-                        format!("{}   {:.2} Å", r.id, c.distance),
-                    )
-                    .on_hover_text(format!(
-                        "{} to ligand atom {} · Center and highlight",
-                        r.atoms[c.atom].name,
-                        c.ligand + 1
-                    ))
-                    .clicked()
-                {
-                    self.highlight = Some(c.row);
-                    self.hidden.remove(&r.id);
-                    self.center = Some(r.atoms[c.atom].xyz);
-                    v.reset();
-                }
-                if ui
-                    .selectable_label(pinned, if pinned { "Unpin" } else { "Pin" })
-                    .clicked()
-                {
-                    if !self.pinned.remove(&r.id) {
-                        self.pinned.insert(r.id.clone());
+            visible += 1;
+            ui.push_id(c.row, |ui| {
+                let compact = ui.available_width() < 265.;
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(4., 3.);
+                    let width = (ui.available_width() - if compact { 62. } else { 194. }).max(68.);
+                    let name = egui::Button::new(&r.id)
+                        .frame(false)
+                        .selected(self.highlight == Some(c.row))
+                        .corner_radius(appearance::CONTROL_RADIUS)
+                        .stroke(egui::Stroke::NONE)
+                        .truncate();
+                    if ui
+                        .add_sized([width, 29.], name)
+                        .on_hover_text(format!(
+                            "{} · {} to ligand atom {} · Center and highlight",
+                            r.id,
+                            r.atoms[c.atom].name,
+                            c.ligand + 1
+                        ))
+                        .clicked()
+                    {
+                        self.highlight = Some(c.row);
                         self.hidden.remove(&r.id);
+                        self.center = Some(r.atoms[c.atom].xyz);
+                        reset = true;
                     }
-                }
-                if ui.button(if hidden { "Show" } else { "Hide" }).clicked()
-                    && !self.hidden.remove(&r.id)
-                {
-                    self.hidden.insert(r.id.clone());
-                }
+                    ui.add_sized(
+                        [58., 29.],
+                        egui::Label::new(format!("{:.2} Å", c.distance)).extend(),
+                    );
+                    if ui
+                        .add_sized(
+                            [60., 29.],
+                            egui::Button::new(if pinned { "Unpin" } else { "Pin" })
+                                .selected(pinned)
+                                .corner_radius(appearance::CONTROL_RADIUS)
+                                .stroke(egui::Stroke::NONE),
+                        )
+                        .clicked()
+                    {
+                        if !self.pinned.remove(&r.id) {
+                            self.pinned.insert(r.id.clone());
+                            self.hidden.remove(&r.id);
+                        }
+                    }
+                    if ui
+                        .add_sized(
+                            [60., 29.],
+                            egui::Button::new(if hidden { "Show" } else { "Hide" }),
+                        )
+                        .clicked()
+                        && !self.hidden.remove(&r.id)
+                    {
+                        self.hidden.insert(r.id.clone());
+                        self.points.clear();
+                        if self.highlight == Some(c.row) {
+                            self.highlight = None;
+                            self.center = None;
+                        }
+                    }
+                });
             });
         }
-        if count < self.pinned.len() {
-            small(ui, "Some pins are outside the visible radius or layers.");
+        if visible == 0 {
+            small(ui, "No residues within the selected radius and layers.");
         }
+        if count < self.pinned.len() {
+            small(
+                ui,
+                "Some pins are hidden or outside the visible radius or layers.",
+            );
+        }
+        reset
     }
 
     pub fn paint(
@@ -417,7 +593,7 @@ impl Pocket {
         rect: Rect,
         clicked: bool,
     ) {
-        if !rect.is_positive() {
+        if self.hide_all || !rect.is_positive() {
             return;
         }
         let paint = ui.painter().with_clip_rect(rect);
@@ -453,6 +629,9 @@ impl Pocket {
                 continue;
             }
             let pinned = self.pinned.contains(&r.id);
+            if self.mode == 4 && !pinned {
+                continue;
+            }
             let highlighted = self.highlight == Some(c.row);
             let mut anchor = None;
             for (i, a) in r.atoms.iter().enumerate() {
@@ -538,6 +717,12 @@ impl Pocket {
             }
         }
         let mut used = vec![Rect::from_min_size(rect.min, vec2(160., 28.))];
+        // Leave space around the displayed ligand when placing text boxes.
+        used.extend(
+            mol.xyz
+                .iter()
+                .map(|&xyz| Rect::from_center_size(project(xyz), vec2(14., 14.))),
+        );
         for line in self.points.windows(2) {
             paint.line_segment(
                 [project(line[0].xyz), project(line[1].xyz)],
@@ -582,7 +767,11 @@ impl Pocket {
             if let Some(box_rect) = place_label(rect, &used, p, size) {
                 let edge = box_rect.clamp(p);
                 paint.line_segment([p, edge], egui::Stroke::new(1_f32, Color32::from_gray(148)));
-                paint.rect_filled(box_rect, crate::appearance::CONTROL_RADIUS, Color32::from_black_alpha(214));
+                paint.rect_filled(
+                    box_rect,
+                    crate::appearance::CONTROL_RADIUS,
+                    Color32::from_black_alpha(214),
+                );
                 paint.galley(box_rect.min + vec2(8., 5.), galley, color);
                 used.push(box_rect.expand(3.));
                 drawn += 1;
@@ -665,6 +854,117 @@ mod tests {
             .is_err());
         assert_eq!(p.pinned.len(), 1);
     }
+    #[test]
+    fn inspector_clicks_hide_restore_and_keep_pins() {
+        let model = Catalog {
+            hash: "fake".into(),
+            rows: vec![Residue {
+                id: "A GLY 1".into(),
+                atoms: vec![atom(Vec3::X)],
+                extra: false,
+            }],
+        };
+        let mol = Molecule {
+            xyz: vec![Vec3::ZERO],
+            symbols: vec!["C".into()],
+            ..Default::default()
+        };
+        for width in [238., 306., 480.] {
+            let mut panel = crate::ui_test::Panel::new(width);
+            let mut p = Pocket::default();
+            let mut style = 0;
+            p.update(&model, "one".into(), &mol);
+            macro_rules! click {
+                ($name:expr) => {
+                    panel.click($name, |ui| {
+                        p.inspector(ui, &model, &mut style, 2);
+                    })
+                };
+            }
+            click!("A GLY 1");
+            assert_eq!(p.center, Some(Vec3::X));
+            click!("Recenter");
+            assert!(p.center.is_none() && p.highlight.is_none());
+            click!("Hide");
+            assert!(p.hidden.contains("A GLY 1"));
+            click!("Show");
+            assert!(p.hidden.is_empty());
+            click!("Hide");
+            click!("Show hidden");
+            assert!(p.hidden.is_empty());
+            click!("Pin");
+            assert!(p.pinned.contains("A GLY 1"));
+            click!("Unpin");
+            assert!(p.pinned.is_empty());
+            click!("Pin");
+            click!("Pinned");
+            assert_eq!(p.mode, 4);
+            click!("Hide all residues");
+            assert!(p.hide_all && !panel.labels.iter().any(|(s, _, _)| s == "A GLY 1"));
+            click!("Show residues");
+            assert!(!p.hide_all && p.pinned.contains("A GLY 1"));
+            click!("Unpin all");
+            assert!(p.pinned.is_empty());
+            click!("Angle");
+            assert_eq!(p.measure, 3);
+            p.points.push(atom(Vec3::X));
+            click!("Clear");
+            assert!(p.points.is_empty());
+            click!("Distance");
+            assert_eq!(p.measure, 2);
+            click!("Side chains");
+            click!("Backbone");
+            click!("Isolate pocket");
+            assert!(!p.side && !p.backbone && p.isolate);
+            style = 2;
+            click!("Show residues");
+            assert_eq!(style, 0);
+            assert!(!p.isolate);
+        }
+    }
+
+    #[test]
+    fn hidden_overlays_are_not_painted_or_pickable() {
+        let model = Catalog {
+            hash: "fake".into(),
+            rows: vec![Residue {
+                id: "A GLY 1".into(),
+                atoms: vec![atom(Vec3::ZERO)],
+                extra: false,
+            }],
+        };
+        let mol = Molecule {
+            xyz: vec![Vec3::X],
+            symbols: vec!["C".into()],
+            ..Default::default()
+        };
+        let mut p = Pocket::default();
+        p.update(&model, "one".into(), &mol);
+        p.measure = 2;
+        p.points.push(atom(Vec3::X));
+        let mut panel = crate::ui_test::Panel::new(520.);
+        for hidden in [false, true, false] {
+            p.hide_all = hidden;
+            panel.show(|ui| {
+                p.paint(
+                    ui,
+                    &model,
+                    &mol,
+                    &render::Camera::default(),
+                    Vec3::ZERO,
+                    8.,
+                    Rect::from_min_size(pos2(0., 0.), vec2(500., 500.)),
+                    false,
+                )
+            });
+            assert_eq!(
+                panel.labels.iter().any(|(s, _, _)| s.contains("A GLY 1")),
+                !hidden
+            );
+            assert_eq!(panel.labels.iter().any(|(s, _, _)| s == "1"), !hidden);
+        }
+    }
+
     #[test]
     fn labels_fit_without_collision() {
         let frame = Rect::from_min_size(Pos2::ZERO, vec2(400., 300.));

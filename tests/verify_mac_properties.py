@@ -20,6 +20,13 @@ class MacWorker(unittest.TestCase):
             capture_output=True, timeout=40, check=True)
         return json.loads(result.stdout)
 
+    def test_worksheet_import(self):
+        source = Path("examples/synthetic.mol").read_bytes()
+        result = self.run_job("scheme", source)
+        self.assertEqual(result["sha256"], hashlib.sha256(source).hexdigest())
+        self.assertEqual(result["steps"][0]["rows"][0]["formula"], "CH4O")
+        self.assertIn("error", self.run_job("scheme", b"invalid input"))
+
     def test_untitled(self):
         source = Path("examples/synthetic.mol").read_text().replace(
             "Synthetic\n  ChemFlow", "\n  ChemDraw          2D")

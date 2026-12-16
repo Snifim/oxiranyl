@@ -78,22 +78,142 @@ impl Default for Sheet {
         }
     }
 }
-fn number(ui: &mut Ui, n: &mut f64) {
-    ui.add(
+fn number(ui: &mut Ui, n: &mut f64, width: f32) {
+    ui.add_sized(
+        [width, 30.],
         egui::DragValue::new(n)
             .speed(0.01)
             .range(0.0..=1e9)
             .max_decimals(6),
     );
 }
+
+impl Row {
+    fn field(&mut self, ui: &mut Ui, index: usize) {
+        let extra = [
+            "Additional input",
+            "Density (g/mL)",
+            "Concentration (M)",
+            "Isolated mass (mg)",
+        ][self.form];
+        ui.vertical_centered(|ui| {
+            let w = ui.available_width();
+            ui.add_sized(
+                [w, 21.],
+                egui::Label::new(
+                    egui::RichText::new(
+                        [
+                            "Substance",
+                            "Form",
+                            "g/mol",
+                            "Equivalents",
+                            "Purity (%)",
+                            extra,
+                        ][index],
+                    )
+                    .size(13.),
+                )
+                .truncate(),
+            );
+            match index {
+                0 => {
+                    ui.add_sized(
+                        [w, 30.],
+                        egui::TextEdit::singleline(&mut self.name)
+                            .hint_text("Name")
+                            .vertical_align(egui::Align::Center)
+                            .horizontal_align(egui::Align::Center),
+                    );
+                }
+                1 => {
+                    let font_id = egui::TextStyle::Button.resolve(ui.style());
+                    let color = ui.visuals().text_color();
+                    let value = FORMS[self.form];
+                    let text_width = ui
+                        .painter()
+                        .layout_no_wrap(value.into(), font_id.clone(), color)
+                        .size()
+                        .x;
+                    let inset = ((w - text_width) * 0.5 - ui.spacing().button_padding.x).max(0.);
+                    let mut title = egui::text::LayoutJob::default();
+                    title.append(
+                        value,
+                        inset,
+                        egui::TextFormat {
+                            font_id,
+                            color,
+                            ..Default::default()
+                        },
+                    );
+                    egui::ComboBox::from_id_salt("form")
+                        .selected_text(title)
+                        .width(w)
+                        .show_ui(ui, |ui| {
+                            for (k, s) in FORMS.iter().enumerate() {
+                                if ui.selectable_value(&mut self.form, k, *s).changed() {
+                                    self.extra = 0.;
+                                }
+                            }
+                        });
+                }
+                2 if self.form != 2 => number(ui, &mut self.mw, w),
+                3 => number(ui, &mut self.eq, w),
+                4 if self.form != 2 => number(ui, &mut self.purity, w),
+                5 if self.form != 0 => number(ui, &mut self.extra, w),
+                _ => {
+                    ui.add_sized([w, 30.], egui::Label::new("—"))
+                        .on_hover_text("Unused for this form");
+                }
+            }
+        });
+    }
+
+    fn show(&mut self, ui: &mut Ui, scale: f64, status: &mut String) -> bool {
+        let columns = if ui.available_width() >= 850. { 6 } else { 3 };
+        for start in (0..6).step_by(columns) {
+            ui.columns(columns, |cells| {
+                for (i, cell) in cells.iter_mut().enumerate() {
+                    self.field(cell, start + i);
+                }
+            });
+        }
+        let values = self.amounts(scale);
+        let mut remove = false;
+        ui.horizontal_wrapped(|ui| {
+            let mass = if self.form == 3 {
+                "mg theoretical"
+            } else {
+                "mg"
+            };
+            for (i, unit) in ["mmol", mass, "mL", "% yield"].iter().enumerate() {
+                if i == 1 && self.form == 2
+                    || i == 2 && !matches!(self.form, 1 | 2)
+                    || i == 3 && self.form != 3
+                {
+                    continue;
+                }
+                ui.label(egui::RichText::new(format!("{} {unit}", values[i])).strong());
+                ui.separator();
+            }
+            if !self.svg.is_empty() && ui.button("Save SVG").clicked() {
+                *status = match STANDARD.decode(&self.svg) {
+                    Ok(bytes) => save("structure.svg", &bytes),
+                    Err(_) => "Unable to read the structure drawing.".into(),
+                };
+            }
+            remove = ui.button("Remove").clicked();
+        });
+        remove
+    }
+}
 impl Sheet {
     pub fn show(&mut self, ui: &mut Ui, j: &mut Jobs) {
         ui.heading("Stoichiometry");
         ui.label("Enter the amount for one equivalent. Review material form, ratios, purity and units before use.");
         ui.horizontal_wrapped(|ui|{
-       ui.label("mmol / eq");number(ui,&mut self.scale);
+       ui.label("mmol / eq");number(ui,&mut self.scale,100.);
        if ui.button("Add row").clicked(){self.rows.push(Row::default())}
-       if ui.button("Export CSV").clicked(){
+       if ui.add_enabled(!self.rows.is_empty(),egui::Button::new("Export CSV")).clicked(){
          let mut csv=String::from("Substance,Form,Scale mmol,MW,Eq,Purity %,Density or molarity or isolated mg,mmol,mg (theoretical for product),mL,Yield %\r\n");
          for r in &self.rows{
            let mut name=r.name.replace('"',"\"\"");
@@ -103,76 +223,23 @@ impl Sheet {
          j.status=save("stoichiometry.csv",csv.as_bytes())
        }
     });
-        ui.add_space(12.);
-        egui::ScrollArea::horizontal().show(ui, |ui| {
-            egui::Grid::new("stoich")
-                .striped(true)
-                .spacing([14., 12.])
-                .show(ui, |ui| {
-                    for h in [
-                        "Substance",
-                        "Form",
-                        "g/mol",
-                        "Equiv.",
-                        "Purity %",
-                        "g/mL · M · mg",
-                        "mmol",
-                        "mg",
-                        "mL",
-                        "Yield %",
-                        "",
-                        "",
-                    ] {
-                        ui.strong(h);
-                    }
-                    ui.end_row();
-                    let mut remove = None;
-                    for (i, r) in self.rows.iter_mut().enumerate() {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut r.name)
-                                .hint_text("Name")
-                                .desired_width(136.),
-                        );
-                        egui::ComboBox::from_id_salt(i)
-                            .selected_text(FORMS[r.form])
-                            .width(84.)
-                            .show_ui(ui, |ui| {
-                                for (k, s) in FORMS.iter().enumerate() {
-                                    if ui.selectable_value(&mut r.form, k, *s).changed() {
-                                        r.extra = 0.
-                                    }
-                                }
-                            });
-                        number(ui, &mut r.mw);
-                        number(ui, &mut r.eq);
-                        number(ui, &mut r.purity);
-                        if r.form == 0 {
-                            ui.label("—");
-                        } else {
-                            number(ui, &mut r.extra)
-                        }
-                        for x in r.amounts(self.scale) {
-                            ui.monospace(x);
-                        }
-                        if !r.svg.is_empty() && ui.button("Save SVG").clicked() {
-                            if let Ok(b) = STANDARD.decode(&r.svg) {
-                                j.status = save("structure.svg", &b)
-                            }
-                        } else if r.svg.is_empty() {
-                            ui.label("");
-                        }
-                        if ui.button("Remove").clicked() {
-                            remove = Some(i)
-                        }
-                        ui.end_row();
-                    }
-                    if let Some(i) = remove {
-                        self.rows.remove(i);
-                    }
-                });
-        });
-        ui.label("Extra input by form    Liquid · density (g/mL)     Stock · concentration (M)     Product · isolated mass (mg). Product mg is theoretical.");
-        ui.add_space(20.);
+        let mut remove = None;
+        for (i, row) in self.rows.iter_mut().enumerate() {
+            ui.separator();
+            ui.push_id(("substance", i), |ui| {
+                if row.show(ui, self.scale, &mut j.status) {
+                    remove = Some(i);
+                }
+            });
+        }
+        if let Some(i) = remove {
+            self.rows.remove(i);
+        }
+        if self.rows.is_empty() {
+            ui.label("Add a row or import a scheme to begin.");
+        }
+        ui.separator();
+        ui.add_space(8.);
         ui.heading("Reaction scheme");
         ui.add_enabled_ui(!j.busy(), |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -186,12 +253,24 @@ impl Sheet {
                         _ => (),
                     }
                 }
-                ui.add(
-                    egui::TextEdit::singleline(&mut j.reaction)
-                        .hint_text("Reaction SMILES")
-                        .desired_width(350.),
-                );
-                if ui.button("Read reaction").clicked() {
+                if ui
+                    .add_sized(
+                        [ui.max_rect().width().min(325.), 30.],
+                        egui::TextEdit::singleline(&mut j.reaction)
+                            .hint_text("Reaction SMILES")
+                            .vertical_align(egui::Align::Center),
+                    )
+                    .changed()
+                {
+                    j.scheme = J::Null;
+                }
+                if ui
+                    .add_enabled(
+                        !j.reaction.trim().is_empty(),
+                        egui::Button::new("Read reaction"),
+                    )
+                    .clicked()
+                {
                     j.scheme = J::Null;
                     j.file("scheme", "reaction.smi", &j.reaction.clone())
                 }
@@ -200,9 +279,9 @@ impl Sheet {
         if !j.scheme.is_null() {
             let steps = list(&j.scheme["steps"]);
             for w in list(&j.scheme["warnings"]) {
-                ui.label(w.to_string());
+                ui.label(w.as_str().unwrap_or_default());
             }
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 for k in 0..steps.len() {
                     ui.selectable_value(&mut j.step, k, format!("Step {}", k + 1));
                 }
@@ -210,8 +289,14 @@ impl Sheet {
             if let Some(step) = steps.get(j.step) {
                 for r in list(&step["rows"]) {
                     ui.label(format!(
-                        "{}   {}   {} g/mol   {} eq",
-                        r["role"], r["formula"], r["mw"], r["equiv"]
+                        "{}   {}   {} g/mol   {}",
+                        r["role"].as_str().unwrap_or_default(),
+                        r["formula"].as_str().unwrap_or_default(),
+                        r["mw"],
+                        r["equiv"]
+                            .as_f64()
+                            .map(|eq| format!("{eq} eq"))
+                            .unwrap_or_else(|| "Set equivalents manually".into())
                     ));
                 }
                 if ui.button("Append reviewed step").clicked() {
@@ -219,6 +304,9 @@ impl Sheet {
                     {
                         self.rows.clear()
                     }
+                    j.status =
+                        "Step added to the worksheet. Check the quantities and material forms."
+                            .into();
                     for r in list(&step["rows"]) {
                         self.rows.push(Row {
                             name: r["name"].as_str().unwrap_or("").into(),
@@ -234,6 +322,38 @@ impl Sheet {
         }
     }
 }
+#[test]
+fn worksheet_clicks_and_layout() {
+    for width in [450., 740., 980., 1310.] {
+        let mut panel = crate::ui_test::Panel::new(width);
+        let mut sheet = Sheet::default();
+        let mut jobs = Jobs::default();
+        panel.click("Add row", |ui| sheet.show(ui, &mut jobs));
+        assert_eq!(sheet.rows.len(), 2);
+        panel.click("Remove", |ui| sheet.show(ui, &mut jobs));
+        assert_eq!(sheet.rows.len(), 1);
+        panel.click("Solid", |ui| sheet.show(ui, &mut jobs));
+        panel.click("Liquid", |ui| sheet.show(ui, &mut jobs));
+        assert_eq!(sheet.rows[0].form, 1);
+        for form in 0..4 {
+            sheet.rows[0].form = form;
+            panel.show(|ui| sheet.show(ui, &mut jobs));
+            for (label, rect, clip) in &panel.labels {
+                assert!(
+                    clip.expand(1.).contains_rect(*rect),
+                    "{label} clipped at {width} {rect:?} {clip:?}"
+                );
+            }
+            assert!(
+                (panel.label("Name").center().x - panel.label("Substance").center().x).abs() <= 1.
+            );
+        }
+        jobs.scheme = serde_json::json!({"steps":[{"rows":[{"name":"Sample","role":"product","formula":"X","mw":2.5,"equiv":1}]}]});
+        panel.click("Append reviewed step", |ui| sheet.show(ui, &mut jobs));
+        assert_eq!(sheet.rows.last().unwrap().name, "Sample");
+    }
+}
+
 #[test]
 fn units() {
     let mut r = Row {
@@ -321,12 +441,27 @@ pub fn assays(ui: &mut Ui, bbb: bool, data: &J) {
             }
             let count = |s: &str| m["confusion"][s].as_f64().unwrap();
             for (ok, miss) in [("tp", "fn"), ("tn", "fp")] {
-                row.push(format!("{:.1}%", 100. * count(ok) / (count(ok) + count(miss))));
+                row.push(format!(
+                    "{:.1}%",
+                    100. * count(ok) / (count(ok) + count(miss))
+                ));
             }
             rows.push(row);
         }
-        crate::table::show(ui, "metrics", &["Classifier", "ROC AUC", "Avg. precision",
-            "Brier", "Sensitivity", "Specificity"], &rows, None);
+        crate::table::show(
+            ui,
+            "metrics",
+            &[
+                "Classifier",
+                "ROC AUC",
+                "Avg. precision",
+                "Brier",
+                "Sensitivity",
+                "Specificity",
+            ],
+            &rows,
+            None,
+        );
         ui.add_space(12.);
         ui.heading("Calibration");
         ui.label(
@@ -343,6 +478,8 @@ pub fn assays(ui: &mut Ui, bbb: bool, data: &J) {
             .collect();
         for row in models.chunks(columns as usize) {
             ui.horizontal_top(|ui| {
+                let occupied = (side + gap) * row.len() as f32 - gap;
+                ui.add_space(((available - occupied) * 0.5).max(0.));
                 for &(name, m) in row {
                     ui.vertical(|ui| {
                         ui.set_width(side);
@@ -379,7 +516,8 @@ pub fn assays(ui: &mut Ui, bbb: bool, data: &J) {
                             FontId::proportional(13.),
                             ink,
                         );
-                        let line = Stroke::new(1_f32, ui.visuals().widgets.noninteractive.bg_stroke.color);
+                        let line =
+                            Stroke::new(1_f32, ui.visuals().widgets.noninteractive.bg_stroke.color);
                         for tick in 0..=5 {
                             let t = tick as f32 / 5.;
                             paint.line_segment([pt(t, 0.), pt(t, 1.)], line);
@@ -420,7 +558,8 @@ pub fn assays(ui: &mut Ui, bbb: bool, data: &J) {
                                 );
                             }
                             last = Some(p);
-                            ui.painter().circle_filled(p, 3.4, ui.visuals().hyperlink_color);
+                            ui.painter()
+                                .circle_filled(p, 3.4, ui.visuals().hyperlink_color);
                             ui.interact(
                                 egui::Rect::from_center_size(p, egui::vec2(13., 13.)),
                                 ui.id().with((name, bin["bin"].to_string())),
@@ -449,7 +588,7 @@ pub fn assays(ui: &mut Ui, bbb: bool, data: &J) {
             ui.add_space(16.);
             let source = &data["sources"][i];
             ui.label(source["assay"].as_str().unwrap_or_default());
-            ui.label(source["link"].as_str().unwrap_or_default());
+            ui.hyperlink(source["link"].as_str().unwrap_or_default());
             let headers: &[&str] = if i == 0 {
                 &["Compound", "Tv β5 · nM", "Human β5 · nM", "Selectivity"]
             } else {
@@ -461,13 +600,29 @@ pub fn assays(ui: &mut Ui, bbb: bool, data: &J) {
                 if i == 0 {
                     for col in ["tv", "human"] {
                         let v = &r[col];
-                        row.push(if v.is_array() { format!("{} ± {}", v[0],v[1]) } else { "—".into() });
+                        row.push(if v.is_array() {
+                            format!("{} ± {}", v[0], v[1])
+                        } else {
+                            "—".into()
+                        });
                     }
-                    row.push(r["ratio"].as_f64().map(|v|format!("{v:.2}"))
-                        .unwrap_or_else(|| r["published"].as_str().unwrap_or("—").into()));
+                    row.push(
+                        r["ratio"]
+                            .as_f64()
+                            .map(|v| format!("{v:.2}"))
+                            .unwrap_or_else(|| r["published"].as_str().unwrap_or("—").into()),
+                    );
                 } else {
-                    row.push(format!("{} {}",r["relation"].as_str().unwrap_or(""),r["value"]).trim().into());
-                    row.push(if r["sd"].is_null() { "—".into() } else { r["sd"].to_string() });
+                    row.push(
+                        format!("{} {}", r["relation"].as_str().unwrap_or(""), r["value"])
+                            .trim()
+                            .into(),
+                    );
+                    row.push(if r["sd"].is_null() {
+                        "—".into()
+                    } else {
+                        r["sd"].to_string()
+                    });
                 }
                 rows.push(row);
             }

@@ -1,4 +1,4 @@
-# Oxiranyl 0.5.1 · Mac user guide
+# Oxiranyl 0.5.2 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
@@ -10,7 +10,11 @@ On Mac, press **⌘,** or choose **Oxiranyl → Settings… → Appearance** fro
 
 ## Adjust the workspace
 
-Use **Hide sidebar** to give the viewer more space. Narrow windows use **Navigate**. The minus, percentage and plus buttons below **Guide** change or reset the text size. Drag the inspector’s inside edge to resize it or click **Hide inspector**. Wide tables scroll horizontally. The headers stay visible when scrolling within a table. Hover over a row to see its values with units.
+Use **Hide sidebar** to give the viewer more space. Narrow windows use **Navigate**. The minus, percentage and plus buttons below **Guide** change or reset the text size. Drag the inspector’s inside edge to resize it or click **Hide inspector**. Wide tables scroll horizontally. Numeric values sit under the center of each heading. Hover over a row to see its values with units.
+
+In **Stoichiometry**, set **mmol / eq** and choose **Add row** for each additional substance. Choose the material **Form** first. The last field shows the extra input and its units, or a dash when the form needs none. Narrow windows put the six fields on two lines. Scroll down for **Reaction scheme**. Review imported rows and quantities before using **Export CSV**.
+
+![Stoichiometry with labeled fields and the reaction import controls](figures/mac-sheet.jpg)
 
 ## Open a ChemDraw file
 
@@ -48,12 +52,13 @@ Use **Save JSON** before closing or clearing the study. This file includes model
 ## Inspect a saved pocket
 
 1. Choose a saved study and pose, then **Binding Analysis** or **Pocket labels**. The displayed distance is the minimum heavy-atom separation from that pose. 1IEP uses author numbering. 8P0T uses PDB label chains and sequence numbers, which can differ from author numbering.
-2. Set a **3–10 Å radius**. **Nearby** prioritizes up to eight labels. **Interacting** is a geometric filter within 4 Å and the chosen radius. It cannot establish a bond, binding energy, affinity or mechanism. **Hover**, **Pinned**, **All** and **Off** change which labels appear. Crowded labels are skipped. Rotate, zoom or use the inspector to see more.
-3. Click a residue name to center and highlight it. Click a marker in **Pin** mode or use **Pin** and **Hide** in the inspector. **Backbone** and **Side chains** control atom markers. **Isolate pocket** hides the bulk protein. **Water / metal** appears only when the verified source includes supported sites. Marker overlays can show atoms behind the cutaway. Use **Recenter** to reset the view.
-4. Select **Distance** and pick two atom markers, or **Angle** and pick three with the vertex second. Check the atom names in the inspector. Changing poses clears measurements. Distances are in Å and angles in degrees.
-5. Pin residues, enter a name and **Save** a JSON selection. **Restore** checks the public coordinate archive hash and residue IDs. It restores pins and radius on the current pose. Record the study and pose separately. Pins outside the radius are retained.
+2. Set a **3–10 Å radius**. **Nearby** prioritizes up to eight labels. **Interacting** is a geometric filter within 4 Å and the chosen radius. It cannot establish a bond, binding energy, affinity or mechanism. **Hover** labels the residue under the pointer. **Off** hides label text while keeping atom markers. **Pinned** limits labels and markers to pinned residues. **All** requests every label in range. Crowded labels are skipped. Rotate, zoom or use the inspector to see more.
+3. Click a residue name to center and highlight it. Choose **Pin mode** and click an atom marker, or click **Pin** on a residue row. **Hide** hides a single residue. **Show hidden** brings back individually hidden residues. **Unpin all** clears the pins. **Backbone** and **Side chains** control atom markers. **Isolate pocket** hides the bulk protein. **Water / metal** appears only when the verified source includes supported sites. Marker overlays can show atoms behind the cutaway. Use **Recenter** to reset the view.
+4. Choose **Hide all residues** at the top of the inspector to clear labels, atom markers and measurements from the viewer. **Show residues** restores your settings, including pins and individual exclusions. To hide the protein too, choose **Ligand only** above the viewer. Choose **Surface** or **Ribbons** to bring the protein back.
+5. Select **Distance** and pick two atom markers, or **Angle** and pick three with the vertex second. Check the atom names in the inspector. Changing poses clears measurements. Distances are in Å and angles in degrees.
+6. Pin residues, enter a name and **Save** a JSON selection. **Restore** checks the public coordinate archive hash and residue IDs. It restores pins and radius on the current pose. Record the study and pose separately. Pins outside the radius are retained.
 
-![Nearby residue labels on a saved 1IEP pose in Binding Analysis](figures/mac-pocket.jpg)
+![Binding Analysis with the Hide all residues button above the 8P0T label controls](figures/mac-pocket.jpg)
 
 ## 1. See the thermal cloud
 
@@ -114,7 +119,7 @@ The viewer shows the map by itself in a local frame. It does not fit a model int
 - **Transfer interrupted.** Open Downloads and choose **Retry**. A valid remote version identifier and HTTP range support permit resume. Otherwise the transfer restarts. Partial files can occupy disk space. Transfer percentage and ETA need a known size.
 - **Large map.** The preview streams the file and limits each displayed axis to 112 samples. It supports real-valued MRC modes 0, 1, 2 and 6. Coordinate previews are limited to 32 MiB after decompression. Only GZIP decompression is supported. General ZIP and TAR extraction is outside this release.
 - **Viewer unavailable.** Use the packaged Mac app for the bundled viewer. For the browser edition, follow the source installation notes. Use the original file if the viewer does not recognize a representation.
-- **New docking unavailable.** Use the packaged 0.5.1 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
+- **New docking unavailable.** Use the packaged 0.5.2 Apple Silicon app. Structure Library stores the model. A matching reviewed rigid PDBQT is still required in Docking. DFT and predictive thermodynamics remain future work.
 
 ## 6. Reproducible figures
 

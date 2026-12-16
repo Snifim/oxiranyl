@@ -112,7 +112,7 @@ pub fn extended_reader() -> bool {
 
 fn worker_command(action: &str, project: Option<PathBuf>) -> Result<Command, String> {
     #[cfg(target_os = "macos")]
-    if action.starts_with("study_") || matches!(action, "properties" | "report" | "bundle" | "preview") {
+    if action.starts_with("study_") || matches!(action, "properties" | "report" | "bundle" | "preview" | "scheme") {
         if let Some((python, script)) = bundled_files() {
             let mut cmd = Command::new(python);
             cmd.current_dir(script.parent().unwrap())

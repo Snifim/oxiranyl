@@ -15,6 +15,12 @@ pub struct Document {
 }
 
 impl Document {
+    pub fn reveal_coordinates(&mut self) {
+        if self.mode == 1 {
+            self.mode = 0;
+        }
+    }
+
     pub fn has_3d(&self) -> bool {
         self.generated.is_some() && self.use_generated
     }
@@ -259,14 +265,7 @@ impl App {
         }
         let mut coords = |ui: &mut Ui| {
             ui.vertical_centered(|ui| small(ui, descriptor));
-            let rot = self.v.camera.rot;
-            let (min, max) = m.xyz.iter().map(|p| rot * *p).fold(
-                (glam::Vec3::splat(f32::MAX), glam::Vec3::splat(f32::MIN)),
-                |(min, max), p| (min.min(p), max.max(p)),
-            );
-            let c = rot.inverse() * ((min + max) * 0.5);
-            let r = m.xyz.iter().map(|p| p.distance(c)).fold(0., f32::max) * 1.13 + 0.55;
-
+            let (c, r) = m.display_bounds(self.v.camera.rot);
             self.v.render(
                 ui,
                 10,

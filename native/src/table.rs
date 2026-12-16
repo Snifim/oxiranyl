@@ -17,24 +17,10 @@ pub fn show(
             .size()
             .x
     };
-    let assay = matches!(id, "panel" | "host" | "metrics");
     let mut widths: Vec<_> = headers.iter().map(|h| width(h, &normal)).collect();
-    let mut tails = vec![0.0_f32; widths.len()];
-    let mut heads = tails.clone();
-    let split = |s: &str| {
-        if id == "properties" {
-            s.len()
-        } else {
-            s.find(['.', ' ', '%']).unwrap_or(s.len())
-        }
-    };
     for row in rows {
-        widths[0] = widths[0].max(width(&row[0], &normal));
-        for (i, s) in row.iter().enumerate().skip(1) {
-            let (left, right) = s.split_at(split(s));
-            heads[i] = heads[i].max(width(left, &number));
-            tails[i] = tails[i].max(width(right, &number));
-            widths[i] = widths[i].max(heads[i] + tails[i]);
+        for (i, s) in row.iter().enumerate() {
+            widths[i] = widths[i].max(width(s, if i == 0 { &normal } else { &number }));
         }
     }
     let extra =
@@ -57,10 +43,8 @@ pub fn show(
             for (i, h) in headers.iter().enumerate() {
                 let (ax, align) = if i == 0 {
                     (x + 9., Align2::LEFT_CENTER)
-                } else if assay {
-                    (x + widths[i] * 0.5, Align2::CENTER_CENTER)
                 } else {
-                    (x + widths[i] - 9., Align2::RIGHT_CENTER)
+                    (x + widths[i] * 0.5, Align2::CENTER_CENTER)
                 };
                 ui.painter().text(
                     egui::pos2(ax, header.center().y),
@@ -73,7 +57,11 @@ pub fn show(
             }
             egui::ScrollArea::vertical()
                 .id_salt((id, "rows"))
-                .max_height(if selected.is_some() { 204. } else { 374. })
+                .max_height(if selected.is_some() {
+                    204.
+                } else {
+                    f32::INFINITY
+                })
                 .show(ui, |ui| {
                     for (k, row) in rows.iter().enumerate() {
                         let active = selected.as_deref() == Some(&k);
@@ -93,7 +81,16 @@ pub fn show(
                             } else {
                                 v.faint_bg_color
                             };
-                            ui.painter().rect_filled(rect, crate::appearance::CONTROL_RADIUS, color);
+                            ui.painter().rect_filled(
+                                rect,
+                                crate::appearance::CONTROL_RADIUS,
+                                color,
+                            );
+                        }
+                        if selected.is_some() {
+                            response
+                                .clone()
+                                .on_hover_cursor(egui::CursorIcon::PointingHand);
                         }
                         if response.clicked() {
                             if let Some(current) = selected.as_deref_mut() {
@@ -115,29 +112,13 @@ pub fn show(
                             } else {
                                 number.clone()
                             };
-                            let head = ui
-                                .painter()
-                                .layout_no_wrap(s[..split(s)].into(), font.clone(), ink)
-                                .size()
-                                .x;
-                            let ax = if i == 0 {
-                                x + 9.
-                            } else if assay {
-                                if s == "—" {
-                                    x + (widths[i] - head) * 0.5
-                                } else {
-                                    x + widths[i] * 0.5 + (heads[i] - tails[i]) * 0.5 - head
-                                }
+                            let (ax, align) = if i == 0 {
+                                (x + 9., Align2::LEFT_CENTER)
                             } else {
-                                x + widths[i] - 9. - tails[i] - head
+                                (x + widths[i] * 0.5, Align2::CENTER_CENTER)
                             };
-                            ui.painter().text(
-                                egui::pos2(ax, rect.center().y),
-                                Align2::LEFT_CENTER,
-                                s,
-                                font,
-                                ink,
-                            );
+                            ui.painter()
+                                .text(egui::pos2(ax, rect.center().y), align, s, font, ink);
                             x += widths[i];
                         }
                     }

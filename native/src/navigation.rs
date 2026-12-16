@@ -87,8 +87,8 @@ impl App {
                         8 => self.jobs.status = self.library.open(&self.jobs),
                         10 => self.studies_open = true,
                         9 | 0 => {
-                            if tab==9 && self.system==4 && self.study.page==4 {
-                                self.study.labels=true;
+                            if self.system==4 && self.study.page==4 {
+                                self.study.labels=tab==9;
                             } else if tab != 0 && self.system == 4 {
                                 self.system = 0;
                                 self.pose = 0;
@@ -97,6 +97,7 @@ impl App {
                             self.pocket.active = tab == 9;
                             self.open_tab(0);
                             if tab == 9 {
+                                if self.v.style == 2 { self.v.style = 0; }
                                 self.heatmap = false;
                                 self.show_field = false;
                                 self.iso = false;
@@ -131,7 +132,7 @@ impl App {
         ui.horizontal(|ui| {
             let old = ui.ctx().zoom_factor();
             let mut scale = old;
-            if ui.button("−").on_hover_text("Smaller text").clicked() {
+            if ui.add_enabled(old > 0.851, egui::Button::new("−")).on_hover_text("Smaller text").clicked() {
                 scale -= 0.05;
             }
             if ui
@@ -141,7 +142,7 @@ impl App {
             {
                 scale = 1.;
             }
-            if ui.button("+").on_hover_text("Larger text").clicked() {
+            if ui.add_enabled(old < 1.299, egui::Button::new("+")).on_hover_text("Larger text").clicked() {
                 scale += 0.05;
             }
             if old != scale {

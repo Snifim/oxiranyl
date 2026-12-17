@@ -1,5 +1,6 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 const RELEASE: &str = concat!("Oxiranyl ", env!("CARGO_PKG_VERSION"), " · Build ", env!("OXIRANYL_BUILD"));
+mod provenance;
 mod appearance;
 mod cp17;
 mod validation;
@@ -516,7 +517,7 @@ impl App {
         }
         self.v.stack.inspector(ui,&mut self.jobs.status);
         if self.system == 4 {
-            if jobs::extended_reader() {
+            if jobs::extended_reader() || (self.study.page==2 && self.capture.as_ref().is_some_and(|c| c.contacts)) {
                 self.study_panel(ui);
                 return;
             }
@@ -992,7 +993,7 @@ impl App {
                         radius = model.extent.max(1.);
                     } else if self.study.page>=2 {
                         center=glam::Vec3::from_array(self.jobs.center);
-                        radius=self.jobs.size*0.96;
+                        radius=if self.study.page == 2 {22.} else {self.jobs.size*0.96};
                     } else {
                         center=model.center;
                         radius=model.extent.max(1.);
@@ -1127,7 +1128,10 @@ impl App {
             pocket,
         );
         if self.v.pick_site {
-            if let Some(i)=self.v.picked.take() {
+            if let Some(side)=self.v.box_resize.take() {
+                self.resize_box(side);
+                ui.ctx().request_repaint();
+            } else if let Some(i)=self.v.picked.take() {
                 self.pick_study_site(i);
                 ui.ctx().request_repaint();
             }
@@ -1441,15 +1445,18 @@ impl eframe::App for App {
         let canvas = ctx.style().visuals.panel_fill;
         egui::Window::new("Oxiranyl guide").open(&mut self.guide).default_width(440.).vscroll(true).show(ctx,|ui|{
             ui.heading(RELEASE);
+            provenance::show(ui);
             ui.label("Hover at the left or right edge to reveal a hidden panel. Pin keeps it visible. Use ⌘1 and ⌘2 to toggle panels or ⌘K to find commands. Use − and + below Guide for text size. Drag the inspector edge to resize it.");
             ui.heading("Structure Library");
             ui.label("Open Structure Library for public models, maps and datasets. Search 4HHB or EMD-1003, select a record, then Preview or Download. Save record stores metadata only. Use My Library for offline files.");
             ui.heading("Create a study on Mac");
             ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. In Box, choose a chain to preview it. Select a residue or a verified entry in Ligands & extras to center the box. The full receptor stays loaded. Check the chain, box size and position. Review preparation, seeds and limits before running. Save the study before starting over. Open Validation → Current study for recurrence and reference ranks. Scores are exploratory.");
+            ui.label("Pick a residue, then choose a specific atom if needed. Fit side to selection adds padding on each face. Drag an amber corner for manual sizing. Save box keeps coordinates for the same file and model. Verify the site and authorize the search separately.");
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
             ui.heading("Compare poses");
             ui.label("Choose Wireframe or Layers → Surface + wire. Pocket wires can also be combined with Ribbons or Both. Adjust each opacity separately. Select a contact to emphasize residue bonds.");
-            ui.label("Compare contacts uses rose bonds for A and mint for B. Atom colors show elements. Each row starts with the closest pair per pose. Use the pair arrows or Draw all pairs. Several nearby atoms can describe the same contact. Conserved means the same atom pairs. Shifted means the same residue and class with changed pairs. Gained and Lost refer to B.");
+            ui.label("Compare contacts uses rose bonds for A and cyan for B. Atom colors show elements. Each row starts with the closest pair per pose. Use the pair arrows or Draw all pairs. Several nearby atoms can describe the same contact. Conserved means the same atom pairs. Shifted means the same residue and class with changed pairs. Gained and Lost refer to B.");
+            ui.label("Choose an interaction filter, then By residue to inspect a single group. Clear Show lines to hide the guides. Counts can include correlated pairs and cannot measure affinity. Layers offers separate color choices and a Sticks option in Wire settings.");
             ui.label("H geometry shows donor direction, hydrogen source, distances and angle. Modeled hydrogens are estimates. Meeting the limits does not establish a bond.");
             ui.label("On the Box step, Include exact inputs keeps unencrypted source and prepared files with the study. Reopen a portable record to verify and review it again. Regroup saved poses changes families without starting a search.");
             ui.heading("Edit a molecule");
@@ -1541,7 +1548,7 @@ impl eframe::App for App {
                                 }
                                 ui.collapsing("Earlier validation summary", |ui| {
                                 if ui.button("Save validation summary").clicked() {
-                                    self.jobs.status = save("validation.md", VALIDATION.as_bytes())
+                                    self.jobs.status = save("validation.md", format!("{VALIDATION}\n\nExported by {RELEASE} · {}\n",provenance::label()).as_bytes())
                                 }
                                 for line in VALIDATION.lines() {
                                     if line.starts_with('#') {

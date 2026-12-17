@@ -4,7 +4,7 @@ struct Camera {
     screen: vec4<f32>,
     style: vec4<f32>, // front depth, contrast, volume opacity, surface opacity
     layers: vec4<f32>, // back depth, ribbon opacity, light azimuth, ambient occlusion
-    wires: vec4<f32>, // x = receptor wire opacity
+    wires: vec4<f32>, // opacity, surface tone, ribbon tone, carbon tone
 }
 @group(0) @binding(0) var<uniform> cam: Camera;
 struct Out {
@@ -26,6 +26,12 @@ struct Out {
     out.normal=(cam.rotation*vec4(normal,0.)).xyz;
     out.depth=v.z;out.layer=layer;out.occlusion=occlusion;
     return out;
+}
+fn tone(code:f32) -> vec3<f32> {
+    if code > 2.5 { return vec3(1.13, 0.94, 0.65); }
+    if code > 1.5 { return vec3(0.65, 1.02, 0.84); }
+    if code > 0.5 { return vec3(0.54, 0.57, 0.60); }
+    return vec3(1.);
 }
 @fragment fn fs(i:Out, @builtin(front_facing) front:bool) -> @location(0) vec4<f32>{
     let protein=i.layer<0.2;
@@ -50,6 +56,10 @@ struct Out {
             rgb = (rgb - vec3(0.055 * spec)) * (1. - 0.24 * shade);
             if n0.z < 0. { rgb *= 0.73; }
         }
+        rgb *= tone(select(cam.wires.y, cam.wires.z, i.layer > 0.05));
+    } else if wire && i.occlusion > 0.5 {
+        // Only ordinary wire carbons carry this flag. No tint on heteroatoms.
+        rgb *= tone(cam.wires.w);
     }
     return vec4(rgb,select(1.,alpha,protein || wire));
 }

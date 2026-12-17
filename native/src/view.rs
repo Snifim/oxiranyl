@@ -38,6 +38,7 @@ pub struct View {
     pub wire_overlay: bool,
     pub pick_pose: bool,
     pub pick_site: bool,
+    pub box_resize: Option<f32>,
     pub picked: Option<usize>,
     pub stereo: Vec<(Vec3, String)>,
     pub search_box: Option<(Vec3, f32)>,
@@ -124,6 +125,7 @@ impl View {
             search_box: None,
             pick_pose: false,
             pick_site: false,
+            box_resize: None,
             picked: None,
             stereo: vec![],
             field_key: None,
@@ -180,6 +182,7 @@ impl View {
                 ui.spacing_mut().slider_width = (ui.available_width() - 92.).clamp(95., 270.);
                 ui.label("Wire opacity");
                 ui.add(egui::Slider::new(&mut self.camera.wires, 0.0..=1.).fixed_decimals(2));
+                self.camera.tone(ui, 2);
             });
             if self.style==4 {
                 self.wire.controls(ui,self.stack.comparison.selected_residue().is_some());
@@ -461,7 +464,7 @@ impl View {
                 .and_then(|c| c.draw_traces(&mut mesh, mol));
             if comparison.as_ref().is_none_or(|c| c.selected_visible) {
                 if system != 10 && self.stack.comparison.active() {
-                    mol.draw_pose(&mut mesh,false,crate::pocket::compare::MINT,show_guides);
+                    mol.draw_pose(&mut mesh,false,crate::pocket::compare::CYAN,show_guides);
                 } else if wire && tint.is_none() {
                     crate::pocket::wire::ligand(&mut mesh, mol);
                 } else {
@@ -618,7 +621,7 @@ impl View {
         }
         if system == 4 {
             if let Some((point, side)) = self.search_box {
-                crate::study::paint_box(ui, rect, &self.camera, origin, radius, point, side);
+                self.box_resize = crate::study::paint_box(ui, rect, &self.camera, origin, radius, point, side, self.pick_site);
             }
         }
         if let Some((p, catalog, true)) = input {

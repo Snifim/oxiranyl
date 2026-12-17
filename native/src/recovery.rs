@@ -446,6 +446,7 @@ impl App {
         self.pose = s.pose;
         self.jobs.confirmed = false;
         self.study.approved = false;
+        self.study.site_confirmed = false;
         self.cp_check = false;
         self.sterics.clear_selection();
         self.show_field = false;

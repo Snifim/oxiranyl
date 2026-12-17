@@ -86,6 +86,10 @@ pub fn list(a: &Value) -> &[Value] {
 }
 impl Mesh {
     // The receptor wires have their own depth pass and opacity uniform.
+    pub fn mark_wire_carbon(&mut self, from: usize) {
+        // The wire pass has no ambient occlusion. Reuse that attribute for tint.
+        for v in &mut self.v[from..] { v.occlusion = 1.; }
+    }
     pub fn mark_wires(&mut self) {
         for v in &mut self.v {
             v.layer = 2.;

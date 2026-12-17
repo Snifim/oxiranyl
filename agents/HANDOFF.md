@@ -1,6 +1,20 @@
 # Active handoff · 17 December 2026
 
-Check the branch, revision, working changes and [map](MAP.md) before resuming. Migration base is `05dbea1a7e80c90db6123408323199a914efbbf9`. The [viewer candidate](https://github.com/Snifim/oxiranyl/commit/d507d28c166c611a1ac887c1b4ba898c6939c175) lives on a separate branch. Neither branch approves the other.
+Check the branch, revision, working changes and [map](MAP.md) before resuming.
+
+## Pocket tools candidate
+
+**Integration.** The development branch `codex/pocket-tools` joins native workflow revision `9d3d86f00413bd3168e3c78a27e29d9b5c71f6f7` and viewer revision `d507d28c166c611a1ac887c1b4ba898c6939c175`. See [methods, controls and usage](../docs/pocket-tools.md). No new Glass assignments or independent reviewer available. INCOMPLETE for release and scientific promotion.
+
+**Executed by lead.** Apple Silicon development checks used the existing Rust 1.100.1 and Python 3.14.10. The working tree passed `python tests/verify_phase1.py` in `build/verify-ehyzojwf` with 77 passes and 17 optional skips. Both fixtures matched twice. The final working native suite used `cargo test --offline --locked --release --target aarch64-apple-darwin --manifest-path native/Cargo.toml` with 93 passes and three ignored. The capture flag `--check-093` produced nine isolated Metal renders in `build/pocket-tools/candidate`. Logs under `build/pocket-tools` retain earlier compile failures from shadowed local bindings, corrected before these checks. The block 0.1.6 dependency still produces a future compatibility warning. The first push dry run lacked terminal Git credentials. Use the connected repository and verify object identities.
+
+**Limits.** The calculations exercised synthetic software controls. Renders used saved public and synthetic examples only. No docking, simulation, coordinate retrieval, private data, model evaluation, new dependencies, installer or scientific validation. No scientific predictions. The [dynamics proposal](../docs/dynamics-feasibility.md) is an assessment only.
+
+**Next.** Check the exact GitHub head and capture a fresh routine report for that revision. Use the existing controller for independent review when available. Do not treat a local PASS as release authority.
+
+## Earlier migration evidence
+
+Migration base is `05dbea1a7e80c90db6123408323199a914efbbf9`. The [viewer candidate](https://github.com/Snifim/oxiranyl/commit/d507d28c166c611a1ac887c1b4ba898c6939c175) lives on a separate branch. Neither branch approves the other.
 
 **Observed.** The local CLI was 0.177.4. No tracked Glass controller or accessible assignment state was found. No new specialist or reviewer was dispatched. Repository settings reported no required checks on main. The lead added native role profiles, a bounded routine validator, separate verification of approvals and workflow definitions. See [migration details](../docs/workflow.md). Independent review is INCOMPLETE.
 

@@ -22,6 +22,11 @@ PRESETS = {"8p0t":studies.MANIFEST["8p0t.cif.gz"]["sha256"],
 TOOLS = {"structure":"tv-prep-313","dock":"tv-prep-313","bbb":"bbb-313","sar":"bbb-313"}
 
 
+def component_extent(points, center):
+    """Largest axis displacement from the displayed heavy-atom center, in Å."""
+    return max(abs(x-c) for point in points for x, c in zip(point, center, strict=True))
+
+
 def digest(text):
     return sha256(text.encode()).hexdigest()
 
@@ -92,6 +97,10 @@ def coordinates(job):
                         insertion=res.seqid.icode.strip(), heavy=len(atoms), center=center,
                         alt=sorted({a.altloc.strip("\0 ") for a in atoms if a.altloc.strip("\0 ")}),
                         occupancy=sorted({round(a.occ, 4) for a in atoms if math.isfinite(a.occ)})))
+                    # Preview-only metadata. Do not change frozen study inventories.
+                    if usable and len(atoms) > 1 and job["action"] == "study_structure":
+                        components[-1]["extent"] = component_extent(
+                            (a.pos.tolist() for a in atoms), center)
                 continue
             num=res.seqid.num
             check((chain.name,num) not in names and not res.seqid.icode.strip(),

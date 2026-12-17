@@ -133,12 +133,22 @@ struct Contact {
     distance: f32,
 }
 
+// Conservative broad phase. This skips the ligand loop only when even the
+// enclosing axis-aligned box is farther than the search cutoff.
+fn neighborhood(mol:&Molecule, radius:f32)->impl Fn(Vec3)->bool {
+    let (lo,hi)=mol.xyz.iter().fold((Vec3::splat(f32::INFINITY),Vec3::splat(f32::NEG_INFINITY)),
+        |(lo,hi), &p| (lo.min(p),hi.max(p)));
+    let pad=Vec3::splat(radius + 0.001);
+    move |p| p.cmpge(lo-pad).all() && p.cmple(hi+pad).all()
+}
 fn nearby(catalog: &Catalog, mol: &Molecule) -> Vec<Contact> {
     let mut result = Vec::new();
+    let relevant=neighborhood(mol,10.);
     for (row, r) in catalog.rows.iter().enumerate() {
         let mut best = f32::INFINITY;
         let mut pair = (0, 0);
         for (i, a) in r.atoms.iter().enumerate() {
+            if !relevant(a.xyz) { continue; }
             for (j, p) in mol.xyz.iter().enumerate() {
                 if matches!(mol.symbols[j].as_str(), "H" | "D" | "HD" | "HS") {
                     continue;
@@ -623,8 +633,8 @@ impl Pocket {
                         }
                     }
                 });
-                if self.details && !hidden {
-                    small(ui,&format!("{}   ·   {} ↔ {} {}",c.kind,r.atoms[c.atom].name,c.symbol,c.ligand+1));
+                if (self.details || self.pinned.contains(&r.id)) && !hidden {
+                    small(ui,&format!("{}   ·   {} ↔ {} {}",c.kind,r.atoms[c.atom].name,mesh::symbol(&c.symbol),c.ligand+1));
                 }
             });
         }
@@ -650,6 +660,8 @@ impl Pocket {
                 || (self.mode==4 && !self.pinned.contains(&r.id))
                 || (r.extra && !self.extras) || (!r.extra && !(if main{self.backbone}else{self.side})) {continue;}
             mesh.dash(a.xyz,mol.xyz[c.ligand]);
+            mesh.sphere(a.xyz,0.15,mesh::atom_color(if r.extra {&a.name} else {a.name.get(..1).unwrap_or("")}));
+            mesh.sphere(mol.xyz[c.ligand],0.23,mesh::atom_color(&c.symbol));
         }
     }
 

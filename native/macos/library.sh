@@ -43,7 +43,9 @@ cp native/worker.py "$props/"
 release=$(plutil -extract CFBundleShortVersionString raw "$bundle/Contents/Info.plist")
 build=$(plutil -extract CFBundleVersion raw "$bundle/Contents/Info.plist")
 grep -Fxq "version = \"$release\"" native/Cargo.toml
-printf '{"application":"%s","build":"%s"}\n' "$release" "$build" > "$props/chemflow/build.json"
+cp "$OXIRANYL_BUILD_METADATA" "$props/chemflow/build.json"
+test "$(plutil -extract application raw "$props/chemflow/build.json")" = "$release"
+test "$(plutil -extract build raw "$props/chemflow/build.json")" = "$build"
 cp benchmarks/pose_audit.py "$props/chemflow/"
 
 # Pinned Apple Silicon components. CI stages arm64 binaries even on an Intel host.

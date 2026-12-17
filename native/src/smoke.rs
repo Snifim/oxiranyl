@@ -6,7 +6,7 @@ pub struct Capture {
     pub(super) files: bool,
     worksheet: bool,
     typing: bool,
-    contacts: bool,
+    pub(super) contacts: bool,
     interface:bool,
     phase_start:Option<f64>,
     repeatability: bool,
@@ -63,7 +63,7 @@ impl Capture {
     }
     pub fn from_args() -> Option<Self> {
         let files = cfg!(target_os = "macos") && std::env::args_os().any(|s| s == "--check-085");
-        let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091"||s=="--check-092");
+        let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091"||s=="--check-092"||s=="--check-093");
         let typing = std::env::args_os().any(|s| s == "--check-086");
         let worksheet=std::env::args_os().any(|s|s=="--check-084");
         let interface=std::env::args_os().any(|s|s=="--check-083");
@@ -909,7 +909,12 @@ impl App {
     fn contacts_check(&mut self, ctx: &egui::Context) {
         use std::io::Write;
         ctx.request_repaint();
-        let extended = std::env::args_os().any(|s|s=="--check-092");
+        let pocket_tools = std::env::args_os().any(|s|s=="--check-093");
+        let extended = pocket_tools || std::env::args_os().any(|s|s=="--check-092");
+        if pocket_tools && self.capture.as_ref().is_some_and(|t|t.step==8 && t.frames==1) {
+            self.pick_study_site(0);
+            assert!(self.jobs.size>12. && self.jobs.size<=32.);
+        }
         let t = self.capture.as_mut().unwrap();
         if t.frames == 0 {
             if t.step == 0 {
@@ -948,6 +953,11 @@ impl App {
                 self.v.wire_overlay = (5..=7).contains(&t.step);
                 self.v.camera.surface = 0.3;
                 self.v.camera.wires = match t.step {6 => 0.4, 7 => 0., _ => 1.};
+                if pocket_tools && t.step == 5 {
+                    self.v.camera.tones = [2, 3, 1];
+                    self.v.wire.width = 0.092;
+                    self.v.style = 3;
+                }
                 if t.step == 8 {
                     self.system = 4;
                     self.study.page = 2;
@@ -1009,7 +1019,7 @@ impl App {
         t.pending = false;
         t.frames = 0;
         t.step += 1;
-        if t.step == (if extended {if super::jobs::extended_reader(){9}else{8}} else {5}) {
+        if t.step == (if extended {9} else {5}) {
             self.capture = None;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }

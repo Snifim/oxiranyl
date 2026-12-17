@@ -94,7 +94,9 @@ fn connect(
     }
     let mid = (a.xyz + b.xyz) * 0.5;
     for atom in [a, b] {
+        let start = mesh.v.len();
         mesh.cylinder(atom.xyz, mid, width, color(&atom.name, selected, light));
+        if !selected && atom.name.starts_with('C') { mesh.mark_wire_carbon(start); }
     }
     true
 }
@@ -111,8 +113,12 @@ impl Wire {
                 .suffix(" Å")
                 .text("Radius"),
         );
+        ui.horizontal_wrapped(|ui| {
+            if ui.selectable_label(self.width < 0.075, "Thin wires").clicked() { self.width = 0.026; }
+            if ui.selectable_label(self.width >= 0.075, "Sticks").clicked() { self.width = 0.11; }
+        });
         ui.add(
-            egui::Slider::new(&mut self.width, 0.015..=0.065)
+            egui::Slider::new(&mut self.width, 0.015..=0.14)
                 .fixed_decimals(3)
                 .text("Bond width"),
         );
@@ -122,7 +128,7 @@ impl Wire {
         }else{
             small(ui, "Choose a row in Compare contacts to isolate a residue.");
         }
-        small(ui,"Nearby heavy atoms · gray carbon, blue nitrogen, red oxygen, yellow sulfur. Amber highlights the selection. Water and ions appear only where saved.");
+        small(ui,"Nearby heavy atoms · adjustable carbon, blue nitrogen, red oxygen, yellow sulfur. Amber highlights the selection. Water and ions appear only where saved.");
         if self.limited {
             small(ui, "Showing the nearest 240 sites.");
         }
@@ -258,13 +264,15 @@ impl Wire {
                 }
             }
             for a in r.atoms.iter().filter(visible).take(64) {
-                if highlighted || !connected.contains(a.name.as_str()) {
+                if highlighted || self.width >= 0.075 || !connected.contains(a.name.as_str()) {
+                    let start = mesh.v.len();
                     mesh.sphere(
                         a.xyz,
-                        if highlighted { 0.135 } else { 0.085 },
+                        self.width.max(if highlighted { 0.135 } else { 0.085 }),
                         // Emphasize residue bonds while keeping the atom itself element-colored.
                         color(&a.name, false, light),
                     );
+                    if a.name.starts_with('C') { mesh.mark_wire_carbon(start); }
                 }
             }
             self.count += 1;

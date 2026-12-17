@@ -110,6 +110,17 @@ def comparison(job, mol, mapping):
                 origin="User-supplied, same frame confirmed. Independence unverified.", threshold=REFERENCE_ANGSTROMS)
 
 
+def check_site_atom(model, center, row_id, atom_id):
+    """Resolve a zero-based heavy atom in the unfiltered coordinate model."""
+    check(type(row_id) is int and 0 <= row_id < len(model["rows"]), "Invalid site residue.")
+    row = model["rows"][row_id]
+    check(type(atom_id) is int and 0 <= atom_id < len(row[2]), "Invalid site atom.")
+    start = 3 + 3 * atom_id
+    target = [x * .001 for x in row[start:start+3]]
+    check(len(target) == 3 and math.dist(center, target) < .02,
+          "The selected atom and box center disagree.")
+
+
 def resolve(job, model, lookup, mol, source):
     from rdkit import Chem
     from rdkit.Chem.rdMolDescriptors import CalcMolFormula
@@ -118,9 +129,11 @@ def resolve(job, model, lookup, mol, source):
     side = float(job["size"])
     runs = schedule(opts, center, side)
     site = job.get("site","manual")
-    check(site in ("model","manual","residue","component"), "Unknown box source.")
+    check(site in ("model","manual","residue","component","atom"), "Unknown box source.")
     anchor = job.get("anchor")
-    if site in ("residue","component"):
+    if site == "atom":
+        check_site_atom(model, center, anchor, job.get("atomIndex"))
+    elif site in ("residue","component"):
         entries = model["rows" if site=="residue" else "components"]
         check(type(anchor) is int and 0<=anchor<len(entries), "Select a site again.")
         row = entries[anchor]
@@ -164,6 +177,8 @@ def resolve(job, model, lookup, mol, source):
     if inputs:
         check(len(json.dumps([plan,model,inputs],ensure_ascii=False).encode()) < 46_000_000,
               "Portable study too large. Disable input storage or reduce the model.")
+    if site == "atom":
+        plan["atomIndex"] = job["atomIndex"]
     plan["review"] = digest(plan)
     return plan, prepared, exe
 
@@ -332,8 +347,10 @@ def restore(data):
         check(p["modelIndex"]==model["modelIndex"] and p["fileSHA256"]==model["fileSHA256"]
               and p["record"] in range(1_000_001) and type(p["record"]) is int
               and p["suffix"] in (".mol",".sdf",".smi",".cdxml")
-              and p["site"] in ("manual","model","component","residue"),BAD)
-        if p["site"] in ("component","residue"):
+              and p["site"] in ("manual","model","component","residue","atom"),BAD)
+        if p["site"] == "atom":
+            check_site_atom(model, p["center"], p["anchor"], p.get("atomIndex"))
+        elif p["site"] in ("component","residue"):
             choices = model["components" if p["site"]=="component" else "rows"]
             check(type(p["anchor"]) is int and 0 <= p["anchor"] < len(choices),BAD)
         else:

@@ -477,7 +477,7 @@ impl Jobs {
             }
             ui.checkbox(
                 &mut self.confirmed,
-                "I reviewed the inputs and authorize this run",
+                if action == "dock" { "I verified the binding site, coordinate frame and inputs and authorize this run" } else { "I reviewed the inputs and authorize this run" },
             );
             let key = match self.protein {
                 0 => "8p0t",

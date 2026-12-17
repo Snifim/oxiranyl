@@ -11,7 +11,7 @@ struct Pair {
     overlap: f32,
 }
 
-fn radius(element: &str) -> Option<f32> {
+pub(crate) fn radius(element: &str) -> Option<f32> {
     if element.len() != 1 {
         return None;
     }
@@ -147,7 +147,7 @@ impl Inspector {
                     "radii_A":{"C":radius("C"),"N":radius("N"),"O":radius("O"),"S":radius("S")},
                     "pose":rows(&s.pairs), "crystal":rows(&s.reference)
                 });
-                *status = save("1iep-overlap.json", &serde_json::to_vec_pretty(&report).unwrap());
+                *status = save("1iep-overlap.json", &crate::provenance::export(&report));
             }
         });
         if response.body_returned.is_none() {

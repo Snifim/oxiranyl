@@ -57,7 +57,7 @@ impl Dashboard {
             ui.selectable_value(&mut self.cp, false, "Imatinib · 1IEP");
             ui.selectable_value(&mut self.cp, true, "CP-17 · 8P0T");
             if ui.button("Save audit JSON…").clicked() {
-                *status = save("pose-audit.json", AUDIT.as_bytes());
+                *status = save("pose-audit.json", &crate::provenance::export(report()));
             }
         });
         let cp = self.cp;
@@ -410,7 +410,7 @@ impl External {
         if ui.button("Save panel report…").clicked() {
             jobs.status = save(
                 "external-audit.json",
-                &serde_json::to_vec_pretty(report).unwrap(),
+                &crate::provenance::export(report),
             );
         }
     }

@@ -10,6 +10,7 @@ fn read_site<'de, D: serde::Deserializer<'de>>(d: D) -> Result<&'static str, D::
         "model" => Ok("model"),
         "component" => Ok("component"),
         "residue" => Ok("residue"),
+        "atom" => Ok("atom"),
         _ => Err(serde::de::Error::custom("Unknown site")),
     }
 }
@@ -18,6 +19,8 @@ pub(super) struct Protocol {
     #[serde(deserialize_with = "read_site")]
     pub site: Site,
     pub anchor: Option<usize>,
+    #[serde(default)]
+    pub atom: Option<usize>,
     pub query: String,
     #[serde(skip)]
     finder: sites::Finder,
@@ -45,6 +48,7 @@ impl Default for Protocol {
         Self {
             site: "model",
             anchor: None,
+            atom: None,
             query: String::new(),
             finder: Default::default(),
             reference: String::new(),
@@ -138,12 +142,13 @@ fn component_label(c: &J) -> String {
         c["insertion"].as_str().unwrap_or("")
     )
 }
-fn site_name(m: &J, site: &str, index: Option<usize>) -> String {
+pub(super) fn site_name(m: &J, site: &str, index: Option<usize>) -> String {
     match (site, index) {
         ("component", Some(i)) => format!(
             "{} · heavy-atom center",
             component_label(&m["components"][i])
         ),
+        ("atom", Some(i)) => format!("{} · selected atom", residue_label(m,i)),
         ("residue", Some(i)) => format!("{} · Cα", residue_label(m, i)),
         ("model", _) => "Whole-model center · verify pocket".into(),
         _ => "Manual coordinates".into(),
@@ -209,6 +214,9 @@ fn preparation(ui: &mut Ui, p: &J, model: &J) {
     } else {
         small(ui, "Legacy record · producing build uncertain");
     }
+    if let (Some(rev),Some(date))=(p["gitCommit"].as_str(),p["buildDateUTC"].as_str()){
+        small(ui,&format!("Built {date} UTC · {rev}{}",if p["dirty"]==true {" · modified"} else {""}));
+    }
     ui.collapsing("Source vs prepared",|ui|{
         let inv=&p["inventory"];
         ui.label(format!("Protein · {} source heavy atoms → {} prepared",model["heavyAtoms"],p["retained"]));
@@ -267,7 +275,7 @@ pub(super) fn record_controls(
             }
             if p.derived.is_object(){
                 if ui.button("Save report…").clicked(){
-                    *status=save("families.json",&serde_json::to_vec_pretty(&p.derived).unwrap());
+                    *status=save("families.json",&crate::provenance::export(&p.derived));
                 }
                 if ui.button("Restore original").clicked(){
                     p.derived=J::Null;
@@ -287,6 +295,11 @@ pub(super) fn review(ui: &mut Ui, r: &J, model: &J, status: &mut String) {
         r["site"].as_str().unwrap_or(""),
         r["anchor"].as_u64().map(|x| x as usize),
     ));
+    if r["site"]=="atom" {
+        if let (Some(i), Some(j))=(r["anchor"].as_u64(), r["atomIndex"].as_u64()) {
+            ui.label(format!("Anchor atom · {}", model["labels"][i as usize][j as usize + 1].as_str().unwrap_or("?")));
+        }
+    }
     ui.label(format!(
         "{} searches · up to {} poses each",
         s["runs"], s["modes"]
@@ -488,7 +501,7 @@ pub(crate) fn dashboard(ui: &mut Ui, r: &J, status: &mut String) {
     small(ui,"Pose IDs use search.rank. Compare the members in Docking → Custom study. Reference RMSDs are withheld if the ligand mapping is incomplete.");
     if ui.button("Export analysis…").clicked() {
         *status=save("repeatability.json",&serde_json::to_vec_pretty(
-            &json!({"plan":r["review"]["review"],"archive":r["archiveSHA256"],"batch":r["batch"],"analysis":a})).unwrap());
+            &json!({"exportedBy":crate::provenance::record(),"plan":r["review"]["review"],"archive":r["archiveSHA256"],"batch":r["batch"],"analysis":a})).unwrap());
     }
 }
 pub(super) fn results(ui: &mut Ui, r: &J, p: &mut Protocol, pose: &mut usize, status: &mut String) {
@@ -525,7 +538,7 @@ pub(super) fn results(ui: &mut Ui, r: &J, p: &mut Protocol, pose: &mut usize, st
             *status = save(
                 "manifest.json",
                 &serde_json::to_vec_pretty(&json!({
-                    "schema":"oxiranyl-manifest/1","planSummary":manifest,"batch":r["batch"],
+                    "schema":"oxiranyl-manifest/1","exportedBy":crate::provenance::record(),"planSummary":manifest,"batch":r["batch"],
                     "archive":r["archiveSHA256"],"analysis":r["analysis"],
                     "includes":"Plan summary and analysis only. No raw coordinates, logs or poses."
                 }))
@@ -638,7 +651,10 @@ fn changing_display_does_not_change_reviewed_inputs() {
     let jobs = Jobs::default();
     w.approved = true;
     w.review = json!({"review":"sample"});
+    assert_eq!(w.payload(&jobs,"study_dock")["confirmed"],false);
+    w.site_confirmed=true;
     let before = w.payload(&jobs, "study_dock");
+    assert_eq!(before["confirmed"],true);
     w.box_visible = true;
     w.cloud = true;
     w.labels = true;

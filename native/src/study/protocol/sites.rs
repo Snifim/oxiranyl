@@ -247,6 +247,13 @@ impl Finder {
                 self.changed = true;
             }
         });
+        if ui.button("Find Thr1").on_hover_text("Search all chains for THR numbered 1. Confirm mature β1, β2 or β5 from annotation.").clicked() {
+            *query = "THR1".into();
+            self.chain = None;
+            self.use_components = false;
+            self.changed = true;
+        }
+        if query.eq_ignore_ascii_case("THR1") { small(ui,"Numbering alone cannot identify a catalytic subunit. Verify the mature chain and assembly."); }
         let title = self
             .chain
             .as_deref()
@@ -356,7 +363,9 @@ impl Finder {
                     for n in range {
                         let e = &entries[self.hits[n]];
                         let btn = egui::Button::new(&e.label)
-                            .selected(site == kind && anchor == Some(e.index))
+                            .selected((site == kind || (site == "atom" && kind == "residue")) && anchor == Some(e.index))
+                            .corner_radius(appearance::CONTROL_RADIUS)
+                            .stroke(egui::Stroke::NONE)
                             .truncate();
                         if ui
                             .add_sized([ui.available_width(), 29.], btn)
@@ -413,11 +422,12 @@ impl App {
         };
         self.apply_center(site, Some(i), center);
     }
-    fn apply_center(&mut self, site: Site, index: Option<usize>, center: [f32; 3]) {
+    pub(in crate::study) fn apply_center(&mut self, site: Site, index: Option<usize>, center: [f32; 3]) {
         self.leave_chain_preview();
         self.jobs.center = center;
         self.study.protocol.site = site;
         self.study.protocol.anchor = index;
+        self.select_box_source(site, index, None);
         self.study.invalidate();
         self.study.box_visible = true;
         self.v.focus_residue();

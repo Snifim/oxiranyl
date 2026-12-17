@@ -346,6 +346,7 @@ impl App {
                 ui.label(&self.adapter);
                 if self.tab==0 {small(ui,&self.v.status);}
                 small(ui,crate::RELEASE);
+                crate::provenance::show(ui);
             });
     }
     pub fn drawers(&mut self, ctx: &Context) {

@@ -96,6 +96,8 @@ def review_again(result):
     draft = {k:p[k] for k in ("modelIndex","originalSHA256","record","suffix","center",
                                "size","site","anchor","settings","portable")}
     draft.update({k:files[k] for k in ("protein","coordinates","receptor","ligand","reference")})
+    if p["site"] == "atom":
+        draft["atomIndex"] = p["atomIndex"]
     draft.update(action="study_review", sameFrame=bool(files["reference"]))
     new = process(draft)
     check(new["searchSHA256"] == p["searchSHA256"] and new["modelDigest"]==p["modelDigest"]

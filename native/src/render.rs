@@ -239,6 +239,8 @@ pub struct Camera {
     pub ribbons: f32,
     #[serde(default = "opaque")]
     pub wires: f32,
+    #[serde(default)]
+    pub tones: [u8; 3],
     pub strength: f32,
     pub fill_cut: bool,
     pub light: f32,
@@ -263,6 +265,7 @@ impl Camera {
             && self.pan.length() < 1e6
             && (0.1..=40.).contains(&self.zoom)
             && self.section <= 2
+            && self.tones.iter().all(|&tone| tone <= 3)
             && self.clip.abs() <= 150.
             && (0.5..=40.).contains(&self.thickness)
             && self.light.abs() <= 180.
@@ -283,6 +286,7 @@ impl Default for Camera {
             surface: 1.,
             ribbons: 1.,
             wires: 1.,
+            tones: [0; 3],
             strength: 0.85,
             fill_cut: true,
             light: -34.,
@@ -336,6 +340,7 @@ impl Camera {
             surface: self.surface,
             ribbons: self.ribbons,
             wires: self.wires,
+            tones: self.tones,
             strength: self.strength,
             fill_cut: self.fill_cut,
             light: self.light,
@@ -370,6 +375,19 @@ impl Camera {
             .reduce(|(lo, hi), (z, _)| (lo.min(z), hi.max(z)))
     }
 
+    pub fn tone(&mut self, ui: &mut egui::Ui, layer: usize) {
+        let names = ["Original", "Graphite", "Sage", "Sand"];
+        let current = &mut self.tones[layer];
+        let label = ["Surface", "Ribbon", "Carbon"][layer];
+        ui.push_id(label, |ui| {
+            let title = format!("{label} · {}", names[*current as usize]);
+            crate::appearance::dropdown(ui, "layer color", ui.available_width(), title, |ui| {
+                for (i, name) in names.iter().enumerate() {
+                    ui.selectable_value(current, i as u8, *name);
+                }
+            });
+        });
+    }
     pub fn layers(
         &mut self,
         ui: &mut egui::Ui,
@@ -386,6 +404,7 @@ impl Camera {
                         .clamping(egui::SliderClamping::Edits)
                         .fixed_decimals(2),
                 );
+                self.tone(ui, 0);
             }
             if style != 0 {
                 ui.label("Ribbon opacity");
@@ -394,6 +413,7 @@ impl Camera {
                         .clamping(egui::SliderClamping::Edits)
                         .fixed_decimals(2),
                 );
+                self.tone(ui, 1);
             }
             if style == 3 && ui.button("Translucent surface · 35%").clicked() {
                 self.surface = 0.35;
@@ -605,7 +625,8 @@ impl Camera {
         let (alpha, ribbons) = self.display_opacities(volume.is_some() && opacity > 0.);
         uniform[6] = [front, self.strength, cloud_gain(opacity), alpha];
         uniform[7] = [back, ribbons, self.light.to_radians(), self.shadow];
-        uniform[8][0] = self.wires;
+        let [surface_tint, ribbon_tint, carbon_tint] = self.tones.map(f32::from);
+        uniform[8] = [self.wires, surface_tint, ribbon_tint, carbon_tint];
         ui.painter().add(egui_wgpu::Callback::new_paint_callback(
             rect,
             Frame {
@@ -700,14 +721,20 @@ impl CallbackTrait for Frame {
 
 #[test]
 fn wire_opacity_survives_reframing_and_loads_old_sessions() {
-    let mut c = Camera { wires: 0.42, surface: 0.3, ..Default::default() };
+    let mut c = Camera { tones: [1, 3, 2], wires: 0.42, surface: 0.3, ..Default::default() };
     c.reset_view();
     assert_eq!((c.wires, c.surface, c.ribbons), (0.42, 0.3, 1.));
     let mut old = serde_json::to_value(&c).unwrap();
+    assert_eq!(c.tones, [1, 3, 2]);
     old.as_object_mut().unwrap().remove("wires");
+    old.as_object_mut().unwrap().remove("tones");
     let mut restored: Camera = serde_json::from_value(old).unwrap();
     assert!(restored.valid());
     assert_eq!((restored.wires, restored.surface), (1., 0.3));
+    assert_eq!(restored.tones, [0;3]);
+    restored.tones[2] = 4;
+    assert!(!restored.valid());
+    restored.tones[2] = 0;
     restored.wires = 1.01;
     assert!(!restored.valid());
 }

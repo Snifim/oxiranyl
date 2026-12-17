@@ -38,6 +38,7 @@ check_shaders() {
 check_shaders native/src/compute/kernels.metal
 export OXIRANYL_DENSITY_MSL="$stage/density.metal"
 target=aarch64-apple-darwin
+export OXIRANYL_BUILD_METADATA="$stage/build.json"
 args=(--locked --release --target "$target" --manifest-path native/Cargo.toml)
 if [[ "$(uname -m)" == arm64 ]]; then
     cargo test "${args[@]}" -- --nocapture

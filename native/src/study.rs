@@ -3,6 +3,7 @@ use super::*;
 use glam::Vec3;
 use serde_json::json;
 mod protocol;
+mod box_tools;
 pub(crate) use protocol::dashboard;
 
 pub fn suffix(name: &str) -> String {
@@ -54,6 +55,10 @@ pub struct Wizard {
     #[serde(skip)]
     pub approved: bool,
     #[serde(skip)]
+    pub site_confirmed: bool,
+    #[serde(skip)]
+    box_tools: box_tools::BoxTools,
+    #[serde(skip)]
     reuse: bool,
     #[serde(skip)]
     reset: bool,
@@ -84,7 +89,8 @@ impl Wizard {
         t.reference=text(&f["reference"]);
         t.same_frame=!t.reference.is_empty();
         if t.same_frame{t.name="Included reference".into();}
-        t.site=match p["site"].as_str(){Some("residue")=>"residue",Some("component")=>"component",Some("model")=>"model",_=>"manual"};
+        t.atom=p["atomIndex"].as_u64().map(|v|v as usize);
+        t.site=match p["site"].as_str(){Some("atom")=>"atom",Some("residue")=>"residue",Some("component")=>"component",Some("model")=>"model",_=>"manual"};
         t.anchor=p["anchor"].as_u64().map(|v|v as usize);
         t.seed=s["seed"].as_u64().unwrap_or(1701) as u32;
         t.runs=s["runs"].as_u64().unwrap_or(1) as u32;
@@ -92,6 +98,7 @@ impl Wizard {
         t.effort=s["effort"].as_u64().unwrap_or(4) as u32;
         t.cpu=s["cpu"].as_u64().unwrap_or(2) as u32;
         t.cutoff=data_cutoff(r);
+        self.box_tools.resume(t);
     }
     pub fn restore_request(&self)->Option<J>{
         let p=&self.protocol;
@@ -116,16 +123,19 @@ impl Wizard {
             ("model"|"manual",None)=>true,
             ("component",Some(i))=>i<list(&model["components"]).len(),
             ("residue",Some(i))=>i<list(&model["rows"]).len(),
+            ("atom",Some(i))=>i<list(&model["rows"]).len() && p.atom.is_some_and(|j|j<list(&model["rows"][i][2]).len()),
             _=>false
         };
         if !valid {p.anchor=None;p.site="manual";}
+        if p.site!="atom" { p.atom=None; }
+        self.box_tools.resume(p);
     }
     pub fn fingerprint(&self,state:&mut impl std::hash::Hasher){
         use std::hash::Hash;
         for s in [&self.protein,&self.coordinates,&self.receptor,&self.ligand,&self.ligand_file,
             &self.prepared,&self.filename,&self.protocol.reference,&self.protocol.name] {s.hash(state);}
         (self.protocol.settings().to_string(),self.page,self.record,self.model_index,self.protocol.site,
-             self.protocol.anchor,self.box_visible,self.protocol.portable).hash(state);
+             self.protocol.anchor,self.protocol.atom,self.box_visible,self.protocol.portable).hash(state);
     }
 
     pub fn input_molecule(&self) -> Option<(&str, &str, usize)> {
@@ -140,6 +150,7 @@ impl Wizard {
         self.comparison.clear();
         self.review = J::Null;
         self.approved = false;
+        self.site_confirmed = false;
         self.error.clear();
     }
 
@@ -147,8 +158,8 @@ impl Wizard {
         json!({"action":action,"protein":self.protein,"coordinates":self.coordinates,
            "modelIndex":self.model_index,"originalSHA256":self.original_sha,"receptor":self.receptor,
            "ligand":self.ligand,"suffix":suffix(&self.ligand_file),"record":self.record,
-           "center":jobs.center,"size":jobs.size,"confirmed":action=="study_dock" && self.approved,
-           "site":self.protocol.site,"anchor":self.protocol.anchor,"settings":self.protocol.settings(),"portable":self.protocol.portable,
+           "center":jobs.center,"size":jobs.size,"confirmed":action=="study_dock" && self.approved && self.site_confirmed && self.review["review"].is_string(),
+           "site":self.protocol.site,"anchor":self.protocol.anchor,"atomIndex":self.protocol.atom,"settings":self.protocol.settings(),"portable":self.protocol.portable,
            "reference":self.protocol.reference,"sameFrame":self.protocol.same_frame,"review":self.review["review"]})
     }
 }
@@ -186,6 +197,7 @@ impl App {
         if data.is_null() {
             self.study.error = self.jobs.status.clone();
             self.study.approved = false;
+            self.study.site_confirmed = false;
             return;
         }
         self.study.error.clear();
@@ -203,6 +215,7 @@ impl App {
                     self.study.review=data["review"].clone();
                     self.study.page=3;
                     self.study.approved=false;
+                    self.study.site_confirmed=false;
                     self.study.protocol.derived=J::Null;
                     self.jobs.custom=self.jobs.custom["model"].take();
                     self.jobs.custom["action"]=json!("structure");
@@ -262,6 +275,7 @@ impl App {
                     self.study.model_count=model["modelCount"].as_u64().unwrap_or(1) as usize;
                     self.jobs.center = p.center.to_array();
                     self.jobs.size = 20.;
+                    self.study.box_tools = Default::default();
                 }
                 self.leave_chain_preview();
                 self.custom = Some(p);
@@ -277,6 +291,7 @@ impl App {
                     self.jobs.size=num(&self.jobs.custom["size"]) as f32;
                 }
                 self.study.approved = false;
+                self.study.site_confirmed = false;
                 self.study.box_visible = false;
                 self.v.revision += 1;
                 if self.system == 4 {
@@ -301,6 +316,7 @@ impl App {
                 self.study.review = data;
                 self.study.page = 3;
                 self.study.approved = false;
+                self.study.site_confirmed = false;
             }
             _ => (),
         }
@@ -570,6 +586,7 @@ impl App {
             small(ui, "Select a residue or return to the full receptor to edit and review the box.");
             return;
         }
+        let valid_box = self.box_controls(ui);
         let mut changed = false;
         ui.collapsing("Manual coordinates",|ui|{
             for (i,label) in ["X","Y","Z"].iter().enumerate(){
@@ -583,17 +600,17 @@ impl App {
         if changed{
             self.study.protocol.anchor=None;
             self.study.protocol.site="manual";
+            self.select_box_source("manual", None, None);
         }
-        changed |= ui
+        let resized = ui
             .add(
                 egui::Slider::new(&mut self.jobs.size, 8.0..=32.0)
                     .suffix(" Å")
                     .text("Side"),
             )
             .changed();
-        if changed {
-            self.study.invalidate();
-        }
+        if resized { self.resize_box(self.jobs.size); }
+        if changed { self.study.invalidate(); }
         ui.checkbox(&mut self.study.box_visible, "Show box");
         ui.horizontal_wrapped(|ui| {
             if ui.button("Focus box").clicked() {
@@ -610,7 +627,7 @@ impl App {
         small(ui,"Optional · stores source files, receptor and prepared ligand unencrypted in saved results and local recovery. Use public or synthetic inputs only.");
         let allowed=self.study.protocol.reference.is_empty()||self.study.protocol.same_frame;
         if ui
-            .add_enabled(allowed,primary_button(ui, "Check inputs and review"))
+            .add_enabled(allowed && valid_box && !changed && !resized,primary_button(ui, "Check inputs and review"))
             .clicked()
         {
             self.study.invalidate();
@@ -637,19 +654,21 @@ impl App {
             r["retained"], r["center"], r["size"]
         ));
         protocol::review(ui,r,&self.jobs.custom,&mut self.jobs.status);
+        ui.checkbox(&mut w.site_confirmed, "I verified the binding site, chain, coordinate frame and box limits.");
         ui.checkbox(
             &mut w.approved,
-            "I reviewed the preparation, site and settings and authorize all listed searches.",
+            "I reviewed the preparation and settings and authorize all listed searches.",
         );
         if ui
             .add_enabled(
-                w.approved && r["review"].is_string(),
+                w.approved && w.site_confirmed && r["review"].is_string(),
                 primary_button(ui, "Run docking"),
             )
             .clicked()
         {
             self.jobs.submit(w.payload(&self.jobs, "study_dock"));
             w.approved = false;
+            w.site_confirmed = false;
         }
     }
 
@@ -883,7 +902,8 @@ pub fn paint_box(
     extent: f32,
     center: Vec3,
     side: f32,
-) {
+    editable: bool,
+) -> Option<f32> {
     let painter = ui.painter().with_clip_rect(rect);
     let project = |i: usize| {
         let offset = Vec3::from_array(std::array::from_fn(|k| {
@@ -914,6 +934,24 @@ pub fn paint_box(
             }
         }
     }
+    if !editable {return None;}
+    let middle = project(0).lerp(project(7), 0.5);
+    let mut points = Vec::new();
+    for i in 0..8 {
+        let point = project(i);
+        let axis = point - middle;
+        if !rect.contains(point) || axis.length() < 12. || points.iter().any(|&p|point.distance(p)<12.) {continue;}
+        points.push(point);
+        let hit = egui::Rect::from_center_size(point, egui::Vec2::splat(18.)).intersect(rect);
+        let handle = ui.interact(hit, ui.id().with(("resize-box",i)), egui::Sense::drag())
+            .on_hover_cursor(egui::CursorIcon::Grab)
+            .on_hover_text("Drag to resize the cube about its center");
+        painter.circle(point, if handle.hovered() {6.} else {4.}, Color32::from_rgb(245,177,67), egui::Stroke::new(1_f32,Color32::BLACK));
+        if handle.dragged() {
+            return Some(box_tools::resize(side, axis, handle.drag_delta()));
+        }
+    }
+    None
 }
 /// Coordinates are comparable only in the same model and prepared receptor frame.
 pub struct Reference {
@@ -1084,11 +1122,13 @@ fn recovered_drafts_cannot_resume_review_or_submit_a_search(){
     w.protocol.site="residue";w.protocol.anchor=Some(7);
     let mut data=serde_json::to_value(&w).unwrap();
     assert!(data.get("approved").is_none() && data.get("review").is_none());
+    assert!(data.get("site_confirmed").is_none());
+    data["site_confirmed"]=json!(true);
     data["approved"]=json!(true);data["action"]=json!("study_dock");
     let mut resumed:Wizard=serde_json::from_value(data).unwrap();
     assert_eq!(resumed.restore_request().unwrap()["action"],"study_structure");
     resumed.resume_draft(&json!({"rows":[]}));
-    assert!(!resumed.approved && !resumed.protocol.same_frame && resumed.review.is_null());
+    assert!(!resumed.approved && !resumed.site_confirmed && !resumed.protocol.same_frame && resumed.review.is_null());
     assert_eq!(resumed.page,2);
     assert_eq!(resumed.protocol.anchor,None);
     resumed.protocol.runs=u32::MAX;

@@ -132,11 +132,14 @@ Keep environments separate across platforms. For the optional console command in
     python -m pip install --no-index --find-links ./wheels .
     oxiranyl inspect examples/pair.sdf --output build/pair
 
+## Development checks
+
+Run `python tests/verify_phase1.py` from a trusted Git checkout using base Python 3.11 or newer. This runs the offline software suite and checks both synthetic fixtures twice in unused directories. Add `--native` for existing, cached Rust tools. See [workflow and approval boundaries](docs/workflow.md), [repository map](agents/MAP.md) and [current handoff](agents/HANDOFF.md). Independent review remains mandatory.
+
 ## Run from the project root
 
     python -m chemflow --help
     python -m oxiranyl --help
-    python -m unittest discover -s tests -v
     python -m chemflow inspect examples/synthetic.mol --output build/phase1-next
 
 Use a new directory such as build/repeat on every rerun. Exit 0 means success, 1 means input or filesystem failure and 2 means invalid command syntax. Existing paths are refused. After disk errors treat partial output as incomplete. For import errors check your working directory and Python version.

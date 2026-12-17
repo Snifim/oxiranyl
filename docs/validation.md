@@ -6,6 +6,10 @@ Only public material, synthetic fixtures, software and approved public reports b
 
 For later authorized private execution, a researcher should transfer only a reviewed, versioned software build and verified dependencies to institution-approved storage outside any sync root, agent workspace or accessible mount. Use a separate account or machine without agent access, external network access, synced browser profiles or shared logs. Set temporary files, output and backups to approved storage. Prefer the CLI there. Verify offline operation first with synthetic data. Never send structures, metadata, screenshots, filenames, crash reports or predictions back to this project. The local web server accepts file bytes over loopback and a browser may retain downloads. This development GUI has no institutional approval for private inputs.
 
+## Release and promotion
+
+Apply the [review and evidence contract](workflow.md#evidence-contract) to the exact candidate revision and scope. Retain Glass controller checks and automatic independent review during transition. A release requires independent PASS. Scientific promotion also needs researcher approval, primary evidence, controls and uncertainty analysis. Changes invalidate affected approvals. No software check overrides a scientific stop condition.
+
 ## Evidence and execution records
 
 For every approved study retain input source, access date, rights, byte hash, immutable raw copy, revision, platform, package and model versions, configuration, seed list, command, stdout, stderr, exit status and output hashes in its own permitted storage. Record failed attempts. Distinguish observations, literature measurements, modeling assumptions, working hypotheses, proposed calculations and executed predictions. Preserve sample identity, species, construct, assay conditions, units, uncertainty and censoring. Missing evidence remains unassessed.

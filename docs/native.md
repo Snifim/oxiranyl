@@ -49,6 +49,8 @@ The checkout includes the compiled CUDA PTX and shader source. No system CUDA to
 
 ## Apple Silicon
 
+Distribution requires the [independent release check](workflow.md#ci-and-remaining-controls). A local build is a test candidate until that review succeeds.
+
 The [installer workflow](https://github.com/Snifim/oxiranyl/actions/workflows/macos.yml) produces an arm64 disk image for macOS 14 or later. Open a successful package run, download **Oxiranyl-Apple-Silicon** and unzip it. From the extracted folder, run `shasum -a 256 -c Oxiranyl-Apple-Silicon.dmg.sha256`. Open the disk image and drag Oxiranyl into Applications. The bundle has an ad hoc signature. It has no Developer ID or Apple notarization, so macOS may block a downloaded copy. To build from a trusted checkout with Xcode and stable Rust installed, run `bash native/macos/package.sh` at the repository root. The disk image and checksum go into `build/`.
 
 Open **Compute** and run the synthetic checks to check your GPU. The M5 uses the same arm64 build as other Apple Silicon Macs. The renderer selects Metal through wgpu. The worker compiles four Metal compute kernels at startup, sizes threadgroups from each pipeline and reuses a shared density buffer. Each voxel reads only the atom list for its 8 × 8 × 8 tile. After the GPU finishes, Rust reads that allocation directly to extract the mesh. At 160³ this avoids a separate 15.625 MiB field copy. Input preparation and uploading the finished mesh still incur work. Sparse assembly groups contributions per slot and the Jacobi solver submits all iterations in one command buffer. No M5 timing claim has been established.

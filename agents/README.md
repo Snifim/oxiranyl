@@ -1,30 +1,26 @@
-# Team and handoffs
+# Native Codex team
 
-The existing four Glass functions cover the six requested responsibilities. One person or agent must never both develop and independently approve a method. The lead handles direction and engineering in the parent session. The project profiles in [.codex/agents](../.codex/agents) describe the other three roles. They do not schedule work.
+Start with the lead in the parent session. Routine edits and software tests need no delegation. During transition only existing Glass assignments can authorize specialist participation. A new profile is a brief for the matching assignee. If that person or capability is unavailable, record the gap. Keep the release gate closed. Never manufacture an assignment.
 
-| Assignment | Allowed work | Boundary |
+| Profile | Existing assignment | Deliverable |
 |---|---|---|
-| Lead | Plan, prioritize, integrate source, run approved synthetic checks, log decisions and fix findings | No self-approval or delegation outside the Glass assignments |
-| Chemistry | Structural biology, identity, receptor composition, physical chemistry and method controls | Read public materials only, return discrepancies to lead |
-| Evidence | Literature, medicinal chemistry, assay provenance and applicability | Read published sources, label access limits and conflicts, no external uploads |
-| Reviewer | Independently reproduce checks and judge the frozen revision against prior criteria | Automatic Glass assignment only. No implementation edits. May block release |
+| [lead](../.codex/agents/lead.toml) | Lead | Own the plan, write changes, resolve conflicts and collect evidence. A spawned lead is advisory. |
+| [chemistry](../.codex/agents/chemistry.toml) | Chemistry | Identity and physical assumptions, atom mapping, method limits and controls |
+| [structure](../.codex/agents/structure.toml) | Chemistry | Assemblies, coordinates, experimental uncertainty and site integrity |
+| [evidence](../.codex/agents/evidence.toml) | Evidence | Primary citations, access, distinct endpoints, applicability and uncertainty |
+| [engineering](../.codex/agents/engineering.toml) | Lead | CPU and GPU errors, resource limits, portability and regression risks |
+| [ux](../.codex/agents/ux.toml) | Lead | Reproduction steps, readability, accessibility and interpretation risks |
+| [reviewer](../.codex/agents/reviewer.toml) | Automatic Glass reviewer only | Independent blocking decision on the frozen revision |
 
-Use one writer. Request just the relevant specialist findings through existing assignments. Parallel work is appropriate only for independent read-only questions. In clients without profile selection, use the corresponding TOML instructions as the written brief for the existing assignee. An unavailable specialist leaves a pending decision. The lead cannot fill in an independent sign-off.
+Use the smallest relevant set. Give each read-only investigator one nonoverlapping question, paths, input hashes, approved actions, time budget, acceptance criteria, expected result and stopping conditions. Parallelize independent questions only within assigned capacity. No recursive delegation. Use [handoff.json](handoff.json) and omit empty optional fields in messages. Report conflicts with evidence to the lead and researcher. Keep unsuccessful runs.
 
-### Assignment and result format
+The profiles inherit the parent model. Medium effort suits focused evidence extraction and interaction checks. Higher effort suits chemistry, structural uncertainty, numerical reasoning and review. Use a supported model and effort on the host. The project requests at most three concurrent children. No client feature toggles are required to run the routine command.
 
-Copy [the template](handoff.json) for a public or synthetic job. Give the assignee the exact question, approved inputs and hashes, budget, scope, gates and expected output. Include only the relevant context. The result must identify who ran what, when, on which version, and which checks failed or remain unknown. Cite source identifiers and access date for claims. Report a blocked input without echoing its contents.
+## Independent decision
 
-### Review cycle
+1. Freeze scope, primary sources, inputs, controls, thresholds, exact base and head before evaluating. Keep positive and negative controls separate from development. Follow [all scientific gates](../docs/validation.md), including historical project-specific holds.
+2. Give the existing Glass controller the exact revision, [verification command](../tests/verify_phase1.py), permitted scratch and prior evidence. It must run its own checks and retain its job ID, directory, log and outer exit. Only Glass may automatically assign review after success.
+3. Require a fresh context with no implementation participation. Use a host-enforced read-only source mount or account, isolated writable scratch, no credentials, no outbound access and no confidential mounts. Run checks in a disposable exact copy if the original is read-only. A reviewer with no authorized scratch reports INCOMPLETE. Inspect final diff, failure history, claims, controls, provenance, software regressions and independent reproduction.
+4. Require evidence for PASS, BLOCK or INCOMPLETE. Every blocking finding needs a fix and a new review. Changes to revision, method, environment, data or scope invalidate sign-off. Only independent PASS can permit release. Scientific promotion additionally needs researcher approval. [Evidence contract and enforcement](../docs/workflow.md) apply.
 
-1. Lead freezes a candidate revision and records the accepted scope, negative controls and thresholds before any run.
-2. Specialists return findings to the lead. Document conflicts, keep both interpretations and request researcher adjudication when evidence cannot resolve them.
-3. Lead records local exit codes, artifacts and comparisons. Glass must run its own checks from a writable controller and retain a job ID, outer exit code, directory and log. Never relabel a worker run as controller evidence.
-4. Automatic review examines the exact revision, scientific controls, logs, negative tests and independent reproduction. A read-only reviewer without permitted scratch returns INCOMPLETE for blocked reruns. Report BLOCK for failed criteria or unsupported claims. Only PASS for the stated scope permits promotion after researcher approval.
-5. Resolve findings in a new revision and repeat affected gates. A changed method, environment, data split or benchmark invalidates prior sign-off for that scope.
-
-### Client behavior
-
-The [Codex subagent manual](https://learn.chatgpt.com/docs/agent-configuration/subagents) documents project role files, inherited permissions and concurrent threads. [AGENTS.md guidance](https://developers.openai.com/codex/guides/agents-md/) covers directory scope. The December 15 manual documents `agents.max_concurrent_threads_per_session` and the legacy alias `agents.max_threads`. No account settings were changed. Role text requests read-only behavior. Actual permissions must come from the host. Do not mount confidential directories in an agent workspace.
-
-This session exposes delegation tools and four total slots. The local CLI reported 0.178.0-alpha.5, deprecated multi_agent enabled and stable multi_agent_v2 disabled. These are separate observations. Project role files use only name, description and developer_instructions. Native profile loading in a new trusted session and Glass routing remain unverified. No reviewer was dispatched.
+Profiles express intent. They cannot restrict an inherited tool, sandbox or network policy. Keep untrusted code away from approving credentials. An independent authority verifies identity and signs only after checking original records.

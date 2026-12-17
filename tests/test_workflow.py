@@ -1,0 +1,160 @@
+"""Synthetic policy failures. No real assignments, signers or scientific commands."""
+from datetime import datetime, timedelta, timezone
+import json
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import review_gate as gate
+import verify_phase1 as checks
+
+
+class WorkflowTests(unittest.TestCase):
+    rev = "a" * 40
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.decision = dict(schema=1, purpose="release", revision=self.rev, scope="test fixture",
+            expires=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+            assignment="glass-automatic", job_id="job-1", review_id="review-1",
+            fresh_context=True, implementer="one", controller="two", reviewer="three",
+            verdict="PASS", unresolved=[], outer_exit=0,
+            review=dict.fromkeys(gate.REVIEWS, "PASS"))
+
+    def test_profiles_and_role_separation(self):
+        copy = self.root / "profiles"
+        (copy / "agents").mkdir(parents=True)
+        for name in checks.ROLES:
+            shutil.copy(f".codex/agents/{name}.toml", copy / "agents")
+        shutil.copy(".codex/config.toml", copy)
+        self.assertEqual(set(checks.profiles(copy)), checks.ROLES)
+        path = copy / "agents/reviewer.toml"
+        path.write_text(path.read_text().replace("automatic Glass", "manual"))
+        with self.assertRaises(ValueError):
+            checks.profiles(copy)
+        path.unlink()
+        with self.assertRaises(ValueError):
+            checks.profiles(copy)
+
+    def test_offline_environment_drops_opt_ins(self):
+        with patch.dict(os.environ, OXIRANYL_PUBLIC_TESTS="1", PYTHONPATH="extra"):
+            env = checks.routine_env(self.root)
+        for k in ("OXIRANYL_PUBLIC_TESTS", "PYTHONPATH"):
+            self.assertNotIn(k, env)
+
+    def test_failed_controller(self):
+        for change in (dict(outer_exit=1), dict(outer_exit=False), dict(assignment="manual"),
+                       dict(job_id="review-1"), dict(fresh_context=False),
+                       dict(reviewer="one"), dict(reviewer="two"), dict(unresolved=["issue"]),
+                       dict(verdict="BLOCK"), dict(review=dict.fromkeys(gate.REVIEWS, "INCOMPLETE"))):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                gate.verdict(self.decision | change, "release", self.rev)
+
+    def test_stale_revision(self):
+        with self.assertRaises(ValueError):
+            gate.verdict(self.decision, "release", "b" * 40)
+        with self.assertRaises(ValueError):
+            gate.verdict(self.decision | {"expires": "2020-01-01T00:00:00+00:00"}, "release", self.rev)
+        with self.assertRaises(ValueError):
+            gate.verdict(self.decision, "science", self.rev)
+
+    def test_incomplete_and_missing_evidence(self):
+        with self.assertRaises(gate.Incomplete):
+            gate.verdict(self.decision | {"verdict": "INCOMPLETE"}, "release", self.rev)
+        with self.assertRaises(FileNotFoundError):
+            gate.software(self.root, self.rev)
+        with self.assertRaises(ValueError):
+            gate.record(b'{"verdict":"BLOCK","verdict":"PASS"}')
+        with patch.object(gate, "TRUST", self.root / "missing"), self.assertRaises(gate.Incomplete):
+            gate.authenticate(self.root, b"test", {"controller": "two"})
+
+    def test_science_requires_distinct_researcher_and_evidence(self):
+        science = self.decision | dict(purpose="science", researcher="four", approved=True,
+                                       gates=dict.fromkeys(gate.GATES, "PASS"))
+        self.assertEqual(len(gate.verdict(science, "science", self.rev)), 3)
+        for key in ("researcher", "approved", "gates", "review", "fresh_context", "job_id"):
+            with self.subTest(key=key), self.assertRaises(KeyError):
+                gate.verdict({k:v for k,v in science.items() if k != key}, "science", self.rev)
+        for change in ({"approved": False}, {"researcher":"three"},
+                       {"gates": science["gates"] | {"benchmark":"BLOCK"}}):
+            with self.assertRaises(ValueError):
+                gate.verdict(science | change, "science", self.rev)
+
+    def test_unauthorized_actions_never_execute(self):
+        for purpose in ("dock", "download", "md", "bbb", "benchmark"):
+            with patch.object(gate, "snapshot", return_value={"revision":self.rev, "dirty":False}), \
+                 patch.object(gate, "read", return_value=json.dumps(self.decision).encode()), \
+                 patch.object(gate, "benchmark") as worker:
+                with self.assertRaises(ValueError):
+                    gate.check(purpose)
+                worker.assert_not_called()
+        data = self.decision | dict(purpose="benchmark", scope="saved-public-pose-audit",
+                                    researcher="four", approved=True)
+        with patch.object(gate, "snapshot", return_value={"revision":self.rev, "dirty":False}), \
+             patch.object(gate, "read", return_value=json.dumps(data).encode()), \
+             patch.object(gate, "authenticate", side_effect=ValueError), \
+             patch.object(gate, "benchmark") as worker:
+            with self.assertRaises(ValueError):
+                gate.check("benchmark")
+            worker.assert_not_called()
+
+    def test_ci_only_accepts_current_controller_app_success(self):
+        item = dict(name="oxiranyl/release", head_sha=self.rev, app={"id":11}, status="completed",
+                    conclusion="success", external_id=f"oxiranyl-release-v1/{self.rev}/200")
+        payload = dict(total_count=1, check_runs=[item])
+        gate.ci(payload, self.rev, "11", 100)
+        for change in (dict(head_sha="b"*40), dict(app={"id":12}), dict(conclusion="neutral"),
+                       dict(conclusion="failure"), dict(status="in_progress"), dict(external_id=None)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                gate.ci(payload | {"check_runs":[item | change]}, self.rev, "11", 100)
+        with self.assertRaises(ValueError):
+            gate.ci(payload, self.rev, "11", 200)
+        with self.assertRaises(ValueError):
+            gate.ci({"total_count":0, "check_runs":[]}, self.rev, "11", 100)
+
+    def test_independent_evidence_and_reproduction(self):
+        data = self.decision | dict(base="b"*40, diff_sha256=gate.sha(b"diff"), files={}, runs=[])
+        for name in ("controller.log", "review.md"):
+            (self.root / name).write_bytes(b"fixture")
+            data["files"][name] = gate.sha(b"fixture")
+        commands = ["unittest discover -s tests -v", "chemflow --help", "oxiranyl --help",
+                    "chemflow inspect examples/synthetic.mol --output <run>/synthetic1",
+                    "chemflow inspect examples/synthetic.mol --output <run>/synthetic2",
+                    "chemflow inspect examples/pair.sdf --output <run>/pair1",
+                    "chemflow inspect examples/pair.sdf --output <run>/pair2"]
+        for index, name in enumerate(("controller", "independent")):
+            dest = self.root / name
+            dest.mkdir()
+            (dest / "checks.txt").write_bytes(b"offline")
+            run = dict(schema=1, status="PASS", kind="software", revision=self.rev, dirty=False,
+                       python=checks.platform.python_version(), platform=["synthetic"], dependencies={"test":"fixture"},
+                       commands=[{"exit":0, "command":"python -B -S -m "+cmd} for cmd in commands],
+                       passed=checks.MIN_PASS, skipped=["optional"]*17, outputs={},
+                       profiles=sorted(checks.ROLES), log_sha256=gate.sha(b"offline"), utc=str(index))
+            for fixture in checks.FIXTURES:
+                source = Path("examples") / fixture
+                for i in (1,2):
+                    folder = dest / f"{source.stem}{i}"
+                    checks.subprocess.run([checks.sys.executable, "-B", "-S", "-m", "chemflow", "inspect",
+                                           source, "--output", folder], check=True, capture_output=True)
+                    run["outputs"][folder.name] = checks.report_files(folder, source, source.read_bytes())[0]
+            raw = json.dumps(run).encode()
+            (dest / "evidence.json").write_bytes(raw)
+            data["runs"].append(gate.sha(raw))
+        with patch.object(gate, "git", return_value=b"diff"):
+            gate.review(self.root, data, "release", self.rev)
+            with self.assertRaises(ValueError):
+                gate.review(self.root, data | {"diff_sha256":gate.sha(b"old")}, "release", self.rev)
+            with self.assertRaises(FileNotFoundError):
+                gate.review(self.root, data, "science", self.rev)
+            (dest / "pair1/report.json").write_bytes(b"{}")
+            with self.assertRaises((ValueError, KeyError)):
+                gate.review(self.root, data, "release", self.rev)
+            (dest / "checks.txt").write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                gate.review(self.root, data, "release", self.rev)

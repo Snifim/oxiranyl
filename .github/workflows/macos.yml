@@ -5,6 +5,7 @@ on:
     branches: [main]
 permissions:
   contents: read
+  checks: read
 jobs:
   package:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[mac-build]')
@@ -32,6 +33,16 @@ jobs:
             done
             exit 1
           }
+      - name: Require independent approval for this exact revision before distributing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OXIRANYL_REVIEW_APP_ID: ${{ vars.OXIRANYL_REVIEW_APP_ID }}
+        run: |
+          set -euo pipefail
+          : "${OXIRANYL_REVIEW_APP_ID:?No trusted review App configured}"
+          gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
+            -f check_name=oxiranyl/release -f filter=latest -f app_id="$OXIRANYL_REVIEW_APP_ID" \
+            | python3 -B tests/review_gate.py ci
       - name: Upload disk image and checksum
         uses: actions/upload-artifact@v6
         with:

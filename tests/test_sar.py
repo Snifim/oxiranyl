@@ -1,5 +1,7 @@
 """Assay extraction, synthetic model controls and custom workflow input checks."""
 import csv
+from decimal import Decimal, localcontext
+import math
 from importlib.util import find_spec
 from io import StringIO
 import json
@@ -21,7 +23,26 @@ class ReferenceTests(unittest.TestCase):
     def test_audit_and_browser_agree(self):
         data=sar.reference()
         js=Path("chemflow/web/sar-data.js").read_text(encoding="utf-8")
-        self.assertEqual(data,json.loads(js.strip().removeprefix("export const evidence=").removesuffix(";")))
+        saved = json.loads(js.strip().removeprefix("export const evidence=").removesuffix(";"))
+        # libm log10 can return adjacent floats on Linux and macOS. Check each
+        # computation against an independent high-precision reference and keep
+        # exact equality for the saved artifact and every non-logarithmic field.
+        canonical = []
+        with localcontext() as context:
+            context.prec = 64
+            for row in data["panel"]:
+                expected = row.copy()
+                for field, arg, sign in (("logRatio", row["ratio"], 1),
+                                         ("pIC50", row["tv"][0] * 1e-9 if row["tv"] else None, -1)):
+                    if arg is None:
+                        self.assertIsNone(row[field])
+                        continue
+                    value = sign * float(Decimal.from_float(arg).log10())
+                    self.assertIn(row[field], (math.nextafter(value, -math.inf), value,
+                                               math.nextafter(value, math.inf)), (row["id"], field))
+                    expected[field] = value
+                canonical.append(expected)
+        self.assertEqual(data | {"panel": canonical}, saved)
         self.assertEqual([r["numeric"] for r in data["endpoints"]],[19,18,4])
         self.assertEqual(data["matched"],18)
         self.assertTrue(all(not e["predictions"] for e in data["endpoints"]))

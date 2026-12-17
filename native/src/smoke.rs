@@ -5,6 +5,7 @@ pub struct Capture {
     #[cfg(target_os = "macos")]
     pub(super) files: bool,
     worksheet: bool,
+    typing: bool,
     interface:bool,
     phase_start:Option<f64>,
     repeatability: bool,
@@ -24,6 +25,17 @@ pub struct Capture {
 }
 impl Capture {
     pub fn pointer_input(&self,ctx:&egui::Context,input:&mut egui::RawInput){
+        if self.typing {
+            // One text event per two frames, without using the system keyboard.
+            input.focused = true;
+            input.events.retain(|e| matches!(e, egui::Event::Screenshot { .. }));
+            if self.step > 0 && self.frames >= 2 && self.frames % 2 == 0 {
+                if let Some(c) = TYPING[self.step - 1].2.chars().nth(self.frames / 2 - 1) {
+                    input.events.push(egui::Event::Text(c.to_string()));
+                }
+            }
+            return;
+        }
         if !self.interface{return;}
         // Feed egui raw pointer moves. Do not move the physical cursor or
         // force the visibility flags that the regression needs to verify.
@@ -50,6 +62,7 @@ impl Capture {
     }
     pub fn from_args() -> Option<Self> {
         let files = cfg!(target_os = "macos") && std::env::args_os().any(|s| s == "--check-085");
+        let typing = std::env::args_os().any(|s| s == "--check-086");
         let worksheet=std::env::args_os().any(|s|s=="--check-084");
         let interface=std::env::args_os().any(|s|s=="--check-083");
         let properties = std::env::args_os().any(|s| s == "--check-properties");
@@ -63,7 +76,7 @@ impl Capture {
         let repeatability=std::env::args_os().any(|s|s=="--check-080");
         let layout = layers || dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
-        (files || worksheet || update || interface
+        (typing || files || worksheet || update || interface
             || repeatability
             || layout
             || study
@@ -73,7 +86,7 @@ impl Capture {
         .then_some(Self {
             #[cfg(target_os = "macos")]
             files,
-            worksheet,interface,repeatability,
+            typing, worksheet,interface,repeatability,
             layers,
             dashboard,
             cp17,
@@ -93,6 +106,10 @@ impl App {
         #[cfg(target_os = "macos")]
         if self.capture.as_ref().is_some_and(|s| s.files) {
             self.file_panel_check(ctx);
+            return;
+        }
+        if self.capture.as_ref().is_some_and(|s| s.typing) {
+            self.typing_check(ctx);
             return;
         }
         if self.capture.as_ref().is_some_and(|s|s.worksheet){
@@ -872,5 +889,84 @@ impl App {
         test.phase_start = None;
         test.pending = false;
         test.step += 1;
+    }
+}
+
+const TYPING: [(u32, &str, &str); 4] = [
+    (1, "Measured", "1.5"),
+    (2, "Measured", "1200"),
+    (3, "Isolated mg", "85"),
+    (3, "Assay %", "100"),
+];
+
+impl App {
+    fn typing_check(&mut self, ctx: &egui::Context) {
+        use std::io::Write;
+        ctx.request_repaint();
+        let t = self.capture.as_mut().unwrap();
+        if t.step == 0 {
+            self.tab = 3;
+            self.sheet.practice(&mut self.jobs);
+            self.sheet.start_typing_check();
+            ctx.set_theme(egui::Theme::Dark);
+            t.step = 1;
+            return;
+        }
+        let (row, label, text) = TYPING[t.step - 1];
+        let id = super::worksheet::Sheet::row_id(0, row).with(label);
+        if t.frames == 0 {
+            // Focus just once. The input must survive each subsequent redraw.
+            ctx.memory_mut(|m| m.request_focus(id));
+            if let Some(response) = ctx.read_response(id) {
+                response.scroll_to_me(Some(egui::Align::Center));
+            }
+        } else {
+            assert!(
+                ctx.memory(|m| m.has_focus(id)),
+                "Focus lost on #{row} {label}"
+            );
+        }
+        t.frames += 1;
+        if t.frames < 2 * text.len() + 6 {
+            return;
+        }
+        if t.step >= 3 {
+            let done = t.step == TYPING.len();
+            self.sheet.check_practice_yield(done);
+            if !t.pending {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+                t.pending = true;
+                return;
+            }
+            let Some(image) = ctx.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                    _ => None,
+                })
+            }) else {
+                assert!(t.frames < 180, "Missing app screenshot");
+                return;
+            };
+            let bytes =
+                super::picture::encode(&image, ctx.screen_rect(), ctx.pixels_per_point()).unwrap();
+            let name = if done {
+                "yield.png"
+            } else {
+                "missing-assay.png"
+            };
+            std::fs::File::create_new(name)
+                .unwrap()
+                .write_all(&bytes)
+                .unwrap();
+            println!("{} · {name} verified", self.adapter);
+            if done {
+                self.capture = None;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                return;
+            }
+        }
+        t.step += 1;
+        t.frames = 0;
+        t.pending = false;
     }
 }

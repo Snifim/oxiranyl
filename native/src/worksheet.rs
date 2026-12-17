@@ -583,8 +583,32 @@ impl Candidate {
     }
 }
 
-// Only called by the explicit --check-084 app test with the shipped fixture.
+// Only called by explicit app tests using shipped synthetic fixtures.
 impl Sheet {
+    pub(crate) fn start_typing_check(&mut self) {
+        let step = &mut self.book.steps[0];
+        step.reviewed = true;
+        step.reconcile = true;
+        step.rows[1].unit = Unit::Umol;
+    }
+
+    pub(crate) fn check_practice_yield(&self, with_assay: bool) {
+        let step = &self.book.steps[0];
+        assert_eq!(step.rows[0].measured, "1.5");
+        assert_eq!(step.rows[1].measured, "1200");
+        assert_eq!(step.rows[2].isolated, "85");
+        let result = step.calculate(&[]);
+        assert_eq!(result.limits, vec![2]);
+        let product = &result.rows[2];
+        assert!((product.mg.unwrap() - 105.7272).abs() < 1e-10);
+        if with_assay {
+            assert_eq!(step.rows[2].purity, "100");
+            assert!((product.yield_pct.unwrap() - 80.3955841070226).abs() < 1e-10);
+        } else {
+            assert!(product.yield_pct.is_none());
+        }
+    }
+
     pub(crate) fn exercise_import(&mut self, data: &J) {
         self.book.append(data, &[0], false).unwrap();
         let step = &mut self.book.steps[0];

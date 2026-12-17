@@ -33,7 +33,17 @@ impl Panel {
     }
 
     fn frame(&mut self, draw: &mut impl FnMut(&mut Ui), pointer: Option<(Pos2, bool)>) {
+        self.frame_events(draw, pointer, Vec::new());
+    }
+
+    fn frame_events(
+        &mut self,
+        draw: &mut impl FnMut(&mut Ui),
+        pointer: Option<(Pos2, bool)>,
+        events: Vec<Event>,
+    ) {
         let mut input = egui::RawInput {
+            events,
             screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(self.width, 2800.))),
             ..Default::default()
         };
@@ -102,6 +112,45 @@ impl Panel {
     pub fn show(&mut self, mut draw: impl FnMut(&mut Ui)) {
         self.frame(&mut draw, None);
         self.frame(&mut draw, None);
+    }
+
+    // Click once beneath a column label, then give each character a separate
+    // frame and a redraw. A single paste cannot catch a field losing focus.
+    pub fn type_in(
+        &mut self,
+        label: &str,
+        index: usize,
+        text: &str,
+        mut draw: impl FnMut(&mut Ui),
+    ) {
+        self.show(&mut draw);
+        let header = self
+            .labels
+            .iter()
+            .filter(|(s, _, _)| s == label)
+            .nth(index)
+            .unwrap_or_else(|| panic!("Missing {label} #{index}"))
+            .1;
+        let field = self
+            .fields
+            .iter()
+            .filter(|r| (r.center().x - header.center().x).abs() < 2. && r.top() > header.bottom())
+            .min_by(|a, b| a.top().total_cmp(&b.top()))
+            .unwrap_or_else(|| panic!("No input under {label} #{index}"));
+        self.click_at(field.center(), &mut draw);
+        let focused = self
+            .ctx
+            .memory(|m| m.focused())
+            .expect("input must accept focus");
+        for ch in text.chars() {
+            self.frame_events(&mut draw, None, vec![Event::Text(ch.to_string())]);
+            self.frame(&mut draw, None);
+            assert!(
+                self.ctx.memory(|m| m.has_focus(focused)),
+                "{label} #{index} lost focus after {ch:?} at width {}",
+                self.width
+            );
+        }
     }
 
     pub fn click(&mut self, name: &str, mut draw: impl FnMut(&mut Ui)) {

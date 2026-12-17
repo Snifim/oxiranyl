@@ -2,6 +2,10 @@
 
 ## Mac controls
 
+**0.8.6** keeps keyboard focus on the selected step, participant and field when a result appears or the layout wraps. **Isolated mg** is the mass of the entire sample. For a positive mass, enter the percentage attributable to the product in **Assay %**. An unknown assay leaves the yield unavailable. The screen rounds the yield for display while CSV retains the calculated value. See the [step-by-step example](../examples/worksheet/README.md).
+
+The opt-in `--check-086` test uses the built-in worksheet in a fresh directory with an isolated home. The app sends one character at a time through its own input handler, checks focus between redraws and saves `missing-assay.png` and `yield.png`. It checks the 105.7272 mg theoretical result, missing assay and the 85 mg example with a synthetic 100% assay. This is an interface and arithmetic check.
+
 **0.8.5** opens file and folder dialogs as sheets attached to the main window. In **Stoichiometry**, use **Try practice worksheet**, **⌘O** for a saved worksheet, or drag one worksheet or reaction file directly onto the workspace. See the [practice steps](../examples/worksheet/README.md).
 
 Three crash reports from 0.8.4 showed the main thread inside a blocking Mac file panel. Two also showed drag tracking. The symbols suggested a nested event loop during drawing. They did not identify the exact Rust failure. The new dialog code allows one request at a time and handles the result on a later frame. Canceling a panel discards its callback.

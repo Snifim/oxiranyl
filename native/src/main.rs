@@ -1406,6 +1406,7 @@ impl eframe::App for App {
             ui.heading("Reaction worksheet");
             ui.label("Choose Stoichiometry → Try practice worksheet to load a synthetic example. Undo restores the previous sheet. You can also drop a worksheet JSON file directly onto Stoichiometry.");
             ui.label("In Stoichiometry, open a structured reaction or paste Reaction SMILES. Review each group and append it. In Plan, choose a reference reactant, set its mmol and fill blank equivalents. Confirm the roles, coefficients, desired product and material details. Reconcile uses measured amounts and units instead.");
+            ui.label("For the practice worksheet in Reconcile, enter 1.5 mmol for #1 and 1200 µmol for #2. Review the equation. In #3, enter 85 in Isolated mg and 100 in Assay % to see 80.40% yield. This example assumes 100% assay. Leave unknown assay values blank in other worksheets.");
             ui.label("Expand Source and annotations to review linked arrow text. Verify every suggestion. Save worksheet keeps inputs and history. Export CSV gives a report of every step.");
             ui.heading("Blood–brain barrier");
             ui.label("In BBB, open a public or synthetic molecule, select the record and click Predict BBB. The raw score compares historical class labels. It cannot measure brain exposure. Compare cohorts and calibration shows archived errors. Withheld means no class was assigned.");

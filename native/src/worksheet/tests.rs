@@ -353,3 +353,46 @@ fn builtin_practice_and_direct_drop_are_reversible() {
     sheet.drop_files(&[bad], &mut jobs);
     assert!(sheet.book == before && !jobs.busy());
 }
+
+#[test]
+fn continuous_worksheet_typing() {
+    for width in [980., 740., 450., 1310.] {
+        let mut panel = crate::ui_test::Panel::new(width);
+        let mut sheet = Sheet::default();
+        let mut jobs = crate::jobs::Jobs::default();
+        sheet.practice(&mut jobs);
+        panel.click(
+            "I verified the equation, roles and material identities",
+            |ui| sheet.show(ui, &mut jobs),
+        );
+        panel.click("Reconcile", |ui| sheet.show(ui, &mut jobs));
+        if width == 980. {
+            panel.click("Review all amounts", |ui| sheet.show(ui, &mut jobs));
+        }
+        sheet.book.steps[0].rows[1].unit = Unit::Umol;
+        panel.type_in("Measured", 0, "1.5", |ui| sheet.show(ui, &mut jobs));
+        assert_eq!(sheet.book.steps[0].rows[0].measured, "1.5");
+        panel.type_in("Measured", 1, "1200", |ui| sheet.show(ui, &mut jobs));
+        assert_eq!(sheet.book.steps[0].rows[1].measured, "1200");
+        panel.type_in("Isolated mg", 0, "85", |ui| sheet.show(ui, &mut jobs));
+        let step = &sheet.book.steps[0];
+        assert_eq!(step.rows[2].isolated, "85");
+        assert_eq!(step.calculate(&[]).rows[2].yield_pct, None);
+        assert!(panel
+            .labels
+            .iter()
+            .any(|(line, _, _)| line.contains("Enter Assay % for yield")));
+        panel.type_in("Assay %", 0, "100", |ui| sheet.show(ui, &mut jobs));
+        let step = &sheet.book.steps[0];
+        let result = step.calculate(&[]);
+        assert_eq!(result.limits, vec![2]);
+        assert!((result.rows[2].mg.unwrap() - 105.7272).abs() < 1e-10);
+        assert!((result.rows[2].yield_pct.unwrap() - 80.3955841070226).abs() < 1e-10);
+        assert!(panel
+            .labels
+            .iter()
+            .any(|(line, _, _)| line.contains("80.40% yield")));
+        assert!(step.rows[3].isolated.is_empty() && step.rows[3].purity.is_empty());
+        assert!(step.reviewed);
+    }
+}

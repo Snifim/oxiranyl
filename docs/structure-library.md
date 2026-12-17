@@ -70,7 +70,7 @@ In **Layers → Lighting and shadows**, turn the light or adjust ambient occlusi
 
 Choose **Stoichiometry → Try practice worksheet** to open the built-in example. **Undo** restores your previous worksheet. To load an existing worksheet, drop one JSON file directly onto Stoichiometry or choose **Open worksheet…** (⌘O). To import a reaction instead, choose **Open reaction…** for expanded CDXML or RXN, or paste Reaction SMILES and select **Read reaction**. Inspect the preview and choose **Append reviewed step**.
 
-Use **Plan** to choose a reference and enter its mmol, then **Fill blank equivalents** to copy reviewed input ratios. Select the desired product, confirm identities and check each material. **Reconcile** uses measured amounts with explicit units. Unavailable amounts stay blank. **Save worksheet…** retains all steps and history. **Export CSV** gives a report. See the [worked example](../examples/worksheet/README.md) and [calculation details](worksheet-084.md).
+Use **Plan** to choose a reference and enter its mmol, then **Fill blank equivalents** to copy reviewed input ratios. Select the desired product, confirm identities and check each material. **Reconcile** uses measured amounts with explicit units. For a positive isolated mass, enter **Isolated mg** and **Assay %** on the desired product row. Leave an unknown assay blank. The app will ask for it before showing a yield. **Save worksheet…** retains all steps and history. **Export CSV** gives a report. See the [worked example](../examples/worksheet/README.md) and [calculation details](worksheet-084.md).
 
 ![Stoichiometry showing a reference and a different limiting reactant](figures/mac-084-worksheet.jpg)
 

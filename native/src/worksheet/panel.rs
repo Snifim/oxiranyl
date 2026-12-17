@@ -7,11 +7,12 @@ use crate::{
 use base64::{engine::general_purpose::STANDARD, Engine};
 use eframe::egui::{self, Ui};
 
-fn input(ui: &mut Ui, buf: &mut String, hint: &str, max: usize) {
+fn input(ui: &mut Ui, id: egui::Id, buf: &mut String, hint: &str, max: usize) {
     entry(
         ui,
         ui.available_width(),
         egui::TextEdit::singleline(buf)
+            .id(id)
             .char_limit(max)
             .horizontal_align(egui::Align::Center),
         hint,
@@ -31,7 +32,12 @@ fn chooser<T: Copy + PartialEq>(
         }
     });
 }
-fn fields(ui: &mut Ui, labels: &[&str], mut draw: impl FnMut(&mut Ui, usize)) {
+fn fields(
+    ui: &mut Ui,
+    row: egui::Id,
+    labels: &[&str],
+    mut draw: impl FnMut(&mut Ui, usize, egui::Id),
+) {
     let capacity = (ui.available_width() / 145.).floor().clamp(2., 6.) as usize;
     let count = labels.len().div_ceil(labels.len().div_ceil(capacity));
     for start in (0..labels.len()).step_by(count) {
@@ -45,8 +51,12 @@ fn fields(ui: &mut Ui, labels: &[&str], mut draw: impl FnMut(&mut Ui, usize)) {
                                 [ui.available_width(), 18.],
                                 egui::Label::new(egui::RichText::new(*label).size(13.)).truncate(),
                             )
-                            .on_hover_text(*label);
-                            draw(ui, k);
+                            .on_hover_text(match *label {
+                                "Assay %" => "Percentage of the isolated mass that is the product. Leave blank if unknown.",
+                                "Isolated mg" => "Total mass of the isolated sample before correcting for assay.",
+                                _ => *label,
+                            });
+                            draw(ui, k, row.with(*label));
                         });
                     }
                 }
@@ -64,11 +74,32 @@ fn card(ui: &mut Ui, show: impl FnOnce(&mut Ui)) {
             show(ui);
         });
 }
-fn yield_label(a: &Amounts) -> String {
-    a.yield_pct.map_or_else(
-        || "Yield unavailable".into(),
-        |v| format!("{}% yield", display(Some(v))),
-    )
+fn yield_number(v: f64) -> String {
+    // Avoid rounding a small positive yield to zero or hiding an overrun.
+    if v > 0. && v < 0.01 {
+        "<0.01".into()
+    } else if v > 100. + 1e-10 && v < 100.01 {
+        ">100".into()
+    } else {
+        format!("{v:.2}")
+    }
+}
+
+fn yield_label(r: &Row, a: &Amounts) -> String {
+    if let Some(v) = a.yield_pct {
+        return format!("{}% yield", yield_number(v));
+    }
+    if !a.mg.is_some_and(|mg| mg > 0.) {
+        return "Yield unavailable".into();
+    }
+    match (r.isolated.trim().is_empty(), r.purity.trim().is_empty()) {
+        (true, true) => "Enter Isolated mg and Assay % for yield",
+        (true, false) => "Enter Isolated mg for yield",
+        _ if value(&r.isolated).is_none() => "Check Isolated mg for yield",
+        (false, true) => "Enter Assay % for yield",
+        _ => "Check Assay % for yield",
+    }
+    .into()
 }
 fn label(j: &J) -> &str {
     j.as_str().unwrap_or("—")
@@ -76,6 +107,10 @@ fn label(j: &J) -> &str {
 const REACTIONS: &[&str] = &["cdxml", "rxn", "mol", "sdf", "smi", "rsmi"];
 
 impl Sheet {
+    pub(crate) fn row_id(step: usize, participant: u32) -> egui::Id {
+        egui::Id::new(("worksheet", step, participant))
+    }
+
     pub(crate) fn choose_file() {
         pick(&["json"], storage::MAX_BYTES, |app, choice| {
             app.sheet.import_file(choice, &mut app.jobs);
@@ -153,7 +188,7 @@ impl Sheet {
                 if entry(
                     ui,
                     w,
-                    egui::TextEdit::singleline(&mut j.reaction),
+                    egui::TextEdit::singleline(&mut j.reaction).id_salt("reaction"),
                     "Reaction SMILES",
                     false,
                 )
@@ -312,14 +347,14 @@ impl Sheet {
                 let names=result.limits.iter().filter_map(|id|step.row(Some(*id)).map(Row::title)).collect::<Vec<_>>();
                 ui.strong(format!("{}   ·   {}",if names.len()>1{"Co-limiting"}else{"Limiting"},names.join("  +  ")));
                 if let Some((r,a))=step.rows.iter().zip(&result.rows).find(|(r,_)|Some(r.id)==step.desired){
-                    ui.label(format!("{}   ·   {} mmol   ·   {} mg theoretical   ·   {}",r.title(),display(a.mmol),display(a.mg),yield_label(a)));
+                    ui.label(format!("{}   ·   {} mmol   ·   {} mg theoretical   ·   {}",r.title(),display(a.mmol),display(a.mg),yield_label(r, a)));
                     if a.yield_pct.is_some_and(|p|p>100.+1e-10){ui.colored_label(crate::appearance::error(ui.visuals().dark_mode),"Check yield above 100%");}
                 }
             }
             if step.rows.len()>1 {
                 ui.collapsing("Review all amounts",|ui|{
                     let rows=step.rows.iter().zip(&result.rows).map(|(r,a)|vec![
-                        r.title(),format!("{:?}",r.role),display(a.mmol),display(a.mg),display(a.ml),display(a.yield_pct)
+                        r.title(),format!("{:?}",r.role),display(a.mmol),display(a.mg),display(a.ml),a.yield_pct.map_or_else(||"—".into(),yield_number)
                     ]).collect::<Vec<_>>();
                     crate::table::show(ui,"quantities",&["Participant","Role","mmol","mg","mL","Yield %"],&rows,None);
                     small(ui,"Product mass is theoretical. Other entries reflect the selected mode. A dash means unavailable or unused.");
@@ -341,7 +376,7 @@ impl Sheet {
                         if k>0 && ui.button("Move up").clicked(){up=Some(k);}
                         if ui.button("Remove").clicked(){remove=Some(k);}
                     });
-                    r.fields(ui,step.reconcile,step.reference==Some(r.id));
+                    r.fields(ui,idx,step.reconcile,step.reference==Some(r.id));
                     if step.reconcile && r.role==Role::Reactant {
                         for from in 0..idx {
                             if self.book.stale(from).is_empty(){
@@ -437,7 +472,9 @@ impl Step {
                 entry(
                     ui,
                     115.,
-                    egui::TextEdit::singleline(&mut self.scale).char_limit(64),
+                    egui::TextEdit::singleline(&mut self.scale)
+                        .id_salt("reference-mmol")
+                        .char_limit(64),
                     "Scale",
                     false,
                 );
@@ -529,7 +566,7 @@ impl Step {
     }
 }
 impl Row {
-    fn fields(&mut self, ui: &mut Ui, measured: bool, reference: bool) {
+    fn fields(&mut self, ui: &mut Ui, step: usize, measured: bool, reference: bool) {
         let prod = self.role.product();
         let extra = if prod {
             "Isolated mg"
@@ -559,8 +596,11 @@ impl Row {
             labels.push("Purity %");
         }
         labels.push("Material basis");
-        fields(ui, &labels, |ui, k| match labels[k] {
-            "Substance" => input(ui, &mut self.name, "Name", 256),
+        // This UI is scoped by step and participant. Result labels can appear
+        // mid-keystroke and columns can wrap, so never use layout order for focus.
+        let row = Sheet::row_id(step, self.id);
+        fields(ui, row, &labels, |ui, k, id| match labels[k] {
+            "Substance" => input(ui, id, &mut self.name, "Name", 256),
             "Role" => {
                 let old = self.role;
                 chooser(
@@ -598,19 +638,19 @@ impl Row {
                 &[Form::Unknown, Form::Solid, Form::Liquid, Form::Stock],
                 |v| format!("{v:?}"),
             ),
-            "g/mol" => input(ui, &mut self.mw, "Mass", 64),
-            "Coefficient" if self.role.required() => input(ui, &mut self.ratio, "Ratio", 64),
+            "g/mol" => input(ui, id, &mut self.mw, "Mass", 64),
+            "Coefficient" if self.role.required() => input(ui, id, &mut self.ratio, "Ratio", 64),
             "Planned eq" if reference => {
                 ui.add_sized([ui.available_width(), 30.], egui::Label::new("1"));
             }
-            "Planned eq" => input(ui, &mut self.eq, "Equivalents", 64),
-            "Purity %" | "Assay %" => input(ui, &mut self.purity, "Unknown", 64),
-            "Density g/mL" => input(ui, &mut self.density, "Density", 64),
-            "Active mol/L" => input(ui, &mut self.stock, "Molarity", 64),
-            "Isolated mg" => input(ui, &mut self.isolated, "Mass", 64),
+            "Planned eq" => input(ui, id, &mut self.eq, "Equivalents", 64),
+            "Purity %" | "Assay %" => input(ui, id, &mut self.purity, "Unknown", 64),
+            "Density g/mL" => input(ui, id, &mut self.density, "Density", 64),
+            "Active mol/L" => input(ui, id, &mut self.stock, "Molarity", 64),
+            "Isolated mg" => input(ui, id, &mut self.isolated, "Mass", 64),
             "Measured" => {
                 ui.add_enabled_ui(self.link.is_none(), |ui| {
-                    input(ui, &mut self.measured, "Amount", 64)
+                    input(ui, id, &mut self.measured, "Amount", 64)
                 });
             }
             "Unit" => {
@@ -618,7 +658,7 @@ impl Row {
                     chooser(ui, "unit", &mut self.unit, &Unit::ALL, |u| u.name().into())
                 });
             }
-            "Material basis" => input(ui, &mut self.basis, "Salt / solvate", 256),
+            "Material basis" => input(ui, id, &mut self.basis, "Salt / solvate", 256),
             _ => {
                 ui.label("—");
             }
@@ -631,7 +671,7 @@ impl Row {
                 ui.label(format!(
                     "{} mg theoretical   ·   {}",
                     display(a.mg),
-                    yield_label(a)
+                    yield_label(self, a)
                 ));
             } else {
                 if a.mg.is_some() {
@@ -676,4 +716,34 @@ impl Row {
             );
         }
     }
+}
+
+#[test]
+fn yield_readout_preserves_unknown_zero_and_overrun() {
+    let mut sample = Row {
+        role: Role::Product,
+        mw: "88.106".into(),
+        ..Default::default()
+    };
+    for (mg, assay, expected) in [
+        ("", "", "Enter Isolated mg and Assay % for yield"),
+        ("85", "", "Enter Assay % for yield"),
+        ("85", "0", "Check Assay % for yield"),
+        ("85", "101", "Check Assay % for yield"),
+        ("85", "95", "76.38% yield"),
+        ("85", "100", "80.40% yield"),
+        ("0", "", "0.00% yield"),
+        ("", "100", "Enter Isolated mg for yield"),
+        ("0.001", "100", "<0.01% yield"),
+        ("105.728", "100", ">100% yield"),
+    ] {
+        sample.isolated = mg.into();
+        sample.purity = assay.into();
+        let a = sample.quantities(Some(1.2), true);
+        assert_eq!(yield_label(&sample, &a), expected);
+    }
+    assert_eq!(
+        yield_label(&sample, &sample.quantities(Some(0.), true)),
+        "Yield unavailable"
+    );
 }

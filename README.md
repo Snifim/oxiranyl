@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.8.6 for Mac** keeps worksheet fields focused as results update. For a positive isolated mass, the worksheet asks for the product assay before reporting a yield. See the [worked example](examples/worksheet/README.md) for the 85 mg calculation.
+
 **0.8.5 for Mac** fixes a crash while using the file picker. Choose **Stoichiometry → Try practice worksheet** to load the [worked example](examples/worksheet/README.md) without finding a file. **Undo** brings back your previous worksheet. You can also drop one worksheet JSON or reaction file onto Stoichiometry.
 
 **0.8.4 for Mac** adds reviewed reaction autofill, independent step worksheets and separate **Plan** and **Reconcile** modes. Open [practice.json](examples/worksheet/practice.json) with **Stoichiometry → Open worksheet…** or [try importing a reaction](examples/worksheet/README.md). The [worksheet and BBB guide](docs/worksheet-084.md) covers limiting inputs, yields, export and the revised exploratory classification report. The model and cutoff are unchanged.

@@ -1,5 +1,6 @@
 //! Display-only measurements of saved structures in their original coordinate frame.
 pub mod compare;
+pub mod wire;
 use super::*;
 use egui::{pos2, vec2, Pos2, Rect};
 use glam::Vec3;
@@ -343,6 +344,12 @@ impl Pocket {
         self.isolate = false;
     }
 
+    pub fn residues_hidden(&self) -> bool {
+        self.hide_all
+    }
+    pub fn contact_visible(&self, id: Option<&str>) -> bool {
+        !self.hide_all && id.is_none_or(|name| !self.hidden.contains(name))
+    }
     pub fn toggle_residues(&mut self, style: &mut usize) -> bool {
         let ligand_only = *style == 2;
         self.hide_all = !ligand_only && !self.hide_all;

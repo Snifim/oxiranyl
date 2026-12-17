@@ -340,7 +340,7 @@ impl App {
         }
         egui::Window::new("View information").open(&mut self.shell.info).resizable(false)
             .default_width(345.).show(ctx, |ui| {
-                ui.label(self.v.camera.gesture_hint(self.tab==0 && self.v.style!=2 && !self.pocket.isolate));
+                ui.label(self.v.camera.gesture_hint(self.tab==0 && !matches!(self.v.style,2|4) && !self.pocket.isolate));
                 small(ui,"Hover at either window edge to reveal a hidden panel. Use Esc to leave presentation mode.");
                 ui.separator();
                 ui.label(&self.adapter);

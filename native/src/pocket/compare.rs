@@ -1,4 +1,5 @@
 //! Contact evidence for two poses in a single, unchanged receptor frame.
+mod geometry;
 use super::*;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -6,6 +7,7 @@ use std::collections::BTreeMap;
 #[derive(Clone, Default)]
 pub struct Evidence {
     pub label: String,
+    pub identity: String,
     pub roles: J,
     pub donors: J,
     pub origin: J,
@@ -27,11 +29,30 @@ impl Evidence {
             .map(|f| &f["support"]);
         Self {
             label,
+            identity: r["review"]["ligandPDBQTSHA256"]
+                .as_str()
+                .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+                .map(|s| format!("pdbqt/{s}"))
+                .unwrap_or_default(),
             roles: r["review"]["ligandRoles"].clone(),
             donors: p["donorH"].clone(),
             origin: json!({"output":r["outputSHA256"],"archive":r["archiveSHA256"],"index":index,
                 "pose":p["id"],"family":family,"support":support,"completed":a["completed"],
                 "planned":a["planned"],"cutoff":a["cutoff"],"ligand":r["ligandSHA256"]}),
+        }
+    }
+    pub fn builtin(label: String, system: usize, edit: usize) -> Self {
+        let identity = match system {
+            0 => format!("builtin/8p0t/cp/{edit}"),
+            1 => "builtin/8p0t/cfz".into(),
+            2 => "builtin/1iep/imatinib".into(),
+            3 => "builtin/8p0t/ref".into(),
+            _ => String::new(),
+        };
+        Self {
+            label,
+            identity,
+            ..Default::default()
         }
     }
     fn summary(&self) -> String {
@@ -57,17 +78,22 @@ struct Pair {
     ligand: Vec3,
     distance: f32,
     angle: Option<f32>,
+    ligand_element: String,
+    hydrogen_bond: Option<geometry::Geometry>,
 }
 #[derive(Default, serde::Serialize)]
 struct Row {
     residue: String,
     kind: &'static str,
     change: &'static str,
+    shared_pairs: Option<usize>,
     a: Vec<Pair>,
     b: Vec<Pair>,
 }
 type Rows = BTreeMap<(usize, &'static str), Row>;
-const HB: &str = "Donor geometry";
+const POLAR: &str = "Polar pair";
+pub const ROSE: Vec3 = Vec3::new(0.94, 0.28, 0.56);
+pub const MINT: Vec3 = Vec3::new(0.08, 0.78, 0.62);
 const ION: &str = "Ionic candidate";
 const PI: &str = "Aromatic planes";
 const EXTRA: &str = "Water / ion";
@@ -101,20 +127,34 @@ fn ring(r: &Residue) -> Option<(&'static [&'static str], Vec3, Vec3)> {
     let (c, n) = plane(&pts?)?;
     Some((atoms, c, n))
 }
-fn residue_name(r: &Residue) -> &str {
+pub(super) fn residue_name(r: &Residue) -> &str {
     r.id.split_whitespace().rev().nth(1).unwrap_or("")
 }
 
-fn donor_angle(hs: &J, j: usize, d: Vec3, a: Vec3) -> Option<f32> {
-    list(hs)
-        .iter()
-        .filter(|h| h[0] == j && list(&h[1]).len() == 3 && list(&h[1]).iter().all(J::is_number))
-        .filter_map(|h| {
-            let point = mesh::vec3(&h[1]);
-            let angle = (d - point).angle_between(a - point).to_degrees();
-            (point.distance(a) <= 2.5 && angle >= 120.).then_some(angle)
-        })
-        .max_by(f32::total_cmp)
+fn pair_key(p: &Pair) -> (&str, Vec<usize>) {
+    let mut atoms = p.ligand_atoms.clone();
+    atoms.sort_unstable();
+    (p.protein_atoms.as_str(), atoms)
+}
+
+// Preserve all distances for display. Identity is independent of nearest-first order.
+fn classify(row: &mut Row, comparable: bool, same_roles: bool) {
+    let a: BTreeSet<_> = row.a.iter().map(pair_key).collect();
+    let b: BTreeSet<_> = row.b.iter().map(pair_key).collect();
+    row.shared_pairs = comparable.then(|| a.intersection(&b).count());
+    row.change = if !same_roles && !matches!(row.kind, SHORT | EXTRA) {
+        "Unassessed"
+    } else if a.is_empty() {
+        "Gained"
+    } else if b.is_empty() {
+        "Lost"
+    } else if !comparable {
+        "Unassessed"
+    } else if a == b {
+        "Conserved"
+    } else {
+        "Shifted"
+    };
 }
 
 fn collect(c: &Catalog, m: &Molecule, e: &Evidence, first: bool, rows: &mut Rows) -> bool {
@@ -158,25 +198,14 @@ fn collect(c: &Catalog, m: &Molecule, e: &Evidence, first: bool, rows: &mut Rows
                 }
                 let distance = a.xyz.distance(l);
                 let name = a.name.as_str();
-                let mut angle = None;
                 let charge = e.roles["charges"][j].as_i64().unwrap_or(0);
                 let negative =
                     matches!((res, name), ("ASP", "OD1" | "OD2") | ("GLU", "OE1" | "OE2"));
                 let positive = matches!((res, name), ("LYS", "NZ") | ("ARG", "NH1" | "NH2" | "NE"));
-                if !r.extra
-                    && distance <= 3.5
-                    && (name == "O"
-                        || negative
-                        || matches!((res, name), ("ASN", "OD1") | ("GLN", "OE1")))
-                {
-                    angle = donor_angle(&e.donors, j, l, a.xyz);
-                }
                 let kind = if r.extra {
                     EXTRA
                 } else if distance < 2. {
                     SHORT
-                } else if angle.is_some() {
-                    HB
                 } else if (negative && charge > 0) || (positive && charge < 0) {
                     ION
                 } else {
@@ -190,7 +219,13 @@ fn collect(c: &Catalog, m: &Molecule, e: &Evidence, first: bool, rows: &mut Rows
                         protein: a.xyz,
                         ligand: l,
                         distance,
-                        angle,
+                        angle: None,
+                        ligand_element: element.clone(),
+                        hydrogen_bond: if matches!(kind, POLAR | ION) {
+                            geometry::evaluate(c, row, a, m, e, j)
+                        } else {
+                            None
+                        },
                     },
                 ) {
                     return false;
@@ -210,6 +245,8 @@ fn collect(c: &Catalog, m: &Molecule, e: &Evidence, first: bool, rows: &mut Rows
                                 protein: center,
                                 ligand: *pt,
                                 distance,
+                                ligand_element: "Ring".into(),
+                                hydrogen_bond: None,
                                 angle: Some(n.dot(*n2).abs().min(1.).acos().to_degrees()),
                             },
                         )
@@ -235,22 +272,16 @@ fn build(
         return None;
     }
     let mut rows: Vec<_> = data.into_values().collect();
-    let complete = a.roles.is_object() && b.roles.is_object();
+    let comparable = !a.identity.is_empty()
+        && a.identity == b.identity
+        && ma.symbols == mb.symbols
+        && ma.bonds == mb.bonds;
+    let same_roles = a.roles.is_object() == b.roles.is_object();
     for r in &mut rows {
         for group in [&mut r.a, &mut r.b] {
             group.sort_by(|x, y| x.distance.total_cmp(&y.distance));
         }
-        r.change = if !r.a.is_empty() && !r.b.is_empty() {
-            "Both"
-        } else if (!complete && matches!(r.kind, PI | HB | ION))
-            || a.roles.is_object() != b.roles.is_object()
-        {
-            "Unassessed"
-        } else if r.a.is_empty() {
-            "Gained"
-        } else {
-            "Lost"
-        };
+        classify(r, comparable, same_roles);
     }
     rows.sort_by(|x, y| {
         let closest = |r: &Row| {
@@ -264,7 +295,24 @@ fn build(
     Some(rows)
 }
 
-const RULES:&str="Nearest shown per residue and type. All heavy pairs ≤4 Å retained. Short <2 Å. Polar N/O ≤3.5 Å. Donor geometry requires a mapped ligand H, H···O ≤2.5 Å, D···O ≤3.5 Å and D–H···O ≥120°. Ionic candidates assume conventional Asp/Glu and Lys/Arg charges. Aromatic plane centers ≤5.5 Å. Distances describe geometry only.";
+const RULES:&str="Each row compares all atom pairs for one residue and class. Conserved means identical pairs. Shifted includes partial changes. Gained and Lost refer to B. Unassessed means atom correspondence or chemistry is insufficient. Distances show the nearest pair on each side.";
+const GEOMETRY:&str="Heavy pairs ≤4 Å. Short <2 Å. Polar N/O ≤3.5 Å. H geometry passes at D–A ≤3.5 Å, H···A ≤2.5 Å and D–H···A ≥120°. Modeled H uses a planar amide bisector at 1.01 Å. Ionic candidates assume conventional Asp/Glu and Lys/Arg charges. Aromatic plane centers ≤5.5 Å. Geometry alone cannot prove a bond.";
+fn has_geometry(row: &Row) -> bool {
+    row.a
+        .iter()
+        .chain(&row.b)
+        .any(|p| p.hydrogen_bond.is_some())
+}
+fn matches_filter(r: &Row, filter: usize) -> bool {
+    match filter {
+        1 => r.kind != EXTRA && matches!(r.change, "Gained" | "Lost" | "Shifted"),
+        2 => r.kind == SHORT,
+        3 => r.kind == EXTRA,
+        4 => has_geometry(r),
+        5 => r.kind != EXTRA && r.change == "Shifted",
+        _ => r.kind != EXTRA,
+    }
+}
 #[derive(Default)]
 pub struct Panel {
     pub open: bool,
@@ -282,8 +330,23 @@ pub struct Panel {
 impl Panel {
     pub(crate) fn check_selection(&mut self) {
         assert!(!self.rows.is_empty());
-        self.selected = self.rows.iter().position(|r| r.kind != EXTRA);
+        self.filter = 4;
+        self.selected = self
+            .rows
+            .iter()
+            .position(|r| r.residue == "A ASP 381" && r.kind == POLAR);
+        let selected = &self.rows[self.selected.expect("Missing ASP 381")];
+        assert_eq!(selected.change, "Shifted");
+        assert!(selected.a[0].hydrogen_bond.is_some() && selected.b[0].hydrogen_bond.is_some());
         self.revision += 1;
+    }
+    pub fn selected_residue(&self) -> Option<&str> {
+        self.selected
+            .and_then(|i| self.rows.get(i))
+            .map(|r| r.residue.as_str())
+    }
+    pub fn active(&self) -> bool {
+        self.open && !self.error && !self.key.is_empty()
     }
     pub fn clear(&mut self) {
         if !self.key.is_empty() {
@@ -322,22 +385,37 @@ impl Panel {
         let Some(row) = self.selected.and_then(|i| self.rows.get(i)) else {
             return;
         };
-        for (pairs, color) in [
-            (&row.a, Vec3::new(0.94, 0.28, 0.56)),
-            (&row.b, Vec3::new(0.08, 0.78, 0.62)),
-        ] {
+        for (pairs, color) in [(&row.a, ROSE), (&row.b, MINT)] {
             for p in pairs {
                 mesh.sphere(p.protein, 0.19, color);
                 mesh.sphere(p.ligand, 0.21, color);
-                if p.distance > 0.001 {
-                    mesh.dash(p.protein, p.ligand);
+                let (start, end) = if let Some(h) = &p.hydrogen_bond {
+                    let (d, a) = if h.direction.starts_with("Ligand") {
+                        (p.ligand, p.protein)
+                    } else {
+                        (p.protein, p.ligand)
+                    };
+                    mesh.cylinder(d, h.hydrogen, 0.065, color);
+                    mesh.sphere(h.hydrogen, 0.115, Vec3::splat(0.95));
+                    (h.hydrogen, a)
+                } else {
+                    (p.protein, p.ligand)
+                };
+                let n = (start.distance(end) * 2.0).ceil().clamp(1., 15.);
+                for i in 0..n as usize {
+                    mesh.cylinder(
+                        start.lerp(end, i as f32 / n),
+                        start.lerp(end, (i as f32 + 0.52) / n),
+                        0.058,
+                        color,
+                    );
                 }
             }
         }
     }
     fn export(&self) -> J {
-        let id = |e: &Evidence| json!({"label":e.label,"origin":e.origin,"chemicalRoles":e.roles,"donorHydrogens":e.donors});
-        json!({"schema":"oxiranyl-contact-difference/1","frame":self.frame,"rules":RULES,
+        let id = |e: &Evidence| json!({"label":e.label,"atomIdentity":e.identity,"origin":e.origin,"chemicalRoles":e.roles,"donorHydrogens":e.donors});
+        json!({"schema":"oxiranyl-contact-difference/2","frame":self.frame,"rules":RULES,"geometryRules":GEOMETRY,
             "interpretation":"Residue and contact class in the receptor frame. Distances in angstroms. Angles in degrees. Ligand slots from 1. No affinities.",
             "A":id(&self.a),"B":id(&self.b),"rows":self.rows})
     }
@@ -353,8 +431,8 @@ impl Panel {
             ui.label("Pair limit exceeded. Comparison withheld.");
             return;
         }
-        ui.label(format!("A   {}", self.a.summary()));
-        ui.label(format!("B   {}", self.b.summary()));
+        ui.label(format!("A · Rose   {}", self.a.summary()));
+        ui.label(format!("B · Mint   {}", self.b.summary()));
         if self.a.label == self.b.label && self.a.origin == self.b.origin {
             small(ui, "Choose a different pose below to update B.");
         }
@@ -364,25 +442,35 @@ impl Panel {
                 .filter(|r| r.kind != EXTRA && r.change == state)
                 .count()
         };
-        let mut counts = format!(
-            "{} gained   ·   {} lost   ·   {} in both",
-            total("Gained"),
-            total("Lost"),
-            total("Both")
+        small(
+            ui,
+            &format!(
+                "{} conserved   ·   {} shifted   ·   {} gained   ·   {} lost",
+                total("Conserved"),
+                total("Shifted"),
+                total("Gained"),
+                total("Lost")
+            ),
         );
         if total("Unassessed") > 0 {
-            counts.push_str(&format!("   ·   {} unassessed", total("Unassessed")));
-        }
-        small(ui, &counts);
-        if !self.a.roles.is_object() || !self.b.roles.is_object() {
             small(
                 ui,
-                "Limited chemistry · directional, ionic and ring changes unassessed.",
+                &format!(
+                    "{} unassessed · atom mapping or chemistry differs",
+                    total("Unassessed")
+                ),
             );
         }
-        for (row, titles) in [["Protein", "Changes"], ["Short pairs", "Water / ion"]]
-            .iter()
-            .enumerate()
+        if !self.a.roles.is_object() || !self.b.roles.is_object() {
+            small(ui, "Limited chemistry · ionic and ring changes unassessed.");
+        }
+        for (row, titles) in [
+            ["Protein", "Changes"],
+            ["Short pairs", "Water / ion"],
+            ["H geometry", "Shifted"],
+        ]
+        .iter()
+        .enumerate()
         {
             ui.horizontal(|ui| {
                 let width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.;
@@ -412,16 +500,77 @@ impl Panel {
             .rows
             .iter()
             .enumerate()
-            .filter(|(_, r)| match self.filter {
-                1 => r.kind != EXTRA && matches!(r.change, "Gained" | "Lost"),
-                2 => r.kind == SHORT,
-                3 => r.kind == EXTRA,
-                _ => r.kind != EXTRA,
-            })
+            .filter(|(_, r)| matches_filter(r, self.filter))
             .map(|(i, _)| i)
             .collect();
         if ids.is_empty() {
-            small(ui, "No matching contacts.");
+            small(
+                ui,
+                if self.filter == 4 {
+                    "No supported H positions for these pairs."
+                } else {
+                    "No matching contacts."
+                },
+            );
+        }
+        if let Some(row) = self.selected.and_then(|i| self.rows.get(i)) {
+            ui.strong(format!("{} · {} · {}", row.residue, row.kind, row.change));
+            if let Some(n) = row
+                .shared_pairs
+                .filter(|_| row.a.len() > 1 || row.b.len() > 1)
+            {
+                small(
+                    ui,
+                    &format!(
+                        "{} shared pairs · {} in A · {} in B",
+                        n,
+                        row.a.len(),
+                        row.b.len()
+                    ),
+                );
+            }
+            egui::ScrollArea::vertical()
+                .id_salt(("detail", self.selected))
+                .max_height(140.)
+                .show(ui, |ui| {
+                    for (side, pairs) in [("A", &row.a), ("B", &row.b)] {
+                        if pairs.is_empty() {
+                            small(ui, &format!("{side} · no pair recorded"));
+                            continue;
+                        }
+                        for p in pairs {
+                            let ids = p
+                                .ligand_atoms
+                                .iter()
+                                .map(usize::to_string)
+                                .collect::<Vec<_>>()
+                                .join(",");
+                            let plane = p.angle.map(|x| format!(" · {x:.1}°")).unwrap_or_default();
+                            ui.label(format!(
+                                "{side}   {} ↔ {} {}   {:.2} Å{plane}",
+                                p.protein_atoms, p.ligand_element, ids, p.distance
+                            ));
+                            if let Some(h) = &p.hydrogen_bond {
+                                small(ui, &format!("{} · {}", h.direction, h.source));
+                                small(
+                                    ui,
+                                    &format!(
+                                        "H···A {:.2} Å  ·  {:.1}°  ·  {}",
+                                        h.h_acceptor,
+                                        h.dha_degrees,
+                                        if h.passes {
+                                            "Meets limits"
+                                        } else {
+                                            "Outside limits"
+                                        }
+                                    ),
+                                );
+                            } else if matches!(row.kind, POLAR | ION) {
+                                small(ui, "H geometry unassessed");
+                            }
+                        }
+                    }
+                });
         }
         let distance = |v: &[Pair]| {
             v.first()
@@ -519,33 +668,10 @@ impl Panel {
                     }
                 }
             });
-        if let Some(row) = self.selected.and_then(|i| self.rows.get(i)) {
-            ui.strong(format!("{} · {}", row.residue, row.kind));
-            egui::ScrollArea::vertical()
-                .id_salt(("detail", self.selected))
-                .max_height(116.)
-                .show(ui, |ui| {
-                    for (side, pairs) in [("A · rose", &row.a), ("B · mint", &row.b)] {
-                        if pairs.is_empty() {
-                            small(ui, &format!("{side} · no pair recorded"));
-                            continue;
-                        }
-                        for p in pairs {
-                            let angle = p.angle.map(|v| format!(" · {v:.1}°")).unwrap_or_default();
-                            small(
-                                ui,
-                                &format!(
-                                    "{side}   {} ↔ {:?}   {:.2} Å{angle}",
-                                    p.protein_atoms, p.ligand_atoms, p.distance
-                                ),
-                            );
-                        }
-                    }
-                });
-        }
         ui.collapsing("How to read contacts",|ui|{
             small(ui,RULES);
-            small(ui,"Both means the same residue and class. Ligand atom numbers are local to each pose, starting at 1. A water or ion marker may be display-only. A short pair needs review.");
+            small(ui,GEOMETRY);
+            small(ui,"Atom numbers start at 1. Water and ion sites may be display-only. A dash shows a measured pair.");
         });
         if ui.button("Export contacts…").clicked() {
             *status = save(
@@ -588,28 +714,16 @@ mod tests {
             ..Default::default()
         };
         let rich = Evidence {
-            roles: json!({"charges":[1]}),
+            roles: json!({"charges":[0]}),
             donors: json!([[0, [2., 0., 0.]]]),
             ..Default::default()
         };
-        let plain = Evidence::default();
-        let rows = build(&c, &m, &rich, &m, &plain).unwrap();
-        let dir = rows.iter().find(|r| r.kind == HB).unwrap();
-        assert_eq!(dir.change, "Unassessed");
-        assert!(dir.a[0].angle.unwrap() > 179.);
-        assert_eq!(
-            rows.iter()
-                .find(|r| r.kind == "Polar pair")
-                .unwrap()
-                .b
-                .len(),
-            2
-        );
-        assert_eq!(
-            donor_angle(&json!([[0, [4., 0., 0.]]]), 0, m.xyz[0], Vec3::ZERO),
-            None
-        );
-        assert_eq!(donor_angle(&J::Null, 0, m.xyz[0], Vec3::ZERO), None);
+        let rows = build(&c, &m, &rich, &m, &Evidence::default()).unwrap();
+        assert_eq!(rows[0].change, "Unassessed");
+        let h = rows[0].a[0].hydrogen_bond.as_ref().unwrap();
+        assert!(h.passes && h.dha_degrees > 179.);
+        assert_eq!(rows[0].b.len(), 2);
+        assert!(rows[0].b[0].hydrogen_bond.is_none());
     }
     #[test]
     fn comparison_keeps_all_pairs_and_uses_the_original_frame() {
@@ -632,6 +746,93 @@ mod tests {
         assert!(p.rows.is_empty());
     }
     #[test]
+    fn classifications_cover_pair_sets_order_and_correspondence() {
+        let c = catalog();
+        let e = Evidence {
+            identity: "fixture".into(),
+            ..Default::default()
+        };
+        let m = |x, y| Molecule {
+            xyz: vec![Vec3::new(x, y, 0.)],
+            symbols: vec!["N".into()],
+            ..Default::default()
+        };
+        let active = m(3., 0.);
+        let flipped = m(3., 1.);
+        let partial = m(3.46, 0.);
+        let absent = m(9., 1.);
+        let rows = |a: &Molecule, b: &Molecule| build(&c, a, &e, b, &e).unwrap();
+        let kept = rows(&active, &flipped);
+        assert_ne!(kept[0].a[0].protein_atoms, kept[0].b[0].protein_atoms);
+        assert_eq!(kept[0].change, "Conserved");
+        assert_eq!(kept[0].shared_pairs, Some(2));
+        let shifted = rows(&active, &partial);
+        let r = shifted.iter().find(|r| r.kind == POLAR).unwrap();
+        assert_eq!(r.change, "Shifted");
+        assert_eq!(r.shared_pairs, Some(1));
+        assert!(matches_filter(r, 1) && matches_filter(r, 5));
+        assert_eq!(rows(&absent, &active)[0].change, "Gained");
+        assert_eq!(rows(&active, &absent)[0].change, "Lost");
+        let other = Evidence {
+            identity: "distinct ligand".into(),
+            ..e.clone()
+        };
+        let unknown = build(&c, &active, &e, &active, &other).unwrap();
+        assert_eq!(unknown[0].change, "Unassessed");
+        assert_eq!(unknown[0].shared_pairs, None);
+        let mut mismatched = active.clone();
+        mismatched.symbols[0] = "O".into();
+        assert_eq!(rows(&active, &mismatched)[0].change, "Unassessed");
+    }
+    #[test]
+    fn saved_imatinib_contact_export_and_controls() {
+        let d = Data::new();
+        let catalog = &d.catalogs[1];
+        let v = &d.abl["results"];
+        let pose = |i: usize| Molecule::from(v, &v["runs"][0]["poses"][i]["xyz"]);
+        let a = pose(0);
+        let b = pose(1);
+        let before = b.xyz.clone();
+        let ev = |n| Evidence::builtin(format!("pose {n}"), 2, 0);
+        let mut panel = Panel {
+            open: true,
+            ..Default::default()
+        };
+        panel.update("1iep".into(), catalog, &a, &ev(1), &b, ev(2));
+        let report = panel.export();
+        let asp = list(&report["rows"])
+            .iter()
+            .find(|r| r["residue"] == "A ASP 381" && r["kind"] == POLAR)
+            .unwrap();
+        assert_eq!(report["schema"], "oxiranyl-contact-difference/2");
+        assert_eq!(asp["change"], "Shifted");
+        assert_eq!(asp["shared_pairs"], 0);
+        assert_eq!(asp["a"][0]["protein_atoms"], "N");
+        assert_eq!(asp["a"][0]["ligand_atoms"], json!([8]));
+        assert_eq!(asp["b"][0]["protein_atoms"], "O");
+        assert_eq!(asp["b"][0]["ligand_atoms"], json!([6]));
+        assert_eq!(asp["a"][0]["hydrogen_bond"]["source"], "Modeled backbone H");
+        assert_eq!(asp["b"][0]["hydrogen_bond"]["source"], "Modeled amide H");
+        for (side, d, ha, angle) in [("a", 2.92, 2.00, 150.2), ("b", 3.02, 2.09, 152.1)] {
+            let p = &asp[side][0];
+            let g = &p["hydrogen_bond"];
+            assert!((p["distance"].as_f64().unwrap() - d).abs() < 0.01);
+            assert!((g["h_acceptor"].as_f64().unwrap() - ha).abs() < 0.01);
+            assert!((g["dha_degrees"].as_f64().unwrap() - angle).abs() < 0.1);
+            assert_eq!(g["passes"], true);
+        }
+        let mut status = String::new();
+        let mut ui = crate::ui_test::Panel::new(298.);
+        ui.click("H geometry", |ui| panel.show(ui, &mut status));
+        ui.click("A ASP 381", |ui| panel.show(ui, &mut status));
+        assert_eq!(panel.selected_residue(), Some("A ASP 381"));
+        assert_eq!(report, panel.export());
+        assert_eq!(before, b.xyz);
+        ui.click("Shifted", |ui| panel.show(ui, &mut status));
+        assert_eq!(panel.filter, 5);
+        assert!(panel.selected.is_none());
+    }
+    #[test]
     fn aromatic_and_ionic_evidence_require_specific_roles() {
         let m = Molecule {
             xyz: vec![3. * Vec3::X],
@@ -639,12 +840,13 @@ mod tests {
             ..Default::default()
         };
         let rich = Evidence {
+            identity: "synthetic".into(),
             roles: json!({"charges":[1]}),
             ..Default::default()
         };
         let r = build(&catalog(), &m, &rich, &m, &rich).unwrap();
         assert_eq!(r[0].kind, ION);
-        assert_eq!(r[0].change, "Both");
+        assert_eq!(r[0].change, "Conserved");
         assert!(plane(&[Vec3::X, Vec3::Y, -Vec3::X, -Vec3::Y]).is_some());
         assert!(plane(&[Vec3::ZERO; 5]).is_none());
     }

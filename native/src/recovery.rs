@@ -67,7 +67,7 @@ impl State {
     fn valid(&self, d: &Data) -> bool {
         if self.schema != SCHEMA
             || self.system > 4
-            || self.style > 3
+            || self.style > 4
             || self.tab >= TABS.len()
             || self.site >= 4
             || self.edit >= EDITS.len()

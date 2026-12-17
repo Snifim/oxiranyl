@@ -169,6 +169,7 @@ impl Stack {
             return;
         }
         if self.count() > 1 {
+            small(ui,"Choose pin A · other pins return when you click Done.");
             ui.horizontal_wrapped(|ui| {
                 for (i, s) in self.slots.iter().enumerate() {
                     if let Some(layer) = s
@@ -179,7 +180,7 @@ impl Stack {
                             .selectable_value(
                                 &mut self.comparison.slot,
                                 i,
-                                format!("A · {}", COLORS[i].1),
+                                format!("Pin {}", i+1),
                             )
                             .on_hover_text(&layer.label)
                             .changed()
@@ -236,8 +237,24 @@ impl Stack {
         self.version += 1;
         true
     }
-    pub fn paint(&self, mesh: &mut mesh::Mesh) {
-        self.comparison.paint(mesh);
+    pub fn reference(&self) -> Option<&Molecule> {
+        if !self.comparison.active() {
+            return None;
+        }
+        self.slots
+            .get(self.comparison.slot)?
+            .as_ref()
+            .filter(|layer| layer.visible && Some(&layer.frame) == self.current.as_ref())
+            .map(|layer| &layer.molecule)
+    }
+    pub fn paint(&self, mesh: &mut mesh::Mesh, show_contacts: bool) {
+        if let Some(reference) = self.reference() {
+            if show_contacts {
+                self.comparison.paint(mesh);
+            }
+            reference.draw_tinted(mesh, true, false, Some(pocket::compare::ROSE));
+            return;
+        }
         for (i, slot) in self.slots.iter().enumerate() {
             if let Some(layer) = slot
                 .as_ref()

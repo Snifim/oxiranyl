@@ -34,6 +34,7 @@ pub struct View {
     glide: Option<(Vec3, egui::Vec2, f64)>,
     pub fit_ligand: bool,
     pub stack: crate::overlays::Stack,
+    pub wire:crate::pocket::wire::Wire,
     pub pick_pose: bool,
     pub pick_site: bool,
     pub picked: Option<usize>,
@@ -115,6 +116,7 @@ impl View {
         });
         Self {
             stack: Default::default(),
+            wire:Default::default(),
             field: None,
             search_box: None,
             pick_pose: false,
@@ -185,7 +187,7 @@ impl View {
         pocket: &mut crate::pocket::Pocket,
         inspector: &mut bool,
     ) {
-        if !has_ligand && self.style == 2 {
+        if !has_ligand && matches!(self.style,2|4) {
             self.style = 0;
         }
         let fill = if ui.visuals().dark_mode {
@@ -202,6 +204,11 @@ impl View {
                     ui.spacing_mut().item_spacing = egui::vec2(3., 4.);
                     ui.spacing_mut().button_padding = egui::vec2(8., 4.);
                     if representation(ui, &mut self.style, has_ligand) {
+                        if self.style==4 {
+                            self.full=false;
+                            self.fit_ligand=false;
+                            if pocket.residues_hidden(){pocket.toggle_residues(&mut self.style);}
+                        }
                         if self.style == 2 {
                             self.layers_open = false;
                         } else {
@@ -241,7 +248,7 @@ impl View {
                         self.reset();
                         self.full = true;
                         self.camera.rot = glam::Quat::from_xyzw(-0.5, -0.5, -0.5, 0.5);
-                        if self.style == 2 {
+                        if matches!(self.style,2|4) {
                             self.style = 1
                         }
                     }
@@ -271,11 +278,13 @@ impl View {
         mol: &Molecule,
         overlay: Option<&Molecule>,
         comparison: Option<crate::orientations::Comparison<'_>>,
-        pocket: Option<(&mut crate::pocket::Pocket, &crate::pocket::Catalog)>,
+        pocket: Option<(&mut crate::pocket::Pocket, &crate::pocket::Catalog,bool)>,
     ) {
         // The Workspace shares this camera but does not use the docking toolbar.
         let ligand_only = model.is_some() && self.style == 2;
-        let pocket = pocket.filter(|_| !ligand_only);
+        let wire = self.style==4 && model.is_some();
+        let input=pocket.filter(|_|!ligand_only);
+        let pocket=input.as_ref().filter(|(_,_,labels)| *labels).map(|(p,c,_)|(&**p,*c));
         let full = self.full && model.is_some();
         let (origin, radius) = if full {
             let p = model.as_ref().unwrap();
@@ -305,7 +314,7 @@ impl View {
         };
         let key = model
             .as_ref()
-            .filter(|_| self.style != 2 && !isolated)
+            .filter(|_| !matches!(self.style,2|4) && !isolated)
             .map(|_| Key {
                 system,
                 style: self.style,
@@ -376,14 +385,36 @@ impl View {
         let show_guides = system == 10 || (self.guides && !ligand_only);
         let stamp = format!(
             "{system}/{stamp}/{}/{}/{}/{}/{}",
-            self.stack.version, self.overlay, show_guides, self.revision, self.stack.comparison.revision
+            self.stack.version,
+            self.overlay,
+            show_guides,
+            self.revision,
+            self.stack.comparison.revision
         );
         let stamp = if let Some((p, _)) = &pocket {
             format!("{stamp}/{}", p.contact_stamp())
         } else {
             stamp
         };
+        let show_contacts = !ligand_only
+            && input.as_ref().is_none_or(|(p, _, _)| {
+                p.contact_visible(self.stack.comparison.selected_residue())
+            });
+        let light = !ui.visuals().dark_mode;
+        let stamp = if wire {
+            if let Some((p, _, _)) = &input {
+                format!("{stamp}/{}", self.wire.stamp(p, light))
+            } else {
+                format!("{stamp}/wire-empty")
+            }
+        } else {
+            format!("{stamp}/{ligand_only}")
+        };
+        let stamp = format!("{stamp}/{show_contacts}");
         if self.stamp != stamp {
+            if !wire && self.last.is_none() && self.status.starts_with("Wireframe") {
+                self.status.clear();
+            }
             let mut mesh = Mesh::default();
             self.volume = comparison
                 .as_ref()
@@ -394,7 +425,18 @@ impl View {
                 .as_ref()
                 .and_then(|c| c.draw_traces(&mut mesh, mol));
             if comparison.as_ref().is_none_or(|c| c.selected_visible) {
-                mol.draw_tinted(&mut mesh, false, show_guides, tint);
+                if system != 10 && self.stack.comparison.active() {
+                    mol.draw_tinted(
+                        &mut mesh,
+                        false,
+                        show_guides,
+                        Some(crate::pocket::compare::MINT),
+                    );
+                } else if wire && tint.is_none() {
+                    crate::pocket::wire::ligand(&mut mesh, mol);
+                } else {
+                    mol.draw_tinted(&mut mesh, false, show_guides, tint);
+                }
             }
             if let Some(other) = overlay.filter(|_| self.overlay) {
                 other.draw_tinted(
@@ -407,8 +449,31 @@ impl View {
             if let Some((p, c)) = &pocket {
                 p.draw_contacts(c, mol, &mut mesh);
             }
+            if wire {
+                if let Some((p, c, _)) = &input {
+                    self.wire.draw(
+                        &mut mesh,
+                        c,
+                        p,
+                        mol,
+                        self.stack.reference(),
+                        self.stack.comparison.selected_residue(),
+                        light,
+                    );
+                    self.status = format!(
+                        "Wireframe · {} sites · {:.1} Å{}",
+                        self.wire.count,
+                        self.wire.radius,
+                        if self.wire.limited {
+                            " · nearest 240"
+                        } else {
+                            ""
+                        }
+                    );
+                }
+            }
             if system != 10 {
-                self.stack.paint(&mut mesh);
+                self.stack.paint(&mut mesh, show_contacts);
             }
             self.ligand = self.renderer.upload(&mesh);
             self.stamp = stamp;
@@ -516,7 +581,7 @@ impl View {
                 crate::study::paint_box(ui, rect, &self.camera, origin, radius, point, side);
             }
         }
-        if let Some((p, catalog)) = pocket {
+        if let Some((p, catalog, true)) = input {
             p.paint(
                 ui,
                 catalog,
@@ -538,9 +603,10 @@ fn representation(ui: &mut Ui, style: &mut usize, has_ligand: bool) -> bool {
         (0, "Surface"),
         (1, "Ribbons"),
         (3, "Both"),
+        (4, "Wireframe"),
         (2, "Ligand only"),
     ] {
-        if i != 2 || has_ligand {
+        if !matches!(i,2|4) || has_ligand {
             clicked |= ui.selectable_value(style, i, name).clicked();
         }
     }
@@ -650,7 +716,7 @@ fn layers_reopen_hidden_inspector_and_style_round_trip_preserves_opacity() {
     for (surface, ribbons) in [(0., 1.), (0.37, 0.72), (1., 0.)] {
         camera.surface = surface;
         camera.ribbons = ribbons;
-        for (label, expected) in [("Surface", 0), ("Both", 3), ("Ribbons", 1), ("Both", 3)] {
+        for (label, expected) in [("Surface", 0), ("Both", 3), ("Ribbons", 1), ("Wireframe",4), ("Both", 3)] {
             panel.click(label, |ui| {
                 ui.horizontal(|ui| {
                     representation(ui, &mut style, true);

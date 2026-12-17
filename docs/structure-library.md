@@ -1,10 +1,16 @@
-# Oxiranyl 0.9.0 · Mac user guide
+# Oxiranyl 0.9.1 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
 Use public or synthetic examples in this edition. The library stores its files locally. Searching sends your query to the selected public providers. Loading a thumbnail or preview requests that public resource. No local structure bytes, notes or tags are sent to those providers.
 
 ## See the pocket in 3D
+
+For the atom view, choose **Docking → Switch study → Imatinib → Wireframe**. Thin bonds trace nearby residues and the ligand has green carbons. Use **Layers** to set a 3–10 Å radius (8 Å initially), change bond width or include available water and ion sites. Select a comparison row to see that residue in amber, then choose **Layers → Selected residue only** to isolate it. Choose **Ligand only** to hide the pocket.
+
+![The wireframe and its controls on Mac](figures/mac-091-wire.png)
+
+### Surface, ribbons and clipping
 
 1. Open **Docking** and choose **Imatinib** under **Switch study**. Select **Both → Layers**. In the right inspector, try **Translucent surface · 35%**. Adjust ribbon opacity independently. Switching between **Surface**, **Ribbons** and **Both** keeps both values for this session, including zero. **Done** closes the controls and leaves your view in place.
 2. Choose **Cutaway → Cut behind ligand** to expose the selected pose. With the pointer over the model, scroll with two fingers to move the cut. Rotate to change its orientation. Gray fill marks the front plane through the displayed protein envelope. Turn off **Fill cut face** to see the open shell.
@@ -21,13 +27,14 @@ Only the protein is sectioned. The ligand stays whole and can still be hidden by
 
 1. Choose **Docking → Switch study → Imatinib**, then choose run 1 and pose 1. Start with no pinned overlays.
 2. Click **Compare contacts** above the viewer. A is the pose you pinned. Use the right inspector’s **›** arrow to advance B to pose 2. Both remain in their original protein frame.
-3. Choose **Protein** or **Changes**. Each row compares a residue and one contact class. It shows the nearest qualifying distance for A and B in Å. **Both** can involve different ligand atoms. **Gained** and **Lost** describe B relative to A under the displayed rules. **Short pairs** isolates protein pairs below 2 Å for review. **Water / ion** separates available deposited sites from protein counts. Some sites were excluded from docking.
-4. Click a row to highlight all its pairs in 3D and inspect their atom numbers and geometry. Rose marks A and mint marks B. Select it again to clear. Use **Layers** to reveal points buried behind an opaque surface. Use **Export contacts…** for all rows, atom coordinates and the rule version, including rows outside the current filter.
-5. **Done** closes the comparison and removes a pin created automatically for it. Existing manual pins stay. With multiple visible pins, choose A by its overlay color. Change the active ligand in a compatible pocket to compare different ligands. A different custom model, prepared receptor or box prevents overlay. Unavailable chemical information stays unassessed.
+3. Choose **Shifted → A ASP 381 · Polar pair**. Rose is A and mint is B during comparison. The two poses approach different atoms on the same residue. Each distance in the list is the nearest qualifying pair in that pose. Click a row to inspect every contributing pair. Click it again to clear it.
+4. Choose **H geometry** and select ASP 381 again. Read the donor direction, hydrogen source, hydrogen-to-acceptor distance and angle. White spheres mark H positions. The two positions in this example are modeled. **Meets limits** is a geometric screen. A missing hydrogen leaves the direction unassessed.
+5. **Changes** includes **Shifted**, **Gained** and **Lost**. **Protein** also includes **Conserved** and **Unassessed**. **Short pairs** flags distances below 2 Å. **Water / ion** keeps deposited sites separate from the protein totals. Some sites may have been excluded during docking.
+6. **Export contacts…** saves all rows, coordinates, atom numbers and geometry rules, regardless of filter. **Done** removes an automatic pin and restores manual overlays. With several visible pins, use the inspector to choose A. You can compare different ligands in the same pocket. A different custom model, prepared receptor or box prevents overlay. Contact identity stays unassessed when no reliable atom correspondence exists.
 
-![Imatinib in the saved 1IEP pocket with poses 1 and 2 overlaid and the residue comparison open](figures/mac-090-contacts.png)
+![ASP 381 in the saved imatinib example with the two donor directions](figures/mac-091-contacts.png)
 
-See the [measurement conventions and limits](study-090.md) before interpreting a contact as an interaction.
+See the [classification rules, worked example and limits](contacts-091.md).
 
 ### Labels and manual overlays
 

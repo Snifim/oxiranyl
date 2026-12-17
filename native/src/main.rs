@@ -821,7 +821,9 @@ impl App {
                                             if ui.button("Done").clicked() { self.v.layers_open = false; }
                                         });
                                     });
-                                    if self.pocket.active && self.pocket.isolate {
+                                    if self.v.style==4 {
+                                        self.v.wire.controls(ui,self.v.stack.comparison.selected_residue().is_some());
+                                    } else if self.pocket.active && self.pocket.isolate {
                                         if ui.button("Show protein layers").clicked() {
                                             self.pocket.show_protein();
                                         }
@@ -1031,8 +1033,11 @@ impl App {
                     _ => format!("{} · pose {}",self.jobs.custom["formula"].as_str().unwrap_or("Study"),self.pose+1),
                 };
                 if !preview {
-                    let local=(self.system==4).then_some(&self.jobs.custom);
-                    let e=pocket::compare::Evidence::for_pose(label,local,self.pose);
+                    let e = if self.system == 4 {
+                        pocket::compare::Evidence::for_pose(label, Some(&self.jobs.custom), self.pose)
+                    } else {
+                        pocket::compare::Evidence::builtin(label, self.system, self.edit)
+                    };
                     self.v.stack.controls(ui,&e,&m);
                     if self.v.stack.compare_button(ui,&e,&m){
                         self.inspector=true;
@@ -1080,9 +1085,10 @@ impl App {
         } else {
             format!("{}/{}/{}/{}/{}",self.system,self.pose,self.edit,self.site,self.trial)
         };
-        let catalog=if custom_result && self.study.labels {
+        let labels=if self.system==4{self.study.labels}else{self.pocket.active};
+        let catalog=if custom_result && (labels || self.v.style==4) {
             self.study.catalog.as_ref()
-        } else if self.pocket.active && self.system!=4 {
+        } else if (labels || self.v.style==4) && self.system!=4 {
             Some(&self.d.catalogs[usize::from(self.system==2)])
         } else {None};
         if let Some(mut pending)=self.recovery.annotations.take(){
@@ -1100,7 +1106,7 @@ impl App {
             if changed {ui.ctx().request_repaint();}
         }
         self.v.pivot=if self.pocket.key==key {self.pocket.center} else {None};
-        let pocket=catalog.map(|catalog|(&mut self.pocket,catalog));
+        let pocket=catalog.map(|catalog|(&mut self.pocket,catalog,labels));
         self.v.render(
             ui,
             self.system,
@@ -1436,7 +1442,9 @@ impl eframe::App for App {
             ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. Select a ligand and click a residue or choose an excluded ligand to center the box. Review preparation, seeds and limits before running. Save the study before starting over. Open Validation → Current study for recurrence and reference ranks. Scores are exploratory.");
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
             ui.heading("Compare poses");
-            ui.label("Select Compare contacts to pin A, then choose a second pose for B. Select a contact row to highlight the atom pairs. Rose marks A and mint marks B. Distances and geometric candidates require chemical review.");
+            ui.label("Choose Wireframe to see nearby residues around a green ligand. Open Layers to adjust the radius, bond width and water or ion sites. Select a contact to highlight the residue in amber.");
+            ui.label("Compare contacts pins A in rose. Change B in mint with the inspector arrows. Conserved means the same atom pairs. Shifted means the same residue and class with changed pairs. Gained and Lost refer to B.");
+            ui.label("H geometry shows donor direction, hydrogen source, distances and angle. Modeled hydrogens are estimates. Meeting the limits does not establish a bond.");
             ui.label("On the Box step, Include exact inputs keeps unencrypted source and prepared files with the study. Reopen a portable record to verify and review it again. Regroup saved poses changes families without starting a search.");
             ui.heading("Edit a molecule");
             ui.label("Click an atom in the Workspace coordinate view. Choose an element, then Preview. Replay shows the isolated molecule relaxing. Apply as copy uses the final frame. New study results can be compared with Set reference pose.");

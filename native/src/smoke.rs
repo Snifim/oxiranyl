@@ -2,6 +2,8 @@
 use super::{egui, orientations::Scope, App};
 #[derive(Default)]
 pub struct Capture {
+    #[cfg(target_os = "macos")]
+    pub(super) files: bool,
     worksheet: bool,
     interface:bool,
     phase_start:Option<f64>,
@@ -47,6 +49,7 @@ impl Capture {
         }
     }
     pub fn from_args() -> Option<Self> {
+        let files = cfg!(target_os = "macos") && std::env::args_os().any(|s| s == "--check-085");
         let worksheet=std::env::args_os().any(|s|s=="--check-084");
         let interface=std::env::args_os().any(|s|s=="--check-083");
         let properties = std::env::args_os().any(|s| s == "--check-properties");
@@ -60,7 +63,7 @@ impl Capture {
         let repeatability=std::env::args_os().any(|s|s=="--check-080");
         let layout = layers || dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
-        (worksheet || update || interface
+        (files || worksheet || update || interface
             || repeatability
             || layout
             || study
@@ -68,6 +71,8 @@ impl Capture {
             || workspace
             || std::env::args_os().any(|s| s == "--check-thermal"))
         .then_some(Self {
+            #[cfg(target_os = "macos")]
+            files,
             worksheet,interface,repeatability,
             layers,
             dashboard,
@@ -85,6 +90,11 @@ impl Capture {
 }
 impl App {
     pub fn render_check(&mut self, ctx: &egui::Context) {
+        #[cfg(target_os = "macos")]
+        if self.capture.as_ref().is_some_and(|s| s.files) {
+            self.file_panel_check(ctx);
+            return;
+        }
         if self.capture.as_ref().is_some_and(|s|s.worksheet){
             self.worksheet_check(ctx);
             return;
@@ -751,5 +761,116 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         }
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl App {
+    fn file_panel_check(&mut self, ctx: &egui::Context) {
+        use super::{dialogs, worksheet::Sheet};
+        use std::io::Write;
+        extern "C" {
+            fn ox_check_cancel_panel(expect_open: u8) -> u8;
+        }
+        let test = self.capture.as_mut().unwrap();
+        let now = ctx.input(|i| i.time);
+        let elapsed = now - *test.phase_start.get_or_insert(now);
+        ctx.request_repaint_after(std::time::Duration::from_millis(40));
+        if elapsed > 12. {
+            eprintln!(
+                "Panel test timed out at stage {}, frame {}, pending {}",
+                test.step, test.frames, test.pending
+            );
+            std::process::exit(1);
+        }
+        let expected = || {
+            serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../examples/worksheet/practice.json"
+            ))
+            .unwrap()
+        };
+        if test.step == 0 {
+            self.tab = 3;
+            self.sheet.practice(&mut self.jobs);
+            assert_eq!(serde_json::to_value(&self.sheet).unwrap(), expected());
+            println!("Bundled practice worksheet loaded");
+        } else if test.step <= 4 {
+            if test.frames == 0 {
+                match test.step {
+                    1 | 2 => Sheet::choose_file(),
+                    3 => {
+                        dialogs::save("practice-test.json", b"{}");
+                    }
+                    _ => dialogs::folder(|_, _| panic!("Folder check should cancel")),
+                }
+                test.frames = 1;
+                return;
+            }
+            if dialogs::pending() {
+                test.frames += 1;
+                if elapsed > 0.8 && !test.pending {
+                    test.pending = unsafe { ox_check_cancel_panel(u8::from(test.step != 3)) } == 1;
+                }
+                return;
+            }
+            assert!(test.pending && test.frames > 2);
+            assert_eq!(serde_json::to_value(&self.sheet).unwrap(), expected());
+            println!(
+                "Panel {} cancelled after {} frames. Worksheet unchanged.",
+                test.step, test.frames
+            );
+        } else if test.step == 5 {
+            let path = std::path::PathBuf::from("practice.json");
+            std::fs::File::create_new(&path)
+                .unwrap()
+                .write_all(include_bytes!("../../examples/worksheet/practice.json"))
+                .unwrap();
+            self.sheet = Sheet::default();
+            Sheet::choose_file();
+            dialogs::simulate_practice_selection();
+        } else if test.step == 6 {
+            assert!(!dialogs::pending());
+            assert_eq!(serde_json::to_value(&self.sheet).unwrap(), expected());
+            println!("Simulated file choice loaded practice.json through the worksheet callback");
+            let path = std::path::PathBuf::from("practice.json");
+            self.sheet = Sheet::default();
+            self.sheet.drop_files(
+                &[egui::DroppedFile {
+                    path: Some(path),
+                    ..Default::default()
+                }],
+                &mut self.jobs,
+            );
+            assert_eq!(serde_json::to_value(&self.sheet).unwrap(), expected());
+            println!("Practice JSON loaded by worksheet drop handler");
+        } else {
+            if !test.pending {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+                test.pending = true;
+                return;
+            }
+            let Some(image) = ctx.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                    _ => None,
+                })
+            }) else {
+                return;
+            };
+            let bytes =
+                super::picture::encode(&image, ctx.screen_rect(), ctx.pixels_per_point()).unwrap();
+            std::fs::File::create_new("practice.png")
+                .unwrap()
+                .write_all(&bytes)
+                .unwrap();
+            println!("{} · worksheet rendered", self.adapter);
+            self.capture = None;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
+        test.frames = 0;
+        test.phase_start = None;
+        test.pending = false;
+        test.step += 1;
     }
 }

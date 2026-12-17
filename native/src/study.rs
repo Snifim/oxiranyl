@@ -143,11 +143,10 @@ impl App {
     }
 
     fn load_protein(&mut self) {
-        match pick(&["pdb", "cif", "mmcif"], 24_000_000) {
-            Ok(Some((n, text))) => self.choose_model(n, text, String::new()),
-            Err(e) => self.study.error = e,
-            _ => (),
-        }
+        pick(&["pdb", "cif", "mmcif"], 24_000_000, |app, choice| match choice {
+            Ok((n, text)) => app.choose_model(n, text, String::new()),
+            Err(e) => app.study.error = e,
+        });
     }
 
     pub fn study_reply(&mut self, action: &str, data: J) {
@@ -248,13 +247,12 @@ impl App {
     }
 
     pub fn reopen_study(&mut self) {
-        match pick(&["json"], 64_000_000) {
-            Ok(Some((_, text))) => self
+        pick(&["json"], 64_000_000, |app, choice| match choice {
+            Ok((_, text)) => app
                 .jobs
                 .submit(json!({"action":"study_restore","saved":text})),
-            Err(e) => self.study.error = e,
-            _ => (),
-        }
+            Err(e) => app.study.error = e,
+        });
     }
     pub fn study_start(&mut self, ui: &mut Ui) {
         let width = ui.available_width().min(460.);
@@ -414,15 +412,14 @@ impl App {
         ui.strong("Prepared receptor");
         small(ui,"Check components, hydrogens, charges and protonation independently. The app checks heavy-atom correspondence.");
         if ui.button("Open reviewed PDBQT…").clicked() {
-            match pick(&["pdbqt"], 12_000_000) {
-                Ok(Some((name, text))) => {
-                    self.study.prepared = name;
-                    self.study.receptor = text;
-                    self.study.invalidate();
+            pick(&["pdbqt"], 12_000_000, |app, choice| match choice {
+                Ok((name, text)) => {
+                    app.study.prepared = name;
+                    app.study.receptor = text;
+                    app.study.invalidate();
                 }
-                Err(e) => self.study.error = e,
-                _ => (),
-            }
+                Err(e) => app.study.error = e,
+            });
         }
         ui.label(&self.study.prepared);
         if ui
@@ -454,20 +451,19 @@ impl App {
             w.invalidate();
         }
         if ui.button("Import MOL, SDF or SMI…").clicked() {
-            match pick(&["mol", "sdf", "smi"], 300000) {
-                Ok(Some((name, text))) => {
+            pick(&["mol", "sdf", "smi"], 300000, |app, choice| match choice {
+                Ok((name, text)) => {
                     if text.lines().filter(|s| s.trim() == "$$$$").count() > 1 {
-                        w.error = "Select a single record in Molecular Workspace first.".into();
+                        app.study.error = "Select a single record in Molecular Workspace first.".into();
                     } else {
-                        w.ligand = text;
-                        w.ligand_file = name;
-                        w.record = 0;
-                        w.invalidate();
+                        app.study.ligand = text;
+                        app.study.ligand_file = name;
+                        app.study.record = 0;
+                        app.study.invalidate();
                     }
                 }
-                Err(e) => w.error = e,
-                _ => (),
-            }
+                Err(e) => app.study.error = e,
+            });
         }
         if ui.button("Enter isomeric SMILES").clicked() {
             w.ligand.clear();
@@ -943,16 +939,15 @@ fn run_details(ui: &mut Ui, r: &J, comparison: &mut String) {
         "Select raw output from a separate run. Identical files alone cannot verify binding.",
     );
     if ui.button("Compare Vina output…").clicked() {
-        match pick(&["pdbqt"], 12_000_000) {
-            Ok(Some((name, text))) => {
-                *comparison = format!(
+        pick(&["pdbqt"], 12_000_000, |app, choice| match choice {
+            Ok((name, text)) => {
+                app.study.comparison = format!(
                     "{name}  ·  {}",
-                    compare_output(r["pdbqt"].as_str().unwrap_or_default(), &text)
+                    compare_output(app.jobs.custom["pdbqt"].as_str().unwrap_or_default(), &text)
                 );
             }
-            Err(error) => *comparison = error,
-            Ok(None) => (),
-        }
+            Err(error) => app.study.comparison = error,
+        });
     }
     if !comparison.is_empty() {
         ui.label(comparison.as_str());

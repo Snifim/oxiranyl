@@ -68,7 +68,7 @@ The **View** menu includes the panel, command search, presentation, export and S
 
 In **Layers → Lighting and shadows**, turn the light or adjust ambient occlusion on the surface. Stronger shadows darken recesses. These are visual cues only. For a larger PNG, enter presentation first. The PNG uses the actual viewer pixels and a 300 pixels-per-inch print hint. It preserves visible model annotations. Save the study JSON separately for reproducibility.
 
-In **Stoichiometry → Open worksheet…**, try [practice.json](../examples/worksheet/practice.json). To import a reaction instead, choose **Open reaction…** for expanded CDXML or RXN, or paste Reaction SMILES and select **Read reaction**. Inspect the preview and choose **Append reviewed step**.
+Choose **Stoichiometry → Try practice worksheet** to open the built-in example. **Undo** restores your previous worksheet. To load an existing worksheet, drop one JSON file directly onto Stoichiometry or choose **Open worksheet…** (⌘O). To import a reaction instead, choose **Open reaction…** for expanded CDXML or RXN, or paste Reaction SMILES and select **Read reaction**. Inspect the preview and choose **Append reviewed step**.
 
 Use **Plan** to choose a reference and enter its mmol, then **Fill blank equivalents** to copy reviewed input ratios. Select the desired product, confirm identities and check each material. **Reconcile** uses measured amounts with explicit units. Unavailable amounts stay blank. **Save worksheet…** retains all steps and history. **Export CSV** gives a report. See the [worked example](../examples/worksheet/README.md) and [calculation details](worksheet-084.md).
 

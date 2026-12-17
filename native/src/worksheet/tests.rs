@@ -319,3 +319,37 @@ fn practice_sheet_needs_review_before_yield() {
     assert!((result.rows[2].mg.unwrap() - 105.7272).abs() < 1e-10);
     assert_eq!(result.rows[2].yield_pct, None);
 }
+
+#[test]
+fn builtin_practice_and_direct_drop_are_reversible() {
+    let mut panel = crate::ui_test::Panel::new(680.);
+    let mut sheet = Sheet::default();
+    let mut jobs = crate::jobs::Jobs::default();
+    sheet.book.steps[0].rows[0].name = "Previous row".into();
+    let before = sheet.book.clone();
+    panel.click("Try practice worksheet", |ui| sheet.show(ui, &mut jobs));
+    let practice = sheet.book.clone();
+    assert_eq!(practice.steps[0].rows.len(), 4);
+    assert!(!practice.steps[0].reviewed && !crate::dialogs::pending());
+    panel.click("Undo", |ui| sheet.show(ui, &mut jobs));
+    assert!(sheet.book == before);
+    let file = eframe::egui::DroppedFile {
+        path: Some(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../examples/worksheet/practice.json"),
+        ),
+        ..Default::default()
+    };
+    sheet.drop_files(&[file.clone(), file.clone()], &mut jobs);
+    assert!(sheet.book == before);
+    sheet.drop_files(&[file], &mut jobs);
+    assert!(sheet.book == practice && !jobs.busy());
+    sheet.undo();
+    assert!(sheet.book == before);
+    let bad = eframe::egui::DroppedFile {
+        path: Some("invalid.txt".into()),
+        ..Default::default()
+    };
+    sheet.drop_files(&[bad], &mut jobs);
+    assert!(sheet.book == before && !jobs.busy());
+}

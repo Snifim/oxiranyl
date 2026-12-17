@@ -272,21 +272,20 @@ impl External {
                 }
                 for (plan, label) in [(true, "Open plan…"), (false, "Open ranked results…")] {
                     if ui.button(label).clicked() {
-                        match pick(&["json"], 24_000_000) {
-                            Ok(Some((_, text))) => {
-                                self.report = J::Null;
-                                self.error.clear();
+                        pick(&["json"], 24_000_000, move |app, choice| match choice {
+                            Ok((_, text)) => {
+                                app.dashboard.external.report = J::Null;
+                                app.dashboard.external.error.clear();
                                 if plan {
-                                    self.expected.clear();
-                                    self.ranked.clear();
-                                    self.plan = text;
+                                    app.dashboard.external.expected.clear();
+                                    app.dashboard.external.ranked.clear();
+                                    app.dashboard.external.plan = text;
                                 } else {
-                                    self.ranked = text;
+                                    app.dashboard.external.ranked = text;
                                 }
                             }
-                            Ok(None) => (),
-                            Err(e) => self.error = e,
-                        }
+                            Err(e) => app.dashboard.external.error = e,
+                        });
                     }
                 }
             });

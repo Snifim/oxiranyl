@@ -8,25 +8,7 @@ use std::{
     process::{Command, Stdio},
     sync::mpsc,
 };
-pub fn save(name: &str, bytes: &[u8]) -> String {
-    if let Some(p) = rfd::FileDialog::new().set_file_name(name).save_file() {
-        match std::fs::write(p, bytes) {
-            Ok(_) => "Saved".into(),
-            Err(_) => "Could not write file".into(),
-        }
-    } else {
-        String::new()
-    }
-}
-pub fn pick(ext: &[&str], limit: u64) -> Result<Option<(String, String)>, String> {
-    let Some(p) = rfd::FileDialog::new()
-        .add_filter("Supported files", ext)
-        .pick_file()
-    else {
-        return Ok(None);
-    };
-    read_text_file(&p, limit).map(Some)
-}
+pub use crate::dialogs::{pick, save};
 pub fn read_text_file(p: &std::path::Path, limit: u64) -> Result<(String, String), String> {
     let meta = p.metadata().map_err(|_| "Cannot access file. Check its location and permissions.")?;
     if !meta.is_file() {
@@ -232,6 +214,11 @@ pub const PROBES: [&str; 5] = ["C_H", "C_P", "N_A", "N_D", "O_A"];
 const VINA_NOTICE: &str = "New docking runs require the pinned Windows Vina executable. Saved 1IEP overlaps work locally without it.";
 
 impl Jobs {
+    fn file_edited(&mut self) {
+        self.confirmed = false;
+        self.predictions = J::Null;
+        self.status.clear();
+    }
     pub fn runtime_panel(&mut self, ui: &mut Ui) {
         ui.heading("Local tools");
         ui.label("Built in   ·   Saved poses, 1IEP overlaps, coordinate preview and worksheet");
@@ -244,11 +231,11 @@ impl Jobs {
             crate::small(ui, "Worker jobs run code from the selected folder and its .venv/bin/python. Only choose a checkout you trust. This choice lasts until quit.");
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Choose trusted project…").clicked() {
-                    if let Some(folder) = rfd::FileDialog::new().pick_folder() {
-                        self.project = Some(folder);
-                        self.confirmed = false;
-                        self.status.clear();
-                    }
+                    crate::dialogs::folder(|app, folder| {
+                        app.jobs.project = Some(folder);
+                        app.jobs.confirmed = false;
+                        app.jobs.status.clear();
+                    });
                 }
                 if self.project.is_some() && ui.button("Use launch settings").clicked() {
                     self.project = None;
@@ -412,15 +399,14 @@ impl Jobs {
                 });
                 if self.protein == 3 {
                     if ui.button("Choose PDB or mmCIF").clicked() {
-                        match pick(&["pdb", "cif", "mmcif"], 24000000) {
-                            Ok(Some((name, s))) => {
-                                self.coordinates = s;
-                                self.filename = name;
-                                edited = true
+                        pick(&["pdb", "cif", "mmcif"], 24000000, |app, choice| match choice {
+                            Ok((name, s)) => {
+                                app.jobs.coordinates = s;
+                                app.jobs.filename = name;
+                                app.jobs.file_edited();
                             }
-                            Err(e) => self.status = e,
-                            _ => (),
-                        }
+                            Err(e) => app.jobs.status = e,
+                        });
                     }
                     ui.label(&self.filename);
                 }
@@ -432,14 +418,13 @@ impl Jobs {
                     })
                     .clicked()
                 {
-                    match pick(&["pdbqt"], 12000000) {
-                        Ok(Some((_, s))) => {
-                            self.rigid = s;
-                            edited = true
+                    pick(&["pdbqt"], 12000000, |app, choice| match choice {
+                        Ok((_, s)) => {
+                            app.jobs.rigid = s;
+                            app.jobs.file_edited();
                         }
-                        Err(e) => self.status = e,
-                        _ => (),
-                    }
+                        Err(e) => app.jobs.status = e,
+                    });
                 }
                 ui.label("Box center X, Y, Z and side length (Å)");
                 ui.horizontal_wrapped(|ui| {
@@ -455,14 +440,13 @@ impl Jobs {
             edited |= crate::appearance::entry(ui, ui.available_width(),
                 egui::TextEdit::multiline(&mut self.ligand), "Paste a ligand or import a file",true).changed();
             if ui.button("Import MOL / SDF / SMI").clicked() {
-                match pick(&["mol", "sdf", "smi"], 300000) {
-                    Ok(Some((_, s))) => {
-                        self.ligand = s;
-                        edited = true
+                pick(&["mol", "sdf", "smi"], 300000, |app, choice| match choice {
+                    Ok((_, s)) => {
+                        app.jobs.ligand = s;
+                        app.jobs.file_edited();
                     }
-                    Err(e) => self.status = e,
-                    _ => (),
-                }
+                    Err(e) => app.jobs.status = e,
+                });
             }
             if action == "sar" {
                 if ui
@@ -473,21 +457,18 @@ impl Jobs {
                     })
                     .clicked()
                 {
-                    match pick(&["csv"], 3000000) {
-                        Ok(Some((_, s))) => {
-                            self.panel = s;
-                            edited = true
+                    pick(&["csv"], 3000000, |app, choice| match choice {
+                        Ok((_, s)) => {
+                            app.jobs.panel = s;
+                            app.jobs.file_edited();
                         }
-                        Err(e) => self.status = e,
-                        _ => (),
-                    }
+                        Err(e) => app.jobs.status = e,
+                    });
                 }
                 ui.label("One matched endpoint. Keep independent test series separate.");
             }
             if edited {
-                self.confirmed = false;
-                self.predictions = J::Null;
-                self.status.clear();
+                self.file_edited();
             }
             ui.checkbox(
                 &mut self.confirmed,

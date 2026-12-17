@@ -2,6 +2,12 @@
 
 ## Mac controls
 
+**0.8.5** opens file and folder dialogs as sheets attached to the main window. In **Stoichiometry**, use **Try practice worksheet**, **⌘O** for a saved worksheet, or drag one worksheet or reaction file directly onto the workspace. See the [practice steps](../examples/worksheet/README.md).
+
+Three crash reports from 0.8.4 showed the main thread inside a blocking Mac file panel. Two also showed drag tracking. The symbols suggested a nested event loop during drawing. They did not identify the exact Rust failure. The new dialog code allows one request at a time and handles the result on a later frame. Canceling a panel discards its callback.
+
+To check build 26 on a Mac, launch the app executable with `--check-085` from a fresh directory with an isolated home. The test opens and cancels two worksheet panels, a save panel and a folder chooser. It verifies continued rendering and an unchanged worksheet, then writes a synthetic `practice.json` and captures the app's own `practice.png`. It supplies the successful file selection and drop directly to the app. Manual checks still include choosing the file in Finder, dragging during selection and pasting a path into **Go to Folder**. The regression checks interface behavior only.
+
 **0.8.4** adds structured reaction autofill, saved step worksheets, explicit input review and an updated exploratory BBB report. See the [controls, examples and Mac verification record](worksheet-084.md). The opt-in `--check-084` app test uses the packaged reader and synthetic BBB inputs. Use a fresh output directory with the appropriate project approvals.
 
 The 0.6.2 **PyMOL check** displays the [saved CP-17 measurements](cp17-comparison.md). The offline `--check-062` captures all three comparisons in a fresh folder without running docking or launching PyMOL.

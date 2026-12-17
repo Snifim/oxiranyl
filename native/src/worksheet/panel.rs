@@ -73,7 +73,70 @@ fn yield_label(a: &Amounts) -> String {
 fn label(j: &J) -> &str {
     j.as_str().unwrap_or("—")
 }
+const REACTIONS: &[&str] = &["cdxml", "rxn", "mol", "sdf", "smi", "rsmi"];
+
 impl Sheet {
+    pub(crate) fn choose_file() {
+        pick(&["json"], storage::MAX_BYTES, |app, choice| {
+            app.sheet.import_file(choice, &mut app.jobs);
+        });
+    }
+
+    pub(crate) fn practice(&mut self, j: &mut Jobs) {
+        self.import_file(
+            Ok((
+                "practice.json".into(),
+                include_str!("../../../examples/worksheet/practice.json").into(),
+            )),
+            j,
+        );
+    }
+
+    pub(crate) fn drop_files(&mut self, files: &[egui::DroppedFile], j: &mut Jobs) {
+        let [file] = files else {
+            j.status = "Drop a single worksheet or reaction file.".into();
+            return;
+        };
+        let Some(path) = file.path.as_deref() else {
+            j.status = "Choose a local worksheet or reaction file.".into();
+            return;
+        };
+        let ext = path
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let limit = if ext == "json" {
+            storage::MAX_BYTES
+        } else if REACTIONS.contains(&ext.as_str()) {
+            2097152
+        } else {
+            j.status = "Drop worksheet JSON, CDXML, RXN, MOL, SDF, SMI or RSMI.".into();
+            return;
+        };
+        self.import_file(crate::jobs::read_text_file(path, limit), j);
+    }
+
+    fn import_file(&mut self, choice: Result<(String, String), String>, j: &mut Jobs) {
+        match choice {
+            Err(e) => j.status = e,
+            Ok((n, s)) if n.to_ascii_lowercase().ends_with(".json") => match self.open(&s) {
+                Ok(()) => {
+                    j.status = format!("Opened {n}. Undo restores the previous sheet.");
+                    j.scheme = J::Null;
+                    self.repeat = false;
+                }
+                Err(e) => j.status = e.into(),
+            },
+            Ok((n, s)) => {
+                j.scheme = J::Null;
+                j.reaction.clear();
+                self.repeat = false;
+                j.file("scheme", &n, &s);
+            }
+        }
+    }
+
     fn importer(&mut self, ui: &mut Ui, j: &mut Jobs) {
         ui.add_enabled_ui(!j.busy(), |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -82,16 +145,9 @@ impl Sheet {
                     .on_hover_text("CDXML, RXN V2000, MOL, SDF or Reaction SMILES")
                     .clicked()
                 {
-                    match pick(&["cdxml", "rxn", "mol", "sdf", "smi", "rsmi"], 2097152) {
-                        Ok(Some((n, s))) => {
-                            j.scheme = J::Null;
-                            j.reaction.clear();
-                            self.repeat = false;
-                            j.file("scheme", &n, &s);
-                        }
-                        Err(e) => j.status = e,
-                        _ => (),
-                    }
+                    pick(REACTIONS, 2097152, |app, choice| {
+                        app.sheet.import_file(choice, &mut app.jobs);
+                    });
                 }
                 let w = (ui.max_rect().width() - 295.).clamp(150., 480.);
                 if entry(
@@ -121,7 +177,10 @@ impl Sheet {
         });
         let steps = list(&j.scheme["steps"]);
         if steps.is_empty() {
-            small(ui,"CDXML, RXN, MOL, SDF or reactants>agents>products. Only public or synthetic inputs.");
+            small(
+                ui,
+                "Drop a worksheet JSON or reaction file here. Only public or synthetic inputs.",
+            );
             return;
         }
         ui.horizontal_wrapped(|ui| {
@@ -191,18 +250,17 @@ impl Sheet {
     pub fn show(&mut self, ui: &mut Ui, j: &mut Jobs) {
         ui.horizontal_wrapped(|ui| {
             ui.label(egui::RichText::new("Stoichiometry").strong().size(21.));
-            if ui.button("Open worksheet…").clicked() {
-                match pick(&["json"], storage::MAX_BYTES) {
-                    Ok(Some((_, s))) => match self.open(&s) {
-                        Ok(()) => {
-                            j.status = "Worksheet loaded. Undo restores the previous sheet.".into();
-                            j.scheme = J::Null;
-                        }
-                        Err(e) => j.status = e.into(),
-                    },
-                    Err(e) => j.status = e,
-                    _ => (),
-                }
+            if ui
+                .add_enabled(!j.busy(), egui::Button::new("Open worksheet…"))
+                .clicked()
+            {
+                Self::choose_file();
+            }
+            if ui
+                .add_enabled(!j.busy(), egui::Button::new("Try practice worksheet"))
+                .clicked()
+            {
+                self.practice(j);
             }
             if ui.button("Save worksheet…").clicked() {
                 j.status = if self.valid() {

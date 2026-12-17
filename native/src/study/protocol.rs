@@ -228,16 +228,15 @@ impl App {
         ui.strong("Reference · optional");
         small(ui,"Choose a matching 3D ligand in the receptor frame to compare ranks without fitting. This cannot change the search.");
         if ui.button("Open reference MOL or SDF…").clicked() {
-            match pick(&["mol", "sdf"], 300000) {
-                Ok(Some((name, text))) => {
-                    p.name = name;
-                    p.reference = text;
-                    p.same_frame = false;
-                    changed = true;
+            pick(&["mol", "sdf"], 300000, |app, choice| match choice {
+                Ok((name, text)) => {
+                    app.study.protocol.name = name;
+                    app.study.protocol.reference = text;
+                    app.study.protocol.same_frame = false;
+                    app.study.invalidate();
                 }
-                Err(e) => self.study.error = e,
-                _ => (),
-            }
+                Err(e) => app.study.error = e,
+            });
         }
         if !p.reference.is_empty() {
             ui.label(&p.name);

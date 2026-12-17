@@ -492,17 +492,25 @@ impl Pocket {
                 self.notice = save("pocket.json", obj.to_string().as_bytes());
             }
             if ui.button("Restore").clicked() {
-                match pick(&["json"], 65536) {
-                    Ok(Some((_, s))) => match self.restore(model, &s) {
+                pick(&["json"], 65536, move |app, choice| {
+                    let catalog = if system == 4 {
+                        app.study.catalog.as_ref()
+                    } else {
+                        Some(&app.d.catalogs[usize::from(system == 2)])
+                    };
+                    let result = choice.and_then(|(_, text)| {
+                        let model = catalog.filter(|_| app.system == system)
+                            .ok_or("The active structure changed.")?;
+                        app.pocket.restore(model, &text).map_err(String::from)
+                    });
+                    app.pocket.notice = match result {
                         Ok(()) => {
-                            self.notice = "Selection restored".into();
-                            reset = true;
+                            app.v.focus_residue();
+                            "Selection restored".into()
                         }
-                        Err(e) => self.notice = e.into(),
-                    },
-                    Err(e) => self.notice = e,
-                    _ => (),
-                }
+                        Err(e) => e,
+                    };
+                });
             }
         });
         if !self.notice.is_empty() {

@@ -6,6 +6,7 @@ mod overlays;
 mod bbb;
 mod variant;
 mod document;
+mod dialogs;
 mod navigation;
 mod shell;
 mod picture;
@@ -320,17 +321,19 @@ impl App {
     fn open_molecule(&mut self, path: Option<&std::path::Path>) {
         const LIMIT: u64 = 8 * 1024 * 1024;
         let result = match path {
-            None => pick(&["mol", "sdf", "cdxml"], LIMIT),
+            None => return pick(&["mol", "sdf", "cdxml"], LIMIT, |app, choice| match choice {
+                Ok((name, text)) => app.request_file(name, text, 0),
+                Err(e) => app.open_error(e),
+            }),
             Some(p) => match p.extension().and_then(|s| s.to_str()) {
                 Some(ext) if ext.eq_ignore_ascii_case("mol") || ext.eq_ignore_ascii_case("sdf") || ext.eq_ignore_ascii_case("cdxml") =>
-                    jobs::read_text_file(p, LIMIT).map(Some),
+                    jobs::read_text_file(p, LIMIT),
                 _ => Err("Drop one MOL, SDF or CDXML file.".into()),
             },
         };
         match result {
-            Ok(Some((name, text))) => self.request_file(name, text, 0),
+            Ok((name, text)) => self.request_file(name, text, 0),
             Err(e) => self.open_error(e),
-            Ok(None) => (),
         }
     }
     fn files(&mut self, ui: &mut Ui) {
@@ -1298,15 +1301,20 @@ impl eframe::App for App {
     fn raw_input_hook(&mut self,ctx:&egui::Context,input:&mut egui::RawInput) {
         if let Some(c)=self.capture.as_ref(){c.pointer_input(ctx,input);}
     }
-    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         if self.capture.is_none() {
             self.appearance.sync(ctx);
         }
         #[cfg(target_os = "macos")]
         for command in appearance::pending() {
+            if dialogs::pending() && (command == 3 || command >= 7) { continue; }
             match command {
                 0..=2 => self.appearance.choose(ctx, command, &mut self.jobs.status),
                 3 if self.capture.is_none() && !self.jobs.busy() => {
+                    if self.tab == 3 {
+                        worksheet::Sheet::choose_file();
+                        continue;
+                    }
                     self.inspector = true;
                     if !matches!(self.tab, 2 | 5) {
                         self.tab = 1;
@@ -1322,15 +1330,25 @@ impl eframe::App for App {
                 _ => (),
             }
         }
-        if matches!(self.tab, 1 | 2 | 5) && !self.jobs.busy() && self.capture.is_none() {
+        if matches!(self.tab, 1 | 2 | 3 | 5) && !dialogs::pending()
+            && !self.jobs.busy() && self.capture.is_none()
+        {
             let dropped = ctx.input(|i| i.raw.dropped_files.clone());
             if !dropped.is_empty() {
-                match dropped.as_slice() {
-                    [file] if file.path.is_some() => self.open_molecule(file.path.as_deref()),
-                    _ => self.open_error("Drop one local MOL or SDF file at a time.".into()),
+                if self.tab == 3 {
+                    self.sheet.drop_files(&dropped, &mut self.jobs);
+                } else {
+                    match dropped.as_slice() {
+                        [file] if file.path.is_some() => self.open_molecule(file.path.as_deref()),
+                        _ => self.open_error("Drop one local MOL, SDF or CDXML file at a time.".into()),
+                    }
                 }
             } else if !cfg!(target_os = "macos") && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::O)) {
-                self.open_molecule(None);
+                if self.tab == 3 {
+                    worksheet::Sheet::choose_file();
+                } else {
+                    self.open_molecule(None);
+                }
             }
         }
         if let Some(rx) = &self.verify {
@@ -1372,7 +1390,7 @@ impl eframe::App for App {
         self.finish_document(ctx);
         self.restore_document_view();
         self.render_check(ctx);
-        self.shortcuts(ctx);
+        if !dialogs::pending() { self.shortcuts(ctx); }
         self.receive_picture(ctx);
         let canvas = ctx.style().visuals.panel_fill;
         egui::Window::new("Oxiranyl guide").open(&mut self.guide).default_width(440.).vscroll(true).show(ctx,|ui|{
@@ -1386,6 +1404,7 @@ impl eframe::App for App {
             ui.heading("Edit a molecule");
             ui.label("Click an atom in the Workspace coordinate view. Choose an element, then Preview. Replay shows the isolated molecule relaxing. Apply as copy uses the final frame. New study results can be compared with Set reference pose.");
             ui.heading("Reaction worksheet");
+            ui.label("Choose Stoichiometry → Try practice worksheet to load a synthetic example. Undo restores the previous sheet. You can also drop a worksheet JSON file directly onto Stoichiometry.");
             ui.label("In Stoichiometry, open a structured reaction or paste Reaction SMILES. Review each group and append it. In Plan, choose a reference reactant, set its mmol and fill blank equivalents. Confirm the roles, coefficients, desired product and material details. Reconcile uses measured amounts and units instead.");
             ui.label("Expand Source and annotations to review linked arrow text. Verify every suggestion. Save worksheet keeps inputs and history. Export CSV gives a report of every step.");
             ui.heading("Blood–brain barrier");
@@ -1398,7 +1417,7 @@ impl eframe::App for App {
             ui.label("CP-17 edits load saved searches. Carfilzomib distance guides use the reacted positions in CP-17. Choose the experimental study to inspect its deposited bonds.");
             ui.heading("Work with your own files");
             ui.label("Use Open structure… in Molecular Workspace for V2000 or V3000 MOL/SDF and expanded CDXML on Mac. Verify the filename and record. Choose Generate 3D for a separate preview of a flat drawing. Use Properties for descriptors, or Stoichiometry to review a reaction and export CSV. New study accepts fitted atomic models and a reviewed rigid receptor for docking.");
-            ui.label("On Mac, choose Oxiranyl → Settings… for System, Light or Dark appearance. File → Open… accepts MOL, SDF or CDXML. The installer includes offline file inspection and RDKit properties.");
+            ui.label("On Mac, choose Oxiranyl → Settings… for System, Light or Dark appearance. In Stoichiometry, File → Open… accepts worksheet JSON. In Molecular Workspace it accepts MOL, SDF or CDXML. The installer includes offline file inspection and RDKit properties.");
             ui.heading("Presentation and recovery");
             ui.label("Use ⇧⌘P for presentation, Esc to return and ⇧⌘E to export a PNG of the viewer. Select Focus cloud to dim the protein temporarily. Selecting a residue centers it without resetting rotation.");
             ui.label("Saved Studies (⌘J) contains up to six local recovery copies. Resume loads a copy and clears any earlier approvals. Autosave can be turned off there. Export JSON separately for a permanent record.");
@@ -1501,6 +1520,7 @@ impl eframe::App for App {
         if !self.shell.presenting && !self.shell.export.active() {self.drawers(ctx);}
         self.capture_picture(ctx);
         self.autosave(ctx);
+        dialogs::pump(self, ctx, frame);
     }
     fn on_exit(&mut self){self.finish_recovery();}
 }

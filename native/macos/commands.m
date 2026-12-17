@@ -1,4 +1,4 @@
-// Cocoa owns the menu bar and Settings window. File selection stays in Workspace.
+// Cocoa owns the menu bar and Settings window. The active workspace handles file commands.
 #import <AppKit/AppKit.h>
 
 typedef void (*OXCommand)(unsigned char);
@@ -136,10 +136,23 @@ void ox_install_commands(OXCommand send, unsigned char mode) {
     [file insertItem:item(@"Open…", @selector(openDocument:), @"o") atIndex:0];
     [file insertItem:item(@"Open Structure Library", @selector(openLibrary:), @"") atIndex:1];
     [file insertItem:NSMenuItem.separatorItem atIndex:2];
+    // The native Go to Folder field needs standard responder-chain actions.
+    // Keep any Edit menu supplied by the windowing backend.
+    NSMenu *edit = [bar itemWithTitle:@"Edit"].submenu;
+    if (!edit) {
+        edit = [[NSMenu alloc] initWithTitle:@"Edit"];
+        [bar insertItemWithTitle:@"Edit" action:nil keyEquivalent:@"" atIndex:MIN(2, bar.numberOfItems)].submenu = edit;
+    }
+    if (![edit itemWithTitle:@"Paste"]) {
+        [edit addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
+        [edit addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+        [edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+        [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    }
     NSMenu *view = [bar itemWithTitle:@"View"].submenu;
     if (!view) {
         view = [[NSMenu alloc] initWithTitle:@"View"];
-        [bar insertItemWithTitle:@"View" action:nil keyEquivalent:@"" atIndex:MIN(3, bar.numberOfItems)].submenu = view;
+        [bar insertItemWithTitle:@"View" action:nil keyEquivalent:@"" atIndex:MIN(4, bar.numberOfItems)].submenu = view;
     }
     NSArray *actions = @[@"Find Command…", @"Toggle Sidebar", @"Toggle Inspector", @"Presentation Mode", @"Export View as PNG…", @"Saved Studies…"];
     NSArray *keys = @[@"k", @"1", @"2", @"p", @"e", @"j"];
@@ -185,4 +198,21 @@ void ox_symbol(const char *name, unsigned char *alpha) {
         [NSGraphicsContext restoreGraphicsState];
         for (NSUInteger i=0; i<48*48; ++i) alpha[i] = bitmap.bitmapData[4*i+3];
     }
+}
+
+// Only reached by the explicit --check-085 regression. Cancel this app's
+// attached panel without driving the system pointer, keyboard, or clipboard.
+unsigned char ox_check_cancel_panel(unsigned char expectOpen) {
+    NSMenu *edit = [NSApp.mainMenu itemWithTitle:@"Edit"].submenu;
+    if ([edit itemWithTitle:@"Paste"].action != @selector(paste:)) return 0;
+    for (NSWindow *window in NSApp.windows) {
+        NSWindow *sheet = window.attachedSheet;
+        if (![sheet isKindOfClass:NSSavePanel.class]) continue;
+        if ([sheet isKindOfClass:NSOpenPanel.class] != expectOpen) return 0;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [(NSSavePanel *)sheet cancel:nil];
+        });
+        return 1;
+    }
+    return 0;
 }

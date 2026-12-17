@@ -1,10 +1,14 @@
 # Try a complete reaction in Stoichiometry
 
-For Oxiranyl 0.8.4 on Mac. These synthetic files exercise the software. They contain no measured results or experimental conditions.
+For Oxiranyl 0.8.5 on Mac. These synthetic files exercise the software. They contain no measured results or experimental conditions.
 
 ## Start with a saved worksheet
 
-Choose **Stoichiometry → Open worksheet…** and select [practice.json](practice.json). The planned quantities are invented for arithmetic practice. You can inspect the roles, coefficients and original structures before confirming the equation. The file opens with review unchecked.
+Choose **Stoichiometry → Try practice worksheet**. The example opens in **Plan** with **Reference mmol** set to **1.5**. **Undo** takes you back to the previous worksheet.
+
+To open the same example from Finder, drag [practice.json](practice.json) directly onto Stoichiometry with the file picker closed. You can also click **Open worksheet…** or press **⌘O** in Stoichiometry and select the file. The **Reaction SMILES** field takes reaction text, so leave it empty for a worksheet.
+
+The planned quantities are invented for arithmetic practice. You can inspect the roles, coefficients and original structures before confirming the equation. The file opens with review unchecked.
 
 1. Compare **#1** and **#2** in **Plan**. The first reactant sets the scale at 1.5 mmol. The second has 0.8 planned equivalents. Both equation coefficients are 1.
 2. Check that **#3** is the desired product and **#4** is a byproduct. Verify the example equation and check the review box. Expand **Review all amounts**. Expect **#2** to limit the result at 1.2 mmol, with **105.7272 mg** theoretical for #3. Purity, isolated mass and yield are unknown.

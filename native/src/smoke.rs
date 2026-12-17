@@ -6,6 +6,7 @@ pub struct Capture {
     pub(super) files: bool,
     worksheet: bool,
     typing: bool,
+    contacts: bool,
     interface:bool,
     phase_start:Option<f64>,
     repeatability: bool,
@@ -62,6 +63,7 @@ impl Capture {
     }
     pub fn from_args() -> Option<Self> {
         let files = cfg!(target_os = "macos") && std::env::args_os().any(|s| s == "--check-085");
+        let contacts=std::env::args_os().any(|s|s=="--check-090");
         let typing = std::env::args_os().any(|s| s == "--check-086");
         let worksheet=std::env::args_os().any(|s|s=="--check-084");
         let interface=std::env::args_os().any(|s|s=="--check-083");
@@ -76,7 +78,7 @@ impl Capture {
         let repeatability=std::env::args_os().any(|s|s=="--check-080");
         let layout = layers || dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
-        (typing || files || worksheet || update || interface
+        (contacts || typing || files || worksheet || update || interface
             || repeatability
             || layout
             || study
@@ -86,7 +88,7 @@ impl Capture {
         .then_some(Self {
             #[cfg(target_os = "macos")]
             files,
-            typing, worksheet,interface,repeatability,
+            contacts,typing, worksheet,interface,repeatability,
             layers,
             dashboard,
             cp17,
@@ -106,6 +108,10 @@ impl App {
         #[cfg(target_os = "macos")]
         if self.capture.as_ref().is_some_and(|s| s.files) {
             self.file_panel_check(ctx);
+            return;
+        }
+        if self.capture.as_ref().is_some_and(|s| s.contacts) {
+            self.contacts_check(ctx);
             return;
         }
         if self.capture.as_ref().is_some_and(|s| s.typing) {
@@ -900,6 +906,50 @@ const TYPING: [(u32, &str, &str); 4] = [
 ];
 
 impl App {
+    fn contacts_check(&mut self,ctx:&egui::Context){
+        use std::io::Write;
+        ctx.request_repaint();
+        let t=self.capture.as_mut().unwrap();
+        if t.frames==0 {
+            if t.step==0 {
+                self.system=2;
+                self.tab=0;
+                self.trial=0;
+                self.pose=1;
+                self.inspector=true;
+                self.pocket.active=false;
+                self.v.style=3;
+                self.v.camera.surface=0.32;
+                self.v.camera.ribbons=0.7;
+                let m=&self.d.abl["results"];
+                let ligand=super::Molecule::from(m,&m["runs"][0]["poses"][0]["xyz"]);
+                self.v.stack.activate(Some(super::overlays::Frame::Abl));
+                let e=super::pocket::compare::Evidence::for_pose("Imatinib · run 1 · pose 1".into(),None,0);
+                assert!(self.v.stack.capture(e,&ligand));
+                self.v.stack.comparison.open=true;
+                ctx.set_theme(egui::Theme::Dark);
+            }else{
+                self.v.stack.comparison.check_selection();
+                ctx.set_theme(egui::Theme::Light);
+            }
+        }
+        t.frames+=1;
+        if self.v.loading || t.frames<14{return;}
+        if !t.pending{
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+            t.pending=true;
+            return;
+        }
+        let Some(image)=ctx.input(|i|i.events.iter().find_map(|e|match e{
+            egui::Event::Screenshot{image,..}=>Some(image.clone()),_=>None
+        }))else{assert!(t.frames<250);return;};
+        let name=["contacts-dark.png","contacts-light.png"][t.step];
+        let bytes=super::picture::encode(&image,ctx.screen_rect(),ctx.pixels_per_point()).unwrap();
+        std::fs::File::create_new(name).unwrap().write_all(&bytes).unwrap();
+        println!("{} · {name}",self.adapter);
+        t.pending=false;t.frames=0;t.step+=1;
+        if t.step==2{self.capture=None;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
+    }
     fn typing_check(&mut self, ctx: &egui::Context) {
         use std::io::Write;
         ctx.request_repaint();

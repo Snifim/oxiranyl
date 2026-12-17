@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from . import custom, study_plan
+from . import custom, study_plan, study_record
 from .sar import check
 
 LIMIT = 24_000_000
@@ -50,7 +50,7 @@ def graph(job):
     raw = job["ligand"]
     suffix = job["suffix"].lower()
     if suffix == ".smi":
-        return custom.molecule(raw)
+        return custom.molecule(raw, source_order=True)
     _, graphs = read(raw.encode(), suffix)
     index = job.get("record", 0)
     check(isinstance(index, int) and 0 <= index < len(graphs), "Select a valid Workspace record.")
@@ -117,6 +117,10 @@ def process(job):
         return library(job, Path.home()/"Library/Application Support/Oxiranyl/Structure Library")
     if action == "study_restore":
         return restore(job["saved"])
+    if action == "study_regroup":
+        return study_record.regroup(restore(job["saved"]), job["cutoff"])
+    if action == "study_replay":
+        return study_record.review_again(restore(job["saved"]))
     if action == "study_panel":
         from .pose_audit import evaluate
         return evaluate(job["plan"].encode(), job["expected"], job["ranked"].encode())
@@ -135,8 +139,9 @@ def process(job):
     model, lookup = model_for(job)
     if action == "study_structure":
         return dict(model, action="structure")
-    mol = custom.checked_ligand(graph(job))
-    plan, prepared, exe = study_plan.resolve(job, model, lookup, mol)
+    source = graph(job)
+    mol = custom.checked_ligand(source)
+    plan, prepared, exe = study_plan.resolve(job, model, lookup, mol, source)
     if action == "study_review":
         return plan
     return study_plan.execute(job, plan, prepared, exe, model)
@@ -153,7 +158,7 @@ def restore(raw):
         return record
     result = json.loads(raw, object_pairs_hook=unique)
     message = "Invalid or inconsistent Oxiranyl study."
-    multi = result["schema"] == study_plan.SCHEMA
+    multi = result["schema"] in study_record.READERS
     def point(p):
         return (isinstance(p,list) and len(p)==3 and
                 all(isinstance(x,(int,float)) and not isinstance(x,bool)

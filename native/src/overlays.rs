@@ -55,6 +55,7 @@ struct Layer {
     label: String,
     molecule: Molecule,
     visible: bool,
+    evidence: pocket::compare::Evidence,
 }
 
 #[derive(Default)]
@@ -62,14 +63,134 @@ pub struct Stack {
     slots: [Option<Layer>; 4],
     pub version: u64,
     current: Option<Frame>,
+    pub comparison: pocket::compare::Panel,
+    auto_pin: Option<usize>,
 }
 
 impl Stack {
     pub fn activate(&mut self, frame: Option<Frame>) {
         if frame != self.current {
+            self.comparison.clear();
             self.current = frame;
             self.version += 1;
         }
+    }
+    pub fn close_comparison(&mut self) {
+        self.comparison.open = false;
+        self.comparison.clear();
+        if let Some(i) = self.auto_pin.take() {
+            self.slots[i] = None;
+            self.version += 1;
+        }
+    }
+    pub fn compare_button(
+        &mut self,
+        ui: &mut Ui,
+        e: &pocket::compare::Evidence,
+        m: &Molecule,
+    ) -> bool {
+        if self.current.is_none() {
+            return false;
+        }
+        if !ui
+            .selectable_label(self.comparison.open, "Compare contacts")
+            .on_hover_text("Use a pinned pose as A and change the active pose B")
+            .clicked()
+        {
+            return false;
+        }
+        if self.comparison.open {
+            self.close_comparison();
+            return false;
+        }
+        if self.count() == 0 {
+            if let Some(l) = self
+                .slots
+                .iter_mut()
+                .flatten()
+                .find(|l| Some(&l.frame) == self.current.as_ref())
+            {
+                l.visible = true;
+                self.version += 1;
+            } else {
+                let i = self.slots.iter().position(Option::is_none);
+                if self.capture(e.clone(), m) {
+                    self.auto_pin = i;
+                }
+            }
+        }
+        self.comparison.open = true;
+        self.comparison.slot = self
+            .slots
+            .iter()
+            .position(|l| {
+                l.as_ref()
+                    .is_some_and(|l| Some(&l.frame) == self.current.as_ref() && l.visible)
+            })
+            .unwrap_or(0);
+        true
+    }
+    pub fn refresh(
+        &mut self,
+        catalog: Option<&pocket::Catalog>,
+        mol: &Molecule,
+        e: pocket::compare::Evidence,
+    ) {
+        if !self.comparison.open {
+            return;
+        }
+        let available = |l: &Option<Layer>| {
+            l.as_ref()
+                .is_some_and(|l| l.visible && self.current.as_ref() == Some(&l.frame))
+        };
+        if !available(&self.slots[self.comparison.slot]) {
+            if let Some(i) = self.slots.iter().position(available) {
+                self.comparison.slot = i;
+            }
+        }
+        if let (Some(c), Some(layer)) = (
+            catalog,
+            self.slots[self.comparison.slot]
+                .as_ref()
+                .filter(|l| l.visible && self.current.as_ref() == Some(&l.frame)),
+        ) {
+            let key = format!(
+                "{}:{}:{}:{}",
+                self.version, self.comparison.slot, e.label, e.origin
+            );
+            self.comparison
+                .update(key, c, &layer.molecule, &layer.evidence, mol, e);
+        } else {
+            self.comparison.clear();
+        }
+    }
+    pub fn inspector(&mut self, ui: &mut Ui, status: &mut String) {
+        if !self.comparison.open {
+            return;
+        }
+        if self.count() > 1 {
+            ui.horizontal_wrapped(|ui| {
+                for (i, s) in self.slots.iter().enumerate() {
+                    if let Some(layer) = s
+                        .as_ref()
+                        .filter(|l| l.visible && self.current.as_ref() == Some(&l.frame))
+                    {
+                        if ui
+                            .selectable_value(
+                                &mut self.comparison.slot,
+                                i,
+                                format!("A · {}", COLORS[i].1),
+                            )
+                            .on_hover_text(&layer.label)
+                            .changed()
+                        {
+                            self.comparison.clear();
+                        }
+                    }
+                }
+            });
+        }
+        self.comparison.show(ui, status);
     }
     pub fn count(&self) -> usize {
         self.slots
@@ -78,7 +199,17 @@ impl Stack {
             .filter(|l| Some(&l.frame) == self.current.as_ref() && l.visible)
             .count()
     }
+    #[cfg(test)]
     fn pin(&mut self, label: String, mol: &Molecule) -> bool {
+        self.capture(
+            pocket::compare::Evidence {
+                label,
+                ..Default::default()
+            },
+            mol,
+        )
+    }
+    pub(crate) fn capture(&mut self, evidence: pocket::compare::Evidence, mol: &Molecule) -> bool {
         let Some(frame) = self.current.clone() else {
             return false;
         };
@@ -97,7 +228,8 @@ impl Stack {
         molecule.stretch.clear();
         *slot = Some(Layer {
             frame,
-            label,
+            label: evidence.label.clone(),
+            evidence,
             molecule,
             visible: true,
         });
@@ -105,6 +237,7 @@ impl Stack {
         true
     }
     pub fn paint(&self, mesh: &mut mesh::Mesh) {
+        self.comparison.paint(mesh);
         for (i, slot) in self.slots.iter().enumerate() {
             if let Some(layer) = slot
                 .as_ref()
@@ -117,7 +250,7 @@ impl Stack {
         }
     }
 
-    pub fn controls(&mut self, ui: &mut Ui, label: &str, mol: &Molecule) {
+    pub fn controls(&mut self, ui: &mut Ui, evidence: &pocket::compare::Evidence, mol: &Molecule) {
         ui.menu_button(format!("Overlays · {}",self.count()),|ui|{
             ui.set_width(288.);
             ui.heading("Compare ligands");
@@ -125,7 +258,7 @@ impl Stack {
             let can_pin=self.current.is_some() && self.slots.iter().any(Option::is_none)
                 && !self.slots.iter().flatten().any(|l|Some(&l.frame)==self.current.as_ref() && l.molecule.xyz==mol.xyz && l.molecule.symbols==mol.symbols);
             if ui.add_enabled(can_pin,egui::Button::new("Pin current ligand")).clicked(){
-                self.pin(label.into(),mol);
+                self.capture(evidence.clone(),mol);
             }
             if self.current.is_none() {small(ui,"No compatible comparison frame here.");}
             else if self.slots.iter().all(Option::is_some){small(ui,"Remove a layer to pin another ligand.");}
@@ -144,7 +277,11 @@ impl Stack {
                     ui.button("Remove").clicked()
                 }).inner).inner;
                 if !matches{small(ui,"Hidden · different model, receptor or box");}
-                if remove { *slot=None;self.version+=1; }
+                if remove {
+                    if self.auto_pin==Some(i){self.auto_pin=None;}
+                    *slot=None;
+                    self.version+=1;
+                }
             }
         });
     }
@@ -171,4 +308,29 @@ fn ligand_layers_never_cross_frames() {
     assert!(Frame::key(4, 0, &r).is_none());
     r["review"]["center"] = r["center"].clone();
     assert_ne!(Frame::key(4, 0, &r).unwrap(), original);
+}
+
+#[test]
+fn done_removes_only_temporary_comparison_pins() {
+    let mut panel = crate::ui_test::Panel::new(320.);
+    let mut stack = Stack::default();
+    let m = Molecule {
+        xyz: vec![Vec3::ZERO],
+        symbols: vec!["C".into()],
+        ..Default::default()
+    };
+    let e = pocket::compare::Evidence::default();
+    stack.activate(Some(Frame::Abl));
+    for manual in [false, true] {
+        if manual {
+            assert!(stack.pin("keep".into(), &m));
+        }
+        panel.click("Compare contacts", |ui| {
+            stack.compare_button(ui, &e, &m);
+        });
+        assert!(stack.comparison.open);
+        assert_eq!(stack.count(), 1);
+        stack.close_comparison();
+        assert_eq!(stack.count(), usize::from(manual));
+    }
 }

@@ -146,7 +146,12 @@ fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> Result<J, St
     let mut stdout = child.stdout.take().unwrap();
     let read = std::thread::spawn(move || {
         let mut bytes = Vec::new();
-        std::io::Read::read_to_end(&mut stdout,&mut bytes).map(|_| bytes)
+        use std::io::Read;
+        // Bound a malformed response and close its pipe before waiting for the child.
+        let limit=96_000_000;
+        (&mut stdout).take(limit+1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64>limit { return Err(std::io::Error::other("Worker response too large")); }
+        Ok(bytes)
     });
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|_|"Worker interrupted")? {break status}

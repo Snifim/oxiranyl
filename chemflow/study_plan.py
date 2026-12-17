@@ -12,7 +12,8 @@ from time import monotonic
 from uuid import uuid4
 
 from . import custom
-from .pose_families import families
+from .pose_families import families, REFERENCE_ANGSTROMS
+from . import study_record
 from .sar import check
 
 SCHEMA = "oxiranyl-mac-study/2"
@@ -106,10 +107,10 @@ def comparison(job, mol, mapping):
     xyz = [list(ref.GetConformer().GetAtomPosition(i)) for i in order]
     check(all(math.isfinite(x) and abs(x)<100000 for p in xyz for x in p), "Invalid reference.")
     return dict(sha256=custom.digest(raw), xyz=xyz, poseToReference=order,
-                origin="User-supplied, same frame confirmed. Independence unverified.", threshold=2.0)
+                origin="User-supplied, same frame confirmed. Independence unverified.", threshold=REFERENCE_ANGSTROMS)
 
 
-def resolve(job, model, lookup, mol):
+def resolve(job, model, lookup, mol, source):
     from rdkit import Chem
     from rdkit.Chem.rdMolDescriptors import CalcMolFormula
     opts = settings(job.get("settings",{}))
@@ -138,7 +139,7 @@ def resolve(job, model, lookup, mol):
     topo = topology(prepared,n)
     mapping = topo["graphToPose"]
     ref = comparison(job,mol,mapping)
-    plan = dict(protocol="oxiranyl-plan/1", modelSHA256=model["sha256"],
+    plan = dict(protocol=study_record.PROTOCOL, modelSHA256=model["sha256"],
         modelIndex=model["modelIndex"], fileSHA256=model["fileSHA256"],
         originalSHA256=job.get("originalSHA256") or model["fileSHA256"],
         modelDigest=digest(model), inventory=inventory, retained=retained,
@@ -153,7 +154,16 @@ def resolve(job, model, lookup, mol):
         anchor=anchor, reference=ref, engine=ENGINE, vinaSHA256=custom.MAC_VINA_SHA,
         rdkit=version("rdkit"), meeko=version("meeko"), python=platform.python_version(),
         gemmi=version("gemmi"), platform=platform.system()+" "+platform.mac_ver()[0]+" "+platform.machine(),
-        analysis="frame-heavy-complete-link/1", application="0.8.0")
+        analysis="frame-heavy-complete-link/1", **study_record.release())
+    plan["portable"] = job.get("portable",False)
+    plan["sourceMap"] = study_record.source_mapping(source, mol, mapping)
+    plan["ligandRoles"] = study_record.ligand_roles(mol, mapping, topo)
+    plan["searchSHA256"] = study_record.fingerprint(plan)
+    inputs = study_record.package(job, prepared) if plan["portable"] else None
+    study_record.check_inputs(plan, inputs)
+    if inputs:
+        check(len(json.dumps([plan,model,inputs],ensure_ascii=False).encode()) < 46_000_000,
+              "Portable study too large. Disable input storage or reduce the model.")
     plan["review"] = digest(plan)
     return plan, prepared, exe
 
@@ -176,7 +186,20 @@ def parse_output(raw, plan, run):
                  line.startswith(("ATOM  ","HETATM")) and line.split()[-1] not in ("H","HD","HS")]
         check(len(scores)==1 and abs(scores[0])<1e6 and
               all(abs(x)<100000 for _,p in atoms for x in p), "Invalid score or coordinates.")
-        poses.append(dict(id=f"{run}.{rank}",run=run,rank=rank,score=scores[0],atoms=atoms))
+        pose = dict(id=f"{run}.{rank}",run=run,rank=rank,score=scores[0],atoms=atoms)
+        if plan.get("protocol")==study_record.PROTOCOL:
+            donors = plan["ligandRoles"]["donorSlots"]
+            pose["donorH"] = []
+            for line in lines:
+                if line.startswith(("ATOM  ","HETATM")) and line.split()[-1]=="HD":
+                    slot = donors.get(str(int(line[6:11])))
+                    if slot is not None:
+                        xyz = custom.xyz(line)
+                        check(type(slot) is int and 0<=slot<len(atoms) and
+                              0.6 < math.dist(xyz, atoms[slot][1]) < 1.4,
+                              "Invalid donor geometry.")
+                        pose["donorH"].append([slot,xyz])
+        poses.append(pose)
     return poses
 
 
@@ -248,12 +271,13 @@ def execute(job, plan, prepared, exe, model):
                 record["error"] = str(error)[:200] if isinstance(error,ValueError) else "Invalid engine output or file error."
             finally:
                 record["seconds"] = round(monotonic()-start,3)
-        return archive(plan,model,batch,attempts,"".join(outputs))
+        inputs = study_record.package(job, prepared) if plan.get("portable") else None
+        return archive(plan,model,batch,attempts,"".join(outputs),inputs)
     finally:
         signal.signal(signal.SIGTERM,previous)
 
 
-def archive(plan, model, batch, attempts, raw):
+def archive(plan, model, batch, attempts, raw, inputs=None):
     from .mac_study import view_digest
     check(len(batch)==32 and all(c in "0123456789abcdef" for c in batch),BAD)
     check(len(attempts)==len(plan["runs"]) and len(raw)<=32_000_000,BAD)
@@ -281,6 +305,11 @@ def archive(plan, model, batch, attempts, raw):
                 status="Exploratory" if all(a["status"]=="complete" for a in attempts) else "Incomplete",
                 pdbqt=raw,outputSHA256=custom.digest(raw),command=plan["runs"][0]["args"],
                 analysis=families(poses,attempts,plan), viewVersion=2)
+    if plan["protocol"] == study_record.PROTOCOL:
+        data["schema"] = study_record.SCHEMA
+        study_record.check_inputs(plan, inputs)
+        if inputs is not None:
+            data["inputs"] = inputs
     data["viewSHA256"] = view_digest(data)
     data["archiveSHA256"] = digest(data)
     check(len(json.dumps(data,ensure_ascii=False).encode())<=64_000_000,
@@ -296,9 +325,22 @@ def restore(data):
           and p["review"]==digest({k:v for k,v in p.items() if k!="review"})
           and p["modelDigest"]==digest(model) and p["modelSHA256"]==model["sha256"]
           and p["modelIndex"]==model["modelIndex"] and p["excluded"]==model["excluded"]
-          and p["engine"]==ENGINE and p["vinaSHA256"]==custom.MAC_VINA_SHA
-          and p["protocol"]=="oxiranyl-plan/1" and p["analysis"]=="frame-heavy-complete-link/1"
-          and p["timeoutSeconds"]==TIMEOUT,BAD)
+          and p["engine"]=="AutoDock Vina 1.2.7" and p["vinaSHA256"]==study_record.VINA_127
+          and p["protocol"]==study_record.READERS[data["schema"]] and p["analysis"]=="frame-heavy-complete-link/1"
+          and p["timeoutSeconds"]==300,BAD)
+    if data["schema"]==study_record.SCHEMA:
+        check(p["modelIndex"]==model["modelIndex"] and p["fileSHA256"]==model["fileSHA256"]
+              and p["record"] in range(1_000_001) and type(p["record"]) is int
+              and p["suffix"] in (".mol",".sdf",".smi",".cdxml")
+              and p["site"] in ("manual","model","component","residue"),BAD)
+        if p["site"] in ("component","residue"):
+            choices = model["components" if p["site"]=="component" else "rows"]
+            check(type(p["anchor"]) is int and 0 <= p["anchor"] < len(choices),BAD)
+        else:
+            check(p["anchor"] is None,BAD)
+        check(p["searchSHA256"]==study_record.fingerprint(p) and
+              (not p.get("reference") or p["reference"].get("threshold")==REFERENCE_ANGSTROMS),BAD)
+        study_record.check_inputs(p,data.get("inputs"))
     opts = settings(p["settings"])
     check(opts==p["settings"] and p["runs"]==schedule(opts,p["center"],p["size"]),BAD)
     graph = p["topology"]["graphToPose"]
@@ -306,7 +348,13 @@ def restore(data):
     check(type(n) is int and 1<=n<=200 and sorted(graph)==list(range(n))
           and len(p["bonds"])<=1000 and all(len(b)==2 and b[0]!=b[1] and
               all(type(i) is int and 0<=i<n for i in b) for b in p["bonds"]),BAD)
+    if data["schema"]==study_record.SCHEMA:
+        roles = p["ligandRoles"]
+        check(len(roles["charges"])==n and all(type(x) is int for x in roles["charges"])
+              and len(roles["rings"]) <= 3*n and all(len(ring) in (5,6)
+              and len(set(ring))==len(ring) and all(type(x) is int and 0<=x<n for x in ring)
+              for ring in roles["rings"]),BAD)
     check(len(p["permutations"])*n*len(data["poses"])*(len(data["poses"])+1)//2<=8_000_000,BAD)
-    verified = archive(p,model,data["batch"],data["attempts"],data["pdbqt"])
+    verified = archive(p,model,data["batch"],data["attempts"],data["pdbqt"],data.get("inputs"))
     check(verified==data,BAD)
     return verified

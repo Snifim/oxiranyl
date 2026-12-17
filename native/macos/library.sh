@@ -39,6 +39,11 @@ fetch 'https://files.pythonhosted.org/packages/39/4b/f2ed53d83aa44ac19599ac0a548
 unzip -qo "$cache/pillow-fc481f742c.whl" -d "$props"
 cp chemflow/{__init__.py,intake.py,report.py,lab.py,lab-reference.zip,properties.py,molecules.py,scheme.py} "$props/chemflow/"
 cp native/worker.py "$props/"
+# Fail packaging if the worker and app would identify different releases.
+release=$(plutil -extract CFBundleShortVersionString raw "$bundle/Contents/Info.plist")
+build=$(plutil -extract CFBundleVersion raw "$bundle/Contents/Info.plist")
+grep -Fxq "version = \"$release\"" native/Cargo.toml
+printf '{"application":"%s","build":"%s"}\n' "$release" "$build" > "$props/chemflow/build.json"
 cp benchmarks/pose_audit.py "$props/chemflow/"
 
 # Pinned Apple Silicon components. CI stages arm64 binaries even on an Intel host.
@@ -55,4 +60,4 @@ test "$(lipo -archs "$bundle/Contents/MacOS/vina")" = arm64
 codesign --verify --strict "$bundle/Contents/MacOS/vina"
 cp "$cache/vina-license" "$props/Vina-LICENSE.txt"
 cp benchmarks/mac-bbb.json "$props/chemflow/"
-cp chemflow/{custom.py,mac_study.py,study_plan.py,pose_families.py,local_bbb.py,atom_preview.py,bbb-forest.json.gz,studies.py,sar.py,public-inputs.json} "$props/chemflow/"
+cp chemflow/{custom.py,mac_study.py,study_plan.py,study_record.py,pose_families.py,local_bbb.py,atom_preview.py,bbb-forest.json.gz,studies.py,sar.py,public-inputs.json} "$props/chemflow/"

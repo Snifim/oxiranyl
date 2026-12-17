@@ -131,7 +131,7 @@ def coordinates(job):
                 resolution=structure.resolution or None),lookup
 
 
-def molecule(text):
+def molecule(text, *, source_order=False):
     from rdkit import Chem
     check(isinstance(text,str) and 0<len(text)<=300000,"Choose one ligand or supply one SMILES.")
     if "M  END" in text:
@@ -142,7 +142,8 @@ def molecule(text):
     else:
         check(len(text.strip().split())==1 and len(text)<4096,"Use a single SMILES without a name.")
         mol=Chem.MolFromSmiles(text.strip())
-    return checked_ligand(mol)
+    canonical = checked_ligand(mol)
+    return mol if source_order else canonical
 
 
 def checked_ligand(mol):

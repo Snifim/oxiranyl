@@ -2,6 +2,9 @@
 from math import dist, sqrt, isfinite
 from .sar import check
 
+# Frozen policy for historical archives and the current geometric diagnostic.
+REFERENCE_ANGSTROMS = 2.0
+
 
 def rmsd(a, b, maps):
     return min(sqrt(sum(dist(p, b[j])**2 for p, j in zip(a, order))/len(a))
@@ -20,6 +23,9 @@ def families(poses, attempts, plan):
                                    and sorted(m) == list(range(n)) for m in maps),
           "Incompatible heavy-atom symmetry map.")
     if ref:
+        threshold = ref.get("threshold", REFERENCE_ANGSTROMS)
+        check(type(threshold) in (int, float) and threshold == REFERENCE_ANGSTROMS,
+              "Unknown reference policy.")
         check(len(ref["xyz"]) == n and all(len(p)==3 and all(
             type(x) in (int,float) and isfinite(x) and abs(x)<100000 for x in p
         ) for p in ref["xyz"]), "Invalid reference points.")
@@ -79,7 +85,7 @@ def families(poses, attempts, plan):
                 values = [out["rows"][i]["rmsd"] for i in here]
                 a.update(leaderRmsd=values[0], bestRmsd=min(values),
                          bestRank=values.index(min(values))+1,
-                         firstHit=next((k for k,x in enumerate(values,1) if x<=2.), None))
+                         firstHit=next((k for k,x in enumerate(values,1) if x<=threshold), None))
     if ref:
         out["rankOneHits"] = sum(a.get("firstHit")==1 for a in runs)
         out["anyHits"] = sum(bool(a.get("firstHit")) for a in runs)

@@ -59,7 +59,40 @@ pub struct Wizard {
     reset: bool,
 }
 
+fn data_cutoff(r:&J)->f32 {r["analysis"]["cutoff"].as_f64().unwrap_or(2.) as f32}
+
 impl Wizard {
+    fn load_verified_inputs(&mut self,r:&J){
+        let f=&r["inputs"];
+        if !f.is_object(){return;}
+        let p=&r["review"];
+        let s=&p["settings"];
+        let text=|v:&J| v.as_str().unwrap_or_default().to_owned();
+        self.protein=text(&f["protein"]);
+        self.coordinates=text(&f["coordinates"]);
+        self.receptor=text(&f["receptor"]);
+        self.ligand=text(&f["ligand"]);
+        self.prepared="Verified receptor.pdbqt".into();
+        self.filename=format!("Model.{}",self.protein);
+        self.ligand_file=format!("Ligand{}",text(&p["suffix"]));
+        self.original_sha=text(&p["originalSHA256"]);
+        self.model_index=p["modelIndex"].as_u64().unwrap_or(0) as usize;
+        self.model_count=r["model"]["modelCount"].as_u64().unwrap_or(1) as usize;
+        self.record=p["record"].as_u64().unwrap_or(0) as usize;
+        let t=&mut self.protocol;
+        t.portable=true;
+        t.reference=text(&f["reference"]);
+        t.same_frame=!t.reference.is_empty();
+        if t.same_frame{t.name="Included reference".into();}
+        t.site=match p["site"].as_str(){Some("residue")=>"residue",Some("component")=>"component",Some("model")=>"model",_=>"manual"};
+        t.anchor=p["anchor"].as_u64().map(|v|v as usize);
+        t.seed=s["seed"].as_u64().unwrap_or(1701) as u32;
+        t.runs=s["runs"].as_u64().unwrap_or(1) as u32;
+        t.modes=s["modes"].as_u64().unwrap_or(5) as u32;
+        t.effort=s["effort"].as_u64().unwrap_or(4) as u32;
+        t.cpu=s["cpu"].as_u64().unwrap_or(2) as u32;
+        t.cutoff=data_cutoff(r);
+    }
     pub fn restore_request(&self)->Option<J>{
         let p=&self.protocol;
         if self.coordinates.is_empty() || self.coordinates.len()>24_000_000 ||
@@ -92,7 +125,7 @@ impl Wizard {
         for s in [&self.protein,&self.coordinates,&self.receptor,&self.ligand,&self.ligand_file,
             &self.prepared,&self.filename,&self.protocol.reference,&self.protocol.name] {s.hash(state);}
         (self.protocol.settings().to_string(),self.page,self.record,self.model_index,self.protocol.site,
-             self.protocol.anchor,self.box_visible).hash(state);
+             self.protocol.anchor,self.box_visible,self.protocol.portable).hash(state);
     }
 
     pub fn input_molecule(&self) -> Option<(&str, &str, usize)> {
@@ -115,7 +148,7 @@ impl Wizard {
            "modelIndex":self.model_index,"originalSHA256":self.original_sha,"receptor":self.receptor,
            "ligand":self.ligand,"suffix":suffix(&self.ligand_file),"record":self.record,
            "center":jobs.center,"size":jobs.size,"confirmed":action=="study_dock" && self.approved,
-           "site":self.protocol.site,"anchor":self.protocol.anchor,"settings":self.protocol.settings(),
+           "site":self.protocol.site,"anchor":self.protocol.anchor,"settings":self.protocol.settings(),"portable":self.protocol.portable,
            "reference":self.protocol.reference,"sameFrame":self.protocol.same_frame,"review":self.review["review"]})
     }
 }
@@ -157,6 +190,29 @@ impl App {
         }
         self.study.error.clear();
         match action {
+            "study_regroup" | "study_replay" => {
+                if data["archive"]!=self.jobs.custom["archiveSHA256"] || self.study.page!=4 {
+                    self.study.error="Study changed. Response discarded.".into();
+                    return;
+                }
+                if action=="study_regroup" {
+                    self.study.protocol.derived=data;
+                    self.study.protocol.family=None;
+                    self.jobs.status="Recalculated pose families. Original results preserved.".into();
+                }else {
+                    self.study.review=data["review"].clone();
+                    self.study.page=3;
+                    self.study.approved=false;
+                    self.study.protocol.derived=J::Null;
+                    self.jobs.custom=self.jobs.custom["model"].take();
+                    self.jobs.custom["action"]=json!("structure");
+                    self.study.box_visible=true;
+                    self.pose=0;
+                    self.pocket.active=false;
+                    self.v.revision+=1;
+                    self.jobs.status="Prepared input hashes match. Confirm the new plan before running.".into();
+                }
+            }
             "study_pose_edit" => {
                 if self.system==4 && self.tab==0 && data["outputSHA256"]==self.jobs.custom["outputSHA256"] && data["pose"]==self.pose {
                     self.study.preview.ready(data,&self.jobs.status);
@@ -191,6 +247,7 @@ impl App {
                 let p = Arc::new(Protein::read(&model["rows"], &model["ranges"]));
                 if action == "study_restore" {
                     self.study = Wizard::default();
+                    self.study.load_verified_inputs(&data);
                 }
                 if result && self.system == 4 {
                     self.v.overlay = self
@@ -210,6 +267,8 @@ impl App {
                 self.jobs.custom = data;
                 self.study.page = if result { 4 } else { 0 };
                 self.study.protocol.family=None;
+                self.study.protocol.derived=J::Null;
+                self.study.protocol.regroup_cutoff=data_cutoff(&self.jobs.custom);
                 self.study.labels = result && !list(&self.jobs.custom["poses"]).is_empty();
                 if self.system==4 { self.pocket.active=self.study.labels; }
                 if result {
@@ -544,6 +603,8 @@ impl App {
             }
         });
         self.search_controls(ui);
+        if ui.checkbox(&mut self.study.protocol.portable,"Include exact inputs in study").changed() {self.study.invalidate();}
+        small(ui,"Optional · stores source files, receptor and prepared ligand unencrypted in saved results and local recovery. Use public or synthetic inputs only.");
         let allowed=self.study.protocol.reference.is_empty()||self.study.protocol.same_frame;
         if ui
             .add_enabled(allowed,primary_button(ui, "Check inputs and review"))
@@ -600,6 +661,29 @@ impl App {
             if ui.button("Save variant MOL…").clicked(){
                 self.jobs.status=save("ligand-variant.mol",p["block"].as_str().unwrap().as_bytes());
             }
+            if !self.study.receptor.is_empty() && ui.button("Review variant as new ligand").clicked(){
+                let block=p["block"].as_str().unwrap_or_default().to_string();
+                self.reference=Reference::capture(r,self.pose);
+                self.study.preview.clear();
+                self.study.ligand=block;
+                self.study.ligand_file="ligand-variant.mol".into();
+                self.study.record=0;
+                self.study.protocol.reference.clear();
+                self.study.protocol.name.clear();
+                self.study.protocol.same_frame=false;
+                self.study.invalidate();
+                self.study.page=1;
+                self.study.cloud=false;
+                self.study.labels=false;
+                self.pocket.active=false;
+                self.pose=0;
+                self.v.overlay=false;
+                self.v.revision+=1;
+                self.jobs.custom=r["model"].clone();
+                self.jobs.custom["action"]=json!("structure");
+                return;
+            }
+            small(ui,"Save the parent study first. A variant starts a fresh review with no inherited score.");
             if ui.button("Return to saved pose").clicked(){
                 self.study.preview.clear();
                 self.v.revision+=1;
@@ -614,6 +698,10 @@ impl App {
         }
         let multi=r["analysis"].is_object();
         if multi{
+            if let Some(task)=protocol::record_controls(ui,r,&mut self.study.protocol,&mut self.jobs.status) {
+                self.jobs.submit(task);
+                return;
+            }
             protocol::results(ui,r,&mut self.study.protocol,&mut self.pose,&mut self.jobs.status);
             if list(&r["poses"]).is_empty(){
                 small(ui,"No completed poses. Save the history before clearing this study.");
@@ -1002,4 +1090,23 @@ fn recovered_drafts_cannot_resume_review_or_submit_a_search(){
     assert_eq!(resumed.protocol.anchor,None);
     resumed.protocol.runs=u32::MAX;
     assert!(resumed.restore_request().is_none());
+}
+
+#[test]
+fn portable_inputs_never_restore_authorization_or_archived_commands() {
+    let mut result:J=serde_json::from_str(include_str!("../../examples/tutorial/07-repeated-study.json")).unwrap();
+    result["inputs"]=json!({"protein":"pdb","coordinates":"source","ligand":"ligand","receptor":"receptor","reference":"","prepared":"prepared","confirmed":true,"args":["unexpected"]});
+    let mut state=Wizard::default();
+    state.load_verified_inputs(&result);
+    let mut jobs=Jobs::default();
+    jobs.center=vec3(&result["center"]).to_array();
+    jobs.size=num(&result["size"]) as f32;
+    let payload=state.payload(&jobs,"study_dock");
+    assert_eq!(payload["confirmed"],false);
+    assert_eq!(payload["portable"],true);
+    assert_eq!(payload["ligand"],"ligand");
+    assert_eq!(payload["receptor"],"receptor");
+    assert_eq!(payload["settings"],result["review"]["settings"]);
+    assert!(payload.get("args").is_none() && payload.get("prepared").is_none());
+    assert!(payload["review"].is_null());
 }

@@ -491,6 +491,29 @@ impl App {
             });
     }
     fn dock_controls(&mut self, ui: &mut Ui) {
+        if self.v.stack.comparison.open {
+            ui.horizontal_wrapped(|ui|{
+                ui.heading("Compare contacts");
+                if ui.button("Done").clicked(){ self.v.stack.close_comparison(); }
+            });
+        }
+        if self.v.stack.comparison.open && !self.jobs.busy() && !(self.system==4 && self.study.preview.active()) {
+            let count=match self.system{
+                0=>list(&self.d.cp["variants"][EDITS[self.edit]]["runs"]).len(),
+                1=>list(&self.d.cf["poses"]).len(),
+                2=>list(&self.d.abl["results"]["runs"][self.trial]["poses"]).len(),
+                4 if self.study.page==4=>list(&self.jobs.custom["poses"]).len(),
+                _=>0
+            };
+            if count>1{
+                ui.horizontal_wrapped(|ui|{
+                    if ui.add_enabled(self.pose>0,egui::Button::new("‹")).on_hover_text("Previous pose B").clicked(){self.pose-=1;}
+                    ui.label(format!("Pose B   ·   {} of {count}",self.pose+1));
+                    if ui.add_enabled(self.pose+1<count,egui::Button::new("›")).on_hover_text("Next pose B").clicked(){self.pose+=1;}
+                });
+            }
+        }
+        self.v.stack.inspector(ui,&mut self.jobs.status);
         if self.system == 4 {
             if jobs::extended_reader() {
                 self.study_panel(ui);
@@ -784,7 +807,7 @@ impl App {
                         && (self.system != 4 || self.custom.is_some())
                         && !(self.system == 2 && !self.heatmap && self.show_field && !self.iso);
                     let mut scroll = egui::ScrollArea::vertical()
-                        .id_salt(("inspector", self.tab, self.system, self.pocket.active, self.study.page, layers));
+                        .id_salt(("inspector", self.tab, self.system, self.pocket.active, self.study.page, layers,self.v.stack.comparison.open));
                     if layers && std::mem::take(&mut self.v.reveal_layers) {
                         scroll = scroll.vertical_scroll_offset(0.);
                     }
@@ -990,6 +1013,7 @@ impl App {
             self.study.preview.trace(ui,&mut m);
         }
         self.v.stack.activate(overlays::Frame::key(self.system,self.site,&self.jobs.custom));
+        if m.xyz.is_empty() || self.shell.presenting {self.v.stack.comparison.clear();}
         if !self.shell.presenting && !m.xyz.is_empty(){
             ui.horizontal_wrapped(|ui|{
                 if self.system!=4 && ui.selectable_label(self.pocket.active,"Pocket labels").on_hover_text("Inspect nearby residues and measure saved coordinates").clicked() {
@@ -1006,7 +1030,17 @@ impl App {
                     }
                     _ => format!("{} · pose {}",self.jobs.custom["formula"].as_str().unwrap_or("Study"),self.pose+1),
                 };
-                if !preview { self.v.stack.controls(ui,&label,&m); }
+                if !preview {
+                    let local=(self.system==4).then_some(&self.jobs.custom);
+                    let e=pocket::compare::Evidence::for_pose(label,local,self.pose);
+                    self.v.stack.controls(ui,&e,&m);
+                    if self.v.stack.compare_button(ui,&e,&m){
+                        self.inspector=true;
+                        self.v.layers_open=false;
+                    }
+                    let catalog=if self.system==4 {self.study.catalog.as_ref()}else{Some(&self.d.catalogs[usize::from(self.system==2)])};
+                    self.v.stack.refresh(catalog,&m,e);
+                }else{self.v.stack.comparison.clear();}
             });
         }
         if !self.shell.presenting {
@@ -1401,6 +1435,9 @@ impl eframe::App for App {
             ui.heading("Create a study on Mac");
             ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. Select a ligand and click a residue or choose an excluded ligand to center the box. Review preparation, seeds and limits before running. Save the study before starting over. Open Validation → Current study for recurrence and reference ranks. Scores are exploratory.");
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
+            ui.heading("Compare poses");
+            ui.label("Select Compare contacts to pin A, then choose a second pose for B. Select a contact row to highlight the atom pairs. Rose marks A and mint marks B. Distances and geometric candidates require chemical review.");
+            ui.label("On the Box step, Include exact inputs keeps unencrypted source and prepared files with the study. Reopen a portable record to verify and review it again. Regroup saved poses changes families without starting a search.");
             ui.heading("Edit a molecule");
             ui.label("Click an atom in the Workspace coordinate view. Choose an element, then Preview. Replay shows the isolated molecule relaxing. Apply as copy uses the final frame. New study results can be compared with Set reference pose.");
             ui.heading("Reaction worksheet");

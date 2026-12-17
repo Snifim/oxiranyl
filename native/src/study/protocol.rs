@@ -2,16 +2,19 @@
 use super::*;
 
 type Site = &'static str;
-fn read_site<'de,D:serde::Deserializer<'de>>(d:D)->Result<&'static str,D::Error>{
+fn read_site<'de, D: serde::Deserializer<'de>>(d: D) -> Result<&'static str, D::Error> {
     use serde::Deserialize;
-    match String::deserialize(d)?.as_str(){
-        "manual"=>Ok("manual"),"model"=>Ok("model"),"component"=>Ok("component"),"residue"=>Ok("residue"),
-        _=>Err(serde::de::Error::custom("Unknown site"))
+    match String::deserialize(d)?.as_str() {
+        "manual" => Ok("manual"),
+        "model" => Ok("model"),
+        "component" => Ok("component"),
+        "residue" => Ok("residue"),
+        _ => Err(serde::de::Error::custom("Unknown site")),
     }
 }
-#[derive(serde::Serialize,serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Protocol {
-    #[serde(deserialize_with="read_site")]
+    #[serde(deserialize_with = "read_site")]
     pub site: Site,
     pub anchor: Option<usize>,
     pub query: String,
@@ -27,6 +30,12 @@ pub(super) struct Protocol {
     pub cutoff: f32,
     #[serde(skip)]
     pub family: Option<usize>,
+    #[serde(skip)]
+    pub derived: J,
+    #[serde(skip)]
+    pub regroup_cutoff: f32,
+    #[serde(default)]
+    pub portable: bool,
 }
 impl Default for Protocol {
     fn default() -> Self {
@@ -44,6 +53,9 @@ impl Default for Protocol {
             cpu: 2,
             cutoff: 2.,
             family: None,
+            derived: J::Null,
+            regroup_cutoff: 2.,
+            portable: false,
         }
     }
 }
@@ -258,6 +270,94 @@ impl App {
     }
 }
 
+fn preparation(ui: &mut Ui, p: &J, model: &J) {
+    if p["build"].is_string() {
+        small(
+            ui,
+            &format!(
+                "Oxiranyl {} ({}) · 3D regenerated · seed 1700",
+                p["application"].as_str().unwrap_or("—"),
+                p["build"].as_str().unwrap_or("—")
+            ),
+        );
+        small(
+            ui,
+            "Vina seeds vary the search. The ligand starting conformer is held fixed.",
+        );
+    } else {
+        small(ui, "Legacy record · producing build uncertain");
+    }
+    ui.collapsing("Source vs prepared",|ui|{
+        let inv=&p["inventory"];
+        ui.label(format!("Protein · {} source heavy atoms → {} prepared",model["heavyAtoms"],p["retained"]));
+        ui.label(format!("Prepared hydrogens · {}\nLigand · {} (charge {})",inv["hydrogens"],p["formula"].as_str().unwrap_or("—"),p["charge"]));
+        small(ui,"Check assembly, termini, protonation and charges. Hydrogen count alone cannot verify them.");
+        if p["sourceMap"].is_object(){
+            small(ui,&format!("Parsed atom indices in canonical order (from 0)\n{}",p["sourceMap"]["graphToSource"]));
+            if p["sourceMap"]["unique"]!=true {small(ui,"Symmetry permits alternative mappings.");}
+        }
+        small(ui,"Excluded components · display or site selection only");
+        ui.label(format!("{}",model["excluded"]));
+        let missing=list(&inv["omitted"]);
+        if !missing.is_empty(){
+            ui.label(format!("{} omitted protein atoms outside the site",missing.len()));
+            for row in missing.iter().take(12){small(ui,&row.to_string());}
+        }
+        if let Some(hash)=p["searchSHA256"].as_str(){
+            small(ui,&format!("Search SHA-256\n{hash}"));
+        }
+    });
+}
+
+pub(super) fn record_controls(
+    ui: &mut Ui,
+    r: &J,
+    p: &mut Protocol,
+    status: &mut String,
+) -> Option<J> {
+    let mut task = None;
+    let portable = r["inputs"].is_object();
+    ui.collapsing(if portable{"Study record · inputs included"}else{"Study record · results only"},|ui|{
+        preparation(ui,&r["review"],&r["model"]);
+        if portable{
+            small(ui,"Includes unencrypted original inputs and both prepared PDBQT files. Save this study before replacing the results.");
+            ui.horizontal_wrapped(|ui|{
+                for (label,key,name) in [("Save receptor…","receptor","receptor.pdbqt"),("Save ligand…","prepared","ligand.pdbqt")] {
+                    if ui.button(label).clicked(){
+                        if let Some(s)=r["inputs"][key].as_str(){*status=save(name,s.as_bytes());}
+                    }
+                }
+            });
+            if ui.button("Verify inputs and reopen review").clicked(){
+                task=Some(json!({"action":"study_replay","saved":r.to_string()}));
+            }
+            small(ui,"Rebuilds the preparation for comparison. Requires fresh approval to run.");
+        }else{
+            small(ui,"Prepared input files unavailable. Original results can still be inspected.");
+        }
+    });
+    ui.collapsing("Regroup saved poses",|ui|{
+        small(ui,"Adjust the family cutoff without rerunning Vina. Original ranks, reference test and validation stay unchanged.");
+        ui.add(egui::Slider::new(&mut p.regroup_cutoff,0.5..=5.).step_by(0.1).suffix(" Å"));
+        ui.horizontal_wrapped(|ui|{
+            if ui.button("Regroup").clicked(){
+                task=Some(json!({"action":"study_regroup","saved":r.to_string(),"cutoff":p.regroup_cutoff}));
+            }
+            if p.derived.is_object(){
+                if ui.button("Save report…").clicked(){
+                    *status=save("families.json",&serde_json::to_vec_pretty(&p.derived).unwrap());
+                }
+                if ui.button("Restore original").clicked(){
+                    p.derived=J::Null;
+                    p.family=None;
+                    p.regroup_cutoff=data_cutoff(r);
+                }
+            }
+        });
+    });
+    task
+}
+
 pub(super) fn review(ui: &mut Ui, r: &J, model: &J, status: &mut String) {
     let s = &r["settings"];
     ui.strong(site_name(
@@ -291,6 +391,7 @@ pub(super) fn review(ui: &mut Ui, r: &J, model: &J, status: &mut String) {
         list(&inv["omitted"]).len(),
         list(&model["components"]).len()
     ));
+    preparation(ui, r, model);
     ui.collapsing("Inspect preparation",|ui|{
         small(ui,&format!("Model {} · {} ligand heavy atoms · {} specified stereo elements",r["modelIndex"].as_u64().unwrap_or(0)+1,r["heavyAtoms"],r["stereo"]));
         small(ui,r["preparation"].as_str().unwrap_or(""));
@@ -313,7 +414,7 @@ pub(super) fn review(ui: &mut Ui, r: &J, model: &J, status: &mut String) {
     } else if r["reference"].is_object() {
         small(
             ui,
-            "Reference comparison · 2 Å threshold · no ligand fitting. Independence unverified.",
+            &format!("Reference comparison · {} Å threshold · no ligand fitting. Independence unverified.", r["reference"]["threshold"]),
         );
     } else {
         small(
@@ -332,7 +433,7 @@ fn measure(v: &J) -> String {
         .map(|x| format!("{x:.2}"))
         .unwrap_or_else(|| "—".into())
 }
-fn support(ui: &mut Ui, a: &J) {
+fn support(ui: &mut Ui, a: &J, policy: &J) {
     ui.label(format!(
         "{} of {} completed · {} families",
         a["completed"],
@@ -369,8 +470,8 @@ fn support(ui: &mut Ui, a: &J) {
     }
     if a["anyHits"].is_number() {
         ui.label(format!(
-            "Within 2 Å of supplied reference\nRank one   {} / {}     Any rank   {} / {}",
-            a["rankOneHits"], a["planned"], a["anyHits"], a["planned"]
+            "Within {} Å of supplied reference\nRank one   {} / {}     Any rank   {} / {}",
+            policy["threshold"], a["rankOneHits"], a["planned"], a["anyHits"], a["planned"]
         ));
         small(ui,"Heavy atoms in the original frame. Independence unverified. Missing runs stay in the denominator.");
     }
@@ -386,7 +487,7 @@ pub(crate) fn dashboard(ui: &mut Ui, r: &J, status: &mut String) {
         return;
     }
     let a = &r["analysis"];
-    support(ui, a);
+    support(ui, a, &r["review"]["reference"]);
     ui.add_space(8.);
     let mut headers = vec!["Seed", "Status", "Poses", "Leader family"];
     let show_rmsd = a["anyHits"].is_number();
@@ -470,7 +571,9 @@ pub(crate) fn dashboard(ui: &mut Ui, r: &J, status: &mut String) {
 }
 pub(super) fn results(ui: &mut Ui, r: &J, p: &mut Protocol, pose: &mut usize, status: &mut String) {
     let a = &r["analysis"];
-    support(ui, a);
+    let derived = p.derived["archive"].is_string() && p.derived["archive"] == r["archiveSHA256"];
+    let a = if derived { &p.derived["analysis"] } else { a };
+    support(ui, a, &r["review"]["reference"]);
     ui.collapsing("Search history", |ui| {
         for attempt in list(&r["attempts"]) {
             ui.label(format!(
@@ -501,14 +604,24 @@ pub(super) fn results(ui: &mut Ui, r: &J, p: &mut Protocol, pose: &mut usize, st
                 "manifest.json",
                 &serde_json::to_vec_pretty(&json!({
                     "schema":"oxiranyl-manifest/1","planSummary":manifest,"batch":r["batch"],
-                    "archive":r["archiveSHA256"],"analysis":a,
+                    "archive":r["archiveSHA256"],"analysis":r["analysis"],
                     "includes":"Plan summary and analysis only. No raw coordinates, logs or poses."
                 }))
                 .unwrap(),
             );
         }
     });
-    small(ui,"Study includes model, poses, logs and any reference coordinates. Manifest omits coordinates. Keep the original inputs.");
+    small(
+        ui,
+        if r["inputs"].is_object() {
+            "Study includes exact inputs, prepared files and results. The manifest omits coordinates."
+        } else {
+            "Results only · keep the source and prepared files. The manifest omits coordinates."
+        },
+    );
+    if derived {
+        ui.label("Regrouped view · study and manifest retain the original families.");
+    }
     if list(&r["poses"]).is_empty() {
         return;
     }

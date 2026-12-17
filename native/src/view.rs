@@ -375,8 +375,8 @@ impl View {
         }
         let show_guides = system == 10 || (self.guides && !ligand_only);
         let stamp = format!(
-            "{system}/{stamp}/{}/{}/{}/{}",
-            self.stack.version, self.overlay, show_guides, self.revision
+            "{system}/{stamp}/{}/{}/{}/{}/{}",
+            self.stack.version, self.overlay, show_guides, self.revision, self.stack.comparison.revision
         );
         let stamp = if let Some((p, _)) = &pocket {
             format!("{stamp}/{}", p.contact_stamp())

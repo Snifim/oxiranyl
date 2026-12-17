@@ -1,4 +1,5 @@
 //! Display-only measurements of saved structures in their original coordinate frame.
+pub mod compare;
 use super::*;
 use egui::{pos2, vec2, Pos2, Rect};
 use glam::Vec3;

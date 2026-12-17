@@ -1,4 +1,4 @@
-# Oxiranyl 0.8.3 · Mac user guide
+# Oxiranyl 0.9.0 · Mac user guide
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
@@ -17,10 +17,32 @@ Only the protein is sectioned. The ligand stays whole and can still be hidden by
 
 ## Compare poses and contacts
 
+**Try the saved imatinib example first.** You can compare the two poses without running another search.
+
+1. Choose **Docking → Switch study → Imatinib**, then choose run 1 and pose 1. Start with no pinned overlays.
+2. Click **Compare contacts** above the viewer. A is the pose you pinned. Use the right inspector’s **›** arrow to advance B to pose 2. Both remain in their original protein frame.
+3. Choose **Protein** or **Changes**. Each row compares a residue and one contact class. It shows the nearest qualifying distance for A and B in Å. **Both** can involve different ligand atoms. **Gained** and **Lost** describe B relative to A under the displayed rules. **Short pairs** isolates protein pairs below 2 Å for review. **Water / ion** separates available deposited sites from protein counts. Some sites were excluded from docking.
+4. Click a row to highlight all its pairs in 3D and inspect their atom numbers and geometry. Rose marks A and mint marks B. Select it again to clear. Use **Layers** to reveal points buried behind an opaque surface. Use **Export contacts…** for all rows, atom coordinates and the rule version, including rows outside the current filter.
+5. **Done** closes the comparison and removes a pin created automatically for it. Existing manual pins stay. With multiple visible pins, choose A by its overlay color. Change the active ligand in a compatible pocket to compare different ligands. A different custom model, prepared receptor or box prevents overlay. Unavailable chemical information stays unassessed.
+
+![Imatinib in the saved 1IEP pocket with poses 1 and 2 overlaid and the residue comparison open](figures/mac-090-contacts.png)
+
+See the [measurement conventions and limits](study-090.md) before interpreting a contact as an interaction.
+
+### Labels and manual overlays
+
 1. Turn on **Pocket labels → Contact types**. Dashes connect the nearest visible heavy-atom pairs within 4 Å and the selected radius. Polar and carbon labels are distance cues. They cannot establish a hydrogen bond, its direction, or a binding energy. Labels and measuring markers are screen annotations. Hide them for an unobstructed depth check.
 2. Choose **Overlays → Pin current ligand** and then change poses. For different saved ligands, pin a CP-17 pose and switch to carfilzomib in the same 8P0T pocket. Use the colored checkboxes or **Remove** for each layer. Up to four pins stay available during the session. Pinned poses retain their original coordinates. For custom studies the model, prepared receptor and box must match. Measurements refer to the current ligand.
 
 ![Combined surface and ribbons with a cutaway and nearest-pair descriptions](figures/mac-070-contacts.jpg)
+
+## Keep and recheck a study
+
+1. In **New study → Box**, select **Include exact inputs in study** if you need to reopen the preparation. This optional setting includes entire input files, even unselected records, and both prepared PDBQT files. Save only public or synthetic examples. Local recovery and study files are unencrypted.
+2. Choose **Check inputs and review → Source vs prepared**. Inspect omitted atoms and excluded components, charge, stereochemistry, model, site, seed schedule and any reference. The search starts from regenerated 3D coordinates. Repeating Vina does not vary the initial ligand embedding. Confirm the displayed searches only after checking these decisions.
+3. In **Results**, use **Save study…** for the complete record. The manifest is a summary. A portable record lets you save the exact prepared receptor and ligand independently.
+4. **Regroup saved poses** recalculates pose families from saved ranks. Change the cutoff, choose **Regroup**, then **Save report…** or **Restore original**. The study, manifest and Validation page keep the original analysis. The reference comparison remains fixed at 2 Å. The family cutoff affects clustering only.
+5. To revisit a portable plan, first save your work. Choose **Study record → Verify inputs and reopen review**. The worker checks the archived bytes, prepares again and compares the search identity. No search starts automatically. Review and approve separately. Legacy and results-only studies need the original inputs to stage a new search.
 
 ## Read the validation dashboard
 
@@ -37,7 +59,7 @@ In **External panel**, choose **Try synthetic panel**. One run passes, one has a
 1. To practice without a search, open **03-ligand.mol** from the synthetic tutorial in **Molecular Workspace**, then **Docking → New study → Open saved study** and select **04-saved-study.json**.
 2. In **Results → Preview an atom change**, use **Pick in ligand view** and click the oxygen, or select pose atom 2. Choose N and **Preview in pocket**. The app checks the original file digest, atom mapping, connectivity and stereochemistry before displaying the edit.
 3. Scrub the frame slider, pause or replay. The protein is visible as context while the isolated ligand relaxes. Changes in displayed contacts describe those frames only. The calculation has no protein forces, physical clock or new docking score.
-4. **Save variant MOL** exports a separate structure. **Return to saved pose** restores the untouched result. A new predicted binding pose needs its own reviewed study. The built-in CP-17 terminal edits still show archived searches.
+4. **Save variant MOL** exports a separate structure. **Return to saved pose** restores the untouched result. When the original inputs are available, **Review variant as new ligand** takes you back to ligand review with the protein and box retained. Save the parent first. The variant carries no inherited pose score or experimental reference. A new predicted binding pose needs its own reviewed study. The built-in CP-17 terminal edits still show archived searches.
 
 ## Choose a theme
 

@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.9.2 for Mac · build 30** adds [element colors, adjustable surface and wire layers, and chain selection](docs/viewer-092.md). In **New study → Box**, select a chain, then choose a residue or deposited component to fill the center coordinates.
+
 **0.9.1 for Mac** adds [Wireframe](docs/structure-library.md#see-the-pocket-in-3d) and atom-level comparisons. In Docking, select **Imatinib → Run 1 → Pose 1**, click **Compare contacts**, then advance B to pose 2. Choose **H geometry → A ASP 381** to see why the polar contact shifted. [See the recorded example and limits](docs/contacts-091.md).
 
 **0.9.0 for Mac** combines the 0.8.7 study record changes with [A/B contact comparison](docs/structure-library.md#compare-poses-and-contacts). Choose **Docking → Compare contacts**, then use the arrows to change pose B. New studies can include exact inputs for a fresh review. [Regroup saved poses](docs/structure-library.md#keep-and-recheck-a-study) without a new search. See the [Mac checks and scientific limits](docs/study-090.md).

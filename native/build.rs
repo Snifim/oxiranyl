@@ -1,5 +1,14 @@
 // Read only the saved object literal. No JavaScript interpreter or web runtime.
 fn main() {
+    println!("cargo:rerun-if-changed=macos/Info.plist");
+    let plist = std::fs::read_to_string("macos/Info.plist").expect("Mac release manifest");
+    let field = |key: &str| {
+        plist.split_once(&format!("<key>{key}</key>")).unwrap().1.trim_start()
+            .strip_prefix("<string>").unwrap().split_once("</string>").unwrap().0
+    };
+    assert_eq!(field("CFBundleShortVersionString"), std::env::var("CARGO_PKG_VERSION").unwrap());
+    let number = field("CFBundleVersion").parse::<u32>().expect("numeric build");
+    println!("cargo:rustc-env=OXIRANYL_BUILD={number}");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         let arch = match std::env::var("CARGO_CFG_TARGET_ARCH").unwrap().as_str() {
             "aarch64" => "arm64",

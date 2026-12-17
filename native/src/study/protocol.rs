@@ -1,5 +1,6 @@
 //! Reviewed search settings and read-only result projections.
 use super::*;
+mod sites;
 
 type Site = &'static str;
 fn read_site<'de, D: serde::Deserializer<'de>>(d: D) -> Result<&'static str, D::Error> {
@@ -18,6 +19,8 @@ pub(super) struct Protocol {
     pub site: Site,
     pub anchor: Option<usize>,
     pub query: String,
+    #[serde(skip)]
+    finder: sites::Finder,
     pub reference: String,
     pub name: String,
     #[serde(skip)]
@@ -43,6 +46,7 @@ impl Default for Protocol {
             site: "model",
             anchor: None,
             query: String::new(),
+            finder: Default::default(),
             reference: String::new(),
             name: String::new(),
             same_frame: false,
@@ -147,88 +151,6 @@ fn site_name(m: &J, site: &str, index: Option<usize>) -> String {
 }
 
 impl App {
-    pub fn pick_study_site(&mut self, mut atom: usize) {
-        for (i, row) in list(&self.jobs.custom["rows"]).iter().enumerate() {
-            let n = list(&row[2]).len();
-            if atom < n {
-                self.anchor_site("residue", i);
-                return;
-            }
-            atom -= n;
-        }
-    }
-    fn anchor_site(&mut self, site: &'static str, i: usize) {
-        let m = &self.jobs.custom;
-        self.jobs.center = if site == "component" {
-            vec3(&m["components"][i]["center"]).to_array()
-        } else {
-            std::array::from_fn(|k| num(&m["rows"][i][6 + k]) as f32 * 0.001)
-        };
-        self.study.protocol.anchor = Some(i);
-        self.study.protocol.site = site;
-        self.study.invalidate();
-        self.study.box_visible = true;
-    }
-    pub(super) fn site_controls(&mut self, ui: &mut Ui) {
-        let p = &mut self.study.protocol;
-        let m = &self.jobs.custom;
-        ui.label(site_name(m, p.site, p.anchor));
-        small(ui,"Click a protein atom to use its residue’s Cα. Or choose a residue or excluded ligand below.");
-        let mut chosen = None;
-        let mut manual = false;
-        ui.collapsing("Find residue or ligand", |ui| {
-            appearance::entry(
-                ui,
-                ui.available_width(),
-                egui::TextEdit::singleline(&mut p.query),
-                "Chain, residue or number",
-                false,
-            );
-            let q = p.query.trim().to_uppercase();
-            let mut hits = Vec::new();
-            for (i, c) in list(&m["components"]).iter().enumerate() {
-                if c["heavy"].as_u64().unwrap_or(0) > 1 && c["center"].is_array() {
-                    let label = component_label(c);
-                    if label.to_uppercase().contains(&q) {
-                        hits.push(("component", i, format!("{label} · excluded")));
-                    }
-                }
-            }
-            for i in 0..list(&m["rows"]).len() {
-                let label = residue_label(m, i);
-                if label.to_uppercase().contains(&q) {
-                    hits.push(("residue", i, label));
-                }
-            }
-            if hits.is_empty() {
-                small(ui, "No matching sites.");
-            }
-            egui::ScrollArea::vertical()
-                .id_salt("site hits")
-                .max_height(142.)
-                .show_rows(ui, 29., hits.len(), |ui, range| {
-                    for k in range {
-                        let (site, i, label) = &hits[k];
-                        if ui
-                            .selectable_label(p.anchor == Some(*i) && p.site == *site, label)
-                            .clicked()
-                        {
-                            chosen = Some((*site, *i));
-                        }
-                    }
-                });
-            manual = ui.button("Use whole-model center").clicked();
-        });
-        if manual {
-            self.jobs.center = self.custom.as_ref().unwrap().center.to_array();
-            p.site = "model";
-            p.anchor = None;
-            self.study.invalidate();
-        }
-        if let Some((site, i)) = chosen {
-            self.anchor_site(site, i);
-        }
-    }
     pub(super) fn search_controls(&mut self, ui: &mut Ui) {
         ui.separator();
         if self.study.protocol.controls(ui) {

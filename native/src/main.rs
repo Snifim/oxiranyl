@@ -1,4 +1,5 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+const RELEASE: &str = concat!("Oxiranyl ", env!("CARGO_PKG_VERSION"), " · Build ", env!("OXIRANYL_BUILD"));
 mod appearance;
 mod cp17;
 mod validation;
@@ -821,13 +822,14 @@ impl App {
                                             if ui.button("Done").clicked() { self.v.layers_open = false; }
                                         });
                                     });
-                                    if self.v.style==4 {
-                                        self.v.wire.controls(ui,self.v.stack.comparison.selected_residue().is_some());
-                                    } else if self.pocket.active && self.pocket.isolate {
+                                    if self.system!=4 || self.study.page==4 && !list(&self.jobs.custom["poses"]).is_empty(){
+                                        self.v.wire_controls(ui,&mut self.pocket);
+                                    }
+                                    if self.v.style!=4 && self.pocket.active && self.pocket.isolate {
                                         if ui.button("Show protein layers").clicked() {
                                             self.pocket.show_protein();
                                         }
-                                    } else {
+                                    } else if self.v.style!=4 {
                                         self.v.camera.layers(ui, self.v.style, self.v.full, self.v.ligand_depths);
                                     }
                                     ui.separator();
@@ -984,7 +986,11 @@ impl App {
                 };
                 model = p.clone();
                 if self.jobs.custom["action"] == "structure" || list(&self.jobs.custom["poses"]).is_empty() {
-                    if self.study.page>=2 {
+                    if let Some(chain) = self.study.chain_preview() {
+                        model = chain.clone();
+                        center = model.center;
+                        radius = model.extent.max(1.);
+                    } else if self.study.page>=2 {
                         center=glam::Vec3::from_array(self.jobs.center);
                         radius=self.jobs.size*0.96;
                     } else {
@@ -1052,7 +1058,7 @@ impl App {
             self.v.toolbar(ui, focus.is_some(), !m.xyz.is_empty(), &mut self.pocket, &mut self.inspector);
         }
         let custom_result=self.system==4 && self.study.page==4 && !list(&self.jobs.custom["poses"]).is_empty();
-        self.v.search_box=if self.system==4 && self.study.box_visible && matches!(self.study.page,2|3){
+        self.v.search_box=if self.system==4 && self.study.chain_preview().is_none() && self.study.box_visible && matches!(self.study.page,2|3){
             Some((glam::Vec3::from_array(self.jobs.center),self.jobs.size))
         } else {None};
         let comparison = if custom_result && self.study.cloud {
@@ -1086,9 +1092,9 @@ impl App {
             format!("{}/{}/{}/{}/{}",self.system,self.pose,self.edit,self.site,self.trial)
         };
         let labels=if self.system==4{self.study.labels}else{self.pocket.active};
-        let catalog=if custom_result && (labels || self.v.style==4) {
+        let catalog=if custom_result && (labels || self.v.wires_enabled()) {
             self.study.catalog.as_ref()
-        } else if (labels || self.v.style==4) && self.system!=4 {
+        } else if (labels || self.v.wires_enabled()) && self.system!=4 {
             Some(&self.d.catalogs[usize::from(self.system==2)])
         } else {None};
         if let Some(mut pending)=self.recovery.annotations.take(){
@@ -1434,20 +1440,20 @@ impl eframe::App for App {
         self.receive_picture(ctx);
         let canvas = ctx.style().visuals.panel_fill;
         egui::Window::new("Oxiranyl guide").open(&mut self.guide).default_width(440.).vscroll(true).show(ctx,|ui|{
-            ui.heading(concat!("Oxiranyl ", env!("CARGO_PKG_VERSION")));
+            ui.heading(RELEASE);
             ui.label("Hover at the left or right edge to reveal a hidden panel. Pin keeps it visible. Use ⌘1 and ⌘2 to toggle panels or ⌘K to find commands. Use − and + below Guide for text size. Drag the inspector edge to resize it.");
             ui.heading("Structure Library");
             ui.label("Open Structure Library for public models, maps and datasets. Search 4HHB or EMD-1003, select a record, then Preview or Download. Save record stores metadata only. Use My Library for offline files.");
             ui.heading("Create a study on Mac");
-            ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. Select a ligand and click a residue or choose an excluded ligand to center the box. Review preparation, seeds and limits before running. Save the study before starting over. Open Validation → Current study for recurrence and reference ranks. Scores are exploratory.");
+            ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. In Box, choose a chain to preview it. Select a residue or a verified entry in Ligands & extras to center the box. The full receptor stays loaded. Check the chain, box size and position. Review preparation, seeds and limits before running. Save the study before starting over. Open Validation → Current study for recurrence and reference ranks. Scores are exploratory.");
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
             ui.heading("Compare poses");
-            ui.label("Choose Wireframe to see nearby residues around a green ligand. Open Layers to adjust the radius, bond width and water or ion sites. Select a contact to highlight the residue in amber.");
-            ui.label("Compare contacts pins A in rose. Change B in mint with the inspector arrows. Conserved means the same atom pairs. Shifted means the same residue and class with changed pairs. Gained and Lost refer to B.");
+            ui.label("Choose Wireframe or Layers → Surface + wire. Pocket wires can also be combined with Ribbons or Both. Adjust each opacity separately. Select a contact to emphasize residue bonds.");
+            ui.label("Compare contacts uses rose bonds for A and mint for B. Atom colors show elements. Each row starts with the closest pair per pose. Use the pair arrows or Draw all pairs. Several nearby atoms can describe the same contact. Conserved means the same atom pairs. Shifted means the same residue and class with changed pairs. Gained and Lost refer to B.");
             ui.label("H geometry shows donor direction, hydrogen source, distances and angle. Modeled hydrogens are estimates. Meeting the limits does not establish a bond.");
             ui.label("On the Box step, Include exact inputs keeps unencrypted source and prepared files with the study. Reopen a portable record to verify and review it again. Regroup saved poses changes families without starting a search.");
             ui.heading("Edit a molecule");
-            ui.label("Click an atom in the Workspace coordinate view. Choose an element, then Preview. Replay shows the isolated molecule relaxing. Apply as copy uses the final frame. New study results can be compared with Set reference pose.");
+            ui.label("Click an atom in the Workspace coordinate view. Choose an element, then Preview. Replay shows the isolated molecule relaxing. Apply as copy uses the final frame. Relaxation steps have no elapsed physical time. New study results can be compared with Set reference pose.");
             ui.heading("Reaction worksheet");
             ui.label("Choose Stoichiometry → Try practice worksheet to load a synthetic example. Undo restores the previous sheet. You can also drop a worksheet JSON file directly onto Stoichiometry.");
             ui.label("In Stoichiometry, open a structured reaction or paste Reaction SMILES. Review each group and append it. In Plan, choose a reference reactant, set its mmol and fill blank equivalents. Confirm the roles, coefficients, desired product and material details. Reconcile uses measured amounts and units instead.");

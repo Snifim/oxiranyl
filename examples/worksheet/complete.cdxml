@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CDXML BondLength="14.4">
+  <page id="1">
+    <fragment id="10">
+      <n id="11" p="20 40"/><n id="12" p="32 33"/>
+      <n id="13" p="32 19" Element="8"/><n id="14" p="44 40" Element="8"/>
+      <b id="15" B="11" E="12"/><b id="16" B="12" E="13" Order="2"/>
+      <b id="17" B="12" E="14"/>
+    </fragment>
+    <t id="18" p="71 38"><s>+</s></t>
+    <fragment id="20">
+      <n id="21" p="90 40"/><n id="22" p="102 33"/><n id="23" p="114 40" Element="8"/>
+      <b id="24" B="21" E="22"/><b id="25" B="22" E="23"/>
+    </fragment>
+    <graphic id="26" GraphicType="Line" ArrowType="FullHead" BoundingBox="198 35 148 35"/>
+    <fragment id="30">
+      <n id="31" p="220 40"/><n id="32" p="232 33"/><n id="33" p="232 19" Element="8"/>
+      <n id="34" p="244 40" Element="8"/><n id="35" p="256 33"/><n id="36" p="268 40"/>
+      <b id="37" B="31" E="32"/><b id="38" B="32" E="33" Order="2"/>
+      <b id="39" B="32" E="34"/><b id="40" B="34" E="35"/><b id="41" B="35" E="36"/>
+    </fragment>
+    <t id="42" p="283 38"><s>+</s></t>
+    <fragment id="50"><n id="51" p="305 35" Element="8" NumHydrogens="2"/></fragment>
+    <scheme id="60">
+      <step id="61" ReactionStepReactants="10 20" ReactionStepProducts="30 50" ReactionStepArrows="26"/>
+    </scheme>
+  </page>
+</CDXML>

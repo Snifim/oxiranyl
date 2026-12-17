@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+The [0.8.3 review](docs/scientific-review-083.md) compares current Mac docking with five established tools, explains the [BBB false positives](docs/scientific-review-083.md#bbb-prediction) and outlines proposed checks. Try [one complete reaction in two formats](examples/worksheet/README.md) or read the [worksheet test findings](docs/worksheet-083.md).
+
 The [GOLD feature comparison and implementation plan](docs/gold-gap-analysis.md) maps the 0.7.1 Mac study workflow to the CCDC guide, including proposed acceptance tests for all eight tutorials. Open the [offline reader](docs/gold-review-071.html) in a browser from your checkout to filter by status or implementation phase.
 
 **0.8.3 for Mac** combines the navigation, viewer and recovery updates. Hover at a hidden window edge to reveal a panel or use **⌘1** and **⌘2**. Press **⌘K** to find a command. Use **Focus cloud** for faint overlap, **⇧⌘P** to present a model and **⌘J** to resume a local copy. See the [illustrated controls](docs/structure-library.md#adjust-the-workspace), [recovery limits](docs/structure-library.md#resume-a-local-copy) and [Mac test record](docs/viewer-083.md).

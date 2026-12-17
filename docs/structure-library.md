@@ -68,7 +68,9 @@ The **View** menu includes the panel, command search, presentation, export and S
 
 In **Layers → Lighting and shadows**, turn the light or adjust ambient occlusion on the surface. Stronger shadows darken recesses. These are visual cues only. For a larger PNG, enter presentation first. The PNG uses the actual viewer pixels and a 300 pixels-per-inch print hint. It preserves visible model annotations. Save the study JSON separately for reproducibility.
 
-In **Stoichiometry**, set **mmol / eq** and choose **Add row** for each additional substance. Choose the material **Form** first. The last field shows the extra input and its units, or a dash when the form needs none. Narrow windows put the six fields on two lines. Scroll down for **Reaction scheme**. Review imported rows and quantities before using **Export CSV**.
+In **Stoichiometry**, try [a complete example reaction](../examples/worksheet/README.md). Open a CDXML file with encoded step roles, or paste a reaction string and click **Read reaction**. Review the suggested balance, then choose **Append reviewed step** once. The desktop worksheet defaults non-products to Solid and purity to 100%. A missing ratio appears as zero after append. Review each value before using any amount.
+
+For manual entry, set **mmol / eq** and choose **Add row** for each additional substance. Choose the material **Form** first. The last field shows the extra input and its units, or a dash when the form needs none. Narrow windows put the six fields on two lines. Scroll down for **Reaction scheme**. Review imported rows and quantities before using **Export CSV**.
 
 ![Stoichiometry with labeled fields and the reaction import controls](figures/mac-sheet.jpg)
 
@@ -116,7 +118,7 @@ The editor supports one connected molecule of 2–200 atoms and substitutions am
 1. Open **BBB**. Check the displayed filename and record number. Use **Open structure…**, the Workspace record selector or **Load study ligand** when the current study retains its MOL, SDF or CDXML input. A saved-results JSON alone cannot reconstruct the original drawing.
 2. Click **Predict BBB**. This runs the bundled 300-tree Martins random forest on your Mac. The score ranges from zero to one. Scores at or above 0.50 receive BBB+. Lower scores receive BBB−. A score is not a calibrated probability or a brain concentration.
 3. Check the profile and any training overlap warning. Use **Export JSON** for the score, method, structure, input hash and model hash. Changing the file or record clears its prediction. The fingerprint ignores stereo. Peptide-like inputs with two or more backbone matches receive a withheld status.
-4. Expand **Reference benchmark** to see the historical comparison. On the full Mac reference set, the forest called 574 of 747 negatives positive and missed 24 of 677 positives. Treat BBB+ cautiously. These results cannot establish transport mechanism, efficacy or safety.
+4. Expand **Reference benchmark** to see the historical comparison. On the full Mac reference set, the forest called 574 of 747 negatives positive and missed 24 of 677 positives. Of 1,227 positive calls, 574 were incorrect on this particular benchmark. See the [review of error rates and scope](scientific-review-083.md#bbb-prediction). These results cannot establish transport mechanism, efficacy or safety.
 
 ![The local classifier displaying a synthetic variant and the reference error counts](figures/mac-prediction.jpg)
 

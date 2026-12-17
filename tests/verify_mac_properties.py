@@ -27,6 +27,103 @@ class MacWorker(unittest.TestCase):
         self.assertEqual(result["steps"][0]["rows"][0]["formula"], "CH4O")
         self.assertIn("error", self.run_job("scheme", b"invalid input"))
 
+    def worksheet(self, raw, name="example.rsmi"):
+        """Exercise only the installed scheme reader with synthetic fixtures."""
+        result = self.run_job("scheme", raw, name)
+        self.assertNotIn("error", result)
+        self.assertEqual(result["sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertTrue(result["rdkit"])
+        for step in result["steps"]:
+            for row in step["rows"]:
+                self.assertTrue(row["name"] and row["formula"] and row["smiles"])
+                self.assertGreater(row["mw"], 0)
+                self.assertIn(b"<svg", base64.b64decode(row["svg"], validate=True))
+        return result
+
+    def test_worksheet_complete_with_agent_and_two_products(self):
+        # Same structure-only fixture as test_scheme.py, through the Mac process.
+        data = self.worksheet(b"CC(=O)O.CCO>CC>CC(=O)OCC.O", "reaction.smi")
+        step, = data["steps"]
+        self.assertTrue(step["balanced"])
+        rows = step["rows"]
+        self.assertEqual([r["role"] for r in rows],
+                         ["reactant", "reactant", "agent", "product", "product"])
+        self.assertEqual([r["equiv"] for r in rows], [1, 1, None, 1, 1])
+        self.assertEqual([r["formula"] for r in rows],
+                         ["C2H4O2", "C2H6O", "C2H6", "C4H8O2", "H2O"])
+        self.assertAlmostEqual(rows[3]["mw"], 88.106, places=3)
+        for row in rows:
+            for field in ("density", "purity", "stock", "yield", "isolated", "scale"):
+                self.assertNotIn(field, row)
+
+    def test_worksheet_matching_sample_formats(self):
+        samples = Path("examples/worksheet")
+        expected = [("reactant", "C2H4O2"), ("reactant", "C2H6O"),
+                    ("product", "C4H8O2"), ("product", "H2O")]
+        results = []
+        for name in ("complete.rsmi", "complete.cdxml"):
+            step, = self.worksheet((samples / name).read_bytes(), name)["steps"]
+            self.assertTrue(step["balanced"])
+            rows = step["rows"]
+            self.assertEqual([(r["role"], r["formula"]) for r in rows], expected)
+            self.assertEqual([r["equiv"] for r in rows], [1, 1, 1, 1])
+            results.append([(r["smiles"], r["mw"]) for r in rows])
+        self.assertEqual(*results)
+
+    def test_worksheet_fractional_balance(self):
+        # Elemental accounting only, without assumptions about feasibility.
+        step, = self.worksheet(b"CO>>COC.O")["steps"]
+        self.assertTrue(step["balanced"])
+        self.assertEqual([r["equiv"] for r in step["rows"]], [1, 0.5, 0.5])
+
+    def test_worksheet_ambiguous_or_incomplete_keeps_ratios_unknown(self):
+        for raw in (b"CCO.CCO>>CCOCC.O", b"CCO>>CC=O"):
+            with self.subTest(raw=raw):
+                step, = self.worksheet(raw)["steps"]
+                self.assertFalse(step["balanced"])
+                self.assertTrue(all(r["equiv"] is None for r in step["rows"]))
+
+    def test_worksheet_rxn_participants_and_counts(self):
+        # Identity control. An elemental balance alone cannot establish a transformation.
+        mol = Path("examples/synthetic.mol").read_bytes().rstrip() + b"\n"
+        raw = b"$RXN\nSynthetic\nOxiranyl\n\n  1  1  1\n" + (b"$MOL\n" + mol) * 3
+        step, = self.worksheet(raw, "one.rxn")["steps"]
+        self.assertEqual([(r["role"], r["equiv"]) for r in step["rows"]],
+                         [("reactant", 1), ("product", 1), ("agent", None)])
+        self.assertIn("error", self.run_job("scheme", raw + raw, "two.rxn"))
+
+    def test_worksheet_cdxml_steps_do_not_infer_amounts_from_text(self):
+        raw = b"""<CDXML BondLength="14.4"><page id="1">
+          <fragment id="2"><n id="3" p="0 0"/><n id="4" p="12 0" Element="8"/>
+            <b id="5" B="3" E="4"/></fragment>
+          <fragment id="6"><n id="7" p="30 0" Element="8"/><n id="8" p="42 0"/>
+            <b id="9" B="7" E="8"/></fragment>
+          <t id="13"><s>4 eq</s></t>
+          <scheme id="10"><step id="11" ReactionStepReactants="2" ReactionStepProducts="6"
+            ReactionStepObjectsAboveArrow="13"/>
+            <step id="12" ReactionStepReactants="6" ReactionStepProducts="2"/></scheme>
+          </page></CDXML>"""
+        data = self.worksheet(raw, "steps.cdxml")
+        self.assertEqual(len(data["steps"]), 2)
+        self.assertTrue(any("text" in w.lower() for w in data["warnings"]))
+        for step in data["steps"]:
+            self.assertEqual([(r["role"], r["equiv"]) for r in step["rows"]],
+                             [("reactant", 1), ("product", 1)])
+        bad = raw.replace(b'Reactants="2"', b'Reactants="77"')
+        self.assertIn("error", self.run_job("scheme", bad, "bad.cdxml"))
+        drawing = raw.split(b"<scheme")[0] + b"</page></CDXML>"
+        step, = self.worksheet(drawing, "drawing.cdxml")["steps"]
+        self.assertEqual([r["role"] for r in step["rows"]], ["unassigned"] * 2)
+
+    def test_worksheet_unassigned_and_invalid_inputs(self):
+        pair = Path("examples/pair.sdf").read_bytes()
+        step, = self.worksheet(pair, "pair.sdf")["steps"]
+        self.assertEqual([(r["role"], r["equiv"]) for r in step["rows"]],
+                         [("unassigned", None)] * 2)
+        for raw in (b"C>>", b"CC..C", b"[Na+].[Cl-]", b"CC.*"):
+            with self.subTest(raw=raw):
+                self.assertIn("error", self.run_job("scheme", raw, "bad.rsmi"))
+
     def test_untitled(self):
         source = Path("examples/synthetic.mol").read_text().replace(
             "Synthetic\n  ChemFlow", "\n  ChemDraw          2D")

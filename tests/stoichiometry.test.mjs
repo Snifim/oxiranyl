@@ -1,8 +1,18 @@
 import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {amounts,worksheetCSV,importedRows} from '../chemflow/web/stoichiometry.js';
 import {molecularSurface,proteinLayer} from '../chemflow/web/protein.js';
 import {camera} from '../chemflow/web/pocket.js';
+
+test('worksheet shares full precision numeric cases with native',()=>{
+  const cases=JSON.parse(readFileSync(new URL('../examples/worksheet/units.json',import.meta.url),'utf8'));
+  for(const {scale,row,expected} of cases){
+    const actual=amounts(scale,row);
+    assert.deepEqual(Object.keys(actual).sort(),Object.keys(expected).sort());
+    for(const [key,x] of Object.entries(expected))assert.ok(Math.abs(actual[key]-x)<1e-12,key);
+  }
+});
 
 const row={name:'=SUM(2,3)',equiv:'1.5',mw:'120',purity:'90',kind:'solid',role:'reactant'};
 test('purity, density and stock molarity use separate conventions',()=>{

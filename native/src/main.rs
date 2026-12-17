@@ -18,6 +18,7 @@ mod density;
 mod data;
 mod jobs;
 mod lab;
+mod worksheet;
 mod library;
 mod mesh;
 mod orientations;
@@ -168,7 +169,7 @@ struct App {
     file_error: Option<String>,
     records: Vec<Molecule>,
     record: usize,
-    sheet: lab::Sheet,
+    sheet: worksheet::Sheet,
     custom: Option<Arc<Protein>>,
     adapter: String,
     compute: String,
@@ -269,7 +270,7 @@ impl App {
             file_error: None,
             records: read_mols(SAMPLE).unwrap(),
             record: 0,
-            sheet: lab::Sheet::default(),
+            sheet: worksheet::Sheet::default(),
             custom: None,
             adapter,
             compute: "Ready for a synthetic check".into(),
@@ -1384,8 +1385,11 @@ impl eframe::App for App {
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
             ui.heading("Edit a molecule");
             ui.label("Click an atom in the Workspace coordinate view. Choose an element, then Preview. Replay shows the isolated molecule relaxing. Apply as copy uses the final frame. New study results can be compared with Set reference pose.");
+            ui.heading("Reaction worksheet");
+            ui.label("In Stoichiometry, open a structured reaction or paste Reaction SMILES. Review each group and append it. In Plan, choose a reference reactant, set its mmol and fill blank equivalents. Confirm the roles, coefficients, desired product and material details. Reconcile uses measured amounts and units instead.");
+            ui.label("Expand Source and annotations to review linked arrow text. Verify every suggestion. Save worksheet keeps inputs and history. Export CSV gives a report of every step.");
             ui.heading("Blood–brain barrier");
-            ui.label("In BBB, open a public or synthetic molecule, select the record and click Predict BBB. The score is exploratory. False positives are common. Reference benchmark shows group results.");
+            ui.label("In BBB, open a public or synthetic molecule, select the record and click Predict BBB. The raw score compares historical class labels. It cannot measure brain exposure. Compare cohorts and calibration shows archived errors. Withheld means no class was assigned.");
             ui.heading("Inspect a binding pocket");
             ui.label("Drag to rotate, right-drag to pan and pinch to zoom. Assembly shows the complete model. Reset view returns to the pocket and keeps both opacities.");
             ui.label("Layers opens in the right inspector. Scroll over the model to zoom in Whole, move the front plane in Cutaway or change width in Slice. Shift-scroll moves the slice. Option-scroll zooms in any mode. A shaded cut face shows where the front plane meets the protein envelope.");

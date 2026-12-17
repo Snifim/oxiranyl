@@ -2,6 +2,7 @@
 use super::{egui, orientations::Scope, App};
 #[derive(Default)]
 pub struct Capture {
+    worksheet: bool,
     interface:bool,
     phase_start:Option<f64>,
     repeatability: bool,
@@ -46,6 +47,7 @@ impl Capture {
         }
     }
     pub fn from_args() -> Option<Self> {
+        let worksheet=std::env::args_os().any(|s|s=="--check-084");
         let interface=std::env::args_os().any(|s|s=="--check-083");
         let properties = std::env::args_os().any(|s| s == "--check-properties");
         let workspace = properties || std::env::args_os().any(|s| s == "--check-workspace");
@@ -58,7 +60,7 @@ impl Capture {
         let repeatability=std::env::args_os().any(|s|s=="--check-080");
         let layout = layers || dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
-        (update || interface
+        (worksheet || update || interface
             || repeatability
             || layout
             || study
@@ -66,7 +68,7 @@ impl Capture {
             || workspace
             || std::env::args_os().any(|s| s == "--check-thermal"))
         .then_some(Self {
-            interface,repeatability,
+            worksheet,interface,repeatability,
             layers,
             dashboard,
             cp17,
@@ -83,6 +85,10 @@ impl Capture {
 }
 impl App {
     pub fn render_check(&mut self, ctx: &egui::Context) {
+        if self.capture.as_ref().is_some_and(|s|s.worksheet){
+            self.worksheet_check(ctx);
+            return;
+        }
         if self.capture.as_ref().is_some_and(|s|s.interface){
             self.interface_check(ctx);
             return;
@@ -645,6 +651,105 @@ impl App {
             14=>self.command(ctx,7),
             15=>{self.shell.palette=false;self.shell.presenting=true;}
             _=>{self.capture=None;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
+        }
+    }
+}
+
+impl App {
+    fn worksheet_check(&mut self, ctx: &egui::Context) {
+        use std::io::Write;
+        let names = ["import", "worksheet", "measured", "bbb", "withheld"];
+        let state = self.capture.as_mut().unwrap();
+        let step = state.step;
+        ctx.request_repaint();
+        if step == 0 && state.frames == 0 {
+            self.tab = 3;
+            self.inspector = false;
+            ctx.set_theme(egui::Theme::Dark);
+            self.jobs.file(
+                "scheme",
+                "complete.cdxml",
+                include_str!("../../examples/worksheet/complete.cdxml"),
+            );
+            state.frames = 1;
+            return;
+        }
+        if self.jobs.busy() {
+            return;
+        }
+        if step == 0 {
+            assert_eq!(
+                self.jobs.scheme["steps"][0]["sourceId"], "61",
+                "{}",
+                self.jobs.status
+            );
+        }
+        if step == 3 {
+            assert_eq!(self.bbb["schema"], "oxiranyl-bbb/2", "{}", self.jobs.status);
+            assert!(self.bbb["score"].is_number());
+        }
+        if step == 4 {
+            assert_eq!(self.bbb["status"], "Withheld");
+            assert!(self.bbb["score"].is_null());
+        }
+        if !state.pending {
+            state.frames += 1;
+            if state.frames >= 12 {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+                state.pending = true;
+            }
+            return;
+        }
+        let Some(image) = ctx.input(|i| {
+            i.events.iter().find_map(|e| match e {
+                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                _ => None,
+            })
+        }) else {
+            return;
+        };
+        let bytes =
+            super::picture::encode(&image, ctx.screen_rect(), ctx.pixels_per_point()).unwrap();
+        let name = names[step];
+        std::fs::File::create_new(format!("{name}.png"))
+            .unwrap()
+            .write_all(&bytes)
+            .unwrap();
+        println!(
+            "{} · {name} · {} × {}",
+            self.adapter,
+            image.width(),
+            image.height()
+        );
+        state.frames = 0;
+        state.pending = false;
+        state.step += 1;
+        match step {
+            0 => self.sheet.exercise_import(&self.jobs.scheme.take()),
+            1 => {
+                ctx.set_theme(egui::Theme::Light);
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(920., 720.)));
+                self.sheet.exercise_measured();
+            }
+            2 => {
+                self.tab = 5;
+                self.load(
+                    "Synthetic.mol".into(),
+                    include_str!("../../examples/synthetic.mol").into(),
+                );
+                self.predict_bbb();
+            }
+            3 => {
+                ctx.set_theme(egui::Theme::Dark);
+                self.file = "Synthetic.smi".into();
+                self.source = "NCC(=O)NCC(=O)O".into();
+                self.record = 0;
+                self.predict_bbb();
+            }
+            _ => {
+                self.capture = None;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
         }
     }
 }

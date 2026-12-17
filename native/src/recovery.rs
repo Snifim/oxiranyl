@@ -56,7 +56,7 @@ struct State {
 struct Snapshot {
     state: State,
     pocket: pocket::Pocket,
-    sheet: lab::Sheet,
+    sheet: worksheet::Sheet,
     reaction: String,
     source: String,
     draft: Option<study::Wizard>,

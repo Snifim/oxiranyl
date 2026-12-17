@@ -36,7 +36,38 @@ def ratios(columns):
     return [float(x) for x in result] if all(0 < x <= 1000 for x in result) else None
 
 
-def _cdxml(text, Chem):
+# Only present complete, unsigned quantities for explicit assignment. Ignore
+# ranges, scientific notation, concentrations expressed as ratios, and free text.
+_QUANTITY = re.compile(
+    r"(?<![\w.+/−–\-])(\d{1,9}(?:\.\d{1,9})?|\.\d{1,9})\s*"
+    r"(equivalents?|equiv|eq|mmol|[µμu]mol|mol|mg|g/mL|g|mL|[µμu]L|M|%)"
+    r"(?=$|[\s,;.)])")
+
+
+def _notes(step, ids):
+    notes = []
+    for side in ("Above", "Below"):
+        for ref in step.get("ReactionStepObjects"+side+"Arrow", "").split():
+            for node in ids[ref].iter("t"):
+                text = " ".join("".join(node.itertext()).split())
+                if not text:
+                    continue
+                if len(notes) >= 32 or len(text) > 512:
+                    raise ValueError("Reduce the number or length of CDXML arrow annotations.")
+                candidates = []
+                for match in _QUANTITY.finditer(text):
+                    value, unit = match.groups()
+                    if re.search(r"[\d.]\s*[-–−,]\s*$|[+−\-<>≤≥~]\s*$", text[:match.start()]):
+                        continue
+                    if re.match(r"\s*/", text[match.end():]):
+                        continue
+                    unit = unit.replace("μ", "µ").replace("uL", "µL").replace("umol", "µmol")
+                    candidates.append(dict(value=value, unit="eq" if unit.startswith("eq") else unit))
+                notes.append(dict(ref=ref, side=side, text=text, candidates=candidates))
+    return notes
+
+
+def _cdxml(text, Chem, metadata=None):
     # Read only plain XML. Never resolve a document type, entity or external file.
     if re.search(r'<!ENTITY|<!DOCTYPE[^>]*\[', text, re.I):
         raise ValueError("Export plain CDXML without custom entities.")
@@ -75,7 +106,7 @@ def _cdxml(text, Chem):
                 [int(a.get("Element", "6")) for a in atoms]):
             raise ValueError("A ChemDraw structure changed on import. Export expanded structures as RXN.")
         sources[key] = mols[0]
-    warnings = ["Drawing text, arrows and conditions are not interpreted. Check labels and add missing reagents."]
+    warnings = ["Review linked arrow text manually. No amounts are assigned from text or drawing positions."]
     if not steps:
         warnings.append("No encoded reaction step. Assign roles manually or export a reaction as RXN.")
         return [[("unassigned", m) for m in sources.values()]], warnings
@@ -98,6 +129,9 @@ def _cdxml(text, Chem):
                     used.add(k)
         if not {"reactant", "product"}.issubset(r for r, _ in parts):
             raise ValueError("Incomplete step. Export the desired reaction separately as RXN.")
+        if metadata is not None:
+            metadata.append(dict(sourceId=step.get("id", ""), records=[k for _, k in parts],
+                                 notes=_notes(step, ids)))
         result.append([(role, sources[k]) for role, k in parts])
     if used != set(sources):
         warnings.append("Unassigned structures appear in a separate group. Review them before using the table.")
@@ -201,8 +235,10 @@ def scheme_json(raw, suffix):
     steps = []
     with rdBase.BlockLogs():
         try:
-            groups, warnings = _read(text, suffix, Chem)
-            for group in groups:
+            metadata = []
+            groups, warnings = (_cdxml(text, Chem, metadata) if suffix == ".cdxml"
+                                else _read(text, suffix, Chem))
+            for index, group in enumerate(groups):
                 rows, columns = [], []
                 for role, mol in group:
                     row, counts = _describe(mol, Chem)
@@ -216,7 +252,11 @@ def scheme_json(raw, suffix):
                     for row in rows:
                         if row["role"] in ("reactant", "product"):
                             row["equiv"] = next(values)
-                steps.append(dict(rows=rows, balanced=bool(balanced)))
+                meta = metadata[index] if index < len(metadata) else {}
+                records = meta.pop("records", None)
+                for i, row in enumerate(rows):
+                    row["record"] = records[i] if records else str(i+1)
+                steps.append(dict(rows=rows, balanced=bool(balanced), **meta))
         except (RuntimeError, OverflowError, IndexError, TypeError) as exc:
             raise ValueError("Structure import failed. Review the drawing or export an expanded RXN.") from exc
     return json.dumps(dict(steps=steps, warnings=warnings, sha256=hashlib.sha256(raw).hexdigest(),

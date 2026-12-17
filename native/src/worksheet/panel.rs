@@ -1,0 +1,621 @@
+use super::*;
+use crate::{
+    appearance::{dropdown, entry},
+    jobs::{pick, save, Jobs},
+    small,
+};
+use base64::{engine::general_purpose::STANDARD, Engine};
+use eframe::egui::{self, Ui};
+
+fn input(ui: &mut Ui, buf: &mut String, hint: &str, max: usize) {
+    entry(
+        ui,
+        ui.available_width(),
+        egui::TextEdit::singleline(buf)
+            .char_limit(max)
+            .horizontal_align(egui::Align::Center),
+        hint,
+        false,
+    );
+}
+fn chooser<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    id: &'static str,
+    selected: &mut T,
+    options: &[T],
+    label: impl Fn(T) -> String,
+) {
+    dropdown(ui, id, ui.available_width(), label(*selected), |ui| {
+        for &v in options {
+            ui.selectable_value(selected, v, label(v));
+        }
+    });
+}
+fn fields(ui: &mut Ui, labels: &[&str], mut draw: impl FnMut(&mut Ui, usize)) {
+    let capacity = (ui.available_width() / 145.).floor().clamp(2., 6.) as usize;
+    let count = labels.len().div_ceil(labels.len().div_ceil(capacity));
+    for start in (0..labels.len()).step_by(count) {
+        ui.push_id(start, |ui| {
+            ui.columns(count.min(labels.len() - start), |cols| {
+                for (i, cell) in cols.iter_mut().enumerate() {
+                    let k = start + i;
+                    if let Some(label) = labels.get(k) {
+                        cell.vertical_centered(|ui| {
+                            ui.add_sized(
+                                [ui.available_width(), 18.],
+                                egui::Label::new(egui::RichText::new(*label).size(13.)).truncate(),
+                            )
+                            .on_hover_text(*label);
+                            draw(ui, k);
+                        });
+                    }
+                }
+            });
+        });
+    }
+}
+fn card(ui: &mut Ui, show: impl FnOnce(&mut Ui)) {
+    egui::Frame::new()
+        .fill(ui.visuals().faint_bg_color)
+        .inner_margin(12)
+        .corner_radius(14)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            show(ui);
+        });
+}
+fn yield_label(a: &Amounts) -> String {
+    a.yield_pct.map_or_else(
+        || "Yield unavailable".into(),
+        |v| format!("{}% yield", display(Some(v))),
+    )
+}
+fn label(j: &J) -> &str {
+    j.as_str().unwrap_or("—")
+}
+impl Sheet {
+    fn importer(&mut self, ui: &mut Ui, j: &mut Jobs) {
+        ui.add_enabled_ui(!j.busy(), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .button("Open reaction…")
+                    .on_hover_text("CDXML, RXN V2000, MOL, SDF or Reaction SMILES")
+                    .clicked()
+                {
+                    match pick(&["cdxml", "rxn", "mol", "sdf", "smi", "rsmi"], 2097152) {
+                        Ok(Some((n, s))) => {
+                            j.scheme = J::Null;
+                            j.reaction.clear();
+                            self.repeat = false;
+                            j.file("scheme", &n, &s);
+                        }
+                        Err(e) => j.status = e,
+                        _ => (),
+                    }
+                }
+                let w = (ui.max_rect().width() - 295.).clamp(150., 480.);
+                if entry(
+                    ui,
+                    w,
+                    egui::TextEdit::singleline(&mut j.reaction),
+                    "Reaction SMILES",
+                    false,
+                )
+                .changed()
+                {
+                    j.scheme = J::Null;
+                    self.repeat = false;
+                }
+                if ui
+                    .add_enabled(
+                        !j.reaction.trim().is_empty(),
+                        egui::Button::new("Read reaction"),
+                    )
+                    .clicked()
+                {
+                    j.scheme = J::Null;
+                    self.repeat = false;
+                    j.file("scheme", "reaction.smi", &j.reaction.clone());
+                }
+            });
+        });
+        let steps = list(&j.scheme["steps"]);
+        if steps.is_empty() {
+            small(ui,"CDXML, RXN, MOL, SDF or reactants>agents>products. Only public or synthetic inputs.");
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.strong("Import preview");
+            for i in 0..steps.len() {
+                if ui
+                    .selectable_value(&mut j.step, i, format!("Group {}", i + 1))
+                    .changed()
+                {
+                    self.repeat = false;
+                }
+            }
+        });
+        for w in list(&j.scheme["warnings"]) {
+            small(ui, label(w));
+        }
+        let Some(step) = steps.get(j.step) else {
+            return;
+        };
+        for r in list(&step["rows"]) {
+            ui.label(format!(
+                "{}   ·   {}   ·   {} g/mol   ·   ratio {}",
+                label(&r["role"]),
+                label(&r["formula"]),
+                display(r["mw"].as_f64()),
+                display(r["equiv"].as_f64())
+            ));
+        }
+        if step["balanced"] != true {
+            ui.label("No unique positive balance. Review the complete equation.");
+        }
+        let dup = (0..steps.len()).any(|i| self.book.duplicate(&j.scheme, i));
+        if dup {
+            ui.checkbox(
+                &mut self.repeat,
+                "Match found. Allow a separate copy of the same reaction",
+            );
+        }
+        let mut indices = vec![];
+        let count = steps.len();
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Append reviewed step").clicked() {
+                indices.push(j.step);
+            }
+            if count > 1 && ui.button("Append all as separate steps").clicked() {
+                indices.extend(0..count);
+            }
+            if ui.button("Cancel import").clicked() {
+                j.scheme = J::Null;
+                self.repeat = false;
+            }
+        });
+        if !indices.is_empty() {
+            let old = self.book.clone();
+            match self.book.append(&j.scheme, &indices, self.repeat) {
+                Ok(()) => {
+                    self.remember(old);
+                    self.target = None;
+                    self.repeat = false;
+                    j.status = "Imported. Review each step independently.".into();
+                    j.scheme = J::Null;
+                }
+                Err(e) => j.status = e.into(),
+            }
+        }
+    }
+    pub fn show(&mut self, ui: &mut Ui, j: &mut Jobs) {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(egui::RichText::new("Stoichiometry").strong().size(21.));
+            if ui.button("Open worksheet…").clicked() {
+                match pick(&["json"], storage::MAX_BYTES) {
+                    Ok(Some((_, s))) => match self.open(&s) {
+                        Ok(()) => {
+                            j.status = "Worksheet loaded. Undo restores the previous sheet.".into();
+                            j.scheme = J::Null;
+                        }
+                        Err(e) => j.status = e.into(),
+                    },
+                    Err(e) => j.status = e,
+                    _ => (),
+                }
+            }
+            if ui.button("Save worksheet…").clicked() {
+                j.status = if self.valid() {
+                    save("worksheet.json", &serde_json::to_vec(&self.book).unwrap())
+                } else {
+                    "Check worksheet size and fields before saving.".into()
+                };
+            }
+            if ui.button("Export CSV").clicked() {
+                j.status = save("stoichiometry.csv", self.book.csv().as_bytes());
+            }
+            if ui
+                .add_enabled(!self.undo.is_empty(), egui::Button::new("Undo"))
+                .clicked()
+            {
+                self.undo();
+            }
+        });
+        self.importer(ui, j);
+        ui.separator();
+        ui.horizontal_wrapped(|ui| {
+            for i in 0..self.book.steps.len() {
+                if ui
+                    .selectable_value(&mut self.book.active, i, format!("Step {}", i + 1))
+                    .changed()
+                {
+                    self.target = None;
+                }
+            }
+            if ui
+                .add_enabled(self.book.steps.len() < 64, egui::Button::new("New step"))
+                .clicked()
+            {
+                self.remember(self.book.clone());
+                self.target = None;
+                self.book.active = self.book.steps.len();
+                self.book.steps.push(Step::empty());
+            }
+        });
+        let idx = self.book.active;
+        let stale = self.book.stale(idx);
+        let mut step = self.book.steps[idx].clone();
+        let can_add = self.book.steps.iter().map(|s| s.rows.len()).sum::<usize>() < 1000;
+        ui.push_id(("step",idx),|ui|{
+            step.controls(ui,can_add,&mut self.target);
+            let result=step.calculate(&stale);
+            if let Some(issue)=result.issue {ui.label(issue);}
+            else{
+                let names=result.limits.iter().filter_map(|id|step.row(Some(*id)).map(Row::title)).collect::<Vec<_>>();
+                ui.strong(format!("{}   ·   {}",if names.len()>1{"Co-limiting"}else{"Limiting"},names.join("  +  ")));
+                if let Some((r,a))=step.rows.iter().zip(&result.rows).find(|(r,_)|Some(r.id)==step.desired){
+                    ui.label(format!("{}   ·   {} mmol   ·   {} mg theoretical   ·   {}",r.title(),display(a.mmol),display(a.mg),yield_label(a)));
+                    if a.yield_pct.is_some_and(|p|p>100.+1e-10){ui.colored_label(crate::appearance::error(ui.visuals().dark_mode),"Check yield above 100%");}
+                }
+            }
+            if step.rows.len()>1 {
+                ui.collapsing("Review all amounts",|ui|{
+                    let rows=step.rows.iter().zip(&result.rows).map(|(r,a)|vec![
+                        r.title(),format!("{:?}",r.role),display(a.mmol),display(a.mg),display(a.ml),display(a.yield_pct)
+                    ]).collect::<Vec<_>>();
+                    crate::table::show(ui,"quantities",&["Participant","Role","mmol","mg","mL","Yield %"],&rows,None);
+                    small(ui,"Product mass is theoretical. Other entries reflect the selected mode. A dash means unavailable or unused.");
+                });
+            }
+            let mut remove=None;
+            let mut up=None;
+            for (k,(r,a)) in step.rows.iter_mut().zip(&result.rows).enumerate(){
+                ui.push_id(("row",r.id),|ui|card(ui,|ui|{
+                    ui.horizontal_wrapped(|ui|{
+                        ui.strong(format!("#{}",r.id));
+                        if !step.reconcile && step.reference==Some(r.id){ui.label("Reference");}
+                        if step.desired==Some(r.id){ui.label("Desired product");}
+                        if result.limits.contains(&r.id){ui.label("Limiting");}
+                        if let Some(o)=&r.origin{
+                            ui.label(&o.formula);
+                            if o.review {ui.label("Check identity and stereo");}
+                        }
+                        if k>0 && ui.button("Move up").clicked(){up=Some(k);}
+                        if ui.button("Remove").clicked(){remove=Some(k);}
+                    });
+                    r.fields(ui,step.reconcile,step.reference==Some(r.id));
+                    if step.reconcile && r.role==Role::Reactant {
+                        for from in 0..idx {
+                            if self.book.stale(from).is_empty(){
+                                if let Some((link,n))=self.book.available(from,idx,r){
+                                    if r.link.as_ref()!=Some(&link) || value(&r.measured)!=Some(n){
+                                        if ui.button(format!("Confirm all {} mmol from step {} · #{}",display(Some(n)),from+1,link.product)).clicked(){
+                                            r.link=Some(link); r.measured=n.to_string(); r.unit=Unit::Mmol;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if let Some(link)=r.link.clone() {
+                            ui.horizontal_wrapped(|ui|{
+                                ui.label(format!("From step {} · #{} · revision {}",link.step+1,link.product,link.revision));
+                                if ui.button("Unlink and clear").clicked(){r.link=None;r.measured.clear();}
+                            });
+                        }
+                    }
+                    r.details(ui,a,&mut j.status);
+                }));
+            }
+            if let Some(k)=remove {step.rows.remove(k);}
+            if let Some(k)=up{step.rows.swap(k,k-1);}
+            if !step.row(step.reference).is_some_and(|r|r.role==Role::Reactant){step.reference=None;}
+            if !step.row(step.desired).is_some_and(|r|r.role==Role::Product){step.desired=None;}
+            if !step.history.is_empty(){
+                ui.collapsing(format!("Change history   ·   {}",step.history.len()),|ui|{
+                    for line in step.history.iter().rev(){small(ui,line);}
+                });
+            }
+        });
+        if step != self.book.steps[idx] {
+            step.record(&self.book.steps[idx]);
+            let old = self.book.clone();
+            self.book.steps[idx] = step;
+            if self.valid() {
+                self.remember(old);
+            } else {
+                self.book = old;
+                j.status = "Edit exceeds worksheet limits. Previous values retained.".into();
+            }
+            ui.ctx().request_repaint();
+        }
+    }
+}
+
+impl Step {
+    fn controls(&mut self, ui: &mut Ui, can_add: bool, target: &mut Option<u32>) {
+        if let Some(src) = &self.source {
+            let heading = format!(
+                "Source and annotations   ·   Group {}   ·   {}",
+                src.step,
+                if src.balanced {
+                    "Balanced on import"
+                } else {
+                    "Check balance"
+                }
+            );
+            ui.collapsing(heading,|ui|{
+                small(ui,&format!("RDKit {}   ·   Step ID {}",src.rdkit,if src.source_id.is_empty(){"—"}else{&src.source_id}));
+                ui.label(format!("SHA-256   {}",src.sha256));
+                for warning in &src.warnings {small(ui,warning);}
+                if !src.notes.is_empty(){
+                    ui.label("Choose a participant to assign a suggestion. Verify the meaning of any percentage. Measured inputs appear in Reconcile.");
+                    let selected=self.rows.iter().find(|r|Some(r.id)==*target).map(Row::title).unwrap_or("Choose participant".into());
+                    dropdown(ui,"target",260.,selected,|ui|{
+                        for r in &self.rows {ui.selectable_value(target,Some(r.id),r.title());}
+                    });
+                    for note in &src.notes{
+                        ui.label(format!("{} arrow · object {} · {}",note.side,note.r#ref,note.text));
+                        for c in &note.candidates{
+                            if let Some(r)=self.rows.iter_mut().find(|r|Some(r.id)==*target){
+                                if let Some((field,old,new))=c.assignment(r,self.reference){
+                                    ui.horizontal_wrapped(|ui|{
+                                        ui.label(format!("{} · {field} · {} → {new}",r.title(),if old.is_empty(){"blank"}else{&old}));
+                                        if ui.button("Confirm assignment").clicked() && c.apply(r,self.reference){
+                                            self.history.push(format!("Object {} · {} · #{} {field} = {new}",note.r#ref,note.text,r.id));
+                                        }
+                                    });
+                                }else{small(ui,&format!("{} {} · Check selected role and form",c.value,c.unit));}
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut self.reconcile, false, "Plan");
+            ui.selectable_value(&mut self.reconcile, true, "Reconcile");
+            if !self.reconcile {
+                ui.label("Reference mmol");
+                entry(
+                    ui,
+                    115.,
+                    egui::TextEdit::singleline(&mut self.scale).char_limit(64),
+                    "Scale",
+                    false,
+                );
+                let ready = self
+                    .row(self.reference)
+                    .and_then(|r| positive(&r.ratio))
+                    .is_some()
+                    && self.rows.iter().any(|r| {
+                        r.role == Role::Reactant && r.eq.is_empty() && positive(&r.ratio).is_some()
+                    });
+                if ui
+                    .add_enabled(ready, egui::Button::new("Fill blank equivalents"))
+                    .clicked()
+                {
+                    self.fill();
+                }
+            }
+            if ui
+                .add_enabled(can_add, egui::Button::new("Add row"))
+                .clicked()
+            {
+                self.add();
+            }
+        });
+        if self.reconcile {
+            small(ui,"Enter active mole amounts, gross masses or volumes. Active stock molarity already accounts for assay.");
+        } else {
+            small(ui,"The reference sets 1 eq. Fill uses equation ratios. Enter equivalents before switching references.");
+        }
+        ui.horizontal_wrapped(|ui| {
+            for (role, selection, placeholder, id) in [
+                (
+                    Role::Reactant,
+                    self.reference,
+                    "Choose reference",
+                    "reference",
+                ),
+                (
+                    Role::Product,
+                    self.desired,
+                    "Choose desired product",
+                    "desired",
+                ),
+            ] {
+                if self.reconcile && role == Role::Reactant {
+                    continue;
+                }
+                let mut next = selection;
+                let current = self
+                    .row(selection)
+                    .map(|r| {
+                        format!(
+                            "{} · {}",
+                            if role == Role::Product {
+                                "Product"
+                            } else {
+                                "Reference"
+                            },
+                            r.title()
+                        )
+                    })
+                    .unwrap_or(placeholder.into());
+                dropdown(ui, id, 240., current, |ui| {
+                    for r in self.rows.iter().filter(|r| r.role == role) {
+                        let enabled = role != Role::Reactant
+                            || self.reference.is_none()
+                            || positive(&r.eq).is_some();
+                        ui.add_enabled_ui(enabled, |ui| {
+                            ui.selectable_value(&mut next, Some(r.id), r.title());
+                        });
+                    }
+                });
+                if let Some(id) = next {
+                    if role == Role::Reactant {
+                        self.choose_reference(id);
+                    } else {
+                        self.desired = next;
+                    }
+                }
+            }
+        });
+        ui.add_enabled(
+            self.complete().is_ok(),
+            egui::Checkbox::new(
+                &mut self.reviewed,
+                "I verified the equation, roles and material identities",
+            ),
+        );
+    }
+}
+impl Row {
+    fn fields(&mut self, ui: &mut Ui, measured: bool, reference: bool) {
+        let prod = self.role.product();
+        let extra = if prod {
+            "Isolated mg"
+        } else {
+            match self.form {
+                Form::Liquid => "Density g/mL",
+                Form::Stock => "Active mol/L",
+                _ => "Purity %",
+            }
+        };
+        let mut labels = vec![
+            "Substance",
+            "Role",
+            if prod { "Assay %" } else { "Form" },
+            "g/mol",
+            "Coefficient",
+            extra,
+        ];
+        if !prod {
+            if measured {
+                labels.extend(["Measured", "Unit"]);
+            } else {
+                labels.push("Planned eq");
+            }
+        }
+        if !prod && self.form == Form::Liquid {
+            labels.push("Purity %");
+        }
+        labels.push("Material basis");
+        fields(ui, &labels, |ui, k| match labels[k] {
+            "Substance" => input(ui, &mut self.name, "Name", 256),
+            "Role" => {
+                let old = self.role;
+                chooser(
+                    ui,
+                    "role",
+                    &mut self.role,
+                    &[
+                        Role::Unassigned,
+                        Role::Reactant,
+                        Role::Agent,
+                        Role::Catalyst,
+                        Role::Solvent,
+                        Role::Product,
+                        Role::Byproduct,
+                    ],
+                    |v| format!("{v:?}"),
+                );
+                if self.role != old {
+                    if self.link.take().is_some() {
+                        self.measured.clear();
+                    }
+                    if self.role.required() != old.required() {
+                        self.ratio.clear();
+                    }
+                    if self.role.product() != old.product() {
+                        self.purity.clear();
+                        self.form = Form::Unknown;
+                    }
+                }
+            }
+            "Form" => chooser(
+                ui,
+                "form",
+                &mut self.form,
+                &[Form::Unknown, Form::Solid, Form::Liquid, Form::Stock],
+                |v| format!("{v:?}"),
+            ),
+            "g/mol" => input(ui, &mut self.mw, "Mass", 64),
+            "Coefficient" if self.role.required() => input(ui, &mut self.ratio, "Ratio", 64),
+            "Planned eq" if reference => {
+                ui.add_sized([ui.available_width(), 30.], egui::Label::new("1"));
+            }
+            "Planned eq" => input(ui, &mut self.eq, "Equivalents", 64),
+            "Purity %" | "Assay %" => input(ui, &mut self.purity, "Unknown", 64),
+            "Density g/mL" => input(ui, &mut self.density, "Density", 64),
+            "Active mol/L" => input(ui, &mut self.stock, "Molarity", 64),
+            "Isolated mg" => input(ui, &mut self.isolated, "Mass", 64),
+            "Measured" => {
+                ui.add_enabled_ui(self.link.is_none(), |ui| {
+                    input(ui, &mut self.measured, "Amount", 64)
+                });
+            }
+            "Unit" => {
+                ui.add_enabled_ui(self.link.is_none(), |ui| {
+                    chooser(ui, "unit", &mut self.unit, &Unit::ALL, |u| u.name().into())
+                });
+            }
+            "Material basis" => input(ui, &mut self.basis, "Salt / solvate", 256),
+            _ => {
+                ui.label("—");
+            }
+        });
+    }
+    fn details(&self, ui: &mut Ui, a: &Amounts, status: &mut String) {
+        ui.horizontal_wrapped(|ui| {
+            ui.strong(format!("{} mmol", display(a.mmol)));
+            if self.role.product() {
+                ui.label(format!(
+                    "{} mg theoretical   ·   {}",
+                    display(a.mg),
+                    yield_label(a)
+                ));
+            } else {
+                if a.mg.is_some() {
+                    ui.label(format!("{} mg", display(a.mg)));
+                }
+                if a.ml.is_some() {
+                    ui.label(format!("{} mL", display(a.ml)));
+                }
+            }
+        });
+        if !a.checks.is_empty() {
+            let msg = a.checks.join("   ·   ");
+            if a.yield_pct.is_some_and(|p| p > 100. + 1e-10) {
+                ui.colored_label(crate::appearance::error(ui.visuals().dark_mode), msg);
+            } else {
+                small(ui, &msg);
+            }
+        }
+        if let Some(o) = &self.origin {
+            ui.collapsing(
+                format!(
+                    "Original {}   ·   {}   ·   balanced ratio {}",
+                    o.role,
+                    o.formula,
+                    display(o.ratio)
+                ),
+                |ui| {
+                    ui.label(format!(
+                        "Record {}   ·   {}   ·   {} g/mol",
+                        o.record,
+                        o.name,
+                        mass_text(o.mw)
+                    ));
+                    ui.label(&o.smiles);
+                    if !o.svg.is_empty() && ui.button("Save SVG").clicked() {
+                        *status = match STANDARD.decode(o.svg.as_bytes()) {
+                            Ok(data) => save("structure.svg", &data),
+                            Err(_) => "Drawing unavailable".into(),
+                        };
+                    }
+                },
+            );
+        }
+    }
+}

@@ -165,12 +165,24 @@ class Packaging(unittest.TestCase):
             self.assertTrue(0<=r["score"]<=1)
             self.assertEqual(r["label"], "BBB+" if r["score"]>=.5 else "BBB−")
             self.assertEqual(r["benchmark"]["n"],1424)
+            self.assertEqual(r["schema"], "oxiranyl-bbb/2")
+            self.assertFalse(r["calibrated"])
+            self.assertEqual(r["overlap"]["sourceParent"], r["trainingParent"])
+            self.assertIsNone(r["overlap"]["usedForFit"])
+            self.assertIsNone(r["policy"]["uncertaintyBand"])
+            self.assertEqual(r["comparison"]["sha256"], hashlib.sha256(data.read_bytes()).hexdigest())
+            self.assertAlmostEqual(r["comparison"]["all"]["falsePositiveRate"], 574/747)
+            self.assertAlmostEqual(r["comparison"]["all"]["precision"], 653/1227)
+            self.assertAlmostEqual(r["comparison"]["excludingPeptideProxy"]["falsePositiveRate"], 554/689)
         self.assertIn("error",worker(app,dict(job,record=2)))
         for s in ["C.C","C[C](C)C","FC(Cl)(Br)I"]:
             self.assertIn("error",worker(app,dict(job,ligand=s,suffix=".smi")))
         withheld=worker(app,dict(job,ligand="NCC(=O)NCC(=O)O",suffix=".smi"))
         self.assertEqual(withheld["status"],"Withheld")
         self.assertNotIn("score",withheld)
+        self.assertNotIn("label", withheld)
+        self.assertIn("backbone", withheld["reason"])
+        self.assertIsNone(withheld["overlap"]["sourceParent"])
 
 
 if __name__ == "__main__":

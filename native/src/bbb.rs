@@ -19,7 +19,10 @@ impl App {
             ui,
             "Runs on this Mac. Use public or synthetic molecules only.",
         );
-        small(ui, "The reference benchmark below uses a separate set of molecules. It stays the same when you change files.");
+        small(
+            ui,
+            "The archived error counts stay the same when you change molecules.",
+        );
         if !jobs::extended_reader() {
             self.bbb_legacy(ui);
         }
@@ -27,7 +30,7 @@ impl App {
 
     pub fn bbb_page(&mut self, ui: &mut Ui) {
         title(ui, "Blood–brain barrier");
-        ui.label("Explore whether the selected molecule resembles compounds labeled as crossing the blood–brain barrier.");
+        ui.label("Compare your molecule with historical BBB class labels. Brain exposure and transport require separate evidence.");
         ui.add_space(8.);
         if jobs::extended_reader() {
             ui.horizontal_wrapped(|ui| {
@@ -85,46 +88,13 @@ impl App {
             let r = &self.bbb;
             if !r.is_null() && r["record"] == self.record + 1 {
                 ui.separator();
-                if let Some(score) = r["score"].as_f64() {
-                    let positive = r["label"] == "BBB+";
-                    ui.heading(if positive {
-                        "BBB+   ·   Predicted to cross"
-                    } else {
-                        "BBB−   ·   Predicted not to cross"
-                    });
-                    ui.label(format!(
-                        "Model score   {score:.4}   /   1.0      ·      BBB+ cutoff   0.50"
-                    ));
-                    let (track, _) = ui.allocate_exact_size(
-                        egui::vec2(ui.available_width().min(420.), 16.),
-                        egui::Sense::hover(),
-                    );
-                    let ink = ui.visuals().text_color();
-                    let bar = track.shrink2(egui::vec2(0., 5.));
-                    ui.painter()
-                        .rect_filled(bar, 3., ui.visuals().widgets.hovered.weak_bg_fill);
-                    let mut fill = bar;
-                    fill.set_right(bar.left() + bar.width() * score as f32);
-                    ui.painter().rect_filled(fill, 3., ink);
-                    ui.painter().vline(
-                        track.center().x,
-                        track.y_range(),
-                        egui::Stroke::new(2_f32, ui.visuals().weak_text_color()),
-                    );
-                    ui.label("Exploratory classification. The score is not a probability of brain entry or a measure of how much reaches the brain.");
-                    if r["trainingParent"] == true {
-                        ui.strong("A matching parent structure appears in the source training table. This prediction is not independent.");
-                    }
-                    if let Some(c) = r["benchmark"]["confusion"].as_object() {
-                        let n = |key: &str| c.get(key).and_then(J::as_u64).unwrap_or(0);
-                        ui.label(format!("False positives are common. At this cutoff, {} of {} negatives were misclassified and {} of {} positives were missed.",n("fp"),n("tn")+n("fp"),n("fn"),n("tp")+n("fn")));
-                    }
-                } else {
-                    ui.heading("Prediction withheld");
-                    ui.label(r["reason"].as_str().unwrap_or("Review this structure."));
-                }
+                result_panel(ui, r);
                 ui.add_space(6.);
                 ui.heading("Molecule profile");
+                small(
+                    ui,
+                    "Descriptors give context. Only the connectivity fingerprint enters the model.",
+                );
                 let rows = [
                     ("Formula", "formula"),
                     ("Molar mass (g/mol)", "molar_mass_g_mol"),
@@ -158,9 +128,12 @@ impl App {
             ui.label("The offline predictor requires the packaged Apple Silicon app. Other builds can use the optional classification tools in the inspector.");
         }
         ui.separator();
-        ui.collapsing("Reference benchmark   ·   1,424 B3DB structures", |ui| {
-            lab::assays(ui, true, &self.d.bbb);
-        });
+        ui.collapsing(
+            "Earlier model comparison   ·   separate from this result",
+            |ui| {
+                lab::assays(ui, true, &self.d.bbb);
+            },
+        );
     }
     pub fn predict_bbb(&mut self) {
         self.bbb = J::Null;
@@ -184,4 +157,122 @@ impl App {
         }
         self.jobs.pilot(ui, "bbb");
     }
+}
+
+fn result_panel(ui: &mut Ui, r: &J) {
+    if r["status"] == "Withheld" {
+        ui.heading("Withheld");
+        ui.label(r["reason"].as_str().unwrap_or("Review this structure."));
+        small(
+            ui,
+            "No score or class was assigned. This is not a negative result.",
+        );
+        return;
+    }
+    let (Some(score), Some(cut), Some(label)) = (
+        r["score"].as_f64(),
+        r["threshold"].as_f64(),
+        r["label"].as_str(),
+    ) else {
+        ui.label("Classification unavailable. Review the result file.");
+        return;
+    };
+    ui.heading(format!("Exploratory BBB class   ·   {label}"));
+    ui.strong(format!(
+        "Raw score   {score:.4}      ·      Positive at ≥ {cut:.2}"
+    ));
+    ui.label("This uncalibrated score describes a historical binary class. It cannot give the probability of brain entry.");
+    match r["overlap"]["sourceParent"].as_bool() {
+        Some(true) => {
+            ui.strong(
+                "Parent found in the Martins source table. Inclusion in model fitting is unknown.",
+            );
+        }
+        Some(false) => {
+            ui.label("No parent match in the Martins table. Close analogues may still occur.");
+        }
+        None => {
+            ui.label("Source overlap unknown.");
+        }
+    }
+    small(
+        ui,
+        "Applicability to this molecule is unassessed. No validated uncertainty band is available.",
+    );
+    let data = &r["comparison"];
+    let Some(summary) = errors(&data["all"]) else {
+        ui.label("Archived error counts unavailable.");
+        return;
+    };
+    ui.separator();
+    ui.strong("Archived B3DB results   ·   false positives are common");
+    ui.label(summary);
+    ui.collapsing("Compare cohorts and calibration", |ui| {
+        let a=&data["all"];
+        let b=&data["excludingPeptideProxy"];
+        if let Some(detail)=errors(b) {
+            ui.label(format!("Excluding the peptide proxy only   ·   {detail}"));
+            let mut rows=vec![];
+            for (name,key) in [("Structures","n"),("Positive labels","positive"),("Negative labels","negative")] {
+                rows.push(vec![name.to_owned(),a[key].to_string(),b[key].to_string()]);
+            }
+            for (name,key) in [("Sensitivity","sensitivity"),("Specificity","specificity"),("Precision","precision"),("Positive calls","positiveCallRate")] {
+                let pct=|d:&J|d[key].as_f64().map_or("—".into(), |n|format!("{:.1}%",100.*n));
+                rows.push(vec![name.to_owned(),pct(a),pct(b)]);
+            }
+            for (name,key) in [("ROC AUC","roc_auc"),("Brier loss","brier")] {
+                let value=|d:&J|d[key]["value"].as_f64().map_or("—".into(), |n|format!("{n:.4}"));
+                rows.push(vec![name.to_owned(),value(a),value(b)]);
+            }
+            table::show(ui,"bbb_errors",&["Measure","Full","Proxy excluded"],&rows,None);
+        }
+        if let Some(bin)=list(&a["calibration"]).iter().find(|x| x["bin"]==9) {
+            ui.label(format!("Highest full-cohort bin   ·   {} records averaged {:.3} while {:.1}% had positive labels.",bin["n"],num(&bin["predicted"]),100.*num(&bin["observed"])));
+        }
+        small(ui, "Neither cohort tests all current import and withholding rules. Performance on new compounds remains unknown.");
+    });
+}
+
+fn errors(d: &J) -> Option<String> {
+    let c = &d["confusion"];
+    let (tp, tn, fp, miss) = (
+        c["tp"].as_u64()?,
+        c["tn"].as_u64()?,
+        c["fp"].as_u64()?,
+        c["fn"].as_u64()?,
+    );
+    let (neg, pos, calls) = (tn + fp, tp + miss, tp + fp);
+    if neg == 0 || pos == 0 || calls == 0 {
+        return None;
+    }
+    Some(format!("{fp} of {neg} negatives called positive ({:.1}%). {tp} of {calls} positive calls correct ({:.1}%). {miss} of {pos} positives missed.",100.*fp as f64/neg as f64,100.*tp as f64/calls as f64))
+}
+
+#[test]
+fn report_distinguishes_denominators_and_abstentions() {
+    let archive: J = serde_json::from_str(include_str!("../../benchmarks/mac-bbb.json")).unwrap();
+    let full = errors(&archive["all"]).unwrap();
+    assert!(
+        full.contains("574 of 747")
+            && full.contains("76.8%")
+            && full.contains("653 of 1227")
+            && full.contains("53.2%")
+            && full.contains("24 of 677")
+    );
+    assert!(errors(&archive["excludingPeptideProxy"])
+        .unwrap()
+        .contains("80.4%"));
+    assert!(errors(&J::Null).is_none());
+    let mut panel = crate::ui_test::Panel::new(440.);
+    panel.show(|ui| {
+        result_panel(
+            ui,
+            &serde_json::json!({"status":"Withheld","reason":"Example","score":0.0}),
+        )
+    });
+    assert!(panel.labels.iter().any(|l| l.0 == "Withheld"));
+    assert!(!panel
+        .labels
+        .iter()
+        .any(|l| l.0.contains("BBB−") || l.0.contains("Raw score")));
 }

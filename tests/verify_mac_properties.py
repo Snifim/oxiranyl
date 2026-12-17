@@ -109,6 +109,15 @@ class MacWorker(unittest.TestCase):
         for step in data["steps"]:
             self.assertEqual([(r["role"], r["equiv"]) for r in step["rows"]],
                              [("reactant", 1), ("product", 1)])
+        first, second = data["steps"]
+        self.assertEqual(first["sourceId"], "11")
+        self.assertEqual([r["record"] for r in first["rows"]], ["2", "6"])
+        self.assertEqual(first["notes"], [dict(ref="13", side="Above", text="4 eq",
+                                              candidates=[dict(value="4", unit="eq")])])
+        self.assertEqual(second["notes"], [])
+        changed = raw.replace(b"4 eq", b"1.5 mmol; 20 mg; 5-10 mg; 0.4 M; -2 eq")
+        note = self.worksheet(changed, "units.cdxml")["steps"][0]["notes"][0]
+        self.assertEqual([x["unit"] for x in note["candidates"]], ["mmol", "mg", "M"])
         bad = raw.replace(b'Reactants="2"', b'Reactants="77"')
         self.assertIn("error", self.run_job("scheme", bad, "bad.cdxml"))
         drawing = raw.split(b"<scheme")[0] + b"</page></CDXML>"

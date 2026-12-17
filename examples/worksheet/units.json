@@ -1,0 +1,9 @@
+[
+  {"scale":2,"row":{"kind":"solid","equiv":1.5,"mw":120,"purity":90},"expected":{"mmol":3,"mg":400}},
+  {"scale":2,"row":{"kind":"liquid","equiv":1.5,"mw":120,"purity":90,"density":0.8},"expected":{"mmol":3,"mg":400,"ml":0.5}},
+  {"scale":2,"row":{"kind":"stock","equiv":1.5,"stock":2,"purity":40},"expected":{"mmol":3,"ml":1.5}},
+  {"scale":1,"row":{"kind":"product","equiv":1,"mw":200,"purity":95,"isolated":160},"expected":{"mmol":1,"mg":200,"yieldPct":76}},
+  {"scale":1,"row":{"kind":"product","equiv":1,"mw":200,"purity":90,"isolated":0},"expected":{"mmol":1,"mg":200,"yieldPct":0}},
+  {"scale":1,"row":{"kind":"product","equiv":1,"mw":200,"purity":90,"isolated":""},"expected":{"mmol":1,"mg":200}},
+  {"scale":0.3,"row":{"kind":"liquid","equiv":1.25,"mw":134.17,"purity":95,"density":0.9},"expected":{"mmol":0.375,"mg":52.96184210526316,"ml":0.05884649122807018}}
+]

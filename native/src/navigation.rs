@@ -178,6 +178,8 @@ impl App {
                 }
             }
         });
+        ui.add_space(8.);
+        small(ui, crate::RELEASE);
     }
     pub fn navigation(&mut self, ctx: &egui::Context) {
         if self.studies_open {

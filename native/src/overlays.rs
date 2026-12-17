@@ -252,7 +252,7 @@ impl Stack {
             if show_contacts {
                 self.comparison.paint(mesh);
             }
-            reference.draw_tinted(mesh, true, false, Some(pocket::compare::ROSE));
+            reference.draw_pose(mesh,true,pocket::compare::ROSE,false);
             return;
         }
         for (i, slot) in self.slots.iter().enumerate() {

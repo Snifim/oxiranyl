@@ -92,7 +92,7 @@ impl Renderer {
         );
         let camera = d.create_buffer(&w::BufferDescriptor {
             label: Some("Camera"),
-            size: 128,
+            size: std::mem::size_of::<CameraUniform>() as u64,
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -224,6 +224,8 @@ impl Renderer {
         })
     }
 }
+type CameraUniform = [[f32; 4]; 9];
+fn opaque() -> f32 { 1. }
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Camera {
     pub rot: Quat,
@@ -235,6 +237,8 @@ pub struct Camera {
     pub thickness: f32,
     pub surface: f32,
     pub ribbons: f32,
+    #[serde(default = "opaque")]
+    pub wires: f32,
     pub strength: f32,
     pub fill_cut: bool,
     pub light: f32,
@@ -262,7 +266,7 @@ impl Camera {
             && self.clip.abs() <= 150.
             && (0.5..=40.).contains(&self.thickness)
             && self.light.abs() <= 180.
-            && [self.surface, self.ribbons, self.strength, self.shadow]
+            && [self.surface, self.ribbons, self.wires, self.strength, self.shadow]
                 .iter()
                 .all(|x| (0.0..=1.).contains(x))
     }
@@ -278,6 +282,7 @@ impl Default for Camera {
             thickness: 6.,
             surface: 1.,
             ribbons: 1.,
+            wires: 1.,
             strength: 0.85,
             fill_cut: true,
             light: -34.,
@@ -330,6 +335,7 @@ impl Camera {
         *self = Self {
             surface: self.surface,
             ribbons: self.ribbons,
+            wires: self.wires,
             strength: self.strength,
             fill_cut: self.fill_cut,
             light: self.light,
@@ -496,6 +502,7 @@ impl Camera {
             if ui.button("Restore opaque view").clicked() {
                 self.surface = 1.;
                 self.ribbons = 1.;
+                self.wires = 1.;
                 self.section = 0;
                 self.strength = 0.85;
                 self.clip = 0.;
@@ -550,6 +557,7 @@ impl Camera {
         ui: &mut egui::Ui,
         renderer: &Arc<Renderer>,
         draws: Vec<Draw>,
+        wire: Option<Draw>,
         ribbon: Option<Draw>,
         surface: Option<Draw>,
         envelope: Option<&w::BindGroup>,
@@ -583,7 +591,7 @@ impl Camera {
         let w = rect.width();
         let h = rect.height();
         let scale = self.zoom * w.min(h) / extent.max(0.01);
-        let mut uniform = [[0.; 4]; 8];
+        let mut uniform = CameraUniform::default();
         uniform[..4].copy_from_slice(&Mat4::from_quat(self.rot).to_cols_array_2d());
         uniform[4] = center.extend(0.45 / extent.max(64.)).to_array();
         uniform[5] = [
@@ -592,15 +600,18 @@ impl Camera {
             2. * self.pan.x / w,
             -2. * self.pan.y / h,
         ];
-        let (back, front) = self.limits();
+        // Standalone wireframe has no section controls. Keep a saved cut inactive there.
+        let (back, front) = if protein.is_some() { self.limits() } else { (-1e6, 1e6) };
         let (alpha, ribbons) = self.display_opacities(volume.is_some() && opacity > 0.);
         uniform[6] = [front, self.strength, cloud_gain(opacity), alpha];
         uniform[7] = [back, ribbons, self.light.to_radians(), self.shadow];
+        uniform[8][0] = self.wires;
         ui.painter().add(egui_wgpu::Callback::new_paint_callback(
             rect,
             Frame {
                 renderer: renderer.clone(),
                 draws,
+                wire,
                 ribbon,
                 surface,
                 cut: envelope
@@ -618,11 +629,12 @@ impl Camera {
 struct Frame {
     renderer: Arc<Renderer>,
     draws: Vec<Draw>,
+    wire: Option<Draw>,
     ribbon: Option<Draw>,
     surface: Option<Draw>,
     cut: Option<w::BindGroup>,
     volume: Option<w::BindGroup>,
-    uniform: [[f32; 4]; 8],
+    uniform: CameraUniform,
 }
 impl CallbackTrait for Frame {
     fn prepare(
@@ -667,6 +679,9 @@ impl CallbackTrait for Frame {
             p.set_bind_group(0, &self.renderer.bindings, &[]);
             p.draw_indexed(0..layer.count, 0, 0..1);
         };
+        if let Some(layer) = &self.wire {
+            draw_layer(p, layer);
+        }
         if let Some(layer) = &self.ribbon {
             draw_layer(p, layer);
         }
@@ -683,6 +698,19 @@ impl CallbackTrait for Frame {
     }
 }
 
+#[test]
+fn wire_opacity_survives_reframing_and_loads_old_sessions() {
+    let mut c = Camera { wires: 0.42, surface: 0.3, ..Default::default() };
+    c.reset_view();
+    assert_eq!((c.wires, c.surface, c.ribbons), (0.42, 0.3, 1.));
+    let mut old = serde_json::to_value(&c).unwrap();
+    old.as_object_mut().unwrap().remove("wires");
+    let mut restored: Camera = serde_json::from_value(old).unwrap();
+    assert!(restored.valid());
+    assert_eq!((restored.wires, restored.surface), (1., 0.3));
+    restored.wires = 1.01;
+    assert!(!restored.valid());
+}
 #[test]
 fn focus_is_reversible_and_gain_preserves_zero_and_order() {
     let mut c = Camera {

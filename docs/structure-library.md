@@ -1,4 +1,6 @@
-# Oxiranyl 0.9.1 · Mac user guide
+# Oxiranyl 0.9.2 · Mac user guide
+
+See [build 30 viewer controls, site selection and motion model limits](viewer-092.md).
 
 Open **Applications → Oxiranyl**. Choose **Docking** to explore saved poses or **Structure Library** to find and save public models, density maps and published files. Both work independently of PyMOL and Codex.
 
@@ -27,12 +29,12 @@ Only the protein is sectioned. The ligand stays whole and can still be hidden by
 
 1. Choose **Docking → Switch study → Imatinib**, then choose run 1 and pose 1. Start with no pinned overlays.
 2. Click **Compare contacts** above the viewer. A is the pose you pinned. Use the right inspector’s **›** arrow to advance B to pose 2. Both remain in their original protein frame.
-3. Choose **Shifted → A ASP 381 · Polar pair**. Rose is A and mint is B during comparison. The two poses approach different atoms on the same residue. Each distance in the list is the nearest qualifying pair in that pose. Click a row to inspect every contributing pair. Click it again to clear it.
+3. Choose **Shifted → A ASP 381 · Polar pair**. Rose bonds identify A and mint bonds identify B. Atom spheres retain element colors. The two poses approach different atoms on the same residue. Each distance in the list is the nearest qualifying pair in that pose. Select a row and use its arrows to inspect other pairs or choose **Draw all pairs** when available. Click it again to clear it.
 4. Choose **H geometry** and select ASP 381 again. Read the donor direction, hydrogen source, hydrogen-to-acceptor distance and angle. White spheres mark H positions. The two positions in this example are modeled. **Meets limits** is a geometric screen. A missing hydrogen leaves the direction unassessed.
 5. **Changes** includes **Shifted**, **Gained** and **Lost**. **Protein** also includes **Conserved** and **Unassessed**. **Short pairs** flags distances below 2 Å. **Water / ion** keeps deposited sites separate from the protein totals. Some sites may have been excluded during docking.
 6. **Export contacts…** saves all rows, coordinates, atom numbers and geometry rules, regardless of filter. **Done** removes an automatic pin and restores manual overlays. With several visible pins, use the inspector to choose A. You can compare different ligands in the same pocket. A different custom model, prepared receptor or box prevents overlay. Contact identity stays unassessed when no reliable atom correspondence exists.
 
-![ASP 381 in the saved imatinib example with the two donor directions](figures/mac-091-contacts.png)
+![ASP 381 in the saved imatinib example with the two donor directions](figures/mac-092-contacts.png)
 
 See the [classification rules, worked example and limits](contacts-091.md).
 
@@ -159,7 +161,7 @@ Choose **Docking → New study** or **Switch study → Custom study**. The packa
 
 1. **Protein** — Choose **Open protein file…** for PDB or mmCIF. For a file already saved in Structure Library, choose **Choose from Structure Library** and select its name in the inspector. **Refresh local files** reloads the list. Preview the model and note any excluded records. For files with multiple models, select a conformation in file order with **Previous** or **Next**. Changing models clears the reviewed receptor and resets the box. The viewer does not generate an ensemble. To continue, use **Open reviewed PDBQT…** for a separately prepared rigid receptor matching that model. The app checks atom correspondence and coordinates. You must review the chemistry separately.
 2. **Ligand** — Open your file in **Molecular Workspace**, select the intended record, return to **Docking** and click **Use Workspace record**. This takes a snapshot. Later edits require a new selection. The study uses the molecular graph independently of the 3D preview. You can also import a single MOL, SDF or SMI file directly.
-3. **Box** — The default center is the midpoint of the full model’s bounds. Click a protein atom to center on its residue’s Cα or open **Find residue or ligand** and search by chain, residue or number. Choosing an excluded ligand uses the center of its heavy atoms. Its atoms remain excluded. Confirm the displayed label, coordinates and amber outline. A surface can hide the atom you intend to select. Use the list when a selection is ambiguous. **Focus box** and **Fit model** only change the view.
+3. **Box** — Filter **All chains**, preview a chain in 3D, then choose **Residues** or **Ligands & extras**. A residue uses its Cα and a component uses its heavy-atom center. Both restore the whole receptor. Confirm the chosen identity, coordinates, side length and amber outline. Choose from the list when a projected click is ambiguous. [Check the site](viewer-092.md#locating-a-site) before review.
 4. **Search settings** — New studies request three sequential searches, starting at seed 1701, with up to ten poses each. This is an example preset. **0.7 defaults** restores one search with a five-pose cap. Changing the family cutoff changes how poses are grouped. It does not change Vina’s energy function.
 5. **Reference** — Optionally open a single matching 3D MOL or SDF and confirm that its coordinates are already in the receptor frame. This is for evaluation. Selecting a ligand to position the search box can introduce prior knowledge. Record that choice when interpreting results.
 6. **Review** — Click **Check inputs and review**. Open **Inspect preparation** to check the ligand graph, receptor inventory, model, omitted atoms and plan digest. Verify the ligand record, charge, protonation, stereochemistry, site and seeds. The app cannot detect every missing atom in the original model. Stop if the chemical state or frame is uncertain. **Save study plan…** records your decisions. Return to an earlier step to change them. Only the confirmation box followed by **Run docking** starts the searches.

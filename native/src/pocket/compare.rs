@@ -321,6 +321,9 @@ pub struct Panel {
     rows: Vec<Row>,
     selected: Option<usize>,
     filter: usize,
+    pair_slot: [usize; 2],
+    all_pairs: bool,
+    hide_atom_names: bool,
     pub a: Evidence,
     pub b: Evidence,
     error: bool,
@@ -369,6 +372,8 @@ impl Panel {
             return;
         }
         self.key = key;
+        self.pair_slot = [0; 2];
+        self.all_pairs = false;
         self.frame = c.hash.clone();
         self.selected = None;
         self.a = a.clone();
@@ -378,6 +383,109 @@ impl Panel {
         self.rows = result.unwrap_or_default();
         self.revision += 1;
     }
+    fn shown<'a>(&self, pairs: &'a [Pair], side: usize) -> &'a [Pair] {
+        if self.all_pairs && pairs.len() <= 64 {
+            return pairs;
+        }
+        pairs
+            .get(self.pair_slot[side])
+            .map(std::slice::from_ref)
+            .unwrap_or(&[])
+    }
+    pub fn paint_atom_labels(
+        &self,
+        ui: &Ui,
+        rect: Rect,
+        cam: &render::Camera,
+        origin: Vec3,
+        radius: f32,
+        ligands: [&Molecule; 2],
+    ) {
+        if self.hide_atom_names || !self.active() || !rect.is_positive() || radius <= 0. {
+            return;
+        }
+        let Some(row) = self.selected.and_then(|i| self.rows.get(i)) else {
+            return;
+        };
+        let dark = ui.visuals().dark_mode;
+        let fg = ui.visuals().text_color();
+        let bg = if dark {
+            Color32::from_black_alpha(220)
+        } else {
+            Color32::from_white_alpha(240)
+        };
+        let paint = ui.painter().with_clip_rect(rect);
+        let scale = cam.zoom * rect.width().min(rect.height()) / (2. * radius);
+        let project = |xyz| {
+            let v: Vec3 = cam.rot * (xyz - origin);
+            rect.center() + cam.pan + vec2(v.x, -v.y) * scale
+        };
+        // Reserve both ligands and the highlighted endpoints before placing any labels.
+        let mut used = ligands
+            .iter()
+            .flat_map(|m| m.xyz.iter())
+            .copied()
+            .chain(
+                [&row.a, &row.b]
+                    .into_iter()
+                    .enumerate()
+                    .filter_map(|(side, pairs)| pairs.get(self.pair_slot[side]).map(|p| p.protein)),
+            )
+            .map(|xyz| Rect::from_center_size(project(xyz), vec2(1., 1.) * (0.6 * scale + 7.)))
+            .collect::<Vec<_>>();
+        let mut labeled = BTreeSet::new();
+        for (side, pairs, ink) in [
+            (0, &row.a, Color32::from_rgb(213, 65, 118)),
+            (1, &row.b, Color32::from_rgb(23, 163, 137)),
+        ] {
+            let Some(p) = pairs.get(self.pair_slot[side]) else {
+                continue;
+            };
+            let tag = if side == 0 { "A" } else { "B" };
+            let atom = if row.kind == PI {
+                "ring".into()
+            } else {
+                format!("{}{}", mesh::symbol(&p.ligand_element), p.ligand_atoms[0])
+            };
+            let mut ends = vec![(p.ligand, format!("{tag} · {atom}"), ink)];
+            if labeled.insert(&p.protein_atoms) {
+                let name = if row.kind == PI {
+                    "ring"
+                } else {
+                    &p.protein_atoms
+                };
+                ends.push((
+                    p.protein,
+                    format!("{} · {name}", row.residue),
+                    Color32::from_gray(150),
+                ));
+            }
+            for (xyz, text, stroke) in ends {
+                let point = project(xyz);
+                if !rect.contains(point) {
+                    continue;
+                }
+                let t = paint.layout_no_wrap(text, egui::FontId::proportional(12.), fg);
+                if let Some(r) = place_label(rect, &used, point, t.size() + vec2(14., 8.)) {
+                    let tip = r.clamp(point);
+                    let gap = (0.27 * scale).min(point.distance(tip) * 0.8);
+                    paint.line_segment(
+                        [point + (tip - point).normalized() * gap, tip],
+                        egui::Stroke::new(1_f32, stroke),
+                    );
+                    paint.rect_filled(r, 6., bg);
+                    paint.rect_stroke(
+                        r,
+                        6.,
+                        egui::Stroke::new(1_f32, stroke),
+                        egui::StrokeKind::Inside,
+                    );
+                    paint.galley(r.min + vec2(7., 4.), t, fg);
+                    used.push(r.expand(3.));
+                }
+            }
+        }
+    }
     pub fn paint(&self, mesh: &mut mesh::Mesh) {
         if !self.open {
             return;
@@ -385,10 +493,20 @@ impl Panel {
         let Some(row) = self.selected.and_then(|i| self.rows.get(i)) else {
             return;
         };
-        for (pairs, color) in [(&row.a, ROSE), (&row.b, MINT)] {
-            for p in pairs {
-                mesh.sphere(p.protein, 0.19, color);
-                mesh.sphere(p.ligand, 0.21, color);
+        for (side, pairs, color) in [(0, &row.a, ROSE), (1, &row.b, MINT)] {
+            for p in self.shown(pairs, side) {
+                if row.kind == PI {
+                    mesh.sphere(p.protein, 0.12, Vec3::splat(0.6));
+                    mesh.sphere(p.ligand, 0.12, color);
+                } else {
+                    let protein = if row.kind == EXTRA {
+                        p.protein_atoms.as_str()
+                    } else {
+                        p.protein_atoms.get(..1).unwrap_or("")
+                    };
+                    mesh.sphere(p.protein, 0.225, mesh::atom_color(protein));
+                    mesh.sphere(p.ligand, 0.28, mesh::atom_color(&p.ligand_element));
+                }
                 let (start, end) = if let Some(h) = &p.hydrogen_bond {
                     let (d, a) = if h.direction.starts_with("Ligand") {
                         (p.ligand, p.protein)
@@ -416,7 +534,7 @@ impl Panel {
     fn export(&self) -> J {
         let id = |e: &Evidence| json!({"label":e.label,"atomIdentity":e.identity,"origin":e.origin,"chemicalRoles":e.roles,"donorHydrogens":e.donors});
         json!({"schema":"oxiranyl-contact-difference/2","frame":self.frame,"rules":RULES,"geometryRules":GEOMETRY,
-            "interpretation":"Residue and contact class in the receptor frame. Distances in angstroms. Angles in degrees. Ligand slots from 1. No affinities.",
+            "interpretation":"All pairs in the receptor frame, grouped by residue and contact class. Nearby pairs may be correlated. Counts are not bond counts or energies. Distances in angstroms. Angles in degrees. Ligand slots from 1.",
             "A":id(&self.a),"B":id(&self.b),"rows":self.rows})
     }
     pub fn show(&mut self, ui: &mut Ui, status: &mut String) {
@@ -431,8 +549,8 @@ impl Panel {
             ui.label("Pair limit exceeded. Comparison withheld.");
             return;
         }
-        ui.label(format!("A · Rose   {}", self.a.summary()));
-        ui.label(format!("B · Mint   {}", self.b.summary()));
+        ui.label(format!("A · Rose bonds   {}", self.a.summary()));
+        ui.label(format!("B · Mint bonds   {}", self.b.summary()));
         if self.a.label == self.b.label && self.a.origin == self.b.origin {
             small(ui, "Choose a different pose below to update B.");
         }
@@ -529,48 +647,87 @@ impl Panel {
                     ),
                 );
             }
-            egui::ScrollArea::vertical()
-                .id_salt(("detail", self.selected))
-                .max_height(140.)
-                .show(ui, |ui| {
-                    for (side, pairs) in [("A", &row.a), ("B", &row.b)] {
-                        if pairs.is_empty() {
-                            small(ui, &format!("{side} · no pair recorded"));
-                            continue;
-                        }
-                        for p in pairs {
-                            let ids = p
-                                .ligand_atoms
-                                .iter()
-                                .map(usize::to_string)
-                                .collect::<Vec<_>>()
-                                .join(",");
-                            let plane = p.angle.map(|x| format!(" · {x:.1}°")).unwrap_or_default();
-                            ui.label(format!(
-                                "{side}   {} ↔ {} {}   {:.2} Å{plane}",
-                                p.protein_atoms, p.ligand_element, ids, p.distance
-                            ));
-                            if let Some(h) = &p.hydrogen_bond {
-                                small(ui, &format!("{} · {}", h.direction, h.source));
-                                small(
-                                    ui,
-                                    &format!(
-                                        "H···A {:.2} Å  ·  {:.1}°  ·  {}",
-                                        h.h_acceptor,
-                                        h.dha_degrees,
-                                        if h.passes {
-                                            "Meets limits"
-                                        } else {
-                                            "Outside limits"
-                                        }
-                                    ),
-                                );
-                            } else if matches!(row.kind, POLAR | ION) {
-                                small(ui, "H geometry unassessed");
+            if matches!(row.kind, "Close contact" | "Carbon contact") {
+                small(ui,"Nearby atoms can belong to one packing contact. Pair counts do not measure bond count or strength.");
+            }
+            if row.a.len().max(row.b.len()) > 1 {
+                if row.a.len().max(row.b.len()) <= 64
+                    && ui.checkbox(&mut self.all_pairs, "Draw all pairs").changed()
+                {
+                    self.revision += 1;
+                }
+                small(ui, "Closest first · arrows inspect each pair");
+            }
+            for (side, pairs) in [&row.a, &row.b].iter().enumerate() {
+                let tag = if side == 0 { "A" } else { "B" };
+                let Some(p) = pairs.get(self.pair_slot[side]) else {
+                    small(ui, &format!("{tag} · no pair recorded"));
+                    continue;
+                };
+                let ids = p
+                    .ligand_atoms
+                    .iter()
+                    .map(usize::to_string)
+                    .collect::<Vec<_>>()
+                    .join(",");
+                let plane = p.angle.map(|x| format!(" · {x:.1}°")).unwrap_or_default();
+                if pairs.len() > 1 {
+                    ui.push_id(("inspect", side), |ui| {
+                        ui.horizontal(|ui| {
+                            let slot = &mut self.pair_slot[side];
+                            if ui
+                                .add_enabled(*slot > 0, egui::Button::new("‹"))
+                                .on_hover_text("Previous atom pair")
+                                .clicked()
+                            {
+                                *slot -= 1;
+                                self.revision += 1;
                             }
-                        }
-                    }
-                });
+                            ui.label(format!("{tag} · pair {} of {}", *slot + 1, pairs.len()));
+                            if ui
+                                .add_enabled(*slot + 1 < pairs.len(), egui::Button::new("›"))
+                                .on_hover_text("Next atom pair")
+                                .clicked()
+                            {
+                                *slot += 1;
+                                self.revision += 1;
+                            }
+                        })
+                    });
+                }
+                ui.label(format!(
+                    "{tag}   {} ↔ {}{}   {:.2} Å{plane}",
+                    p.protein_atoms,
+                    mesh::symbol(&p.ligand_element),
+                    ids,
+                    p.distance
+                ));
+                if let Some(h) = &p.hydrogen_bond {
+                    small(ui, &format!("{} · {}", h.direction, h.source));
+                    small(
+                        ui,
+                        &format!(
+                            "H···A {:.2} Å  ·  {:.1}°  ·  {}",
+                            h.h_acceptor,
+                            h.dha_degrees,
+                            if h.passes {
+                                "Meets limits"
+                            } else {
+                                "Outside limits"
+                            }
+                        ),
+                    );
+                } else if matches!(row.kind, POLAR | ION) {
+                    small(ui, "H geometry unassessed");
+                }
+            }
+            let mut labels = !self.hide_atom_names;
+            if ui
+                .checkbox(&mut labels, "Atom labels in Wireframe")
+                .changed()
+            {
+                self.hide_atom_names = !labels;
+            }
         }
         let distance = |v: &[Pair]| {
             v.first()
@@ -659,6 +816,8 @@ impl Panel {
                         ))
                         .clicked()
                     {
+                        self.pair_slot = [0; 2];
+                        self.all_pairs = false;
                         self.selected = if self.selected == Some(k) {
                             None
                         } else {
@@ -669,6 +828,7 @@ impl Panel {
                 }
             });
         ui.collapsing("How to read contacts",|ui|{
+            small(ui,"Atom spheres show elements. Carbon is gray, nitrogen blue, oxygen red and sulfur yellow. Dashes connect measured positions. Nearby pairs may share atoms and are not independent bonds.");
             small(ui,RULES);
             small(ui,GEOMETRY);
             small(ui,"Atom numbers start at 1. Water and ion sites may be display-only. A dash shows a measured pair.");
@@ -742,6 +902,19 @@ mod tests {
         assert_eq!(list(&report["rows"][0]["a"]).len(), 2);
         assert_eq!(report["rows"][0]["a"][0]["distance"], 3.);
         assert_eq!(b.xyz[0], 6. * Vec3::X);
+        p.selected = Some(0);
+        let closest = p.shown(&p.rows[0].a, 0);
+        assert_eq!(closest.len(), 1);
+        assert_eq!(closest[0].distance, 3.);
+        assert!(p.shown(&p.rows[0].b, 1).is_empty());
+        p.pair_slot[0] = 1;
+        assert_eq!(
+            p.shown(&p.rows[0].a, 0)[0].distance,
+            p.rows[0].a[1].distance
+        );
+        p.all_pairs = true;
+        assert_eq!(p.shown(&p.rows[0].a, 0).len(), 2);
+        assert_eq!(p.export(), report);
         p.clear();
         assert!(p.rows.is_empty());
     }

@@ -35,6 +35,7 @@ pub struct View {
     pub fit_ligand: bool,
     pub stack: crate::overlays::Stack,
     pub wire:crate::pocket::wire::Wire,
+    pub wire_overlay: bool,
     pub pick_pose: bool,
     pub pick_site: bool,
     pub picked: Option<usize>,
@@ -59,6 +60,7 @@ pub struct View {
     envelope: Option<wgpu::BindGroup>,
     ribbon: Option<Draw>,
     ligand: Option<Draw>,
+    wire_mesh: Option<Draw>,
     volume: Option<wgpu::BindGroup>,
     stamp: String,
     pub status: String,
@@ -117,6 +119,7 @@ impl View {
         Self {
             stack: Default::default(),
             wire:Default::default(),
+            wire_overlay:false,
             field: None,
             search_box: None,
             pick_pose: false,
@@ -147,11 +150,43 @@ impl View {
             envelope: None,
             ribbon: None,
             ligand: None,
+            wire_mesh: None,
             volume: None,
             stamp: String::new(),
             status: String::new(),
             revision: 0,
             loading: false,
+        }
+    }
+    pub fn wires_enabled(&self) -> bool {
+        wire_visible(self.style,self.wire_overlay)
+    }
+    pub fn wire_controls(&mut self,ui:&mut Ui, pocket:&mut crate::pocket::Pocket) {
+        ui.horizontal_wrapped(|ui| {
+            if self.style!=4 && ui.checkbox(&mut self.wire_overlay, "Pocket wires").changed() && self.wire_overlay && pocket.residues_hidden() {
+                pocket.toggle_residues(&mut self.style);
+            }
+            if ui.button("Surface + wire").on_hover_text("Show pocket wires through a 30% surface").clicked(){
+                self.style=0;
+                self.camera.surface=0.30;
+                self.wire_overlay=true;
+                if self.camera.wires == 0. { self.camera.wires = 1.; }
+                pocket.show_protein();
+                if pocket.residues_hidden() {pocket.toggle_residues(&mut self.style);}
+            }
+        });
+        if self.wires_enabled() {
+            ui.scope(|ui| {
+                ui.spacing_mut().slider_width = (ui.available_width() - 92.).clamp(95., 270.);
+                ui.label("Wire opacity");
+                ui.add(egui::Slider::new(&mut self.camera.wires, 0.0..=1.).fixed_decimals(2));
+            });
+            if self.style==4 {
+                self.wire.controls(ui,self.stack.comparison.selected_residue().is_some());
+            }else{
+                ui.collapsing("Wire settings", |ui| self.wire.controls(ui,self.stack.comparison.selected_residue().is_some()));
+                small_wire_hint(ui,self.style,self.camera.surface);
+            }
         }
     }
     pub fn focus_residue(&mut self) {
@@ -282,7 +317,7 @@ impl View {
     ) {
         // The Workspace shares this camera but does not use the docking toolbar.
         let ligand_only = model.is_some() && self.style == 2;
-        let wire = self.style==4 && model.is_some();
+        let wire = self.wires_enabled() && model.is_some() && !mol.xyz.is_empty();
         let input=pocket.filter(|_|!ligand_only);
         let pocket=input.as_ref().filter(|(_,_,labels)| *labels).map(|(p,c,_)|(&**p,*c));
         let full = self.full && model.is_some();
@@ -410,7 +445,7 @@ impl View {
         } else {
             format!("{stamp}/{ligand_only}")
         };
-        let stamp = format!("{stamp}/{show_contacts}");
+        let stamp = format!("{stamp}/{show_contacts}/{}", self.style);
         if self.stamp != stamp {
             if !wire && self.last.is_none() && self.status.starts_with("Wireframe") {
                 self.status.clear();
@@ -426,12 +461,7 @@ impl View {
                 .and_then(|c| c.draw_traces(&mut mesh, mol));
             if comparison.as_ref().is_none_or(|c| c.selected_visible) {
                 if system != 10 && self.stack.comparison.active() {
-                    mol.draw_tinted(
-                        &mut mesh,
-                        false,
-                        show_guides,
-                        Some(crate::pocket::compare::MINT),
-                    );
+                    mol.draw_pose(&mut mesh,false,crate::pocket::compare::MINT,show_guides);
                 } else if wire && tint.is_none() {
                     crate::pocket::wire::ligand(&mut mesh, mol);
                 } else {
@@ -449,10 +479,12 @@ impl View {
             if let Some((p, c)) = &pocket {
                 p.draw_contacts(c, mol, &mut mesh);
             }
+            self.wire_mesh = None;
             if wire {
                 if let Some((p, c, _)) = &input {
+                    let mut wires = Mesh::default();
                     self.wire.draw(
-                        &mut mesh,
+                        &mut wires,
                         c,
                         p,
                         mol,
@@ -460,7 +492,9 @@ impl View {
                         self.stack.comparison.selected_residue(),
                         light,
                     );
-                    self.status = format!(
+                    wires.mark_wires();
+                    self.wire_mesh = self.renderer.upload(&wires);
+                    if self.style==4 { self.status = format!(
                         "Wireframe · {} sites · {:.1} Å{}",
                         self.wire.count,
                         self.wire.radius,
@@ -469,7 +503,7 @@ impl View {
                         } else {
                             ""
                         }
-                    );
+                    ); }
                 }
             }
             if system != 10 {
@@ -490,6 +524,7 @@ impl View {
             ui,
             &self.renderer,
             draws,
+            self.wire_mesh.clone(),
             self.ribbon.clone(),
             self.protein.clone(),
             self.envelope.as_ref(),
@@ -500,13 +535,18 @@ impl View {
             radius,
         );
         self.rect = Some(rect);
+        if wire && self.camera.wires > 0. && self.style==4 && show_contacts && system!=10 {
+            if let Some(reference) = self.stack.reference() {
+                self.stack.comparison.paint_atom_labels(ui,rect,&self.camera,origin,radius,[mol,reference]);
+            }
+        }
         self.ligand_depths =
             if key.is_some() && comparison.as_ref().is_none_or(|c| c.selected_visible) {
                 self.camera.depths(origin, &mol.xyz)
             } else {
                 None
             };
-        if system == 4 && self.pick_site && self.style != 2 && clicked {
+        if system == 4 && self.pick_site && self.style != 2 && clicked && !self.loading {
             self.picked = None;
             if let (Some(protein), Some(cursor)) = (
                 model.as_ref(),
@@ -596,6 +636,25 @@ impl View {
     }
 }
 
+fn wire_visible(style:usize,overlay:bool)->bool{
+    style==4 || (overlay && matches!(style,0|1|3))
+}
+fn small_wire_hint(ui:&mut Ui,style:usize,opacity:f32){
+    if style!=1 && opacity>=0.99{
+        crate::small(ui,"An opaque surface hides buried atoms. Lower surface opacity to see the wires.");
+    }
+}
+#[test]
+fn combined_layers_keep_ligand_only_clear(){
+    for style in [0,1,3] {
+        assert!(wire_visible(style,true));
+        assert!(!wire_visible(style,false));
+    }
+    for overlay in [false,true]{
+        assert!(!wire_visible(2,overlay));
+        assert!(wire_visible(4,overlay));
+    }
+}
 // Representation changes affect visibility only. Opacity belongs to the inspector.
 fn representation(ui: &mut Ui, style: &mut usize, has_ligand: bool) -> bool {
     let mut clicked = false;

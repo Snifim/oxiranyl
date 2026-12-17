@@ -33,6 +33,8 @@ struct State {
     camera: render::Camera,
     workspace: render::Camera,
     style: usize,
+    #[serde(default)]
+    wire_overlay: bool,
     full: bool,
     focus: bool,
     fit: bool,
@@ -262,6 +264,7 @@ impl App {
             camera: self.v.camera.clone(),
             workspace: self.shell.workspace.clone(),
             style: self.v.style,
+            wire_overlay:self.v.wire_overlay,
             full: self.v.full,
             focus: self.v.focus,
             fit: self.v.fit_ligand,
@@ -449,6 +452,7 @@ impl App {
         self.reference = None;
         self.v.reset();
         self.v.style = s.style;
+        self.v.wire_overlay=s.wire_overlay;
         self.v.full = s.full;
         self.v.focus = s.focus;
         self.v.fit_ligand = s.fit;

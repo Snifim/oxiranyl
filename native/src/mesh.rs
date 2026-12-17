@@ -44,6 +44,30 @@ impl Envelope {
 pub const GOLD: V = V::new(1., 0.59, 0.095);
 pub const TEAL: V = V::new(0.04, 0.71, 0.63);
 pub const VIOLET: V = V::new(0.59, 0.32, 1.);
+/// AutoDock atom types in the pose files and ordinary element symbols.
+pub fn symbol(atom_type:&str)->&str{
+    match atom_type {
+        "A"=>"C", "NA"|"NS"=>"N", "OA"|"OS"=>"O", "SA"=>"S", "HD"|"HS"=>"H",
+        other=>other,
+    }
+}
+pub fn atom_color(atom_type:&str)->V{
+    match symbol(atom_type){
+        "C"=>V::new(0.59,0.63,0.69),
+        "P"=>V::new(1.,0.5,0.03),
+        "Br"=>V::new(0.68,0.21,0.08),
+        "I"=>V::new(0.56,0.26,0.87),
+        s=>element(s,VIOLET)
+    }
+}
+#[test]
+fn carbon_and_heteroatom_color_do_not_depend_on_pose(){
+    for (a,b) in [("A","C"),("OA","O"),("NA","N"),("SA","S"),("HD","H")]{
+        assert_eq!(atom_color(a),atom_color(b));
+    }
+    assert_ne!(atom_color("O"),atom_color("N"));
+    assert_ne!(atom_color("C"),atom_color("O"));
+}
 pub fn element(sym: &str, base: V) -> V {
     match sym {
         "N" | "NA" => V::new(0.23, 0.42, 1.),
@@ -61,6 +85,12 @@ pub fn list(a: &Value) -> &[Value] {
     a.as_array().map(Vec::as_slice).unwrap_or_default()
 }
 impl Mesh {
+    // The receptor wires have their own depth pass and opacity uniform.
+    pub fn mark_wires(&mut self) {
+        for v in &mut self.v {
+            v.layer = 2.;
+        }
+    }
     fn point(&mut self, p: V, n: V, c: V, layer: f32) -> u32 {
         let id = self.v.len() as u32;
         self.v.push(Vertex {

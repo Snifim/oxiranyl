@@ -345,7 +345,7 @@ impl App {
                 ui.separator();
                 ui.label(&self.adapter);
                 if self.tab==0 {small(ui,&self.v.status);}
-                small(ui,concat!("Oxiranyl ",env!("CARGO_PKG_VERSION")));
+                small(ui,crate::RELEASE);
             });
     }
     pub fn drawers(&mut self, ctx: &Context) {

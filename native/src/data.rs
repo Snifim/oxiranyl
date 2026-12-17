@@ -165,6 +165,16 @@ impl Molecule {
             })
             .collect()
     }
+    /// Color the bond cylinders by pose, leaving atom spheres element-specific.
+    pub fn draw_pose(&self, m:&mut Mesh, overlay:bool, color:V, guides:bool){
+        for &[a,b] in &self.bonds {
+            m.cylinder(self.xyz[a],self.xyz[b],if overlay{0.105}else{0.16},color);
+        }
+        for (p,atom) in self.xyz.iter().zip(&self.symbols){
+            m.sphere(*p,if overlay{0.183}else{0.247},atom_color(atom));
+        }
+        self.draw_marks(m,guides);
+    }
     pub fn draw_tinted(&self, m: &mut Mesh, overlay: bool, show_guides: bool, tint: Option<V>) {
         let colors = self
             .symbols
@@ -177,6 +187,9 @@ impl Molecule {
             &self.bonds,
             if overlay { 0.105 } else { 0.17 },
         );
+        self.draw_marks(m,show_guides);
+    }
+    fn draw_marks(&self,m:&mut Mesh,show_guides:bool) {
         for (&[a, b], &penalty) in self.bonds.iter().zip(&self.stretch) {
             let t = (penalty / 3.).clamp(0., 1.);
             let c = if t < 0.5 {

@@ -8,8 +8,8 @@
     <key>CFBundleIdentifier</key><string>io.github.snifim.oxiranyl</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>Oxiranyl.icns</string>
-    <key>CFBundleShortVersionString</key><string>0.9.1</string>
-    <key>CFBundleVersion</key><string>29</string>
+    <key>CFBundleShortVersionString</key><string>0.9.2</string>
+    <key>CFBundleVersion</key><string>30</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
     <key>CFBundleDocumentTypes</key>

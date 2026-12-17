@@ -4,6 +4,7 @@ struct Camera {
     screen: vec4<f32>,
     style: vec4<f32>, // front depth, contrast, volume opacity, surface opacity
     layers: vec4<f32>, // back depth, ribbon opacity, light azimuth, ambient occlusion
+    wires: vec4<f32>, // x = receptor wire opacity
 }
 @group(0) @binding(0) var<uniform> cam: Camera;
 struct Out {
@@ -28,8 +29,9 @@ struct Out {
 }
 @fragment fn fs(i:Out, @builtin(front_facing) front:bool) -> @location(0) vec4<f32>{
     let protein=i.layer<0.2;
-    let alpha=select(cam.style.w,cam.layers.y,i.layer>0.05);
-    if protein && (i.depth>cam.style.x || i.depth<cam.layers.x || alpha<=0.) { discard; }
+    let wire=i.layer>1.5;
+    let alpha=select(select(cam.style.w,cam.layers.y,i.layer>0.05),cam.wires.x,wire);
+    if (protein || wire) && (i.depth>cam.style.x || i.depth<cam.layers.x || alpha<=0.) { discard; }
     let n0=normalize(i.normal);
     let n=select(-n0,n0,n0.z>0.);
     let l=normalize(vec3(0.84*sin(cam.layers.z),0.84*cos(cam.layers.z),0.64));
@@ -49,5 +51,5 @@ struct Out {
             if n0.z < 0. { rgb *= 0.73; }
         }
     }
-    return vec4(rgb,select(1.,alpha,protein));
+    return vec4(rgb,select(1.,alpha,protein || wire));
 }

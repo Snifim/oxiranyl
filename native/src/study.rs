@@ -263,6 +263,7 @@ impl App {
                     self.jobs.center = p.center.to_array();
                     self.jobs.size = 20.;
                 }
+                self.leave_chain_preview();
                 self.custom = Some(p);
                 self.jobs.custom = data;
                 self.study.page = if result { 4 } else { 0 };
@@ -354,6 +355,7 @@ impl App {
                     .clicked()
                     && !active
                 {
+                    self.leave_chain_preview();
                     self.study.page = i;
                     self.study.invalidate();
                     self.study.box_visible = i == 2;
@@ -564,20 +566,20 @@ impl App {
     fn box_page(&mut self, ui: &mut Ui) {
         ui.strong("Search region");
         self.site_controls(ui);
-        let mut changed = false;
-        for (i, label) in ["X", "Y", "Z"].iter().enumerate() {
-            ui.horizontal(|ui| {
-                ui.strong(*label);
-                changed |= ui
-                    .add(
-                        egui::DragValue::new(&mut self.jobs.center[i])
-                            .speed(0.1)
-                            .range(-100000.0..=100000.0)
-                            .suffix(" Å"),
-                    )
-                    .changed();
-            });
+        if self.study.chain_preview().is_some() {
+            small(ui, "Select a residue or return to the full receptor to edit and review the box.");
+            return;
         }
+        let mut changed = false;
+        ui.collapsing("Manual coordinates",|ui|{
+            for (i,label) in ["X","Y","Z"].iter().enumerate(){
+                ui.horizontal(|ui|{
+                    ui.strong(*label);
+                    changed|=ui.add(egui::DragValue::new(&mut self.jobs.center[i])
+                        .speed(0.1).range(-100000.0..=100000.0).suffix(" Å")).changed();
+                });
+            }
+        });
         if changed{
             self.study.protocol.anchor=None;
             self.study.protocol.site="manual";
@@ -595,6 +597,7 @@ impl App {
         ui.checkbox(&mut self.study.box_visible, "Show box");
         ui.horizontal_wrapped(|ui| {
             if ui.button("Focus box").clicked() {
+                self.study.box_visible=true;
                 self.v.reset();
             }
             if ui.button("Fit model").clicked() {

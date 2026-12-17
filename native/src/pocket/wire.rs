@@ -262,7 +262,8 @@ impl Wire {
                     mesh.sphere(
                         a.xyz,
                         if highlighted { 0.135 } else { 0.085 },
-                        color(&a.name, highlighted, light),
+                        // Emphasize residue bonds while keeping the atom itself element-colored.
+                        color(&a.name, false, light),
                     );
                 }
             }

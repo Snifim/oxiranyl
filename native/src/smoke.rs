@@ -63,7 +63,7 @@ impl Capture {
     }
     pub fn from_args() -> Option<Self> {
         let files = cfg!(target_os = "macos") && std::env::args_os().any(|s| s == "--check-085");
-        let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091");
+        let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091"||s=="--check-092");
         let typing = std::env::args_os().any(|s| s == "--check-086");
         let worksheet=std::env::args_os().any(|s|s=="--check-084");
         let interface=std::env::args_os().any(|s|s=="--check-083");
@@ -909,6 +909,7 @@ impl App {
     fn contacts_check(&mut self, ctx: &egui::Context) {
         use std::io::Write;
         ctx.request_repaint();
+        let extended = std::env::args_os().any(|s|s=="--check-092");
         let t = self.capture.as_mut().unwrap();
         if t.frames == 0 {
             if t.step == 0 {
@@ -942,8 +943,25 @@ impl App {
             } else {
                 self.v.stack.close_comparison();
                 self.v.stack = Default::default();
-                self.v.layers_open = t.step == 4;
-                self.v.style = 4;
+                self.v.layers_open = (4..=7).contains(&t.step);
+                self.v.style = if t.step >= 5 {0} else {4};
+                self.v.wire_overlay = (5..=7).contains(&t.step);
+                self.v.camera.surface = 0.3;
+                self.v.camera.wires = match t.step {6 => 0.4, 7 => 0., _ => 1.};
+                if t.step == 8 {
+                    self.system = 4;
+                    self.study.page = 2;
+                    self.study.box_visible = true;
+                    let saved: super::J = serde_json::from_str(include_str!("../../examples/tutorial/04-saved-study.json")).unwrap();
+                    self.jobs.custom = saved["model"].clone();
+                    self.jobs.custom["action"] = serde_json::json!("structure");
+                    self.custom = Some(std::sync::Arc::new(super::Protein::read(&self.jobs.custom["rows"], &self.jobs.custom["ranges"])));
+                    self.jobs.center = self.custom.as_ref().unwrap().center.to_array();
+                    self.jobs.size = 12.;
+                    self.v.camera.surface = 1.;
+                    self.v.reset();
+                    self.v.revision += 1;
+                }
                 ctx.set_theme(egui::Theme::Dark);
             }
         }
@@ -965,13 +983,21 @@ impl App {
             assert!(t.frames < 250);
             return;
         };
-        assert!(self.v.wire.count > 2);
+        if t.step < 8 {
+            assert!(self.v.wire.count > 2);
+        } else {
+            assert!(self.v.search_box.is_some());
+        }
         let name = [
             "overview.png",
             "contacts-dark.png",
             "contacts-light.png",
             "wireframe.png",
             "wire-layers.png",
+            "surface-wire.png",
+            "wire-faded.png",
+            "wire-zero.png",
+            "box-picker.png",
         ][t.step];
         let bytes =
             super::picture::encode(&image, ctx.screen_rect(), ctx.pixels_per_point()).unwrap();
@@ -983,7 +1009,7 @@ impl App {
         t.pending = false;
         t.frames = 0;
         t.step += 1;
-        if t.step == 5 {
+        if t.step == (if extended {if super::jobs::extended_reader(){9}else{8}} else {5}) {
             self.capture = None;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }

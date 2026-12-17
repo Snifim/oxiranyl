@@ -1,0 +1,139 @@
+{
+  "schema": "oxiranyl-worksheet/1",
+  "active": 0,
+  "steps": [
+    {
+      "source": {
+        "sha256": "0e255498e84f0510ff3209cd3d4b6026da798c6afa66546d539396f7d4974e84",
+        "step": 1,
+        "source_id": "61",
+        "rdkit": "2026.09.3",
+        "balanced": true,
+        "notes": [],
+        "warnings": [
+          "Review linked arrow text manually. No amounts are assigned from text or drawing positions."
+        ]
+      },
+      "rows": [
+        {
+          "id": 1,
+          "name": "Acetic acid",
+          "role": "Reactant",
+          "form": "Unknown",
+          "mw": "60.052",
+          "basis": "",
+          "ratio": "1",
+          "eq": "1",
+          "purity": "",
+          "density": "",
+          "stock": "",
+          "isolated": "",
+          "measured": "",
+          "unit": "Mmol",
+          "origin": {
+            "role": "reactant",
+            "name": "Acetic acid",
+            "formula": "C2H4O2",
+            "smiles": "CC(=O)O",
+            "record": "10",
+            "mw": 60.05200000000001,
+            "ratio": 1.0,
+            "review": false
+          },
+          "link": null
+        },
+        {
+          "id": 2,
+          "name": "Ethanol",
+          "role": "Reactant",
+          "form": "Unknown",
+          "mw": "46.069",
+          "basis": "",
+          "ratio": "1",
+          "eq": "0.8",
+          "purity": "",
+          "density": "",
+          "stock": "",
+          "isolated": "",
+          "measured": "",
+          "unit": "Mmol",
+          "origin": {
+            "role": "reactant",
+            "name": "Ethanol",
+            "formula": "C2H6O",
+            "smiles": "CCO",
+            "record": "20",
+            "mw": 46.069,
+            "ratio": 1.0,
+            "review": false
+          },
+          "link": null
+        },
+        {
+          "id": 3,
+          "name": "Ethyl acetate",
+          "role": "Product",
+          "form": "Unknown",
+          "mw": "88.106",
+          "basis": "",
+          "ratio": "1",
+          "eq": "",
+          "purity": "",
+          "density": "",
+          "stock": "",
+          "isolated": "",
+          "measured": "",
+          "unit": "Mmol",
+          "origin": {
+            "role": "product",
+            "name": "Ethyl acetate",
+            "formula": "C4H8O2",
+            "smiles": "CCOC(C)=O",
+            "record": "30",
+            "mw": 88.10600000000001,
+            "ratio": 1.0,
+            "review": false
+          },
+          "link": null
+        },
+        {
+          "id": 4,
+          "name": "H2O",
+          "role": "Byproduct",
+          "form": "Unknown",
+          "mw": "18.015",
+          "basis": "",
+          "ratio": "1",
+          "eq": "",
+          "purity": "",
+          "density": "",
+          "stock": "",
+          "isolated": "",
+          "measured": "",
+          "unit": "Mmol",
+          "origin": {
+            "role": "product",
+            "name": "H2O",
+            "formula": "H2O",
+            "smiles": "O",
+            "record": "50",
+            "mw": 18.015,
+            "ratio": 1.0,
+            "review": false
+          },
+          "link": null
+        }
+      ],
+      "scale": "1.5",
+      "reference": 1,
+      "desired": 3,
+      "reconcile": false,
+      "reviewed": false,
+      "revision": 1,
+      "next_id": 4,
+      "history": [
+        "Synthetic arithmetic example. Reference #1, desired #3, byproduct #4. Scale 1.5 mmol, planned equivalents 1 and 0.8. No measured data."
+      ]
+    }
+  ]
+}

@@ -2,6 +2,8 @@
 
 ## Mac controls
 
+**0.8.4** adds structured reaction autofill, saved step worksheets, explicit input review and an updated exploratory BBB report. See the [controls, examples and Mac verification record](worksheet-084.md). The opt-in `--check-084` app test uses the packaged reader and synthetic BBB inputs. Use a fresh output directory with the appropriate project approvals.
+
 The 0.6.2 **PyMOL check** displays the [saved CP-17 measurements](cp17-comparison.md). The offline `--check-062` captures all three comparisons in a fresh folder without running docking or launching PyMOL.
 
 In 0.6.1, **Switch study** moves below the title at compact widths. Empty entry hints are grey in both appearances. The app-only `--check-061` renders five views including the saved synthetic result. Use a fresh output directory. It runs no new search or BBB calculation. See [Mac docking checks](mac-docking-check.md) for the separate opt-in comparison.

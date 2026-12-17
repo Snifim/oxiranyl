@@ -304,3 +304,18 @@ fn annotation_conversion_and_malformed_values() {
     assert_eq!(s.scale, "2");
     assert_eq!(mass_text(60.05200000000001), "60.052");
 }
+
+#[test]
+fn practice_sheet_needs_review_before_yield() {
+    let mut sheet = Sheet::default();
+    sheet
+        .open(include_str!("../../../examples/worksheet/practice.json"))
+        .unwrap();
+    let s = &mut sheet.book.steps[0];
+    assert!(!s.reviewed && s.calculate(&[]).limits.is_empty());
+    s.reviewed = true;
+    let result = s.calculate(&[]);
+    assert_eq!(result.limits, vec![2]);
+    assert!((result.rows[2].mg.unwrap() - 105.7272).abs() < 1e-10);
+    assert_eq!(result.rows[2].yield_pct, None);
+}

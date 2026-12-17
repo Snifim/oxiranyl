@@ -1,18 +1,28 @@
 # Try a complete reaction in Stoichiometry
 
-These two synthetic files describe the same four structures in one step. They exercise file import and elemental accounting only. They contain no experimental conditions or quantities.
+For Oxiranyl 0.8.4 on Mac. These synthetic files exercise the software. They contain no measured results or experimental conditions.
 
-1. Open **Stoichiometry → Reaction scheme → Open CDXML / RXN / MOL / SDF** and select [complete.cdxml](complete.cdxml). Alternatively, paste the contents of [complete.rsmi](complete.rsmi) into **Reaction SMILES** and click **Read reaction**.
-2. Review **Step 1**. Expect the following four entries. Names can come from the local reference library or fall back to the formula.
-3. Select **Append reviewed step** once. It adds rows to the existing sheet. Importing both copies and appending each would duplicate the same step.
+## Start with a saved worksheet
 
-| Order | Role | Formula | Suggested ratio relative to the first reactant |
+Choose **Stoichiometry → Open worksheet…** and select [practice.json](practice.json). The planned quantities are invented for arithmetic practice. You can inspect the roles, coefficients and original structures before confirming the equation. The file opens with review unchecked.
+
+1. Compare **#1** and **#2** in **Plan**. The first reactant sets the scale at 1.5 mmol. The second has 0.8 planned equivalents. Both equation coefficients are 1.
+2. Check that **#3** is the desired product and **#4** is a byproduct. Verify the example equation and check the review box. Expand **Review all amounts**. Expect **#2** to limit the result at 1.2 mmol, with **105.7272 mg** theoretical for #3. Purity, isolated mass and yield are unknown.
+3. Switch to **Reconcile**. With no measured amounts entered, the limiting result disappears. To reproduce the example using synthetic values, enter 1.5 mmol for #1 and 1200 µmol for #2 in their **Measured** and **Unit** fields. The same limit returns.
+4. For #3 enter 0 in **Isolated mg**. Yield becomes 0%. Clear the field to restore the unknown. Switch to **Plan** to see that the original equivalents stayed separate.
+5. Choose **Save worksheet…** to create an editable copy or **Export CSV** for all steps. Keep the source drawing separately.
+
+## Start from a reaction file
+
+1. Choose **Stoichiometry → Open reaction…** and open [complete.cdxml](complete.cdxml). Alternatively paste the contents of [complete.rsmi](complete.rsmi) into **Reaction SMILES** and click **Read reaction**.
+2. Check **Group 1** against the table. Choose **Append reviewed step**. Both formats describe the same participants, so importing both prompts you to confirm a duplicate.
+3. Select **#1** as the reference and enter 1.5 in **Reference mmol**. Use **Fill blank equivalents**. Change the planned equivalents for #2 to 0.8, set #4 to **Byproduct** and choose #3 as the desired product. Review the equation and compare with the saved example.
+
+| Record order | Original role | Formula | Imported coefficient |
 | --- | --- | --- | ---: |
 | 1 | Reactant | C₂H₄O₂ | 1 |
 | 2 | Reactant | C₂H₆O | 1 |
 | 3 | Product | C₄H₈O₂ | 1 |
 | 4 | Product | H₂O | 1 |
 
-**Before using any quantities**, review the material form, assay or purity, scale and actual equivalents. In Mac 0.8.3 an imported non-product starts as a solid and purity starts at 100%. Those are software defaults. A zero under equivalents can mean the importer had no unique answer. An equation can balance even if it represents no chemical change.
-
-The synthetic CDXML was written for this importer. Compatibility with a particular ChemDraw export or round trip through ChemDraw remains untested. The [engineering review](../../docs/worksheet-083.md) lists the verified cases and the remaining gaps.
+The file reader preserves the original ratio separately from planned equivalents. A unique elemental balance alone cannot establish a feasible reaction. The CDXML fixture was written for software testing. A round trip through ChemDraw remains untested. See the [worksheet and reporting guide](../../docs/worksheet-084.md) for multistep use, units and limits.

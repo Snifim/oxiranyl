@@ -68,11 +68,11 @@ The **View** menu includes the panel, command search, presentation, export and S
 
 In **Layers → Lighting and shadows**, turn the light or adjust ambient occlusion on the surface. Stronger shadows darken recesses. These are visual cues only. For a larger PNG, enter presentation first. The PNG uses the actual viewer pixels and a 300 pixels-per-inch print hint. It preserves visible model annotations. Save the study JSON separately for reproducibility.
 
-In **Stoichiometry**, try [a complete example reaction](../examples/worksheet/README.md). Open a CDXML file with encoded step roles, or paste a reaction string and click **Read reaction**. Review the suggested balance, then choose **Append reviewed step** once. The desktop worksheet defaults non-products to Solid and purity to 100%. A missing ratio appears as zero after append. Review each value before using any amount.
+In **Stoichiometry → Open worksheet…**, try [practice.json](../examples/worksheet/practice.json). To import a reaction instead, choose **Open reaction…** for expanded CDXML or RXN, or paste Reaction SMILES and select **Read reaction**. Inspect the preview and choose **Append reviewed step**.
 
-For manual entry, set **mmol / eq** and choose **Add row** for each additional substance. Choose the material **Form** first. The last field shows the extra input and its units, or a dash when the form needs none. Narrow windows put the six fields on two lines. Scroll down for **Reaction scheme**. Review imported rows and quantities before using **Export CSV**.
+Use **Plan** to choose a reference and enter its mmol, then **Fill blank equivalents** to copy reviewed input ratios. Select the desired product, confirm identities and check each material. **Reconcile** uses measured amounts with explicit units. Unavailable amounts stay blank. **Save worksheet…** retains all steps and history. **Export CSV** gives a report. See the [worked example](../examples/worksheet/README.md) and [calculation details](worksheet-084.md).
 
-![Stoichiometry with labeled fields and the reaction import controls](figures/mac-sheet.jpg)
+![Stoichiometry showing a reference and a different limiting reactant](figures/mac-084-worksheet.jpg)
 
 ## Resume a local copy
 
@@ -117,10 +117,10 @@ The editor supports one connected molecule of 2–200 atoms and substitutions am
 
 1. Open **BBB**. Check the displayed filename and record number. Use **Open structure…**, the Workspace record selector or **Load study ligand** when the current study retains its MOL, SDF or CDXML input. A saved-results JSON alone cannot reconstruct the original drawing.
 2. Click **Predict BBB**. This runs the bundled 300-tree Martins random forest on your Mac. The score ranges from zero to one. Scores at or above 0.50 receive BBB+. Lower scores receive BBB−. A score is not a calibrated probability or a brain concentration.
-3. Check the profile and any training overlap warning. Use **Export JSON** for the score, method, structure, input hash and model hash. Changing the file or record clears its prediction. The fingerprint ignores stereo. Peptide-like inputs with two or more backbone matches receive a withheld status.
-4. Expand **Reference benchmark** to see the historical comparison. On the full Mac reference set, the forest called 574 of 747 negatives positive and missed 24 of 677 positives. Of 1,227 positive calls, 574 were incorrect on this particular benchmark. See the [review of error rates and scope](scientific-review-083.md#bbb-prediction). These results cannot establish transport mechanism, efficacy or safety.
+3. Check the profile and source-table overlap. A match alone does not establish inclusion in fitting. **Export JSON** preserves the decision, reason, policy, model and input hashes and archived counts. Changing file or record clears the prediction. The fingerprint ignores stereo. **Withheld** means no score or label was assigned.
+4. Expand **Compare cohorts and calibration** for the frozen Mac comparison. **Earlier model comparison** shows separate historical results. On the full Mac reference set, the forest called 574 of 747 negatives positive and missed 24 of 677 positives. Of 1,227 positive calls, 574 were incorrect on this particular benchmark. See the [review of error rates and scope](scientific-review-083.md#bbb-prediction). These results cannot establish transport mechanism, efficacy or safety.
 
-![The local classifier displaying a synthetic variant and the reference error counts](figures/mac-prediction.jpg)
+![The local classifier showing the raw score and archived error counts for a synthetic record](figures/mac-084-bbb.jpg)
 
 ## Start a local study
 

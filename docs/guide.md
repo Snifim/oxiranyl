@@ -57,6 +57,10 @@ Rank 2 keeps many nearby residues while placing parts of the ligand far from the
 See the [evidence and limitations](tv20s-review.md), [frozen protocol](../benchmarks/protocol-v1.md) and [audit prompt](oxiranyl-prompt.md).
 ## Reaction worksheet
 
+For the **native Mac app**, use the [0.8.4 walkthrough](worksheet-084.md) and [practice files](../examples/worksheet/README.md). Its step worksheets, unknown fields, save format and measured-amount mode differ from the browser edition.
+
+### Browser edition
+
 1. Open **Stoichiometry → Try example**. The preview includes all four participants in an illustrative reaction. Review the structures and select **Add to table**. Existing rows stay in place. Click an image to enlarge it or choose **Save SVG**.
 2. To bring in a drawing, export expanded **CDXML** from ChemDraw or one **MDL RXN V2000** reaction. Drop one file on the tab or select **Choose file**. You can also paste a SMILES string, reaction SMILES (`reactants>agents>products`) or the text of a supported file. Image screenshots and binary CDX files cannot supply structures. The importer accepts up to 48 structures and 2 MiB. Use only public or synthetic examples in this development workspace.
 3. CDXML roles come from explicit step references. Choose a step for a multi-step drawing. Use a separate worksheet per step when amounts depend on intermediate yields. Drawn arrows alone, text annotations and conditions cannot establish roles or equivalents. Without step metadata, review and assign roles manually. Dots in reaction SMILES split participants. Check that salts have not been separated incorrectly. Reject uncertain forms. The importer requires neutral, connected, expanded structures without isotopes, radical or query atoms. Check stereochemistry against the original.

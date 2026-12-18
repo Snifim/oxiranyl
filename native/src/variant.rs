@@ -60,6 +60,9 @@ impl Editor {
         let last = rows.len() - 1;
         let a = self.preview["atom"].as_u64().unwrap() as usize;
         m.symbols[a] = self.preview["element"].as_str().unwrap().into();
+        // The editor substitutes a neutral atom connected by single bonds.
+        // Only the source record has checked atom annotations until reimport.
+        m.topology.labels.clear();
         if let Some(next) = self.next {
             if next==0. { self.next=Some(now+0.12); } else if now >= next {
                 self.frame = (self.frame + 1).min(last);

@@ -1,6 +1,6 @@
 # Oxiranyl guide
 
-**Mac 0.10.2** · [Follow a hydrogen bond switch](dynamics.md#follow-a-hydrogen-bond-switch) · [Compare fragments, view flexible modes and play a short synthetic simulation](dynamics.md)
+**Mac 0.10.3** · [Read the molecular viewer and pose table](viewer-0103.md) · [Follow a hydrogen bond switch](dynamics.md#follow-a-hydrogen-bond-switch) · [Compare fragments, view flexible modes and play a short synthetic simulation](dynamics.md)
 
 **Mac 0.6.2** · [Illustrated guide to local studies, stereo previews, ChemDraw import, saved pockets, Thermal Cloud, Structure Library and offline files](structure-library.md)
 

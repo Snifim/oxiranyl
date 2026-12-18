@@ -4,6 +4,7 @@ use egui::{Color32, Stroke};
 pub struct Movie {
     pub doc: J,
     frames: Vec<Vec<Vec3>>,
+    topology: crate::chemistry::Topology,
     guide: hydrogen::Guide,
     groups: Vec<String>,
     group: usize,
@@ -202,7 +203,15 @@ impl Movie {
             0
         };
         let camera = default_camera(guide.example);
+        let topology = if r["kind"] == "poses" && r["ligandDisplay"].is_object() {
+            let n = ligand.len();
+            let elements:Vec<_>=list(&r["atoms"])[..n].iter().map(|a|raw(&a[1]).to_owned()).collect();
+            let edges:Vec<_>=list(&r["bonds"]).iter().map(|e|[num(&e[0]) as usize,num(&e[1]) as usize])
+                .take_while(|&[a,b]|a<n && b<n).collect();
+            crate::chemistry::Topology::read(&r["ligandDisplay"],&elements,&edges)
+        }else{Default::default()};
         Self {
+            topology,
             doc,
             frames,
             groups,
@@ -388,21 +397,29 @@ impl Movie {
             }
         }
         let refs = list(&r["reference"][self.frame]);
-        for edge in list(&r["bonds"]) {
-            let (i, j) = (num(&edge[0]) as usize, num(&edge[1]) as usize);
+        let bonds:Vec<_>=list(&r["bonds"]).iter().map(|e|[num(&e[0]) as usize,num(&e[1]) as usize]).collect();
+        let neighbors=crate::chemistry::adjacency(x.len(),&bonds);
+        for (id,&[i,j]) in bonds.iter().enumerate() {
             if !self.context && r["kind"] == "poses" && !(lig[i] && lig[j]) {
                 continue;
             }
-            let mid = (x[i] + x[j]) / 2.;
-            let radius = radii[i].min(radii[j]) * 0.52;
-            model.tube(x[i], mid, radius, colors[i], sides.max(16));
-            model.tube(x[j], mid, radius, colors[j], sides.max(16));
+            let order=self.topology.order(id);
+            let draw=|model:&mut mesh::Mesh,ends:[Vec3;2],points:&[Vec3],ink:[Vec3;2],width| {
+                if order==crate::chemistry::Order::Unknown {
+                    let mid=(ends[0]+ends[1])*0.5;
+                    for side in 0..2 {model.tube(ends[side],mid,width,ink[side],sides.max(16));}
+                } else {
+                    let perp=crate::chemistry::perpendicular(points,[i,j],&neighbors);
+                    crate::chemistry::bond(model,ends,ink,width,order,perp,sides.max(16));
+                }
+            };
+            draw(&mut model,[x[i],x[j]],x,[colors[i],colors[j]],radii[i].min(radii[j])*0.52);
             if self.overlay && self.frame != self.baseline && lig[i] && lig[j] {
                 let base = &self.frames[self.baseline];
-                model.cylinder(base[i], base[j], 0.065, mesh::VIOLET);
+                draw(&mut model,[base[i],base[j]],base,[mesh::VIOLET;2],0.065);
             }
             if self.reference && i < refs.len() && j < refs.len() {
-                model.cylinder(vec3(&refs[i]), vec3(&refs[j]), 0.065, mesh::TEAL);
+                draw(&mut model,[vec3(&refs[i]),vec3(&refs[j])],x,[mesh::TEAL;2],0.065);
             }
         }
         if guided {
@@ -606,6 +623,9 @@ impl Movie {
                     &format!("Minimum Cα separation {d:.2} Å over this cycle."),
                 );
             }
+        }
+        if r["kind"]=="poses" {
+            small(ui,if self.topology.orders.is_empty() {"Connectivity only · ligand orders unavailable"} else {"Mapped ligand orders · receptor links are illustrative"});
         }
         egui::ComboBox::from_id_salt("motion_frag")
             .width(ui.available_width())

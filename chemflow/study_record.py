@@ -64,6 +64,24 @@ def ligand_roles(mol, mapping, topology):
     return dict(charges=charges, rings=rings, donorSlots=donors)
 
 
+def ligand_display(mol, mapping, connections):
+    """Copy annotations from the reviewed graph into the existing heavy-atom order."""
+    n = mol.GetNumAtoms()
+    check(sorted(mapping) == list(range(n)), "Unmapped ligand annotations.")
+    atoms, labels, edges = [None]*n, [None]*n, []
+    for a in mol.GetAtoms():
+        slot = mapping[a.GetIdx()]
+        atoms[slot] = a.GetSymbol()
+        labels[slot] = dict(charge=a.GetFormalCharge(), isotope=a.GetIsotope(),
+                            hybridization=str(a.GetHybridization()), aromatic=a.GetIsAromatic(),
+                            stereo=str(a.GetChiralTag()))
+    for b in mol.GetBonds():
+        edges.append([mapping[b.GetBeginAtomIdx()], mapping[b.GetEndAtomIdx()],
+                      b.GetBondTypeAsDouble(), str(b.GetStereo()), str(b.GetBondDir())])
+    check([edge[:2] for edge in edges] == connections, "Ligand display graph mismatch.")
+    return dict(atoms=atoms, labels=labels, bonds=edges)
+
+
 def package(job, prepared):
     return dict(protein=job["protein"], coordinates=job["coordinates"],
                 receptor=job["receptor"], ligand=job["ligand"],

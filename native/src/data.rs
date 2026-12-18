@@ -92,6 +92,7 @@ pub struct Molecule {
     pub symbols: Vec<String>,
     pub xyz: Vec<V>,
     pub bonds: Vec<[usize; 2]>,
+    pub topology: crate::chemistry::Topology,
     pub guides: Vec<(V, V)>,
     pub highlights: Vec<[usize; 2]>,
     pub stretch: Vec<f32>,
@@ -110,7 +111,7 @@ fn bonds(obj: &J) -> Vec<[usize; 2]> {
 }
 impl Molecule {
     pub fn from(obj: &J, xyz: &J) -> Self {
-        Self {
+        let mut mol = Self {
             xyz: list(xyz).iter().map(vec3).collect(),
             symbols: list(&obj["atoms"])
                 .iter()
@@ -118,11 +119,15 @@ impl Molecule {
                 .collect(),
             bonds: bonds(obj),
             ..Default::default()
-        }
+        };
+        // Only a labelled document has ordered bonds. The 1IEP legacy
+        // four-column table contains [i,j,k,r0] rather than orders.
+        mol.topology = crate::chemistry::Topology::read(obj, &mol.symbols, &mol.bonds);
+        mol
     }
     pub fn pose(obj: &J, i: usize) -> Self {
         let atoms = list(&obj["poses"][i]["atoms"]);
-        Self {
+        let mut mol = Self {
             xyz: atoms.iter().map(|a| vec3(&a[1])).collect(),
             symbols: atoms
                 .iter()
@@ -130,17 +135,52 @@ impl Molecule {
                 .collect(),
             bonds: bonds(obj),
             ..Default::default()
+        };
+        let review = &obj["review"];
+        mol.topology =
+            crate::chemistry::Topology::read(&review["ligandDisplay"], &mol.symbols, &mol.bonds);
+        // Older plans stored charges and some aromatic ring memberships in
+        // pose order, without complete edge orders. Never fill in the gaps.
+        if review.get("ligandDisplay").is_none() {
+            let roles = &review["ligandRoles"];
+            let charges = list(&roles["charges"]);
+            if charges.len() == mol.symbols.len()
+                && charges.iter().all(J::is_i64)
+                && review["bonds"] == obj["bonds"]
+            {
+                mol.topology.labels = charges
+                    .iter()
+                    .map(|q| serde_json::json!({"charge":q}))
+                    .collect();
+                for ring in list(&roles["rings"]) {
+                    for id in list(ring).iter().filter_map(J::as_u64) {
+                        if let Some(a) = mol.topology.labels.get_mut(id as usize) {
+                            a["aromatic"] = J::Bool(true);
+                        }
+                    }
+                }
+            }
         }
+        mol
     }
     // Center the visible silhouette without changing any source coordinates.
     pub fn display_bounds(&self, rotation: glam::Quat) -> (V, f32) {
-        if self.xyz.is_empty() { return (V::ZERO, 1.); }
-        let (min, max) = self.xyz.iter().map(|p| rotation * *p).fold(
-            (V::splat(f32::MAX), V::splat(f32::MIN)),
-            |(min, max), p| (min.min(p), max.max(p)),
-        );
+        if self.xyz.is_empty() {
+            return (V::ZERO, 1.);
+        }
+        let (min, max) = self
+            .xyz
+            .iter()
+            .map(|p| rotation * *p)
+            .fold((V::splat(f32::MAX), V::splat(f32::MIN)), |(min, max), p| {
+                (min.min(p), max.max(p))
+            });
         let center = rotation.inverse() * ((min + max) * 0.5);
-        let radius = self.xyz.iter().map(|p| p.distance(center)).fold(0., f32::max);
+        let radius = self
+            .xyz
+            .iter()
+            .map(|p| p.distance(center))
+            .fold(0., f32::max);
         (center, (radius * 1.13 + 0.55).max(1.))
     }
 
@@ -166,14 +206,19 @@ impl Molecule {
             .collect()
     }
     /// Color the bond cylinders by pose, leaving atom spheres element-specific.
-    pub fn draw_pose(&self, m:&mut Mesh, overlay:bool, color:V, guides:bool){
-        for &[a,b] in &self.bonds {
-            m.cylinder(self.xyz[a],self.xyz[b],if overlay{0.105}else{0.16},color);
+    pub fn draw_pose(&self, m: &mut Mesh, overlay: bool, color: V, guides: bool) {
+        self.draw_bonds(
+            m,
+            &self.xyz,
+            &[],
+            if overlay { 0.105 } else { 0.16 },
+            Some(color),
+            !overlay,
+        );
+        for (p, atom) in self.xyz.iter().zip(&self.symbols) {
+            m.sphere(*p, if overlay { 0.183 } else { 0.247 }, atom_color(atom));
         }
-        for (p,atom) in self.xyz.iter().zip(&self.symbols){
-            m.sphere(*p,if overlay{0.183}else{0.247},atom_color(atom));
-        }
-        self.draw_marks(m,guides);
+        self.draw_marks(m, guides);
     }
     pub fn draw_tinted(&self, m: &mut Mesh, overlay: bool, show_guides: bool, tint: Option<V>) {
         let colors = self
@@ -181,24 +226,16 @@ impl Molecule {
             .iter()
             .map(|s| tint.unwrap_or_else(|| if overlay { TEAL } else { element(s, GOLD) }))
             .collect::<Vec<_>>();
-        m.ligand(
-            &self.xyz,
-            &colors,
-            &self.bonds,
-            if overlay { 0.105 } else { 0.17 },
-        );
-        self.draw_marks(m,show_guides);
+        self.draw_sticks(m, &colors, if overlay { 0.105 } else { 0.17 }, show_guides);
     }
-    fn draw_marks(&self,m:&mut Mesh,show_guides:bool) {
-        for (&[a, b], &penalty) in self.bonds.iter().zip(&self.stretch) {
-            let t = (penalty / 3.).clamp(0., 1.);
-            let c = if t < 0.5 {
-                TEAL.lerp(VIOLET, 2. * t)
-            } else {
-                VIOLET.lerp(V::new(1., 0.24, 0.12), t * 2. - 1.)
-            };
-            m.cylinder(self.xyz[a], self.xyz[b], 0.188, c);
+    pub fn draw_sticks(&self, m: &mut Mesh, colors: &[V], radius: f32, show_guides: bool) {
+        for (&p, &c) in self.xyz.iter().zip(colors) {
+            m.sphere(p, radius * 1.34, c);
         }
+        self.draw_bonds(m, &self.xyz, colors, radius, None, true);
+        self.draw_marks(m, show_guides);
+    }
+    fn draw_marks(&self, m: &mut Mesh, show_guides: bool) {
         if let Some((a, b)) = self.marker {
             let pink = V::new(1., 0.06, 0.55);
             m.sphere(a, 0.34, pink);
@@ -211,7 +248,29 @@ impl Molecule {
                 m.dash(a, b)
             }
             for &[a, b] in &self.highlights {
-                m.cylinder(self.xyz[a], self.xyz[b], 0.22, VIOLET);
+                if let Some(id) = self
+                    .bonds
+                    .iter()
+                    .position(|edge| *edge == [a, b] || *edge == [b, a])
+                {
+                    let order = self.topology.order(id);
+                    let perp = crate::chemistry::perpendicular(
+                        &self.xyz,
+                        [a, b],
+                        &crate::chemistry::adjacency(self.xyz.len(), &self.bonds),
+                    );
+                    crate::chemistry::bond(
+                        m,
+                        [self.xyz[a], self.xyz[b]],
+                        [VIOLET; 2],
+                        0.22,
+                        order,
+                        perp,
+                        16,
+                    );
+                } else {
+                    m.dash(self.xyz[a], self.xyz[b]);
+                }
                 m.sphere(self.xyz[b], 0.29, TEAL)
             }
         }
@@ -221,7 +280,10 @@ pub fn read_mols(raw: &str) -> Result<Vec<Molecule>, String> {
     let mut records = vec![];
     // A blank first line is a real title field, including after an SDF delimiter.
     // Normalize the display copy only. Keep the original text for inspection/export.
-    let normalized = raw.trim_start_matches('\u{feff}').replace("\r\n", "\n").replace('\r', "\n");
+    let normalized = raw
+        .trim_start_matches('\u{feff}')
+        .replace("\r\n", "\n")
+        .replace('\r', "\n");
     let mut remaining = normalized.trim_end().lines().peekable();
     while remaining.peek().is_some() {
         let mut lines = remaining.by_ref().take_while(|line| line.trim() != "$$$$");
@@ -260,9 +322,27 @@ pub fn read_mols(raw: &str) -> Result<Vec<Molecule>, String> {
                     .ok_or("Invalid coordinate")
             };
             mol.xyz.push(V::new(num(0)?, num(10)?, num(20)?));
-            let symbol = l.get(31..).and_then(|s| s.get(..s.len().min(3)))
-                .map(str::trim).filter(|s| !s.is_empty()).ok_or("Missing element")?;
+            let symbol = l
+                .get(31..)
+                .and_then(|s| s.get(..s.len().min(3)))
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or("Missing element")?;
             mol.symbols.push(symbol.to_string());
+            let charge = match index(l, 36).ok() {
+                Some(n @ (1..=3 | 5..=7)) => Some(4 - n as i32),
+                Some(0 | 4) => Some(0),
+                _ => None,
+            };
+            let parity = index(l, 39).unwrap_or(0);
+            let stereo = if parity == 0 {
+                String::new()
+            } else {
+                format!("MDL parity {parity}")
+            };
+            mol.topology
+                .labels
+                .push(serde_json::json!({"charge":charge,"stereo":stereo}));
         }
         for _ in 0..b {
             let l = lines.next().ok_or("Missing bond")?;
@@ -271,8 +351,62 @@ pub fn read_mols(raw: &str) -> Result<Vec<Molecule>, String> {
                 return Err("Invalid bond endpoints".into());
             }
             mol.bonds.push([a - 1, b - 1]);
+            mol.topology
+                .orders
+                .push(crate::chemistry::Order::mdl(index(l, 6)?));
+            let stereo = index(l, 9).unwrap_or(0);
+            mol.topology.stereo.push([
+                if stereo == 0 {
+                    String::new()
+                } else {
+                    format!("MDL stereo {stereo}")
+                },
+                String::new(),
+            ]);
         }
-        if !lines.any(|s| s.trim() == "M  END") {
+        let mut ended = false;
+        let mut has_charges = false;
+        for line in lines.by_ref() {
+            if line.trim() == "M  END" {
+                ended = true;
+                break;
+            }
+            if line.starts_with("M  CHG") || line.starts_with("M  ISO") {
+                let mut fields = line.split_whitespace().skip(2);
+                let n = fields
+                    .next()
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .filter(|v| *v <= 8)
+                    .ok_or("Invalid atom annotation")?;
+                let key = if line.starts_with("M  CHG") {
+                    "charge"
+                } else {
+                    "isotope"
+                };
+                if key == "charge" && !has_charges {
+                    for label in &mut mol.topology.labels {
+                        label[key] = J::from(0);
+                    }
+                    has_charges = true;
+                }
+                for _ in 0..n {
+                    let atom = fields
+                        .next()
+                        .and_then(|s| s.parse::<usize>().ok())
+                        .filter(|i| *i > 0 && *i <= mol.xyz.len())
+                        .ok_or("Invalid atom annotation")?;
+                    let value = fields
+                        .next()
+                        .and_then(|s| s.parse::<i32>().ok())
+                        .ok_or("Invalid atom annotation")?;
+                    mol.topology.labels[atom - 1][key] = J::from(value);
+                }
+                if fields.next().is_some() {
+                    return Err("Invalid atom annotation".into());
+                }
+            }
+        }
+        if !ended {
             return Err("Missing M  END".into());
         }
         // Consume the remaining SDF properties up to the next delimiter.
@@ -284,6 +418,7 @@ pub fn read_mols(raw: &str) -> Result<Vec<Molecule>, String> {
     }
     Ok(records)
 }
+
 #[test]
 fn chemdraw_blank_title_and_line_endings() {
     let raw = include_str!("../../examples/synthetic.mol").replace("\r\n", "\n")

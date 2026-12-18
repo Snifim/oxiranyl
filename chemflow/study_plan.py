@@ -171,6 +171,7 @@ def resolve(job, model, lookup, mol, source):
     plan["portable"] = job.get("portable",False)
     plan["sourceMap"] = study_record.source_mapping(source, mol, mapping)
     plan["ligandRoles"] = study_record.ligand_roles(mol, mapping, topo)
+    plan["ligandDisplay"] = study_record.ligand_display(mol, mapping, plan["bonds"])
     plan["searchSHA256"] = study_record.fingerprint(plan)
     inputs = study_record.package(job, prepared) if plan["portable"] else None
     study_record.check_inputs(plan, inputs)

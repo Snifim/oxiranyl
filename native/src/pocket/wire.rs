@@ -26,13 +26,13 @@ impl Default for Wire {
 }
 
 const GREEN: Vec3 = Vec3::new(0.21, 0.95, 0.30);
-pub fn ligand(mesh: &mut mesh::Mesh, m: &Molecule) {
+pub fn ligand(mesh: &mut mesh::Mesh, m: &Molecule, guides:bool) {
     let colors = m
         .symbols
         .iter()
         .map(|s| mesh::element(s, GREEN))
         .collect::<Vec<_>>();
-    mesh.ligand(&m.xyz, &colors, &m.bonds, 0.165);
+    m.draw_sticks(mesh, &colors, 0.165, guides);
 }
 fn bonds(res: &str) -> Option<&'static str> {
     Some(match res {

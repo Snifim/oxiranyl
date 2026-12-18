@@ -8,7 +8,7 @@ Open **Docking → Imatinib → Run 1 → Pose 1**. Select **Compare contacts**,
 
 ![Atom identity and hydrogen geometry in the saved comparison](figures/mac-093-contacts.png)
 
-Rose and cyan identify A and B on bonds and guides. Element-colored spheres keep oxygen red, nitrogen blue, sulfur yellow and hydrogen white. The text inspector remains available with any representation. Wireframe offers additional atom labels. Ordinary pocket pins also reveal the closest pair. Amber emphasizes a selected residue's carbon bonds.
+Rose and cyan identify A and B on bonds and guides. Element-colored spheres keep oxygen red, nitrogen blue, sulfur yellow and hydrogen white. The text inspector remains available with any representation. In 0.10.3, **Contact atom labels** follows the selected pair across protein views. Ordinary pocket pins also reveal the closest pair. Amber emphasizes a selected residue's carbon bonds.
 
 - **Interaction filters** selects qualifying pairs within rows. **H geometry** includes measurable failures. **H-bond candidate** requires a pass. **By residue** shows pair counts for A and B. Choosing a residue limits the list to its classes. The change label always describes the unfiltered class.
 - Read the nearest qualifying pair per pose first. The pair arrows and **Draw all pairs** expose alternatives. Drawing all is limited to groups with at most 64 pairs per side. **Show lines** toggles comparison guides. Clear ordinary pocket contact lines separately.

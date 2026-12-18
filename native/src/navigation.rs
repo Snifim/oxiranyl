@@ -87,7 +87,7 @@ impl App {
                 );
                 if active || response.hovered() {
                     let fill = if active {
-                        ui.visuals().selection.bg_fill
+                        appearance::selection(ui)
                     } else {
                         ui.visuals().widgets.hovered.weak_bg_fill
                     };

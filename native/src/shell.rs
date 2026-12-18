@@ -85,6 +85,7 @@ impl Shell {
             }
             // AppKit flags, read by the main thread.
             let flags = unsafe { ox_preferences() };
+            appearance::accessibility(flags);
             self.reveal = flags & 1 != 0;
             self.still = flags & 2 != 0;
         }
@@ -263,11 +264,14 @@ impl App {
         }
         let visible = self.sidebar_visible(ctx);
         let canvas = ctx.style().visuals.panel_fill;
+        let title_inset=if cfg!(target_os="macos") && !ctx.input(|i|i.viewport().fullscreen.unwrap_or(false)) {
+            (92. / ctx.zoom_factor()).ceil() as i8
+        }else{13};
         egui::TopBottomPanel::top("navigation")
             .frame(
                 egui::Frame::new()
-                    .fill(canvas)
-                    .inner_margin(egui::Margin::symmetric(13, 6)),
+                    .fill(appearance::chrome(canvas))
+                    .inner_margin(egui::Margin{left:title_inset,right:13,top:6,bottom:6}),
             )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
@@ -324,6 +328,11 @@ impl App {
                         if tool(ui, "magnifyingglass", "Find command  ⌘K") {
                             self.command(ctx, 7);
                         }
+                        #[cfg(target_os="macos")]
+                        {
+                            let drag=ui.allocate_response(vec2(ui.available_width(),29.),Sense::click_and_drag());
+                            if drag.drag_started(){ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);}
+                        }
                     });
                 })
             });
@@ -331,9 +340,9 @@ impl App {
             egui::SidePanel::left("sections")
                 .exact_width(LEFT)
                 .resizable(false)
-                .frame(appearance::side_frame(canvas))
+                .show_separator_line(false)
+                .frame(appearance::side_frame(appearance::chrome(canvas)))
                 .show(ctx, |ui| {
-                    appearance::inspector_background(ui);
                     appearance::sidebar_rule(ui);
                     egui::ScrollArea::vertical().show(ui, |ui| self.destinations(ui));
                 });
@@ -428,6 +437,8 @@ impl App {
                     if ui.visuals().dark_mode {
                         frame = frame.fill(appearance::DARK_PANEL);
                     }
+                    frame.stroke=if appearance::high_contrast() {egui::Stroke::new(1_f32,ui.visuals().text_color())}else{egui::Stroke::NONE};
+                    frame.shadow.color=egui::Color32::from_black_alpha(if appearance::high_contrast(){0}else{36});
                     frame.inner_margin(16).corner_radius(16).show(ui, |ui| {
                         let size = size - vec2(34., 34.);
                         ui.set_min_size(size);

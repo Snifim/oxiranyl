@@ -122,6 +122,17 @@ def preview(records, graphs, index=None):
         try:
             if copy.GetNumAtoms() > 500 or Chem.SanitizeMol(copy, catchErrors=True):
                 raise ValueError()
+            # Only expose assignments from a successfully sanitized copy with
+            # unchanged atom identities. Never replace the supplied bond table.
+            original = graphs[index]
+            if ([(a.GetAtomicNum(), a.GetFormalCharge(), a.GetIsotope()) for a in copy.GetAtoms()]
+                    == [(a.GetAtomicNum(), a.GetFormalCharge(), a.GetIsotope())
+                        for a in original.GetAtoms()] and
+                    [(b.GetBeginAtomIdx(), b.GetEndAtomIdx()) for b in copy.GetBonds()]
+                    == [(b.GetBeginAtomIdx(), b.GetEndAtomIdx()) for b in original.GetBonds()]):
+                for label, atom in zip(output[index]["labels"], copy.GetAtoms(), strict=True):
+                    label["hybridization"] = str(atom.GetHybridization())
+                    label["aromatic"] = atom.GetIsAromatic()
             Chem.AssignStereochemistry(copy, cleanIt=False, force=True)
             if copy.GetConformer().Is3D():
                 rdDepictor.Compute2DCoords(copy)

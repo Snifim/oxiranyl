@@ -20,6 +20,7 @@ mod compute;
 mod dynamics;
 mod density;
 mod data;
+mod chemistry;
 mod jobs;
 mod lab;
 mod worksheet;
@@ -184,6 +185,7 @@ struct App {
     iso: bool,
     cutoff: f32,
     stretch: bool,
+    stretch_values: Option<((usize,usize), Vec<f32>)>,
     capture: Option<smoke::Capture>,
     heatmap: bool,
     scope: orientations::Scope,
@@ -237,6 +239,8 @@ impl App {
         let recovery=recovery::Recovery::new(capture.is_some()||replay);
         let mut shell=shell::Shell::new();
         let (sidebar,inspector)=recovery.layout(&mut shell);
+        let mut v=View::new(render::Renderer::new(state));
+        recovery.restore_display(&mut v);
         let mut app=Self {
             recovery,shell,
             dashboard: Default::default(),
@@ -257,7 +261,7 @@ impl App {
             draft: 0,
             compare_parent: false,
             cp_check: false,
-            v: View::new(render::Renderer::new(state)),
+            v,
             tab: usize::from(std::env::args_os().any(|s| s == "--workspace")),
             system: if thermal { 2 } else if jobs::extended_reader() && std::env::args_os().any(|s| s == "--new-study") { 4 } else { 0 },
             pose: 0,
@@ -287,6 +291,7 @@ impl App {
             iso: false,
             cutoff: -0.5,
             stretch: false,
+            stretch_values:None,
             capture,
             heatmap: thermal,
             scope: orientations::Scope::All,
@@ -522,6 +527,9 @@ impl App {
                 });
             }
         }
+        if self.system<4 {
+            small(ui,"Saved example · ligand connectivity only. Bond orders and hybridization unavailable.");
+        }
         self.v.stack.inspector(ui,&mut self.jobs.status);
         if self.system == 4 {
             if jobs::extended_reader() || (self.study.page==2 && self.capture.as_ref().is_some_and(|c| c.contacts)) {
@@ -690,6 +698,10 @@ impl App {
             2 => {
                 ui.heading("Search results");
                 small(ui, "ABL kinase   /   1IEP   /   Chain A");
+                ui.collapsing("Why imatinib?",|ui|{
+                    ui.label("This noncovalent example includes a crystal pose and repeated searches. Compare pose RMSD and contact recall with the Vina rank.");
+                    small(ui,"A redocking demonstration cannot establish affinity or validate a proteasome workflow. The CP-17 adduct has unresolved chemistry.");
+                });
                 let abl = &self.d.abl["results"];
                 let runs = list(&abl["runs"]);
                 if !self.heatmap {
@@ -712,13 +724,10 @@ impl App {
                 ));
                 if self.v.style == 2 {
                     small(ui, "Switch to Surface or Ribbons to inspect steric overlaps.");
-                    self.sterics.clear_selection();
                 } else if self.heatmap && self.density && !self.show_selected {
                     small(ui, "Enable Selected pose to inspect steric overlaps.");
-                    self.sterics.clear_selection();
                 } else if !self.heatmap && self.show_field && !self.iso {
                     small(ui, "Turn off the probe slice to inspect steric overlaps in 3D.");
-                    self.sterics.clear_selection();
                 } else {
                     self.sterics.show(ui, &self.d, (self.trial, self.pose), &mut self.jobs.status);
                 }
@@ -727,7 +736,9 @@ impl App {
                     ui.checkbox(&mut self.stretch, "MMFF94 bond stretch");
                 }
                 if self.stretch && !self.heatmap {
-                    small(ui,"Stretch penalty · teal 0, violet 1.5, red ≥3 kcal/mol. No binding free energy.");
+                    small(ui,"Active pose · MMFF94 stretch per link, in kcal/mol. Teal 0, violet 1.5, red ≥3. This overlay uses the saved geometry and parameters. It does not optimize the pose or measure affinity.");
+                } else if self.stretch {
+                    small(ui,"Score colors are active. Return to Pose list for MMFF94 stretch.");
                 }
                 if !self.heatmap {
                     let tools=jobs::worker(self.jobs.project.clone());
@@ -824,6 +835,7 @@ impl App {
                             egui::Frame::new().inner_margin(4).show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 if layers {
+                                    let previous_display=self.v.display();
                                     ui.horizontal(|ui| {
                                         ui.heading("Protein layers");
                                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -840,6 +852,7 @@ impl App {
                                     } else if self.v.style!=4 {
                                         self.v.camera.layers(ui, self.v.style, self.v.full, self.v.ligand_depths);
                                     }
+                                    if previous_display!=self.v.display(){self.v.preferred=self.v.display();}
                                     ui.separator();
                                 }
                                 match self.tab {
@@ -980,7 +993,11 @@ impl App {
                     Molecule::from(v, &v["runs"][self.trial]["poses"][self.pose]["xyz"]);
                 if self.v.style != 2 { ligand.marker = self.sterics.marker((self.trial, self.pose), &self.d); }
                 if self.stretch && !self.heatmap {
-                    ligand.stretch = ligand.stretch_penalties(&v["bonds"])
+                    let pose=(self.trial,self.pose);
+                    if self.stretch_values.as_ref().is_none_or(|(id,_)|*id!=pose) {
+                        self.stretch_values=Some((pose,ligand.stretch_penalties(&v["bonds"])));
+                    }
+                    if let Some((_,values))=&self.stretch_values {ligand.stretch.clone_from(values);}
                 }
                 ligand
             }
@@ -1046,6 +1063,9 @@ impl App {
                     }
                     _ => format!("{} · pose {}",self.jobs.custom["formula"].as_str().unwrap_or("Study"),self.pose+1),
                 };
+                if !m.stretch.is_empty() {
+                    ui.label("MMFF94 · active bond colors").on_hover_text("Bond stretch overrides the active pose tint. Reference and interaction colors stay separate.");
+                }
                 if !preview {
                     let e = if self.system == 4 {
                         pocket::compare::Evidence::for_pose(label, Some(&self.jobs.custom), self.pose)
@@ -1100,9 +1120,10 @@ impl App {
             format!("{}/{}/{}/{}/{}",self.system,self.pose,self.edit,self.site,self.trial)
         };
         let labels=if self.system==4{self.study.labels}else{self.pocket.active};
-        let catalog=if custom_result && (labels || self.v.wires_enabled()) {
+        let needs_catalog=labels || self.v.wires_enabled() || self.v.stack.comparison.active();
+        let catalog=if custom_result && needs_catalog {
             self.study.catalog.as_ref()
-        } else if (labels || self.v.wires_enabled()) && self.system!=4 {
+        } else if needs_catalog && self.system!=4 {
             Some(&self.d.catalogs[usize::from(self.system==2)])
         } else {None};
         if let Some(mut pending)=self.recovery.annotations.take(){
@@ -1353,7 +1374,7 @@ fn pose_rows(ui: &mut Ui, runs: &[J], index: &mut usize, metric: Option<&str>) {
 }
 impl eframe::App for App {
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
-        visuals.panel_fill.to_normalized_gamma_f32()
+        if appearance::translucent(){[0.;4]}else{visuals.panel_fill.to_normalized_gamma_f32()}
     }
     fn raw_input_hook(&mut self,ctx:&egui::Context,input:&mut egui::RawInput) {
         if let Some(c)=self.capture.as_ref(){c.pointer_input(ctx,input);}
@@ -1364,7 +1385,7 @@ impl eframe::App for App {
         }
         #[cfg(target_os = "macos")]
         for command in appearance::pending() {
-            if dialogs::pending() && (command == 3 || command >= 7) { continue; }
+            if dialogs::pending() && (command == 3 || (7..=12).contains(&command)) { continue; }
             match command {
                 0..=2 => self.appearance.choose(ctx, command, &mut self.jobs.status),
                 3 if self.capture.is_none() && !self.jobs.busy() => {
@@ -1441,7 +1462,7 @@ impl eframe::App for App {
                 self.v.reset();
                 self.v.revision += 1;
                 self.v.full = job == "structure";
-                self.v.style = if self.v.full { 1 } else { 0 };
+                if self.v.full { self.v.style=1; } else {self.v.preferred.apply(&mut self.v);}
             }
         }
         self.finish_document(ctx);
@@ -1464,6 +1485,10 @@ impl eframe::App for App {
             ui.label("Save your current result, then choose Dynamics → 350 K replay. Step from frame 32 to 33 with the right arrow and jump to 48. Violet dashes mark the frames that meet the geometric criteria. Teal H1 and amber H2 stay on the same water. Use H bonds on other trajectories with qualifying contacts.");
             ui.label("In Fragments, open CP-17 and choose Trp 1 or Trp 2. Turn on Reference. The mapped comparison covers 44 atoms. Select Use current as baseline and Overlay to keep a violet copy of a pose. Click the plot to change frames. Three independent search results have no time axis. Use Current study to inspect your own saved poses.");
             ui.label("Flexibility shows a scaled spring motion. Trajectory reads ordered PDB models. In Simulate, review the water demo and run it locally. Prepared AMBER inputs require a matching topology and coordinates. Short vacuum checks cannot establish binding or equilibrium. Save JSON before switching results. Trace CSV includes selected atom IDs.");
+            ui.heading("Read the molecular viewer");
+            ui.label("Ribbons are the initial protein view. Layers can add pocket wires or a translucent surface. Contact atom labels follow the selected comparison. Ligand only hides receptor annotations until you return to a protein view.");
+            ui.label("In Molecular Workspace, select an atom for its available hybridization and charge. Two or three lanes show double or triple bonds. A solid and a dashed lane mark aromatic bonds. Thin links in older docking studies show connectivity only.");
+            ui.label("The imatinib example compares repeated searches with a crystal pose. MMFF94 stretch is an isolated bond term. A substitution preview shows a separate optimization. Neither is a binding energy.");
             ui.heading("Compare poses");
             ui.label("Choose Wireframe or Layers → Surface + wire. Pocket wires can also be combined with Ribbons or Both. Adjust each opacity separately. Select a contact to emphasize residue bonds.");
             ui.label("Compare contacts uses rose bonds for A and cyan for B. Atom colors show elements. Each row starts with the closest pair per pose. Use the pair arrows or Draw all pairs. Several nearby atoms can describe the same contact. Conserved means the same atom pairs. Shifted means the same residue and class with changed pairs. Gained and Lost refer to B.");
@@ -1604,10 +1629,14 @@ fn main() -> eframe::Result {
         extern "C" { fn ox_prepare_documents(); }
         ox_prepare_documents();
     }
+    let viewport=egui::ViewportBuilder::default()
+        .with_inner_size([1420., 900.])
+        .with_min_inner_size([980., 640.]);
+    #[cfg(target_os="macos")]
+    let viewport=viewport.with_fullsize_content_view(true)
+        .with_titlebar_shown(false).with_title_shown(false).with_transparent(true);
     let mut opt = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1420., 900.])
-            .with_min_inner_size([980., 640.]),
+        viewport,
         renderer: eframe::Renderer::Wgpu,
         multisampling: 4,
         depth_buffer: 24,

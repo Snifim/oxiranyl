@@ -26,7 +26,56 @@ struct Reply {
     ribbon: Mesh,
     detail: String,
 }
+// Store explicit display choices separately from transient poses, study
+// previews, resets and the Workspace camera. Legacy layouts have no entry.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Display {
+    style: usize,
+    overlay: bool,
+    opacity: [f32; 3],
+    tones: [u8; 3],
+    wire_radius: f32,
+    wire_width: f32,
+    wire_extras: bool,
+}
+impl Default for Display {
+    fn default() -> Self {
+        let wire = crate::pocket::wire::Wire::default();
+        Self {
+            style: 1,
+            overlay: false,
+            opacity: [1.; 3],
+            tones: [0; 3],
+            wire_radius: wire.radius,
+            wire_width: wire.width,
+            wire_extras: wire.extras,
+        }
+    }
+}
+impl Display {
+    pub fn valid(self) -> bool {
+        self.style <= 4
+            && self.tones.iter().all(|x| *x < 4)
+            && (3.0..=10.0).contains(&self.wire_radius)
+            && (0.015..=0.14).contains(&self.wire_width)
+            && self.opacity.iter().all(|x| (0.0..=1.).contains(x))
+    }
+    pub fn apply(self, v: &mut View) {
+        let p = if self.valid() { self } else { Self::default() };
+        v.preferred = p;
+        v.style = p.style;
+        v.wire_overlay = p.overlay;
+        [v.camera.surface, v.camera.ribbons, v.camera.wires] = p.opacity;
+        v.camera.tones = p.tones;
+        v.wire.radius = p.wire_radius;
+        v.wire.width = p.wire_width;
+        v.wire.extras = p.wire_extras;
+    }
+}
+
 pub struct View {
+    pub preferred:Display,
     pub rect: Option<egui::Rect>,
     pub still: bool,
     pub pivot: Option<Vec3>,
@@ -36,6 +85,7 @@ pub struct View {
     pub stack: crate::overlays::Stack,
     pub wire:crate::pocket::wire::Wire,
     pub wire_overlay: bool,
+    pub(crate) contact_labels:usize,
     pub pick_pose: bool,
     pub pick_site: bool,
     pub box_resize: Option<f32>,
@@ -85,14 +135,16 @@ impl View {
                 } else {
                     Mesh::default()
                 };
-                let (mesh, envelope, mut label) = if key.style != 1 {
+                let fallback=key.style==1 && ribbon.idx.is_empty();
+                let (mesh, envelope, mut label) = if key.style != 1 || fallback {
                     let (mesh, grid, label) =
                         req.protein.surface(key.center, key.full, gpu.as_ref().ok());
                     (mesh, Some(grid), label)
                 } else {
                     (Mesh::default(), None, "Ribbon".into())
                 };
-                if key.style != 1 {
+                if fallback { label = format!("No ribbon segments here · surface fallback · {label}"); }
+                if key.style != 1 || fallback {
                     if let Err(ref e) = gpu {
                         label += &format!(" · {e}")
                     }
@@ -123,6 +175,7 @@ impl View {
             wire_overlay:false,
             field: None,
             search_box: None,
+            contact_labels:0,
             pick_pose: false,
             pick_site: false,
             box_resize: None,
@@ -136,7 +189,8 @@ impl View {
             glide: None,
             fit_ligand: false,
             camera: Camera::default(),
-            style: 0,
+            preferred:Display::default(),
+            style: Display::default().style,
             layers_open: false,
             reveal_layers: false,
             ligand_depths: None,
@@ -159,6 +213,11 @@ impl View {
             revision: 0,
             loading: false,
         }
+    }
+    pub fn display(&self)->Display {
+        Display {style:self.style, overlay:self.wire_overlay,
+            wire_radius:self.wire.radius, wire_width:self.wire.width, wire_extras:self.wire.extras,
+            opacity:[self.camera.surface,self.camera.ribbons,self.camera.wires],tones:self.camera.tones}
     }
     pub fn wires_enabled(&self) -> bool {
         wire_visible(self.style,self.wire_overlay)
@@ -226,7 +285,7 @@ impl View {
         inspector: &mut bool,
     ) {
         if !has_ligand && matches!(self.style,2|4) {
-            self.style = 0;
+            self.style = 1;
         }
         let fill = if ui.visuals().dark_mode {
             egui::Color32::from_gray(41)
@@ -242,6 +301,7 @@ impl View {
                     ui.spacing_mut().item_spacing = egui::vec2(3., 4.);
                     ui.spacing_mut().button_padding = egui::vec2(8., 4.);
                     if representation(ui, &mut self.style, has_ligand) {
+                        self.preferred = self.display();
                         if self.style==4 {
                             self.full=false;
                             self.fit_ligand=false;
@@ -466,7 +526,7 @@ impl View {
                 if system != 10 && self.stack.comparison.active() {
                     mol.draw_pose(&mut mesh,false,crate::pocket::compare::CYAN,show_guides);
                 } else if wire && tint.is_none() {
-                    crate::pocket::wire::ligand(&mut mesh, mol);
+                    crate::pocket::wire::ligand(&mut mesh, mol, show_guides);
                 } else {
                     mol.draw_tinted(&mut mesh, false, show_guides, tint);
                 }
@@ -538,11 +598,13 @@ impl View {
             radius,
         );
         self.rect = Some(rect);
-        if wire && self.camera.wires > 0. && self.style==4 && show_contacts && system!=10 {
+        let mut reserved=Vec::new();
+        if show_contacts && system!=10 && comparison.as_ref().is_none_or(|c| c.selected_visible) {
             if let Some(reference) = self.stack.reference() {
-                self.stack.comparison.paint_atom_labels(ui,rect,&self.camera,origin,radius,[mol,reference]);
+                self.stack.comparison.paint_atom_labels(ui,rect,&self.camera,origin,radius,[mol,reference],&mut reserved);
             }
         }
+        self.contact_labels=reserved.len();
         self.ligand_depths =
             if key.is_some() && comparison.as_ref().is_none_or(|c| c.selected_visible) {
                 self.camera.depths(origin, &mol.xyz)
@@ -590,32 +652,13 @@ impl View {
                 if !rect.contains(point) {
                     continue;
                 }
-                for offset in [[17., -18.], [-17., -18.], [17., 18.], [-17., 18.]] {
-                    let target = point + egui::Vec2::from(offset);
-                    let bounds = egui::Rect::from_center_size(target, egui::Vec2::splat(23.));
-                    if !rect.contains_rect(bounds) || occupied.iter().any(|b| bounds.intersects(*b))
-                    {
-                        continue;
-                    }
-                    occupied.push(bounds);
-                    paint.line_segment(
-                        [point, target],
-                        egui::Stroke::new(1_f32, ui.visuals().text_color()),
-                    );
-                    paint.circle_filled(target, 11., Color32::from_gray(48));
-                    paint.circle_stroke(
-                        target,
-                        11.,
-                        egui::Stroke::new(1_f32, Color32::from_gray(191)),
-                    );
-                    paint.text(
-                        target,
-                        egui::Align2::CENTER_CENTER,
-                        label,
-                        egui::FontId::proportional(13.),
-                        Color32::WHITE,
-                    );
-                    break;
+                let text=paint.layout_no_wrap(label.clone(),egui::FontId::proportional(13.),Color32::WHITE);
+                let size=text.size()+egui::vec2(12.,8.);
+                if let Some(bounds)=crate::pocket::place_label(rect,&occupied,point,size){
+                    occupied.push(bounds.expand(3.));
+                    paint.line_segment([point,bounds.clamp(point)],egui::Stroke::new(1_f32,ui.visuals().text_color()));
+                    paint.rect_filled(bounds,7.,Color32::from_gray(40));
+                    paint.galley(bounds.min+egui::vec2(6.,4.),text,Color32::WHITE);
                 }
             }
         }
@@ -634,6 +677,7 @@ impl View {
                 radius,
                 rect,
                 clicked,
+                &reserved,
             );
         }
     }

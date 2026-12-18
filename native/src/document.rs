@@ -155,31 +155,8 @@ impl App {
             if let Some(w) = info["warning"].as_str() {
                 ui.label(w);
             }
-            ui.collapsing("Atom labels and bond orders", |ui| {
-                for (i, a) in list(&r["labels"]).iter().enumerate() {
-                    if a["charge"] != 0 || a["isotope"] != 0 || a["stereo"] != "CHI_UNSPECIFIED" {
-                        ui.label(format!(
-                            "{} {}   charge {}   isotope {}   {}",
-                            i + 1,
-                            self.records[self.record].symbols[i],
-                            a["charge"],
-                            a["isotope"],
-                            a["stereo"].as_str().unwrap_or_default()
-                        ));
-                    }
-                }
-                for b in list(&r["bonds"]) {
-                    ui.label(format!(
-                        "{} – {}   order {}   {}   {}",
-                        b[0].as_u64().unwrap() + 1,
-                        b[1].as_u64().unwrap() + 1,
-                        b[2],
-                        b[3].as_str().unwrap_or_default(),
-                        b[4].as_str().unwrap_or_default()
-                    ));
-                }
-            });
         }
+        self.records[self.record].inspect_topology(ui);
     }
     pub fn conformer_ready(&mut self, result: J) {
         let doc = &mut self.document;
@@ -283,6 +260,7 @@ impl App {
         };
         if let Some(i) = self.selected {
             m.guides.push((m.xyz[i], m.xyz[i]));
+            self.v.stereo.push((m.xyz[i],format!("{} {} · {}",i+1,m.symbols[i],m.topology.atom(i))));
         }
         let mut coords = |ui: &mut Ui| {
             ui.vertical_centered(|ui| small(ui, descriptor));

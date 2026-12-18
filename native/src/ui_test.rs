@@ -32,6 +32,9 @@ impl Panel {
         }
     }
 
+    pub fn scale(&self,factor:f32) {
+        self.ctx.set_pixels_per_point(factor);
+    }
     fn frame(&mut self, draw: &mut impl FnMut(&mut Ui), pointer: Option<(Pos2, bool)>) {
         self.frame_events(draw, pointer, Vec::new());
     }

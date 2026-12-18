@@ -133,6 +133,51 @@ impl Appearance {
     }
 }
 
+static ACCESS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+#[cfg(target_os = "macos")]
+pub fn accessibility(flags: u8) {
+    ACCESS.store(flags, std::sync::atomic::Ordering::Relaxed);
+}
+pub fn high_contrast() -> bool {
+    ACCESS.load(std::sync::atomic::Ordering::Relaxed) & 8 != 0
+}
+fn use_material(mac: bool, flags: u8) -> bool {
+    mac && flags & 12 == 0
+}
+pub fn translucent() -> bool {
+    use_material(
+        cfg!(target_os = "macos"),
+        ACCESS.load(std::sync::atomic::Ordering::Relaxed),
+    )
+}
+// The alpha channel is confined to window chrome. Plots and model surfaces
+// are always drawn against an opaque background.
+pub fn chrome(base: Color32) -> Color32 {
+    if translucent() {
+        Color32::from_rgba_unmultiplied(base.r(), base.g(), base.b(), 244)
+    } else {
+        base
+    }
+}
+pub fn selection(ui: &egui::Ui) -> Color32 {
+    if high_contrast() {
+        return if ui.visuals().dark_mode {
+            Color32::from_gray(96)
+        } else {
+            Color32::from_gray(187)
+        };
+    }
+    Color32::from_gray(if ui.visuals().dark_mode { 52 } else { 222 })
+}
+#[test]
+fn system_accessibility_disables_transparency() {
+    assert!(!use_material(false, 0));
+    assert!(use_material(true, 0));
+    for mask in [4, 8, 12, 15] {
+        assert!(!use_material(true, mask));
+    }
+}
+
 pub fn surface(dark: bool) -> Color32 {
     if dark {
         Color32::from_gray(33)
@@ -188,8 +233,8 @@ pub fn group_gap(ui: &mut egui::Ui, height: f32) {
     let y = (y / pixel).round() * pixel;
     let rect =
         egui::Rect::from_x_y_ranges(ui.available_rect_before_wrap().x_range(), y..=y + pixel);
-    let gray = if ui.visuals().dark_mode { 42 } else { 215 };
-    ui.painter().rect_filled(rect, 0., Color32::from_gray(gray));
+    let gray = rule_color(ui.visuals().dark_mode, if high_contrast(){69}else{13});
+    ui.painter().rect_filled(rect, 0., gray);
     ui.add_space(height);
 }
 
@@ -204,7 +249,7 @@ pub fn sidebar_rule(ui: &egui::Ui) {
     let pixel = 1. / ui.ctx().pixels_per_point();
     let edge = panel.with_min_x(panel.right() - pixel);
     ui.painter()
-        .rect_filled(edge, 0., rule_color(ui.visuals().dark_mode, 21));
+        .rect_filled(edge, 0., rule_color(ui.visuals().dark_mode, if high_contrast(){74}else{9}));
 }
 
 /// SidePanel uses the foreground text stroke on hover and drag. Keep the
@@ -322,6 +367,11 @@ fn panel_shape(rect: egui::Rect, dark: bool, scale: f32) -> egui::Shape {
 pub fn inspector_background(ui: &egui::Ui) {
     let rect = ui.max_rect().expand(12.);
     if rect.is_positive() && rect.is_finite() {
+        if high_contrast(){
+            ui.painter().rect_filled(rect,PANEL_RADIUS,surface(ui.visuals().dark_mode));
+            ui.painter().rect_stroke(rect,PANEL_RADIUS,egui::Stroke::new(1_f32,muted(ui.visuals().dark_mode)),egui::StrokeKind::Inside);
+            return;
+        }
         ui.painter().add(panel_shape(
             rect,
             ui.visuals().dark_mode,
@@ -369,6 +419,7 @@ fn side_panels_keep_rounded_corners_with_flat_dark_and_shaded_light_fill() {
 }
 
 pub fn muted(dark: bool) -> Color32 {
+    if high_contrast() {return if dark {Color32::from_gray(228)}else{Color32::from_gray(40)};}
     if dark {
         Color32::from_gray(187)
     } else {

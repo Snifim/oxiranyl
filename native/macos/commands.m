@@ -111,6 +111,17 @@ void ox_install_commands(OXCommand send, unsigned char mode) {
     ox_prepare_documents();
     if (commands.send) return;
     commands.send = send;
+    // Leave the renderer and native traffic lights in their own views.
+    for (NSWindow *window in NSApp.windows) {
+        if (window.styleMask & NSWindowStyleMaskFullSizeContentView) {
+            window.titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone;
+        }
+    }
+    [NSWorkspace.sharedWorkspace.notificationCenter
+        addObserverForName:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification
+        object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            if (commands.send) commands.send(13);
+        }];
     ox_set_appearance(mode);
     [NSUserDefaults.standardUserDefaults registerDefaults:@{@"OXReveal": @YES}];
     NSMenu *bar = NSApp.mainMenu;
@@ -176,7 +187,9 @@ void ox_install_commands(OXCommand send, unsigned char mode) {
 unsigned char ox_preferences(void) {
     NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
     return ([prefs boolForKey:@"OXReveal"] ? 1 : 0) |
-           (([prefs boolForKey:@"OXStill"] || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) ? 2 : 0);
+           (([prefs boolForKey:@"OXStill"] || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) ? 2 : 0) |
+           (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency ? 4 : 0) |
+           (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast ? 8 : 0);
 }
 
 // Draw template symbols using AppKit. Cache only coverage in the renderer

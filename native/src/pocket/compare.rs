@@ -435,6 +435,7 @@ impl Panel {
         origin: Vec3,
         radius: f32,
         ligands: [&Molecule; 2],
+        reserved:&mut Vec<Rect>,
     ) {
         if self.hide_lines
             || self.hide_atom_names
@@ -453,9 +454,9 @@ impl Panel {
         let dark = ui.visuals().dark_mode;
         let fg = ui.visuals().text_color();
         let bg = if dark {
-            Color32::from_black_alpha(220)
+            Color32::from_gray(30)
         } else {
-            Color32::from_white_alpha(240)
+            Color32::from_gray(250)
         };
         let paint = ui.painter().with_clip_rect(rect);
         let scale = cam.zoom * rect.width().min(rect.height()) / (2. * radius);
@@ -520,11 +521,12 @@ impl Panel {
                     paint.rect_stroke(
                         r,
                         6.,
-                        egui::Stroke::new(1_f32, stroke),
+                        egui::Stroke::new(if appearance::high_contrast(){2.}else{1.}, stroke),
                         egui::StrokeKind::Inside,
                     );
                     paint.galley(r.min + vec2(7., 4.), t, fg);
                     used.push(r.expand(3.));
+                    reserved.push(r.expand(4.));
                 }
             }
         }
@@ -861,7 +863,7 @@ impl Panel {
             }
             let mut labels = !self.hide_atom_names;
             if ui
-                .checkbox(&mut labels, "Atom labels in Wireframe")
+                .checkbox(&mut labels, "Contact atom labels")
                 .changed()
             {
                 self.hide_atom_names = !labels;
@@ -1221,5 +1223,56 @@ fn two_line_contact_rows_survive_narrow_inspectors() {
         ui.click("Changes", |ui| p.show(ui, &mut status));
         assert!(p.selected.is_none());
         p.filter = 0;
+    }
+}
+
+#[test]
+fn selected_pair_labels_fit_and_do_not_modify_the_comparison() {
+    let catalog = Catalog {
+        hash: "synthetic".into(),
+        rows: vec![Residue {
+            id: "A ASP 1".into(),
+            extra: false,
+            atoms: vec![Atom {
+                name: "OD1".into(),
+                xyz: Vec3::ZERO,
+            }],
+        }],
+    };
+    let m = Molecule {
+        xyz: vec![Vec3::X * 3.],
+        symbols: vec!["N".into()],
+        ..Default::default()
+    };
+    let mut panel = Panel {
+        open: true,
+        ..Default::default()
+    };
+    let e = Evidence::default();
+    panel.update("pair".into(), &catalog, &m, &e, &m, e.clone());
+    panel.selected = Some(0);
+    let old = panel.export();
+    let camera = render::Camera {
+        rot: glam::Quat::IDENTITY,
+        ..Default::default()
+    };
+    for width in [330., 640., 980.] {
+        let mut screen = crate::ui_test::Panel::new(width);
+        for hidden in [false, true, false] {
+            panel.hide_atom_names = hidden;
+            screen.show(|ui| {
+                let mut used = vec![];
+                let frame = Rect::from_min_size(pos2(10., 10.), vec2(width - 24., 350.));
+                panel.paint_atom_labels(ui, frame, &camera, Vec3::ZERO, 8., [&m, &m], &mut used);
+                assert_eq!(used.len(), if hidden { 0 } else { 3 });
+                for (i, r) in used.iter().enumerate() {
+                    assert!(used[..i]
+                        .iter()
+                        .all(|q| !r.shrink(4.).intersects(q.shrink(4.))));
+                }
+            });
+            assert_eq!(panel.export(), old);
+            assert_eq!(panel.selected_residue(), Some("A ASP 1"));
+        }
     }
 }

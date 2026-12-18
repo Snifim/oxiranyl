@@ -20,6 +20,8 @@ struct Preferences {
     inspector: bool,
     width: f32,
     enabled: bool,
+    #[serde(default)]
+    display: view::Display,
 }
 #[derive(Serialize, Deserialize)]
 struct State {
@@ -222,6 +224,9 @@ impl Recovery {
             ..Self::default()
         }
     }
+    pub fn restore_display(&self, v:&mut View) {
+        self.prefs.map(|p|p.display).unwrap_or_default().apply(v);
+    }
     pub fn layout(&self, shell: &mut shell::Shell) -> (bool, bool) {
         if let Some(p) = self.prefs {
             shell.width = p.width.clamp(270., 540.);
@@ -298,6 +303,7 @@ impl App {
             inspector: self.inspector,
             width: self.shell.width,
             enabled: self.recovery.enabled,
+            display:self.v.preferred,
         };
         if self.recovery.prefs != Some(prefs) {
             atomic(&dir.join("layout.json"), &serde_json::to_vec(&prefs)?)?;
@@ -698,4 +704,27 @@ fn local_copies_are_private_bounded_and_read_with_limits() {
         fs::remove_file(file.path).unwrap();
     }
     fs::remove_dir(dir).unwrap();
+}
+
+#[test]
+fn layout_preserves_only_explicit_layer_choices_and_accepts_older_files() {
+    let legacy = serde_json::json!({"width":315.,"sidebar":true,"inspector":false,"enabled":false});
+    let mut p: Preferences = serde_json::from_value(legacy).unwrap();
+    assert_eq!(p.display, view::Display::default());
+    assert_eq!(serde_json::to_value(p.display).unwrap()["style"], 1);
+    for style in [0, 1, 2, 3, 4] {
+        p.display=serde_json::from_value(serde_json::json!({"style":style,"overlay":true,
+            "opacity":[0.31,0.5,0.87],"tones":[1,2,0],"wire_width":0.11,"wire_radius":5.5,"wire_extras":true})).unwrap();
+        assert!(p.display.valid());
+        let copy: Preferences = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+        assert_eq!(copy, p);
+    }
+    for bad in [
+        serde_json::json!({"style":8,"overlay":false,"opacity":[0,1,1],"tones":[0,0,0]}),
+        serde_json::json!({"style":1,"overlay":true,"opacity":[0,-1,1],"tones":[0,1,0]}),
+    ] {
+        assert!(!serde_json::from_value::<view::Display>(bad)
+            .unwrap()
+            .valid());
+    }
 }

@@ -680,6 +680,7 @@ impl Pocket {
         radius: f32,
         rect: Rect,
         clicked: bool,
+        reserved: &[Rect],
     ) {
         if self.hide_all || !rect.is_positive() {
             return;
@@ -808,6 +809,7 @@ impl Pocket {
             }
         }
         let mut used = vec![Rect::from_min_size(rect.min, vec2(160., 28.))];
+        used.extend_from_slice(reserved);
         // Leave space around the displayed ligand when placing text boxes.
         used.extend(
             mol.xyz
@@ -881,7 +883,7 @@ impl Pocket {
     }
 }
 
-fn place_label(frame: Rect, used: &[Rect], anchor: Pos2, size: egui::Vec2) -> Option<Rect> {
+pub(crate) fn place_label(frame: Rect, used: &[Rect], anchor: Pos2, size: egui::Vec2) -> Option<Rect> {
     for n in 0..13 {
         let dy = ((n + 1) / 2) as f32 * (size.y + 5.) * if n % 2 == 0 { 1. } else { -1. };
         for side in [1., -1.] {
@@ -1075,7 +1077,7 @@ mod tests {
                     Vec3::ZERO,
                     8.,
                     Rect::from_min_size(pos2(0., 0.), vec2(500., 500.)),
-                    false,
+                    false, &[],
                 )
             });
             assert_eq!(
@@ -1094,7 +1096,7 @@ mod tests {
                     Vec3::ZERO,
                     8.,
                     Rect::from_min_size(pos2(0., 0.), vec2(500., 500.)),
-                    ui.input(|i| i.pointer.primary_clicked()),
+                    ui.input(|i| i.pointer.primary_clicked()), &[],
                 )
             });
             assert_eq!(p.points.len(), if hidden { 1 } else { 2 });

@@ -103,4 +103,7 @@ def custom(s, leaders=False):
     r = record("Study leaders" if leaders else "Study poses", [elements.get(el,el) for el in symbols], s["bonds"], [[a[1] for a in p["atoms"]] for p in poses],
                names, {}, "Shared prepared atom order. Only rank 1 per completed run." if leaders else
                "Within-study poses · shared atom order. Ranks may share a search.", s)
+    display = s.get("review", {}).get("ligandDisplay")
+    if display is not None:
+        r["ligandDisplay"] = display
     return pocket(r, rows(s["model"]["rows"],s["model"]["labels"]))

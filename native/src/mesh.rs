@@ -146,16 +146,6 @@ impl Mesh {
             }
         }
     }
-    pub fn ligand(&mut self, p: &[V], colors: &[V], bonds: &[[usize; 2]], r: f32) {
-        for (&x, &c) in p.iter().zip(colors) {
-            self.sphere(x, r * 1.34, c)
-        }
-        for &[i, j] in bonds {
-            let mid = (p[i] + p[j]) * 0.5;
-            self.cylinder(p[i], mid, r, colors[i]);
-            self.cylinder(mid, p[j], r, colors[j]);
-        }
-    }
     pub fn dash(&mut self, a: V, b: V) {
         self.dash_tint(a,b,VIOLET)
     }
@@ -536,4 +526,132 @@ pub(crate) fn gpu_density_matches_cpu() {
     }
     println!("Max absolute field error {err} across {} points", gpu.len());
     assert!(err < 0.0001);
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::*;
+    use crate::{
+        chemistry::{self, Order},
+        data::{read_mols, Molecule},
+    };
+    use serde_json::json;
+
+    #[test]
+    fn lane_geometry_is_distinct_and_stays_in_the_drawing_plane() {
+        let a = V::ZERO;
+        let b = V::X * 1.5;
+        let mut sizes = vec![];
+        for order in [Order::Single, Order::Double, Order::Triple, Order::Aromatic] {
+            let mut mesh = Mesh::default();
+            chemistry::bond(&mut mesh, [a, b], [GOLD, TEAL], 0.16, order, V::Y, 16);
+            assert!(mesh
+                .v
+                .iter()
+                .all(|p| p.p.is_finite() && p.p.z.abs() <= 0.161));
+            assert!(mesh.v.iter().any(|p| p.c == TEAL) && mesh.v.iter().any(|p| p.c == GOLD));
+            assert!(mesh.idx.iter().all(|&i| (i as usize) < mesh.v.len()));
+            sizes.push(mesh.idx.len());
+        }
+        assert_eq!(sizes, [96 * 2, 96 * 4, 96 * 6, 96 * 6]);
+        let mut aromatic = Mesh::default();
+        chemistry::bond(
+            &mut aromatic,
+            [a, b],
+            [GOLD; 2],
+            0.16,
+            Order::Aromatic,
+            V::Y,
+            16,
+        );
+        assert!(aromatic
+            .v
+            .iter()
+            .any(|p| p.p.y > 0. && p.p.x > 0.2 && p.p.x < 0.3));
+    }
+
+    #[test]
+    fn mmff_is_an_overlay_not_an_order_and_keeps_marks_across_styles() {
+        let source =
+            json!({"atoms":["C","N","O","C"],"bonds":[[0,1,2.0,1.4],[1,2,3.0,1.3],[2,3,1.5,1.2]]});
+        let points = json!([[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0]]);
+        let mut mol = Molecule::from(&source, &points);
+        assert!(mol.topology.orders.is_empty());
+        // Fixed display values only. Never call a force field.
+        mol.stretch = vec![0., 1.5, 3.];
+        mol.marker = Some((V::X, V::Y));
+        mol.guides.push((V::ZERO, V::Z));
+        let original = mol.clone();
+        for mode in 0..4 {
+            let mut mesh = Mesh::default();
+            match mode {
+                0 => mol.draw_tinted(&mut mesh, false, true, None),
+                1 => crate::pocket::wire::ligand(&mut mesh, &mol, true),
+                2 => mol.draw_pose(&mut mesh, false, V::X, true),
+                _ => mol.draw_tinted(&mut mesh, false, true, Some(V::Y)),
+            }
+            for value in &original.stretch {
+                let color = chemistry::stretch_color(*value);
+                assert!(mesh.v.iter().any(|p| p.c == color));
+            }
+            assert!(mesh.v.iter().any(|p| p.c == V::new(1., 0.06, 0.55)));
+            assert_eq!(mol.xyz, original.xyz);
+            assert_eq!(mol.topology, original.topology);
+            assert_eq!(mol.bonds, original.bonds);
+            assert_eq!(mol.stretch, original.stretch);
+            assert_eq!(mol.marker, original.marker);
+            assert_eq!(mol.guides, original.guides);
+        }
+    }
+
+    #[test]
+    fn mdl_chemical_tags_and_orders_survive_redrawing() {
+        let raw = include_str!("../../examples/tutorial/Bond-orders.mol")
+            .replace("  7  9  1  0", "  7  9  1  1")
+            .replace("M  END", "M  CHG  1  10   1\nM  ISO  1   1  13\nM  END");
+        let mol = read_mols(&raw).unwrap().remove(0);
+        assert_eq!(
+            mol.topology.orders,
+            [Order::Aromatic; 6]
+                .into_iter()
+                .chain([Order::Single, Order::Double, Order::Single, Order::Triple])
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(mol.topology.stereo[8][0], "MDL stereo 1");
+        assert_eq!(mol.topology.labels[9]["charge"], 1);
+        assert_eq!(mol.topology.labels[0]["isotope"], 13);
+        let before = mol.clone();
+        let mut sizes = vec![];
+        for mode in 0..3 {
+            let mut mesh = Mesh::default();
+            match mode {
+                0 => mol.draw_tinted(&mut mesh, false, true, None),
+                1 => crate::pocket::wire::ligand(&mut mesh, &mol, true),
+                _ => mol.draw_pose(&mut mesh, true, V::X, false),
+            }
+            sizes.push(mesh.idx.len());
+            assert_eq!(mol.xyz, before.xyz);
+            assert_eq!(mol.topology, before.topology);
+            assert_eq!(mol.bonds, before.bonds);
+        }
+        assert!(sizes[0] > 0 && sizes.windows(2).all(|s| s[0] == s[1]));
+        assert_eq!(Order::mdl(8), Order::Unknown);
+    }
+
+    #[test]
+    fn mapped_annotations_require_matching_atoms_and_endpoints() {
+        let g = json!({"atoms":["O","C"],"labels":[{"charge":-1,"hybridization":"SP2"},{"charge":0}],
+            "bonds":[[0,1,2.0,"STEREOE","NONE"]]});
+        let mut data = json!({"review":{"ligandDisplay":g},"bonds":[[0,1]],
+            "poses":[{"atoms":[["OA",[0,0,0]],["C",[1,0,0]]]}]});
+        let mol = Molecule::pose(&data, 0);
+        assert_eq!(mol.topology.orders, [Order::Double]);
+        assert_eq!(mol.topology.atom(0), "sp² · charge -1");
+        assert_eq!(mol.topology.stereo[0][0], "STEREOE");
+        data["bonds"] = json!([[1, 0]]);
+        assert!(Molecule::pose(&data, 0).topology.orders.is_empty());
+        data["bonds"] = json!([[0, 1]]);
+        data["review"]["ligandDisplay"]["atoms"][0] = json!("N");
+        assert!(Molecule::pose(&data, 0).topology.labels.is_empty());
+    }
 }

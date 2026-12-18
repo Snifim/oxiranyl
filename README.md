@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.10.3 Mac development candidate · build 37** adds [bond orders, persistent contact labels and a clearer pose table](docs/viewer-0103.md). A new layout starts with ribbons and ligand sticks. Saved choices take precedence. Independent review and scientific promotion remain pending.
+
 **0.10.2 Mac development candidate · build 36** adds a [guided 350 K water replay](docs/dynamics.md#follow-a-hydrogen-bond-switch) to Dynamics. Follow individual hydrogens, inspect candidate geometry and export contact histories. The saved example opens offline without running a new simulation. Independent review and scientific promotion remain pending.
 
 **0.9.3 development candidate · build 31** adds [interaction filters, mixed representations and reusable docking boxes](docs/pocket-tools.md). Read the [dynamics feasibility assessment](docs/dynamics-feasibility.md) for the proposed research sequence and limits. Independent review is pending.

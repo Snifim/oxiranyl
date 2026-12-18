@@ -569,7 +569,7 @@ pub(super) fn results(ui: &mut Ui, r: &J, p: &mut Protocol, pose: &mut usize, st
     if !groups.is_empty() {
         let label = |g: &J| {
             format!(
-                "F{}  ·  {}/{} searches  ·  {} poses",
+                "F{}  ·  {}/{} runs  ·  {} poses",
                 g["id"],
                 g["support"],
                 a["completed"],
@@ -591,40 +591,167 @@ pub(super) fn results(ui: &mut Ui, r: &J, p: &mut Protocol, pose: &mut usize, st
             }
         });
     }
-    let mut ids = Vec::new();
-    let mut rows = Vec::new();
-    for (i, x) in list(&r["poses"]).iter().enumerate() {
+    ui.add_space(2.);
+    pose_table(ui,r,a,p.family,pose);
+    small(ui,"Rank is within each run. Family support counts distinct completed runs.");
+}
+
+fn pose_table(ui: &mut Ui, r: &J, a: &J, family: Option<usize>, pose: &mut usize) {
+    use egui::{pos2, vec2, Align2, FontId, Sense};
+    let selected_family = family.map(|i| &a["families"][i]["id"]);
+    let show_reference = a["reference"] == true;
+    let width = (ui.available_width() - 9.).max(1.);
+    let ink = ui.visuals().text_color();
+    let muted = appearance::muted(ui.visuals().dark_mode);
+    let values = |i: usize| {
+        let x = &r["poses"][i];
         let row = &a["rows"][i];
-        if p.family.is_some_and(|f| groups[f]["id"] != row["family"]) {
-            continue;
-        }
-        ids.push(i);
+        let int = |v: &J| v.as_u64().map_or("—".into(), |n| n.to_string());
         let mut cells = vec![
-            x["id"].as_str().unwrap_or("—").to_string(),
-            format!("{:.3}", num(&x["score"])),
-            row["family"]
-                .as_u64()
-                .map_or("—".into(), |i| format!("F{i}")),
+            int(&x["run"]),
+            int(&x["rank"]),
+            x["score"]
+                .as_f64()
+                .map_or("—".into(), |v| format!("{v:.3}")),
         ];
-        if a["reference"] == true {
+        if selected_family.is_none() {
+            cells.push(
+                row["family"]
+                    .as_u64()
+                    .map_or("—".into(), |n| format!("F{n}")),
+            );
+        }
+        if show_reference {
             cells.push(measure(&row["rmsd"]));
         }
-        rows.push(cells);
+        cells
+    };
+    let rows: Vec<_> = (0..list(&r["poses"]).len())
+        .filter(|&i| selected_family.is_none_or(|id| &a["rows"][i]["family"] == id))
+        .map(|i| (i, values(i)))
+        .collect();
+    let mut headings = vec!["Run", "Rank", "Vina · kcal/mol"];
+    if selected_family.is_none() {
+        headings.push("Family");
     }
-    let mut selected = ids.iter().position(|i| *i == *pose).unwrap_or(0);
-    let mut headers = vec!["Run.rank", "kcal/mol", "Family"];
-    if a["reference"] == true {
-        headers.push("Ref Å");
+    if show_reference {
+        headings.push("Ref Å");
     }
-    table::show(ui, "batch poses", &headers, &rows, Some(&mut selected));
-    if let Some(i) = ids.get(selected) {
-        *pose = *i;
-    }
-    small(
-        ui,
-        "See Validation → Current study for rank and family comparisons.",
-    );
+    let header_font = FontId::proportional(12.);
+    let digits = FontId::monospace(13.);
+    let size = |s: &str, f: &FontId| {
+        ui.painter()
+            .layout_no_wrap(s.into(), f.clone(), ink)
+            .size()
+            .x
+    };
+    let widths: Vec<_> = headings
+        .iter()
+        .enumerate()
+        .map(|(j, h)| {
+            rows.iter()
+                .map(|(_, cells)| size(&cells[j], &digits))
+                .fold(size(h, &header_font), f32::max)
+        })
+        .collect();
+    let gap = (width - widths.iter().sum::<f32>()) / widths.len() as f32;
+    let compact = gap < 8.;
+    let columns = if compact { 3 } else { headings.len() };
+    let gap = (width - widths[..columns].iter().sum::<f32>()) / columns as f32;
+    let paint = |ui: &Ui, rect: egui::Rect, values: &[String], font: &FontId, color| {
+        let mut x = rect.left() + gap * 0.5;
+        for (j, s) in values.iter().take(columns).enumerate() {
+            let end = x + widths[j];
+            let (anchor, align) = if j == 2 || headings[j] == "Ref Å" {
+                (end, Align2::RIGHT_CENTER)
+            } else {
+                ((x + end) * 0.5, Align2::CENTER_CENTER)
+            };
+            ui.painter()
+                .text(pos2(anchor, rect.center().y), align, s, font.clone(), color);
+            x = end + gap;
+        }
+    };
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 3.;
+        let (header, _) = ui.allocate_exact_size(vec2(width, 24.), Sense::hover());
+        paint(
+            ui,
+            header,
+            &headings.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+            &header_font,
+            ink,
+        );
+        egui::ScrollArea::vertical()
+            .id_salt(("pose-grid", family))
+            .max_height(216.)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for (id, cells) in rows {
+                    let more = compact && cells.len() > 3;
+                    let (rect, response) = ui.allocate_exact_size(
+                        vec2(width, if more { 50. } else { 33. }),
+                        Sense::click(),
+                    );
+                    let active = id == *pose;
+                    let summary = headings
+                        .iter()
+                        .zip(&cells)
+                        .map(|(h, v)| format!("{h} {v}"))
+                        .collect::<Vec<_>>()
+                        .join("   ·   ");
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::WidgetType::SelectableLabel,
+                            true,
+                            active,
+                            &summary,
+                        )
+                    });
+                    if response.clicked() {
+                        *pose = id;
+                    }
+                    if active || response.hovered() || response.has_focus() {
+                        ui.painter().rect_filled(
+                            rect,
+                            8.,
+                            if active {
+                                ui.visuals().selection.bg_fill
+                            } else {
+                                ui.visuals().widgets.hovered.weak_bg_fill
+                            },
+                        );
+                    }
+                    let primary = if more {
+                        rect.with_max_y(rect.top() + 28.)
+                    } else {
+                        rect
+                    };
+                    paint(ui, primary, &cells, &digits, ink);
+                    if more {
+                        let line = headings
+                            .iter()
+                            .zip(&cells)
+                            .skip(3)
+                            .map(|(h, v)| format!("{h}  {v}"))
+                            .collect::<Vec<_>>()
+                            .join("     ");
+                        ui.painter().text(
+                            pos2(rect.center().x, rect.bottom() - 12.),
+                            Align2::CENTER_CENTER,
+                            line,
+                            header_font.clone(),
+                            if active { ink } else { muted },
+                        );
+                    }
+                    response
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(summary);
+                }
+            });
+    });
 }
+
 #[test]
 fn search_defaults_restore_after_legacy_selection() {
     let mut controls = Protocol::default();
@@ -687,4 +814,43 @@ fn archived_study_renders_family_and_seed_views() {
     wide.label("Current study");
     wide.label("Pose families");
     assert!(status.is_empty());
+}
+
+#[test]
+fn independent_run_and_rank_fit_and_select_at_different_scales() {
+    let study = json!({"poses":[{"run":2,"rank":2,"id":"2.2","score":-0.474},
+                 {"run":3,"rank":1,"id":"3.1","score":-0.476}],
+                 "analysis":{"families":[{"id":1}],"reference":true,
+                      "rows":[{"family":1,"rmsd":1.34},{"family":1,"rmsd":13.78}]}});
+    let original = study.clone();
+    for width in [215., 260., 320., 480.] {
+        for scale in [1., 1.25, 2.] {
+            for family in [None, Some(0)] {
+                let mut p = crate::ui_test::Panel::new(width);
+                p.scale(scale);
+                let mut index = 0;
+                let mut draw =
+                    |ui: &mut Ui| pose_table(ui, &study, &study["analysis"], family, &mut index);
+                p.show(&mut draw);
+                assert!(p.label("Run").right() < p.label("Rank").left());
+                assert!(p.label("Rank").right() < p.label("Vina · kcal/mol").left());
+                assert!((p.label("-0.474").right() - p.label("-0.476").right()).abs() < 1.);
+                for (i, (text, r, clip)) in p.labels.iter().enumerate() {
+                    assert!(
+                        clip.expand(1.).contains_rect(*r),
+                        "{text} clipped at {width} x {scale}"
+                    );
+                    for (other, b, _) in &p.labels[..i] {
+                        assert!(
+                            !r.shrink(0.1).intersects(*b),
+                            "{text} overlaps {other} at {width} x {scale}"
+                        );
+                    }
+                }
+                p.click("-0.476", &mut draw);
+                assert_eq!(index, 1);
+                assert_eq!(study, original);
+            }
+        }
+    }
 }

@@ -68,9 +68,7 @@ impl Comparison<'_> {
                     continue;
                 }
                 let xyz = coordinates(p);
-                for &[a, b] in &mol.bonds {
-                    mesh.cylinder(xyz[a], xyz[b], 0.055, color);
-                }
+                mol.draw_bonds(mesh,&xyz,&[],0.055,Some(color),false);
             }
         }
         selected_color

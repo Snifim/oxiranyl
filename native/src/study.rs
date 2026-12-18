@@ -299,7 +299,7 @@ impl App {
                     self.trial = 0;
                     self.v.reset();
                     self.v.full = !result;
-                    self.v.style = 0;
+                    if result { self.v.preferred.apply(&mut self.v); } else { self.v.style=1; }
                 }
                 self.jobs.status = if action == "study_restore" {
                     "Opened saved study. No calculation performed."
@@ -844,6 +844,9 @@ impl App {
             if ui.button("Cancel comparison").clicked() {
                 self.study.reuse = false;
             }
+        }
+        if self.pose < list(&r["poses"]).len() {
+            Molecule::pose(r,self.pose).inspect_topology(ui);
         }
         ui.checkbox(&mut self.study.cloud, "Thermal cloud");
         if self.study.cloud {

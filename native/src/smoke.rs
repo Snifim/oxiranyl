@@ -72,7 +72,7 @@ impl Capture {
     }
     pub fn from_args() -> Option<Self> {
         let files = cfg!(target_os = "macos") && std::env::args_os().any(|s| s == "--check-085");
-        let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091"||s=="--check-092"||s=="--check-093");
+        let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091"||s=="--check-092"||s=="--check-093"||s=="--check-viewer");
         let motion = std::env::args_os().any(|s|s=="--check-motion" || s=="--check-water");
         let typing = std::env::args_os().any(|s| s == "--check-086");
         let worksheet=std::env::args_os().any(|s|s=="--check-084");
@@ -923,7 +923,8 @@ impl App {
     fn contacts_check(&mut self, ctx: &egui::Context) {
         use std::io::Write;
         ctx.request_repaint();
-        let pocket_tools = std::env::args_os().any(|s|s=="--check-093");
+        let viewer=std::env::args_os().any(|s|s=="--check-viewer");
+        let pocket_tools = viewer || std::env::args_os().any(|s|s=="--check-093");
         let extended = pocket_tools || std::env::args_os().any(|s|s=="--check-092");
         if pocket_tools && self.capture.as_ref().is_some_and(|t|t.step==8 && t.frames==1) {
             self.pick_study_site(0);
@@ -955,10 +956,25 @@ impl App {
                 self.v.overlay = false;
                 ctx.set_theme(egui::Theme::Dark);
             } else if t.step <= 2 {
-                self.v.stack.comparison.check_selection();
+                if !viewer || t.step==1 {self.v.stack.comparison.check_selection();}
                 if t.step == 2 {
+                    if viewer{
+                        self.v.style=0;
+                        self.v.wire_overlay=true;
+                        self.v.camera.surface=0.30;
+                    }
                     ctx.set_theme(egui::Theme::Light);
                 }
+            } else if viewer && t.step==9 {
+                t.frames=1;
+                self.tab=1;
+                self.inspector=true;
+                self.v.layers_open=false;
+                self.request_file("Bond-orders.mol".into(),include_str!("../../examples/tutorial/Bond-orders.mol").into(),0);
+                ctx.set_zoom_factor(1.25);
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(1020.,690.)));
+                ctx.set_theme(egui::Theme::Light);
+                return;
             } else {
                 self.v.stack.close_comparison();
                 self.v.stack = Default::default();
@@ -989,6 +1005,12 @@ impl App {
                 ctx.set_theme(egui::Theme::Dark);
             }
         }
+        if viewer && t.step==9 {
+            if self.jobs.busy(){return;}
+            assert_eq!(self.file,"Bond-orders.mol");
+            self.selected=Some(6);
+            if super::jobs::extended_reader(){assert_eq!(self.records[0].topology.atom(6),"sp²");}
+        }
         t.frames += 1;
         if self.v.loading || t.frames < 14 {
             return;
@@ -1007,10 +1029,16 @@ impl App {
             assert!(t.frames < 250);
             return;
         };
+        if viewer && matches!(t.step,1|2) {
+            assert_eq!(self.v.stack.comparison.selected_residue(),Some("A ASP 381"));
+            assert!(self.v.contact_labels>=2);
+        }
         if t.step < 8 {
             assert!(self.v.wire.count > 2);
-        } else {
+        } else if t.step==8{
             assert!(self.v.search_box.is_some());
+        } else {
+            assert_eq!(self.records[0].topology.orders.len(),10);
         }
         let name = [
             "overview.png",
@@ -1022,6 +1050,7 @@ impl App {
             "wire-faded.png",
             "wire-zero.png",
             "box-picker.png",
+            "orders.png",
         ][t.step];
         let bytes =
             super::picture::encode(&image, ctx.screen_rect(), ctx.pixels_per_point()).unwrap();
@@ -1033,7 +1062,7 @@ impl App {
         t.pending = false;
         t.frames = 0;
         t.step += 1;
-        if t.step == (if extended {9} else {5}) {
+        if t.step == (if viewer {10} else if extended {9} else {5}) {
             self.capture = None;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }

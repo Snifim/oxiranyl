@@ -38,6 +38,14 @@ impl Capture {
             }
             return;
         }
+        if self.motion && self.step==1 && self.frames==1 && !self.pending &&
+            std::env::args_os().any(|s|s=="--check-water") {
+            input.focused=true;
+            input.events.push(egui::Event::Key{key:egui::Key::ArrowRight, physical_key:None,
+                pressed:true,repeat:false,modifiers:egui::Modifiers::NONE});
+            input.events.push(egui::Event::Key{key:egui::Key::ArrowRight, physical_key:None,
+                pressed:false,repeat:false,modifiers:egui::Modifiers::NONE});
+        }
         if !self.interface{return;}
         // Feed egui raw pointer moves. Do not move the physical cursor or
         // force the visibility flags that the regression needs to verify.
@@ -65,7 +73,7 @@ impl Capture {
     pub fn from_args() -> Option<Self> {
         let files = cfg!(target_os = "macos") && std::env::args_os().any(|s| s == "--check-085");
         let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091"||s=="--check-092"||s=="--check-093");
-        let motion = std::env::args_os().any(|s|s=="--check-motion");
+        let motion = std::env::args_os().any(|s|s=="--check-motion" || s=="--check-water");
         let typing = std::env::args_os().any(|s| s == "--check-086");
         let worksheet=std::env::args_os().any(|s|s=="--check-084");
         let interface=std::env::args_os().any(|s|s=="--check-083");
@@ -1108,7 +1116,13 @@ impl App {
         use std::io::Write;
         ctx.request_repaint();
         let c = self.capture.as_mut().unwrap();
-        if c.frames == 0 {
+        let water=std::env::args_os().any(|s|s=="--check-water");
+        if water {
+            if c.frames==0 && c.step==0 {
+                self.tab=8;
+                self.motion.replay_water(&mut self.jobs);
+            }
+        } else if c.frames == 0 {
             self.tab = 8;
             self.motion.page = [0, 1, 3, 2][c.step];
             let mut request = match c.step {
@@ -1125,10 +1139,17 @@ impl App {
         if self.jobs.busy() { return; }
         assert_eq!(self.jobs.status,"Complete");
         let movie = self.motion.movie.as_mut().unwrap();
-        let expected = [3,48,101,101][c.step];
+        let expected = if water {101} else {[3,48,101,101][c.step]};
         assert_eq!(movie.doc["analysis"]["frames"],expected);
         assert_eq!(movie.csv().lines().count(),expected+1);
-        movie.frame = [0,12,50,100][c.step];
+        if water {
+            assert!(movie.guided());
+            if c.step==0 { assert_eq!(movie.frame,31); }
+            else if c.step==1 { if c.frames>3 {assert_eq!(movie.frame,32);} }
+            else {movie.frame=[31,32,39,46,47][c.step];}
+        } else {
+            movie.frame = [0,12,50,100][c.step];
+        }
         if !c.pending {
             if c.frames < 14 {return;}
             // One complete render pass after the worker returns.
@@ -1143,13 +1164,13 @@ impl App {
             egui::Event::Screenshot{image,..} => Some(image.clone()),_=>None
         })) else {assert!(c.frames<250);return;};
         let bytes=super::picture::encode(&image,ctx.screen_rect(),ctx.pixels_per_point()).unwrap();
-        let name=format!("motion-{}.png",c.step);
+        let name=if water {format!("water-{}.png",movie.frame+1)}else{format!("motion-{}.png",c.step)};
         std::fs::File::create_new(&name).unwrap().write_all(&bytes).unwrap();
         println!("{} · {name} · {expected} frames",self.adapter);
         c.step+=1;
         c.frames=0;
         c.pending=false;
-        if c.step==4{
+        if c.step==if water {5}else{4}{
             self.capture=None;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }

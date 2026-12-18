@@ -128,13 +128,16 @@ impl Mesh {
         }
     }
     pub fn cylinder(&mut self, a: V, b: V, r: f32, c: V) {
+        self.tube(a,b,r,c,16);
+    }
+    pub fn tube(&mut self, a: V, b: V, r: f32, c: V, sides: u32) {
         if a.distance_squared(b) < 1e-9 {
             return;
         }
         let axis = (a - b).normalize();
         let (u, v) = axis.any_orthonormal_pair();
-        for j in 0..=16 {
-            let (s, t) = (std::f32::consts::TAU * j as f32 / 16.).sin_cos();
+        for j in 0..=sides {
+            let (s, t) = (std::f32::consts::TAU * j as f32 / sides as f32).sin_cos();
             let normal = u * s + v * t;
             let k = self.point(a + normal * r, normal, c, 1.);
             self.point(b + normal * r, normal, c, 1.);
@@ -154,13 +157,16 @@ impl Mesh {
         }
     }
     pub fn dash(&mut self, a: V, b: V) {
+        self.dash_tint(a,b,VIOLET)
+    }
+    pub fn dash_tint(&mut self, a: V, b: V, color:V) {
         let n = (a.distance(b) * 1.4).ceil().max(1.);
         for i in 0..n as usize {
             self.cylinder(
                 a.lerp(b, i as f32 / n),
                 a.lerp(b, (i as f32 + 0.55) / n),
                 0.074,
-                VIOLET,
+                color,
             )
         }
     }

@@ -233,10 +233,11 @@ impl App {
             }
         });
         let capture=smoke::Capture::from_args();
-        let recovery=recovery::Recovery::new(capture.is_some());
+        let replay=jobs::extended_reader() && std::env::args_os().any(|s|s=="--water-replay");
+        let recovery=recovery::Recovery::new(capture.is_some()||replay);
         let mut shell=shell::Shell::new();
         let (sidebar,inspector)=recovery.layout(&mut shell);
-        Self {
+        let mut app=Self {
             recovery,shell,
             dashboard: Default::default(),
             editor: Default::default(),
@@ -295,7 +296,9 @@ impl App {
             equilibrium: orientations::Equilibrium::default(),
             grid_image: None,
             selected: None,
-        }
+        };
+        if replay && app.capture.is_none(){app.tab=8; app.motion.replay_water(&mut app.jobs);}
+        app
     }
     fn load(&mut self, name: String, text: String) {
         match read_mols(&text) {
@@ -1458,6 +1461,7 @@ impl eframe::App for App {
             ui.label("Pick a residue, then choose a specific atom if needed. Fit side to selection adds padding on each face. Drag an amber corner for manual sizing. Save box keeps coordinates for the same file and model. Verify the site and authorize the search separately.");
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
             ui.heading("Dynamics on Mac");
+            ui.label("Save your current result, then choose Dynamics → 350 K replay. Step from frame 32 to 33 with the right arrow and jump to 48. Violet dashes mark the frames that meet the geometric criteria. Teal H1 and amber H2 stay on the same water. Use H bonds on other trajectories with qualifying contacts.");
             ui.label("In Fragments, open CP-17 and choose Trp 1 or Trp 2. Turn on Reference. The mapped comparison covers 44 atoms. Select Use current as baseline and Overlay to keep a violet copy of a pose. Click the plot to change frames. Three independent search results have no time axis. Use Current study to inspect your own saved poses.");
             ui.label("Flexibility shows a scaled spring motion. Trajectory reads ordered PDB models. In Simulate, review the water demo and run it locally. Prepared AMBER inputs require a matching topology and coordinates. Short vacuum checks cannot establish binding or equilibrium. Save JSON before switching results. Trace CSV includes selected atom IDs.");
             ui.heading("Compare poses");

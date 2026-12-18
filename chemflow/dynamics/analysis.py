@@ -37,10 +37,11 @@ def groups(x, fragments, reference=None):
     return result
 
 
-def geometry(x, atoms, edges, ligand, fragments=None):
+def geometry(x, atoms, edges, ligand, fragments=None, *, include_frames=False):
     """A frame contributes at most once per residue contact and per D-H-A triple."""
     from scipy.spatial import cKDTree
     contacts, hb = Counter(), Counter()
+    frames = defaultdict(list)
     grouped = {k:Counter() for k in (fragments or {})}
     ligand = set(ligand)
     lig = [i for i in sorted(ligand) if atoms[i][1] not in ("H","D")]
@@ -54,7 +55,7 @@ def geometry(x, atoms, edges, ligand, fragments=None):
     # Only terminal carbon-bound oxygen or explicit water. Never invent an H.
     acceptors = [i for i,a in enumerate(atoms) if a[1]=="O" and
                  sorted(atoms[j][1] for j in adj[i]) in (["C"],["H","H"])]
-    for frame in x:
+    for frame_index, frame in enumerate(x):
         if lig and rec:
             distances = cKDTree(frame[lig]).query(frame[rec])[0]
             contacts.update({atoms[rec[j]][2] for j,d in enumerate(distances) if d<=4.})
@@ -78,10 +79,17 @@ def geometry(x, atoms, edges, ligand, fragments=None):
                     if (0.7 <= dh <= 1.25 and 0.001 < ha <= 2.5 and np.linalg.norm(u-v)>=2.
                             and np.dot(u,v)/(dh*ha) <= -0.5):
                         hb[(d,h,a)] += 1
+                        if include_frames:
+                            frames[(d,h,a)].append(frame_index)
+    hits = []
+    for key, count in sorted(hb.items(), key=lambda it:(-it[1],it[0])):
+        row = dict(atoms=list(key), count=count)
+        if include_frames:
+            row["activeFrames"] = frames[key]  # zero-based like atom indices
+        hits.append(row)
     def rows(counts):
         return [dict(residue=k,count=v) for k,v in sorted(counts.items(),key=lambda it:(-it[1],it[0]))]
-    return (rows(contacts),
-            [dict(atoms=list(k),count=v) for k,v in sorted(hb.items(),key=lambda it:(-it[1],it[0]))],
+    return (rows(contacts), hits,
             bool(donors and acceptors), {k:rows(v) for k,v in grouped.items()})
 
 
@@ -103,7 +111,9 @@ def analyze(r, x):
             require(len(r["groups"])<=24, "Too many pose fragments.")
             heavy = {i for i in ligand if r["atoms"][i][1] not in ("H","D")}
             parts = {k:ids for k,ids in r["groups"].items() if set(ids)<=heavy}
-        contacts,hb,supported,local = geometry(x,r["atoms"],r["bonds"],ligand,parts)
+        contacts,hb,supported,local = geometry(
+            x, r["atoms"], r["bonds"], ligand, parts,
+            include_frames=r["kind"] in ("md","trajectory"))
     out = dict(fragmentContacts=local, groups=fragments, atomRMSF=np.sqrt(fluct).round(6).tolist(),
                residueRMSF=by_res, contacts=contacts, hydrogen=hb, hydrogenSupported=supported,
                frames=len(x), alignment="Cα to first frame" if "fit" in r else "original frame")

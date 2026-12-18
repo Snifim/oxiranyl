@@ -4,6 +4,7 @@ use egui::{Color32, Stroke};
 pub struct Movie {
     pub doc: J,
     frames: Vec<Vec<Vec3>>,
+    guide: hydrogen::Guide,
     groups: Vec<String>,
     group: usize,
     color: usize,
@@ -116,7 +117,34 @@ fn plot(ui: &mut Ui, label: &str, values: &[f64], frame: &mut usize, discrete: b
     small(ui, &format!("Range {min:.3} – {max:.3}"));
 }
 
+fn default_camera(example: bool) -> render::Camera {
+    let mut camera = render::Camera::default();
+    if example {
+        camera.rot =
+            glam::Quat::from_xyzw(0.28898378, 0.89905565, 0.31473974, 0.09553121).normalize();
+    }
+    camera
+}
+
 impl Movie {
+    pub fn guided(&self) -> bool {
+        self.guide.active
+    }
+    pub fn close_guide(&mut self) {
+        self.guide.active = false;
+        self.cache = None;
+    }
+    pub fn hydrogen_panel(&mut self, ui: &mut Ui, status: &mut String) {
+        if ui.button("Back to analysis").clicked() {
+            self.close_guide();
+            return;
+        }
+        if self.guide.panel(ui, &self.doc, self.frame, status) {
+            self.cache = None;
+            self.playing = false;
+            ui.ctx().request_repaint();
+        }
+    }
     pub fn new(doc: J) -> Self {
         let a = &doc["analysis"];
         let r = &doc["record"];
@@ -160,20 +188,34 @@ impl Movie {
                 .fold(1., f32::max)
                 * 1.08
         };
-        let rate = if r["kind"] == "poses" { 1. } else { 12. };
+        let guide = hydrogen::Guide::new(&doc);
+        let rate = if guide.example {
+            4.
+        } else if r["kind"] == "poses" {
+            1.
+        } else {
+            12.
+        };
+        let frame = if guide.example {
+            guide.changed_at(frames.len()).unwrap_or(0)
+        } else {
+            0
+        };
+        let camera = default_camera(guide.example);
         Self {
             doc,
             frames,
             groups,
             group,
             color: 0,
-            frame: 0,
+            guide,
+            frame,
             baseline: 0,
             overlay: false,
             playing: false,
             rate,
             last: 0.,
-            camera: Default::default(),
+            camera,
             center,
             extent,
             draw: None,
@@ -279,6 +321,13 @@ impl Movie {
             lig[i] = true;
         }
         let mode = r["kind"] == "mode";
+        let guided = self.guide.active;
+        let (rings, sides) = match x.len() {
+            0..=64 => (36, 48),
+            65..=512 => (16, 24),
+            513..=1024 => (12, 18),
+            _ => (8, 12),
+        };
         let mut model = mesh::Mesh::default();
         let mut colors = Vec::new();
         let mut radii = Vec::new();
@@ -299,16 +348,20 @@ impl Movie {
         for (i, p) in x.iter().enumerate() {
             let atom = &atoms[i];
             let element = mesh::symbol(raw(&atom[1]));
-            let selected = self.picked.contains(&i);
-            let focus = raw(&atom[2]) == self.focus;
-            let mut c = if self.color != 0 {
+            let selected = !guided && self.picked.contains(&i);
+            let focus = !guided && raw(&atom[2]) == self.focus;
+            let mut c = if guided {
+                self.guide
+                    .tint(i)
+                    .unwrap_or_else(|| mesh::atom_color(element))
+            } else if self.color != 0 {
                 ramp(values[i] as f32)
             } else if element == "C" && lig[i] {
                 mesh::GOLD
             } else {
                 mesh::atom_color(element)
             };
-            if !chosen[i] && !selected && !focus {
+            if !guided && !chosen[i] && !selected && !focus {
                 c *= 0.54;
             }
             colors.push(c);
@@ -318,17 +371,20 @@ impl Movie {
                 0.30
             } else if element == "H" {
                 0.13
-            } else if chosen[i] || lig[i] {
+            } else if guided || chosen[i] || lig[i] {
                 0.22
             } else {
                 0.11
             };
             radii.push(radius);
             if self.context || lig[i] || r["kind"] != "poses" {
-                model.ball(*p, radius, c, 8, 12);
-                if selected {
-                    model.ball(*p, radius * 1.32, c, 10, 14);
-                }
+                model.ball(
+                    *p,
+                    if selected { radius * 1.32 } else { radius },
+                    c,
+                    rings,
+                    sides,
+                );
             }
         }
         let refs = list(&r["reference"][self.frame]);
@@ -339,8 +395,8 @@ impl Movie {
             }
             let mid = (x[i] + x[j]) / 2.;
             let radius = radii[i].min(radii[j]) * 0.52;
-            model.cylinder(x[i], mid, radius, colors[i]);
-            model.cylinder(x[j], mid, radius, colors[j]);
+            model.tube(x[i], mid, radius, colors[i], sides.max(16));
+            model.tube(x[j], mid, radius, colors[j], sides.max(16));
             if self.overlay && self.frame != self.baseline && lig[i] && lig[j] {
                 let base = &self.frames[self.baseline];
                 model.cylinder(base[i], base[j], 0.065, mesh::VIOLET);
@@ -349,11 +405,17 @@ impl Movie {
                 model.cylinder(vec3(&refs[i]), vec3(&refs[j]), 0.065, mesh::TEAL);
             }
         }
-        if !self.manual {
+        if guided {
+            self.guide.draw(&mut model, x, self.frame);
+        } else if !self.manual {
             for pair in self.picked.windows(2) {
                 let (u, v) = (x[pair[0]], x[pair[1]]);
                 if u.distance(v) < 100. {
-                    model.dash(u, v);
+                    if self.guide.available() {
+                        model.dash_tint(u, v, Vec3::splat(0.62));
+                    } else {
+                        model.dash(u, v);
+                    }
                 }
             }
         }
@@ -373,7 +435,29 @@ impl Movie {
         ui.horizontal_wrapped(|ui| {
             ui.strong(raw(&r["title"]));
             small(ui, kind);
+            if let Some(temp) = r["settings"]["kelvin"].as_i64() {
+                ui.label(format!("{temp} K"));
+            }
+            if self.guide.available()
+                && ui.toggle_value(&mut self.guide.active, "H bonds").changed()
+            {
+                self.cache = None;
+                self.playing = false;
+            }
         });
+        if !ui.ctx().wants_keyboard_input() && !ui.memory(|m| m.any_popup_open()) {
+            let prev = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowLeft));
+            let next =
+                ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowRight));
+            if prev || next {
+                self.playing = false;
+                self.frame = if prev {
+                    self.frame.saturating_sub(1)
+                } else {
+                    (self.frame + 1).min(self.frames.len() - 1)
+                };
+            }
+        }
         let now = ui.input(|i| i.time);
         if self.playing {
             if now - self.last >= 1. / self.rate {
@@ -412,29 +496,41 @@ impl Movie {
                     .suffix(" fps"),
             );
             if ui.button("Reset view").clicked() {
-                self.camera = Default::default();
+                self.camera = default_camera(self.guide.example);
             }
         });
-        ui.horizontal_wrapped(|ui| {
-            if poses {
-                ui.label(raw(&r["frameNames"][self.frame]));
-                if ui.checkbox(&mut self.context, "Pocket").changed() && !self.context {
-                    self.picked.clear();
-                    self.focus.clear();
-                    self.cache = None;
+        if self.guide.active {
+            if let Some(index) = self.guide.timeline(ui, r, self.frame) {
+                self.frame = index;
+                self.playing = false;
+                ui.ctx().request_repaint();
+            }
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                if poses {
+                    ui.label(raw(&r["frameNames"][self.frame]));
+                    if ui.checkbox(&mut self.context, "Pocket").changed() && !self.context {
+                        self.picked.clear();
+                        self.focus.clear();
+                        self.cache = None;
+                    }
                 }
-            }
-            if let Some(ps) = r["timePs"][self.frame].as_f64() {
-                ui.label(format!("{ps:.3} ps"));
-            }
-            if r["reference"].is_array() {
-                ui.checkbox(&mut self.reference, "Reference · teal");
-            }
-            small(
-                ui,
-                "Drag to rotate · scroll to zoom · click atoms to measure",
-            );
-        });
+                if let Some(ps) = r["timePs"][self.frame].as_f64() {
+                    ui.label(format!("{ps:.3} ps"));
+                }
+                if r["reference"].is_array() {
+                    ui.checkbox(&mut self.reference, "Reference · teal");
+                }
+                small(
+                    ui,
+                    if self.guide.available() {
+                        "Pick atoms to measure · gray dashes mark measurements"
+                    } else {
+                        "Drag to rotate · scroll to zoom · click atoms to measure"
+                    },
+                );
+            });
+        }
         self.redraw(renderer);
         let (rect, clicked) = self.camera.show(
             ui,
@@ -450,7 +546,17 @@ impl Movie {
             self.center,
             self.extent,
         );
-        if clicked {
+        if self.guide.active {
+            self.guide.labels(
+                ui,
+                rect,
+                &self.camera,
+                self.center,
+                self.extent,
+                &self.frames[self.frame],
+                &self.doc["record"],
+            );
+        } else if clicked {
             if let Some(cursor) = ui.input(|i| i.pointer.interact_pos()) {
                 let x = &self.frames[self.frame];
                 let n = if poses && !self.context {
@@ -674,7 +780,8 @@ impl Movie {
                         let indices=ids(&row["atoms"]);
                         let names=indices.iter().map(|&i|raw(&r["atoms"][i][0])).collect::<Vec<_>>().join(" → ");
                         if ui.selectable_label(self.picked==indices,format!("{names} · {}/{}",row["count"],self.frames.len())).clicked(){
-                            self.picked=indices;self.manual=false;self.context=true;self.cache=None;
+                            self.guide.select(indices[0],indices[2]);
+                            self.picked=indices;self.manual=false;self.context=true;self.cache=None;self.playing=false;ui.ctx().request_repaint();
                         }
                     }
                 }

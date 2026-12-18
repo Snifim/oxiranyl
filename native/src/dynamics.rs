@@ -6,7 +6,9 @@ use crate::{
 };
 use glam::Vec3;
 use serde_json::json;
+mod hydrogen;
 mod movie;
+const SAVED_WATER: &str = include_str!("../../examples/tutorial/Water-350K.json");
 use movie::Movie;
 
 pub struct Motion {
@@ -59,6 +61,15 @@ fn start(jobs: &mut Jobs, mut request: J) {
 }
 
 impl Motion {
+    pub fn replay_water(&mut self, jobs: &mut Jobs) {
+        if jobs.busy() {
+            return;
+        }
+        self.page = 2;
+        self.confirmed = false;
+        self.error.clear();
+        start(jobs, json!({"mode":"reopen","text":SAVED_WATER}));
+    }
     pub fn ready(&mut self, result: J, status: &str) {
         if result.is_null() {
             self.error = status.to_owned();
@@ -280,11 +291,20 @@ impl Motion {
     }
     fn inspector(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
         egui::ScrollArea::vertical()
-            .id_salt("motion_options")
+            .id_salt((
+                "motion_options",
+                self.movie.as_ref().is_some_and(|m| m.guided()),
+            ))
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.set_max_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y = 7.;
+                if !jobs.busy() && self.error.is_empty() {
+                    if let Some(m) = self.movie.as_mut().filter(|m| m.guided()) {
+                        m.hydrogen_panel(ui, &mut jobs.status);
+                        return;
+                    }
+                }
                 ui.add_enabled_ui(!jobs.busy(), |ui| self.source(ui, jobs));
                 if jobs.busy() && jobs.action == "study_motion" {
                     ui.horizontal(|ui| {
@@ -313,9 +333,14 @@ impl Motion {
                 .iter()
                 .enumerate()
             {
-                if ui.selectable_value(&mut self.page, page, *name).changed() {
+                if ui.selectable_value(&mut self.page, page, *name).clicked() {
+                    if let Some(m)=&mut self.movie{m.close_guide();}
                     self.confirmed = false;
                 }
+            }
+            if crate::jobs::extended_reader() && ui.add_enabled(!jobs.busy(),egui::Button::new("350 K replay"))
+                .on_hover_text("Open a saved synthetic trajectory without running a simulation. Replaces the displayed result.").clicked(){
+                self.replay_water(jobs);
             }
         });
         ui.add_space(8.);

@@ -1,8 +1,19 @@
 # Dynamics on Apple Silicon
 
-Oxiranyl 0.10.1 · Build 35 · Development candidate
+Oxiranyl 0.10.2 · Build 36 · Development candidate
 
 Open **Research → Dynamics**. Data stay in the app's local worker. Use only public or synthetic inputs. Save the current result before loading another one. Loading a study for comparison leaves its poses and original docking coordinates unchanged.
+
+## Follow a hydrogen bond switch
+
+1. Choose **350 K replay** in Dynamics. This opens the [saved three-water example](../examples/tutorial/Water-350K.json) at frame 32. It contains 101 frames over 0.5 ps in vacuum. Opening it rechecks the record and analyzes its coordinates without starting a simulation.
+2. Watch teal **H1** at frame **32**. Its distance to the acceptor oxygen is 2.475 Å. Press **→** once to reach **33**. The distance grows to 2.556 Å, beyond the 2.5 Å cutoff, and the violet dashes disappear.
+3. Click **40** to see the water turn. At **47**, amber **H2** is still just outside the cutoff at 2.503 Å. At **48** it reaches 2.450 Å and passes the other geometry checks too. The dashes return on H2. Both hydrogens remain attached to the same oxygen throughout. The change reflects water orientation.
+4. Step with **←** and **→** or jump between milestones. Toggle **Label atoms** to clear the view. Use **Export pair CSV** for atom IDs, distances, angles and the two contact flags. Select **Back to analysis** for the other traces.
+
+A violet line means the explicit donor, hydrogen and acceptor meet the [geometric criteria](#metrics-and-limits) in that frame. The worker uses the coordinates before rounding the displayed distances. H1 qualifies in 32 frames and H2 in 54. Neither qualifies in frames 33–47. The pair counts each qualifying frame once, even if two hydrogens qualify together. Here that gives **86/101 frames (85.1%)**. This describes the saved clip only. A single short vacuum recording cannot establish a temperature effect or an equilibrium population.
+
+For another loaded trajectory or simulation with qualifying explicit hydrogens, choose **H bonds** and select a donor–acceptor pair. The milestones follow that recording. The CSV has one row per hydrogen per frame, numbered from one. `qualifies` describes that hydrogen and `pair_occupied` covers any qualifying hydrogen for that pair. Physical time stays blank when unavailable. The [replay checks](../tests/check_replay.py) use the saved coordinates and require no new dynamics.
 
 ## Compare two tryptophans
 

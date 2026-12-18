@@ -3,6 +3,7 @@ use super::*;
 use glam::Vec3;
 use serde_json::json;
 mod protocol;
+pub(crate) mod ensemble;
 mod box_tools;
 pub(crate) use protocol::dashboard;
 
@@ -396,10 +397,13 @@ impl App {
                 ));
             });
             if self.jobs.action == "study_dock" && ui.button("Cancel run").clicked() {
+                self.ensemble.cancel();
                 self.jobs.cancel_dock();
             }
             return;
         }
+        self.ensemble_ui(ui);
+        if self.jobs.busy(){return}
         if !self.study.error.is_empty() {
             ui.colored_label(appearance::error(ui.visuals().dark_mode), &self.study.error);
         }
@@ -659,6 +663,12 @@ impl App {
             &mut w.approved,
             "I reviewed the preparation and settings and authorize all listed searches.",
         );
+        if ui.add_enabled(!self.ensemble.locked && w.approved&&w.site_confirmed&&r["review"].is_string(),
+            egui::Button::new("Add reviewed state to ensemble")).clicked(){
+            self.ensemble.note=self.ensemble.add(w.filename.clone(),w.payload(&self.jobs,"study_dock"),r)
+                .err().unwrap_or_else(||"Use Protein to load another state with its own reviewed PDBQT.".to_string());
+            w.approved=false;w.site_confirmed=false;
+        }
         if ui
             .add_enabled(
                 w.approved && w.site_confirmed && r["review"].is_string(),

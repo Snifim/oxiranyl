@@ -1,4 +1,4 @@
-"""Isolated synthetic refinement. No coordinate inputs, user force fields or reactive chemistry."""
+"""Bounded fixed-topology refinement with explicit authorization."""
 import json
 import math
 import os
@@ -10,8 +10,9 @@ import numpy as np
 from .records import digest, require
 
 VERSION = 1
-LIMIT = 262144
-TYPES = ("thiols", "disulfide")
+LIMIT = 16*1024*1024
+TYPES = ("thiols", "disulfide", "helix")
+from .complexes import attach, region, Timeline, dynamics, pair_terms
 # Fixed atom identities, coordinates and bond orders are generated once by
 # tests/make_refinement_fixture.py. No runtime embedding or protein preparation.
 SOURCE = "bf8b6d8cbe5fe47c4647199c15e8a8407edc6ca61278472ca20a5b719cec9119"
@@ -36,6 +37,13 @@ def fixture(kind):
     sulfur = []
     for chain in ("A", "B"):
         ids = {}
+        if kind=="helix":
+            if chain=="A":
+                text=Path(__file__).with_name("helix.json").read_text("ascii")
+                require(digest(text)=="055b587577d56034be6c95c7c51afff139b2d9b09dc7cc6a3968e20e5625af71","Changed receptor.")
+                data=json.loads(text)
+            else:
+                data=json.loads(raw)
         points = np.array(data["xyz_A"])
         if product:
             # The preformed disulfide model is a distinct graph, never a transition.
@@ -46,7 +54,10 @@ def fixture(kind):
                 points = rotate(points, np.zeros(3), [0,0,1], 90)
                 points[:,2] += 2.038
         elif chain=="B":
-            points[:,1] += 5.2
+            if kind=="helix":
+                points+=np.array([-3.,6.9,-2.])
+            else:
+                points[:,1] += 5.2
         for i,(num,res,name,el,charge,tag) in sorted(enumerate(data["atoms"]),key=lambda row:row[1][0]):
             if product and name=="HG":
                 continue
@@ -54,12 +65,14 @@ def fixture(kind):
             atoms.append(dict(id=f"{chain}:{num}:{name}",residue=res,element=el,
                               charge=charge,stereo=tag,sourceIndex=i))
             xyz.append(points[i].tolist())
-        sulfur.append(ids[9])
+        if product:sulfur.append(ids[9])
         bonds.extend([ids[i],ids[j],order] for i,j,order in data["bonds"] if i in ids and j in ids)
     if product:
         bonds.append([*sulfur,1])
     graph = dict(assembly="synthetic-GCG-pair",kind=kind,source=SOURCE,atoms=atoms,
                  bonds=bonds,ligand="B",units="angstrom",frame="synthetic/1")
+    if kind=="helix":
+        graph.update(assembly="synthetic-helix-peptide",split=len(xyz)-28,source=[SOURCE,digest(text)])
     return dict(topology=graph,revision=digest(graph),xyz=xyz,original=digest(xyz))
 
 
@@ -107,11 +120,13 @@ def check_geometry(doc, xyz):
         ratio = np.linalg.norm(xyz[i]-xyz[j])/np.linalg.norm(original[i]-original[j])
         require(.75 < ratio < 1.25, "Bond distortion. Reduce displacement.")
     idx = {a["id"]:i for i,a in enumerate(doc["topology"]["atoms"])}
-    for chain in ("A","B"):
-        n,ca,c,cb = [idx[f"{chain}:2:{name}"] for name in ("N","CA","C","CB")]
+    for residue in {s.rsplit(":",1)[0] for s in idx if s.endswith(":CA")}:
+        keys=[residue+":"+name for name in ("N","CA","C","CB")]
+        if not all(k in idx for k in keys):continue
+        n,ca,c,cb=[idx[k] for k in keys]
         def sign(x):
             return np.linalg.det(x[[n,c,cb]]-x[ca])
-        require(sign(original)*sign(xyz)>0, "Cysteine stereochemistry changed.")
+        require(sign(original)*sign(xyz)>0, "Backbone stereochemistry changed.")
 
 
 def positions(ctx):
@@ -125,11 +140,11 @@ def energy(ctx, groups=-1):
 
 
 class Relax:
-    """Only the two unlinked synthetic peptides may enter interactive minimization."""
-    def __init__(self, doc):
-        system,self.info = build(doc)
+    """A context never outlives its prepared topology."""
+    def __init__(self, doc, prepared=None, rigid=False):
+        system,self.info = prepared or build(doc)
         import openmm as mm
-        require(doc["topology"]["kind"]=="thiols", "Product minimization unavailable.")
+        require(doc["topology"]["kind"] in ("thiols","helix","amber"), "Product minimization unavailable.")
         # Huber spring, quadratic to 0.1 nm and linear beyond it. k <= 4000.
         self.tug = mm.CustomExternalForce(
             "0.5*k*(min(r,0.1)^2+0.2*max(0,r-0.1)); r=sqrt((x-tx)^2+(y-ty)^2+(z-tz)^2+1e-20)")
@@ -141,41 +156,49 @@ class Relax:
             for i in range(len(doc["xyz"])):
                 force.addParticle(i,[0.,0.,0.,0.])
             system.addForce(force)
+        self.rigid=rigid
+        if rigid:
+            for i in range(doc["topology"].get("split",len(doc["xyz"])//2)):
+                system.setParticleMass(i,0.)
         self.ctx = context(system)
         self.doc = doc
 
-    def minimize(self, base, req):
+    def minimize(self, base, req, emit=None):
         import openmm as mm
         from openmm import unit
-        require(req["mode"] in ("ligand","side","all"), "Invalid flexibility.")
+        require(req["mode"] in ("ligand","side","all","free","pocket","rigid"), "Invalid flexibility.")
         k = req["k"]
         require(type(k) is int and 0<=k<=4000, "Invalid restraint.")
         ids = req["ids"]
         atoms = self.doc["topology"]["atoms"]
-        require(isinstance(ids,list) and 1<=len(ids)<=len(atoms)//2 and
-                all(type(i) is int and len(atoms)//2<=i<len(atoms) for i in ids)
+        split=self.doc["topology"].get("split",len(atoms)//2)
+        require(isinstance(ids,list) and 1<=len(ids)<=len(atoms)-split and
+                all(type(i) is int and split<=i<len(atoms) for i in ids)
                 and len(set(ids))==len(ids), "Select ligand atoms only.")
         delta=np.asarray(req["delta"],dtype=float)
         require(delta.shape==(3,) and np.linalg.norm(delta)<=2.00001, "Move at most 2 Å.")
         x=np.array(base)
+        shifts=np.asarray(req.get("shifts",[delta]*len(ids)),dtype=float)
+        require(shifts.shape==(len(ids),3) and np.linalg.norm(shifts,axis=1).max()<=2.0001,
+                "Each selected atom must move at most 2 Å.")
+        targets=x.copy()
+        targets[ids]+=shifts
+        selected=set(ids)
         self.ctx.setPositions(x*.1)
-        for i,a in enumerate(atoms):
-            chain,res,name = a["id"].split(":")
-            free = req["mode"]=="all" or (req["mode"]=="side" and res=="2"
-                and name not in ("N","CA","C","O","H20","H21"))
-            # Keep whole surroundings, with restrained boundary and weak reference support.
-            stiffness = (0 if chain=="B" else 150 if free else 15000)
+        for i,stiffness in enumerate(region(self.doc,req["mode"],req.get("mobile",[]))):
             self.env.setParticleParameters(i,i,[stiffness,* (np.array(self.doc["xyz"][i])*.1)])
-            self.tug.setParticleParameters(i,i,[k if i in ids else 0,*((x[i]+delta)*.1)])
+            self.tug.setParticleParameters(i,i,[k if i in selected else 0,*(targets[i]*.1)])
         for force in (self.env,self.tug):
             force.updateParametersInContext(self.ctx)
         before = energy(self.ctx)
         trace=[]
+        timeline=Timeline(base,before,emit)
         class Monitor(mm.MinimizationReporter):
             def report(self, iteration, coords, gradient, args):
                 val = args["system energy"]
                 require(math.isfinite(val), "Nonfinite energy.")
                 trace.append(val)
+                timeline.add(len(trace),np.asarray(coords).reshape(-1,3)*10,val)
                 return len(trace)>=1500
         mm.LocalEnergyMinimizer.minimize(self.ctx, 5., 1500, Monitor())
         end = positions(self.ctx)
@@ -187,14 +210,16 @@ class Relax:
         def forces(mask):
             state=self.ctx.getState(getForces=True,groups=mask)
             return state.getForces(asNumpy=True).value_in_unit(unit.kilojoule_per_mole/unit.nanometer)
-        residual=float(np.sqrt(np.mean(forces(-1)**2)))
+        if self.rigid:
+            require(np.allclose(end[:split],x[:split],atol=1e-5,rtol=0),"Receptor moved in rigid mode.")
+        residual=float(np.sqrt(np.mean(forces(-1)[split if self.rigid else 0:]**2)))
         pull=forces(4)
         require(math.isfinite(residual) and np.max(np.linalg.norm(pull,axis=1))<=400.001,
                 "Force limit exceeded.")
         from .analysis import geometry
         mapped = [[a["id"], a["element"], a["id"].rsplit(":",1)[0]] for a in atoms]
         edges = [b[:2] for b in self.doc["topology"]["bonds"]]
-        hits = geometry([end], mapped, edges, list(range(len(atoms)//2,len(atoms))))[1]
+        hits = geometry([end], mapped, edges, list(range(split,len(atoms))))[1]
         hydrogen=[]
         for hit in hits:
             d,h,a=hit["atoms"]
@@ -202,7 +227,8 @@ class Relax:
             cos=np.dot(u,v)/(np.linalg.norm(u)*np.linalg.norm(v))
             hydrogen.append(dict(pair=" · ".join(atoms[i]["id"] for i in (d,h,a)),
                                  distance=float(np.linalg.norm(v)), angle=math.degrees(math.acos(np.clip(cos,-1,1)))))
-        return dict(xyz=end.tolist(),parameters=self.info,hydrogen=hydrogen,iterations=len(trace),trace=[before]+trace,
+        timeline.add(len(trace) or 1,end,total,True)
+        return dict(xyz=end.tolist(),samples=timeline.rows,pairTerms=pair_terms(self.ctx,self.doc,end),parameters=self.info,hydrogen=hydrogen,iterations=len(trace),trace=[before]+trace,
                     initial=before,total=total,physical=components[0],boundary=components[1],
                     tug=components[2],pull=pull[ids].tolist(),rms=residual,converged=residual<=5.,
                     units="kJ/mol, kJ/mol/nm",method="L-BFGS",tolerance=5.,maxIterations=1500)
@@ -245,6 +271,8 @@ class Session:
         self.seq=0
         self.frames={}
         self.events={}
+        self.parameters=None
+        self.emit=None
 
     def accept(self, request):
         op=request["op"]
@@ -257,10 +285,34 @@ class Session:
         if op=="replay":
             require(seq==1 and self.doc is None, "Start a fresh session.")
             record=request["record"]
+            if record.get("schema")=="oxiranyl-branches/1":
+                rows=record["nodes"]
+                require(isinstance(rows,list) and 1<=len(rows)<=32 and type(record["selected"]) is int
+                        and 1<=record["selected"]<=len(rows), "Invalid branch count or cursor.")
+                common={k:v for k,v in record.items() if k not in ("nodes","selected")}
+                common["schema"]="oxiranyl-refinement/1"
+                for i,node in enumerate(rows):
+                    p=node["parent"]
+                    require(type(p) is int and 0<=p<=i,"Invalid parent.")
+                    item=node["result"]
+                    require(item["command"]["base"]==(rows[p-1]["result"]["frame"] if p else common["original"]),
+                            "Changed branch ancestry.")
+                    child=Session()
+                    child.accept(dict(request,record=dict(common,result=item)))
+                    self.doc=child.doc
+                self.seq=-1
+                return dict(**self.doc,branches=rows,selected=record["selected"],exportedBy=record["exportedBy"])
             require(record["schema"]=="oxiranyl-refinement/1", "Unsupported checkpoint.")
-            self.doc=fixture(record["kind"])
+            if record["kind"]=="amber":
+                self.doc=record["document"]
+                require(self.doc['topology']['kind']=='amber' and digest(self.doc['topology'])==record['revision']
+                        and digest(self.doc['xyz'])==record['original'],'Changed saved AMBER document.')
+            else:
+                self.doc=fixture(record["kind"])
             require(record["revision"]==self.doc["revision"] and record["original"]==self.doc["original"],
                     "Mismatched reference.")
+            require(record["kind"]==self.doc["topology"]["kind"] and record.get("exportedBy") is not None,
+                    "Missing record identity.")
             result=record["result"]
             saved=result.get("sha256")
             require(result["revision"]==self.doc["revision"]
@@ -278,6 +330,19 @@ class Session:
                         and result["events"][-1]["frame"]==result["frame"],
                         "Invalid minimization record.")
                 check_geometry(self.doc,np.asarray(result["start"],dtype=float))
+            if "samples" in result:
+                import base64
+                rows=result["samples"]
+                count=len(self.doc["xyz"])
+                require(2<=len(rows)<=121 and count*len(rows)<=360000 and rows[0]["step"]==0,
+                        "Invalid trajectory limits.")
+                prev=-1
+                for row in rows:
+                    coords=np.frombuffer(base64.b64decode(row["positions"],validate=True),dtype="<f4")
+                    require(type(row["step"]) is int and row["step"]>prev and coords.size==3*count
+                            and np.isfinite(coords).all() and math.isfinite(row["energy"]), "Invalid trajectory.")
+                    prev=row["step"]
+                require(np.allclose(coords.reshape(-1,3),result["xyz"],atol=.0001),"Changed endpoint.")
             for frame in frames:
                 check_geometry(self.doc,np.asarray(frame["xyz"],dtype=float))
                 require(math.isfinite(frame["total"]), "Invalid result.")
@@ -285,32 +350,49 @@ class Session:
             return dict(**self.doc,replay=result,exportedBy=record["exportedBy"])
         if op=="open":
             require(self.doc is None and seq==1, "Start a fresh session.")
-            self.doc=fixture(request["kind"])
+            if request["kind"]=="amber":
+                self.doc,self.parameters=attach(request)
+            else:
+                self.doc=fixture(request["kind"])
             self.frames[self.doc["original"]]=self.doc["xyz"]
             self.events[self.doc["original"]]=[]
             return self.doc
         require(self.doc is not None and request["revision"]==self.doc["revision"],
                 "Topology changed. Reopen the session.")
-        require(seq<=33,"Session budget exhausted.")
+        require(seq<=33 and len(self.doc["xyz"])*(seq-1)<=100000,"Session memory budget exhausted. Save the current state.")
         require(request.get("confirmed") is True, "Review and authorize this calculation.")
         if op=="scan":
             result=scan(self.doc)
             result["revision"]=self.doc["revision"]
             result["sha256"]=digest(result)
             return result
-        require(op=="minimize" and self.doc["topology"]["kind"]=="thiols",
-                "Only synthetic unlinked peptides support refinement.")
+        require(op in ("minimize","md") and self.doc["topology"]["kind"] in ("thiols","helix","amber")
+                and request["mode"] in ("side","all","free","pocket","ligand","rigid"),
+                "Only supported noncovalent systems can run.")
         base=request["base"]
         require(base in self.frames, "Expired frame. Restore original.")
-        if self.engine is None:
-            self.engine=Relax(self.doc)
-        result=self.engine.minimize(self.frames[base],request)
+        rigid=request["mode"]=="rigid"
+        if self.engine is None or self.engine.rigid!=rigid:
+            prepared=None
+            if self.parameters:
+                import openmm as mm
+                prepared=mm.XmlSerializer.deserialize(mm.XmlSerializer.serialize(self.parameters[0])),self.parameters[1]
+            self.engine=Relax(self.doc,prepared,rigid)
+        if op=="md":
+            require(self.events[base] and request['k']==0 and self.events[base][-1].get('k')==0
+                    and self.events[base][-1].get('converged') is True
+                    and request["mode"]==self.events[base][-1]["mode"]
+                    and request.get("mobile",[])==self.events[base][-1].get("mobile",[]),
+                    "First release the pull and converge with matching flexibility.")
+            result=dynamics(self.engine,self.frames[base],request,self.emit)
+        else:
+            result=self.engine.minimize(self.frames[base],request,self.emit)
         result["frame"]=digest(result["xyz"])
-        result["command"]={k:request[k] for k in ("seq","ids","delta","k","mode","base")}
+        result["command"]={k:request[k] for k in ("seq","op","ids","delta","k","mode","base","mobile","seed","steps","temperature","shifts") if k in request}
         result["revision"]=self.doc["revision"]
         result["start"]=self.frames[base]
         result["events"]=self.events[base]+[dict(**result["command"],frame=result["frame"],
-                                              iterations=result["iterations"],simulationStep=None)]
+                                              iterations=result.get("iterations"),converged=result.get("converged"),simulationStep=result.get("steps"))]
         result["sha256"]=digest(result)
         self.frames[result["frame"]]=result["xyz"]
         self.events[result["frame"]]=result["events"]
@@ -325,6 +407,12 @@ def serve(stream, out):
             return
         try:
             job=json.loads(raw)
+            def preview(sample):
+                payload=dict(v=VERSION,sid=session.sid,seq=job["seq"],revision=session.doc["revision"],
+                             data=dict(preview=sample,base=job["base"],op=job["op"]),more=True)
+                out.write(json.dumps(payload,allow_nan=False,separators=(',',':')).encode()+b'\n')
+                out.flush()
+            session.emit=preview if job.get("stream") is True else None
             data=session.accept(job)
             reply=dict(v=VERSION,sid=session.sid,seq=job["seq"],data=data,
                        revision=session.doc["revision"])

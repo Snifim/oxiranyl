@@ -205,6 +205,23 @@ impl Renderer {
             ],
         })
     }
+    // The editor owns this draw exclusively. Reuse storage when geometry size is unchanged.
+    pub fn update_dynamic(&self, slot: &mut Option<Draw>, m:&Mesh) {
+        let vertex:&[u8]=bytemuck::cast_slice(&m.v);
+        let index:&[u8]=bytemuck::cast_slice(&m.idx);
+        if index.is_empty(){ *slot=None;return }
+        if let Some(d)=slot {
+            if d.vertex.size()>=vertex.len() as u64 && d.index.size()>=index.len() as u64 {
+                self.queue.write_buffer(&d.vertex,0,vertex);
+                self.queue.write_buffer(&d.index,0,index);
+                d.count=m.idx.len() as u32;
+                return
+            }
+        }
+        let buffer=|contents:&[u8],usage|self.device.create_buffer_init(&w::util::BufferInitDescriptor{
+            label:Some("Refinement"),contents,usage:usage|w::BufferUsages::COPY_DST});
+        *slot=Some(Draw{vertex:buffer(vertex,w::BufferUsages::VERTEX),index:buffer(index,w::BufferUsages::INDEX),count:m.idx.len() as u32});
+    }
     pub fn upload(&self, m: &Mesh) -> Option<Draw> {
         if m.idx.is_empty() {
             return None;

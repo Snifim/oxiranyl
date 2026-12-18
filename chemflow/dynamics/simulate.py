@@ -29,15 +29,15 @@ def demo(app, unit):
     return top, system, xyz*unit.angstrom, {"synthetic":digest(xyz.tolist())}
 
 
-def prepared(app, job):
+def prepared(app, job, *, refinement=False):
     prm, xyz = job["topology"], job["coordinates"]
     require(0<len(prm)<=8_000_000 and 0<len(xyz)<=1_000_000 and prm.isascii() and xyz.isascii()
             and prm.startswith("%VERSION") and "%FLAG ATOMIC_NUMBER" in prm,
             "Choose ASCII AMBER prmtop with atomic numbers and matching ASCII inpcrd.")
     lines = xyz.splitlines()
     n = int(lines[1].split()[0])
-    require(3<=n<=2048 and len(lines[1].split())==1 and len(lines)==2+(n+1)//2,
-            "Use a coordinates-only AMBER file for 3–2048 atoms.")
+    require(3<=n<=(8192 if refinement else 2048) and len(lines[1].split())==1 and len(lines)==2+(n+1)//2,
+            "Use a coordinates-only AMBER file within the session limit.")
     # Check the declared system size before asking OpenMM to create any topology.
     pointers = prm.split("%FLAG POINTERS")
     require(len(pointers)==2 and int(pointers[1].strip().splitlines()[1][:8])==n,
@@ -50,7 +50,7 @@ def prepared(app, job):
         require(b.velocities is None and b.boxVectors is None and a.topology.getPeriodicBoxVectors() is None,
                 "Periodic cells and restarts with velocities are unsupported.")
         require(a.topology.getNumAtoms()==len(b.positions)==n, "Topology and position count mismatch.")
-        system = a.createSystem(nonbondedMethod=app.NoCutoff, constraints=app.HBonds, rigidWater=True)
+        system = a.createSystem(nonbondedMethod=app.NoCutoff, constraints=None if refinement else app.HBonds, rigidWater=not refinement)
         return a.topology, system, b.positions, {"prmtop":digest(prm),"inpcrd":digest(xyz)}
 
 

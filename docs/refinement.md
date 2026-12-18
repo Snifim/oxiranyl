@@ -1,5 +1,7 @@
 # Interactive refinement and fixed products
 
+See the [0.15.0 combined workspace guide](combined-workspace.md) for the new Docking handoff, streamed playback, reviewed systems and updated limits. The 0.11.0 workflow below is historical.
+
 ## Starting architecture
 
 Audit base `5becf0bc579c18bc0e058206c0b5efb6286d5f14`, Apple Silicon. The previous handoff describes an older branch. There is no connected Glass assignment or review on this work.

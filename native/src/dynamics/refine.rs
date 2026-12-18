@@ -1,5 +1,9 @@
-//! A view onto a separate, checked synthetic graph. The docking study is never mutated.
+//! Bound study view with immutable source and accepted endpoints, plus a transient playback cursor.
+mod audit;
+mod complex;
+mod timeline;
 use super::{session::Session, *};
+use complex::split;
 use egui::{Color32, Pos2};
 use glam::Quat;
 
@@ -9,6 +13,13 @@ pub(crate) struct Workspace {
     session: Option<Session>,
     doc: J,
     history: Vec<J>,
+    parents: Vec<usize>,
+    model: complex::Model,
+    player: timeline::Player,
+    temperature: i32,
+    steps: i32,
+    seed: i32,
+    pub(crate) back: bool,
     completed: usize,
     index: usize,
     pose: usize,
@@ -23,6 +34,7 @@ pub(crate) struct Workspace {
     compare: bool,
     grab: bool,
     target: Vec3,
+    turn: Option<Quat>,
     origin: Option<(Pos2, Vec3)>,
     draw: Option<render::Draw>,
     dirty: bool,
@@ -43,10 +55,10 @@ fn accepted(row: &J, count: usize) -> bool {
             list(p).len() == 3
                 && list(p)
                     .iter()
-                    .all(|a| a.as_f64().is_some_and(|n| n.abs() < 100.))
+                    .all(|a| a.as_f64().is_some_and(|n| n.abs() < 10000.))
         })
 }
-fn trace(ui: &mut Ui, data: &J, unit: f64) {
+fn trace(ui: &mut Ui, data: &J, unit: f64, focus: usize) {
     let vals: Vec<_> = list(data)
         .iter()
         .filter_map(J::as_f64)
@@ -58,7 +70,7 @@ fn trace(ui: &mut Ui, data: &J, unit: f64) {
     let low = vals.iter().copied().fold(f64::INFINITY, f64::min);
     let high = vals.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let (rect, _) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 64.), egui::Sense::hover());
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 43.), egui::Sense::hover());
     let paint = ui.painter();
     paint.rect_filled(rect, 8., ui.visuals().faint_bg_color);
     let r = rect.shrink(7.);
@@ -72,6 +84,12 @@ fn trace(ui: &mut Ui, data: &J, unit: f64) {
             )
         })
         .collect();
+    let xpos = r.left() + r.width() * focus.min(vals.len() - 1) as f32 / (vals.len() - 1) as f32;
+    paint.vline(
+        xpos,
+        r.y_range(),
+        egui::Stroke::new(1.0_f32, ui.visuals().text_color()),
+    );
     paint.add(egui::Shape::line(
         pts,
         egui::Stroke::new(1.8_f32, Color32::from_rgb(47, 166, 143)),
@@ -97,7 +115,10 @@ impl Workspace {
         }
     }
     fn restart(&mut self, product: bool, checkpoint: Option<J>) {
-        let kind = if product { "disulfide" } else { "thiols" };
+        self.begin(if product { "disulfide" } else { "thiols" }, checkpoint)
+    }
+    fn begin(&mut self, kind: &str, checkpoint: Option<J>) {
+        let product = kind == "disulfide";
         *self = Self {
             product,
             stiffness: 2000,
@@ -120,8 +141,11 @@ impl Workspace {
         self.send("Opening example", req)
     }
     fn send(&mut self, label: &'static str, command: J) {
+        self.player.live = None;
+        self.player.playing = false;
         self.note.clear();
         self.pending = label;
+        self.model.armed = false;
         self.confirmed = false;
         if let Some(s) = &mut self.session {
             if let Err(e) = s.submit(command) {
@@ -131,10 +155,16 @@ impl Workspace {
     }
     fn stop(&mut self, why: String) {
         self.session = None;
+        self.player.live = None;
+        if !self.model.snapshot.is_null() && self.doc.is_null() {
+            let cam = self.camera.clone();
+            self.dock(self.model.snapshot.clone(), &cam);
+        }
         self.note = why;
         self.confirmed = false;
         self.origin = None;
         self.target = Vec3::ZERO;
+        self.turn = None;
         self.dirty = true;
         self.pending = "";
     }
@@ -144,9 +174,17 @@ impl Workspace {
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(20));
         let rev = self.doc["revision"].as_str().unwrap_or("");
-        if let Some(response) = self.session.as_mut().unwrap().poll(rev) {
+        let rev = rev.to_owned();
+        for _ in 0..12 {
+            let Some(response) = self.session.as_mut().unwrap().poll(&rev) else {
+                break;
+            };
             if let Err(e) = response.and_then(|j| self.apply(j)) {
-                self.stop(e)
+                self.stop(e);
+                break;
+            }
+            if !self.busy() {
+                break;
             }
         }
     }
@@ -154,19 +192,50 @@ impl Workspace {
         if self.doc.is_null() {
             let atoms = list(&data["topology"]["atoms"]);
             let n = atoms.len();
-            if !matches!(n,54|56) || !accepted(&data,n) || !list(&data["topology"]["bonds"]).iter().all(
-               |b|matches!((b[0].as_u64(),b[1].as_u64()),(Some(a),Some(c)) if a<n as u64 && c<n as u64)){
-                return Err("Invalid topology.".into())
+            if !complex::read_model(&data) {
+                return Err("Invalid topology.".into());
             }
             self.selected = atoms
                 .iter()
                 .position(|a| a["id"] == "B:2:SG")
-                .ok_or("No ligand handle.")?;
+                .unwrap_or_else(|| split(&data));
+            if self.selected < split(&data) {
+                return Err("Invalid ligand selection.".into());
+            }
+            self.temperature = 298;
+            self.steps = 100;
+            self.seed = 17001;
+            self.model.lines = true;
+            self.model.snapshot = J::Null;
+            self.model.full = data["topology"]["kind"] == "helix";
+            if self.model.full {
+                self.camera.rot = Quat::from_rotation_x(-0.62);
+                self.camera.zoom = 1.28;
+            }
             self.product = data["topology"]["kind"] == "disulfide";
+            let branches = data["branches"].take();
+            let selected = data["selected"].as_u64().unwrap_or_default() as usize;
             let replay = data["replay"].take();
             self.doc = data;
             self.pending = "";
             self.dirty = true;
+            if branches.is_array() {
+                self.stop("Branch archive · read only. Select a result to replay.".into());
+                self.grab = false;
+                for branch in list(&branches) {
+                    let parent = branch["parent"].as_u64().unwrap_or(u64::MAX) as usize;
+                    if parent > self.history.len() {
+                        return Err("Invalid branch parent.".into());
+                    }
+                    self.index = parent;
+                    self.apply(branch["result"].clone())?;
+                }
+                if selected == 0 || selected > self.history.len() {
+                    return Err("Invalid result selection.".into());
+                }
+                self.to(selected);
+                return Ok(());
+            }
             if replay.is_null() {
                 return Ok(());
             }
@@ -181,6 +250,18 @@ impl Workspace {
             data = replay;
         }
         let n = list(&self.doc["xyz"]).len();
+        if data["preview"].is_object() {
+            if data["base"] != *self.base() {
+                return Err("Stale preview.".into());
+            }
+            let row = data["preview"].take();
+            let points = timeline::decode(&row, n)?;
+            self.player.live = Some((row, points));
+            self.target = Vec3::ZERO;
+            self.turn = None;
+            self.dirty = true;
+            return Ok(());
+        }
         if self.product {
             let rows = list(&data["poses"]);
             if rows.len() != 10
@@ -199,10 +280,17 @@ impl Workspace {
         if data["revision"] != self.doc["revision"] {
             return Err("Topology revision changed.".into());
         }
-        self.history.truncate(self.index);
+        if !self.product {
+            timeline::validate(&data, n)?;
+        }
+        self.parents.push(self.index);
         self.history.push(data);
         self.completed += 1;
         self.to(self.history.len());
+        if !self.product && list(&self.result()["samples"]).len() > 1 {
+            self.player.cursor = 0;
+            self.player.playing = true;
+        }
         self.pending = "";
         Ok(())
     }
@@ -215,8 +303,13 @@ impl Workspace {
     }
     fn to(&mut self, n: usize) {
         self.index = n;
+        self.player.live = None;
+        self.player.playing = false;
+        self.model.armed = false;
+        self.player.cursor = list(&self.result()["samples"]).len().saturating_sub(1);
         self.pose = 0;
         self.target = Vec3::ZERO;
+        self.turn = None;
         self.origin = None;
         self.dirty = true;
         self.confirmed = false;
@@ -229,7 +322,7 @@ impl Workspace {
             .split(':')
             .nth(1)
             .unwrap();
-        (atoms.len() / 2..atoms.len())
+        (split(&self.doc)..atoms.len())
             .filter(|&i| match self.group {
                 0 => i == self.selected,
                 1 => atoms[i]["id"].as_str().unwrap().split(':').nth(1) == Some(residue),
@@ -241,16 +334,78 @@ impl Workspace {
         if !self.confirmed || self.busy() || self.session.is_none() || self.completed >= 32 {
             return;
         }
+        let target = self.target;
+        let turn = self.turn;
+        self.to(self.index);
+        self.target = target;
+        self.turn = turn;
         if self.product {
             self.send(
                 "Scanning 72 torsion pairs",
                 json!({"op":"scan","confirmed":true,"revision":self.doc["revision"]}),
             );
         } else {
+            let original = self.points();
+            let moved = self.moved();
+            let shifts = self
+                .ids()
+                .iter()
+                .map(|&i| (moved[i] - original[i]).to_array())
+                .collect::<Vec<_>>();
+            if shifts
+                .iter()
+                .any(|d| Vec3::from_array(*d).length() > 2.0001)
+            {
+                self.note =
+                    "Each target can move up to 2 Å. Reduce rotation or translation.".to_owned();
+                self.model.armed = false;
+                return;
+            }
             self.send("Minimizing",json!({"op":"minimize","revision":self.doc["revision"],
-                "base":self.base(),"confirmed":true,"mode":(["ligand","side","all"][self.region]),
-                "k":if release{0}else{self.stiffness},"ids":self.ids(),"delta":self.target.to_array()}))
+                "base":self.base(),"confirmed":true,"mode":self.mode(),"stream":true,"mobile":self.mobile(),
+                "k":if release{0}else{self.stiffness},"ids":self.ids(),"delta":self.target.to_array(),"shifts":shifts}))
         }
+    }
+    fn changed(&self) -> bool {
+        self.turn.is_some() || self.target != Vec3::ZERO
+    }
+    fn moved(&self) -> Vec<Vec3> {
+        let mut x = self.points();
+        if self.changed() {
+            let ids = self.ids();
+            let center = ids.iter().map(|&i| x[i]).sum::<Vec3>() / (ids.len().max(1) as f32);
+            for i in ids {
+                x[i] = center + self.turn.unwrap_or(Quat::IDENTITY) * (x[i] - center) + self.target;
+            }
+        }
+        x
+    }
+    fn mode(&self) -> &'static str {
+        ["ligand", "side", "all", "pocket", "free", "rigid"][self.region]
+    }
+    fn mobile(&self) -> Vec<String> {
+        if matches!(self.region, 1 | 3) {
+            self.model.mobile.iter().cloned().collect()
+        } else {
+            vec![]
+        }
+    }
+    fn md_ready(&self) -> bool {
+        let r = self.result();
+        r["converged"] == true
+            && r["command"]["k"] == 0
+            && r["command"]["mode"] == self.mode()
+            && r["command"]["mobile"] == json!(self.mobile())
+            && !self.changed()
+            && self.final_frame()
+    }
+    fn run_md(&mut self) {
+        if !self.confirmed || !self.md_ready() || self.busy() || self.completed >= 32 {
+            return;
+        }
+        self.send("Dynamics",json!({"op":"md","stream":true,"base":self.base(),"revision":self.doc["revision"],
+            "confirmed":true,"mode":self.mode(),"mobile":self.mobile(),"k":0,"ids":self.ids(),"delta":[0.,0.,0.],
+            "steps":self.steps,"temperature":self.temperature,"seed":self.seed}));
     }
     fn edit(&mut self) {
         self.confirmed = false;
@@ -258,18 +413,18 @@ impl Workspace {
     }
     fn renderer(&mut self, ui: &mut Ui, renderer: &Arc<render::Renderer>) {
         let atoms = list(&self.doc["topology"]["atoms"]);
-        let n = atoms.len() / 2;
+        let n = split(&self.doc);
         let orig = xyz(&self.doc);
-        let mut x = xyz(self.frame());
-        let center = orig.iter().sum::<Vec3>() / orig.len() as f32;
-        let extent = if self.product { 10.0 } else { 7.6 };
+        let x = self.moved();
+        let (center, extent) = self.framing(&orig);
         let rect = ui.available_rect_before_wrap();
         let scale = self.camera.zoom * rect.width().min(rect.height()).max(1.) / (2. * extent);
-        let moving = self.grab && !self.product && !self.busy() && self.session.is_some();
-        let ids = self.ids();
-        for i in &ids {
-            x[*i] += self.target;
-        }
+        let moving = self.grab
+            && !self.product
+            && !self.busy()
+            && self.final_frame()
+            && (self.session.is_some() || self.pose());
+
         let hit = |p: Pos2| {
             let shown: Vec<_> = (n..x.len())
                 .filter(|&i| self.hydrogens || atoms[i]["element"] != "H")
@@ -292,6 +447,7 @@ impl Workspace {
                         if id != self.selected {
                             self.selected = id;
                             self.target = Vec3::ZERO;
+                            self.turn = None;
                         }
                         self.origin = Some((p, self.target));
                         self.dirty = true;
@@ -309,15 +465,37 @@ impl Workspace {
                 }
             }
         } else {
+            let launch = self.origin.is_some()
+                && moving
+                && self.model.armed
+                && self.target.length() > 0.01
+                && ui.input(|i| i.pointer.primary_released());
             self.origin = None;
-        }
-        if self.dirty {
-            let mut x = xyz(self.frame());
-            for i in self.ids() {
-                x[i] += self.target;
+            if launch {
+                self.confirmed = true;
+                self.calculate(false);
             }
+        }
+        self.surface(ui, renderer, &x, center);
+        let atoms = list(&self.doc["topology"]["atoms"]);
+        if self.dirty {
+            let x = self.moved();
             let mut model = mesh::Mesh::default();
-            let hidden = |i: usize| !self.hydrogens && atoms[i]["element"] == "H";
+            let large = self.doc["topology"]["split"].is_number();
+            let focal = orig[n..].iter().sum::<Vec3>() / (orig.len() - n) as f32;
+            let pocket_radius = orig[n..]
+                .iter()
+                .map(|p| p.distance(focal))
+                .fold(0.0_f32, f32::max)
+                + 6.1;
+            let hidden = |i: usize| {
+                (!self.hydrogens && atoms[i]["element"] == "H")
+                    || (large
+                        && i < n
+                        && !self.model.wire
+                        && orig[i].distance(focal) > pocket_radius)
+            };
+            let detail = if large { (7, 10) } else { (16, 24) };
             let color = |i: usize| {
                 mesh::element(
                     atoms[i]["element"].as_str().unwrap(),
@@ -339,7 +517,13 @@ impl Workspace {
                 } else {
                     0.225
                 };
-                model.ball(*p, rad, color(i), 16, 24);
+                model.ball(
+                    *p,
+                    if large && i < n { 0.102 } else { rad },
+                    color(i),
+                    detail.0,
+                    detail.1,
+                );
                 if self.compare && orig[i].distance(*p) > 0.1 {
                     model.ball(orig[i], 0.09, mesh::VIOLET, 8, 12);
                 }
@@ -351,13 +535,16 @@ impl Workspace {
                 }
                 let mid = (x[i] + x[j]) * 0.5;
                 for (index, end) in [(i, j), (j, i)] {
-                    if b[2] == 2 {
+                    if b[2] == 2 || b[2] == 3 {
                         let axis = (x[end] - x[index]).normalize_or_zero();
                         let off = if axis.length_squared() > 0.5 {
                             axis.any_orthonormal_vector() * 0.072
                         } else {
                             Vec3::ZERO
                         };
+                        if b[2] == 3 {
+                            model.cylinder(x[index], mid, 0.036, color(index));
+                        }
                         for d in [-off, off] {
                             model.cylinder(x[index] + d, mid + d, 0.046, color(index));
                         }
@@ -365,7 +552,15 @@ impl Workspace {
                         model.cylinder(
                             x[index],
                             mid,
-                            if index < n { 0.078 } else { 0.104 },
+                            if index < n {
+                                if large {
+                                    0.04
+                                } else {
+                                    0.078
+                                }
+                            } else {
+                                0.104
+                            },
                             color(index),
                         );
                     }
@@ -378,7 +573,24 @@ impl Workspace {
                 let end = x[self.selected];
                 model.dash_tint(end - self.target, end, mesh::TEAL);
             }
-            self.draw = renderer.upload(&model);
+            if !self.product && self.model.lines {
+                for (name, h) in complex::contacts(&self.doc, &x, 4.) {
+                    if self.model.pin.as_ref().is_some_and(|k| k != &name) {
+                        continue;
+                    }
+                    model.dash_tint(
+                        x[h.i],
+                        x[h.j],
+                        if h.dist < 2. {
+                            Vec3::new(0.92, 0.32, 0.26)
+                        } else {
+                            mesh::TEAL
+                        },
+                    );
+                }
+            }
+            self.context(renderer, &x, center);
+            renderer.update_dynamic(&mut self.draw, &model);
             self.dirty = false;
         }
         let (rect, _) = self.camera.interactive(
@@ -386,18 +598,17 @@ impl Workspace {
             renderer,
             self.draw.iter().cloned().collect(),
             None,
+            self.model.ribbon.clone(),
+            self.model.surface.clone(),
             None,
-            None,
-            None,
-            None,
+            Some(self.model.full),
             None,
             0.,
             center,
             extent,
             self.origin.is_none(),
         );
-        let v =
-            self.camera.rot * (vec3(&self.frame()["xyz"][self.selected]) + self.target - center);
+        let v = self.camera.rot * (self.moved()[self.selected] - center);
         let p = rect.center() + self.camera.pan + egui::vec2(v.x, -v.y) * scale;
         self.handle = Some((p, scale));
         let painter = ui.painter_at(rect);
@@ -411,13 +622,17 @@ impl Workspace {
         }
     }
     fn checkpoint(&self) -> J {
-        json!({"schema":"oxiranyl-refinement/1","kind":self.doc["topology"]["kind"],
+        let mut cp = json!({"schema":"oxiranyl-refinement/1","kind":self.doc["topology"]["kind"],
             "revision":self.doc["revision"],"original":self.doc["original"],"result":self.result(),
-            "exportedBy":crate::provenance::record()})
+            "exportedBy":crate::provenance::record()});
+        if self.prepared() {
+            cp["document"] = self.doc.clone();
+        }
+        cp
     }
     fn metrics(&mut self, ui: &mut Ui) {
         ui.separator();
-        let preview = self.target.length() > 0.;
+        let preview = self.changed() || self.busy();
         if preview {
             ui.strong("Geometry preview · no energies");
         } else if self.index > 0 {
@@ -452,18 +667,26 @@ impl Workspace {
                 );
             } else {
                 let r = self.result();
-                ui.label(format!(
-                    "{}  ·  {} iterations",
-                    if r["converged"] == true {
-                        "Converged"
-                    } else {
-                        "Tolerance unmet"
-                    },
-                    r["iterations"]
-                ));
-                ui.label(format!("RMS force   {:.2} kJ/mol/nm", num(&r["rms"])));
-                trace(ui, &r["trace"], unit);
-                small(ui, "Potential vs. iteration · no elapsed simulation time");
+                let md = r["method"] == "LangevinMiddle";
+                if md {
+                    ui.label(format!(
+                        "{} K · {} steps · seed {}",
+                        r["temperature"], r["steps"], r["seed"]
+                    ));
+                } else {
+                    ui.label(format!(
+                        "{}  ·  {} iterations",
+                        if r["converged"] == true {
+                            "Converged"
+                        } else {
+                            "Tolerance unmet"
+                        },
+                        r["iterations"]
+                    ));
+                    ui.label(format!("RMS force   {:.2} kJ/mol/nm", num(&r["rms"])));
+                }
+
+                ui.strong("Accepted endpoint");
                 for (label, key) in [
                     ("Initial", "initial"),
                     ("Molecular", "physical"),
@@ -489,12 +712,9 @@ impl Workspace {
             }
         }
         let a = list(&self.doc["topology"]["atoms"]);
-        let n = a.len() / 2;
+        let n = split(&self.doc);
         let orig = xyz(&self.doc);
-        let mut x = xyz(self.frame());
-        for i in self.ids() {
-            x[i] += self.target;
-        }
+        let x = self.moved();
         let mut d = f32::INFINITY;
         let mut name = "";
         let mut largest = 0.0_f32;
@@ -538,10 +758,17 @@ impl Workspace {
         } else {
             "Local refinement"
         });
-        small(
-            ui,
-            "Synthetic Gly–Cys–Gly pair   ·   ff14SB\nOpenMM CPU   ·   vacuum   ·   explicit H",
-        );
+        let pose = self.pose();
+        if pose {
+            ui.label(self.doc["topology"]["assembly"].as_str().unwrap_or(""));
+            small(ui,"Geometry only · original pose preserved. Attach a verified AMBER pair for physical calculations.");
+        } else if self.prepared() {
+            small(ui, "Reviewed AMBER pair · OpenMM CPU · vacuum");
+        } else if self.doc["topology"]["kind"] == "helix" {
+            small(ui, "Synthetic 24-residue helix + peptide · ff14SB · vacuum");
+        } else {
+            small(ui, "Synthetic Gly–Cys–Gly pair · ff14SB · vacuum");
+        }
         if self.product {
             ui.label("Preformed S–S link · A and B Cys 2");
             small(ui,"Rotate B around S–S and S–Cβ. Chain A and the linkage stay fixed. No reaction or CP-17 simulation.");
@@ -552,10 +779,11 @@ impl Workspace {
                     .as_str()
                     .unwrap()
             ));
-            ui.add_enabled_ui(!self.busy() && self.session.is_some(), |ui| {
+            ui.add_enabled_ui(!self.busy() && self.final_frame() && (self.session.is_some()||pose), |ui| {
                 ui.horizontal_wrapped(|ui| {
                     for (i, s) in ["Atom", "Residue", "Ligand"].iter().enumerate() {
                         if ui.selectable_value(&mut self.group, i, *s).changed() {
+                            self.turn=None;
                             self.edit()
                         }
                     }
@@ -570,7 +798,7 @@ impl Workspace {
                         depth = 0.1
                     }
                     if ui.button("Clear").clicked() {
-                        self.target = Vec3::ZERO;
+                        self.target = Vec3::ZERO;self.turn=None;
                         self.edit()
                     }
                 });
@@ -579,6 +807,26 @@ impl Workspace {
                         .clamp_length_max(2.);
                     self.edit();
                 }
+                if self.group>0{
+                    ui.horizontal_wrapped(|ui|{
+                        ui.label("Turn group");
+                        for (lab,deg) in [("−2°",-2.0_f32),("+2°",2.0_f32)]{
+                            if ui.button(lab).on_hover_text("Rotate around the group center along the current view axis").clicked(){
+                                let axis=self.camera.rot.inverse()*Vec3::Z;
+                                self.turn=Some((Quat::from_axis_angle(axis,deg.to_radians())*self.turn.unwrap_or(Quat::IDENTITY)).normalize());
+                                self.edit();
+                            }
+                        }
+                    });
+                }
+                if pose{
+                    if self.changed()&&ui.button("Export moved geometry…").clicked(){
+                        let positions=self.moved();
+                        let rec=json!({"schema":"oxiranyl-geometry/1","source":self.doc,"xyz":positions,"group":self.group,"ids":self.ids(),"delta":self.target,"scope":"Geometric target only. No score or energy.","exportedBy":crate::provenance::record()});
+                        jobs.status=save("target-geometry.json",&serde_json::to_vec(&rec).unwrap());
+                    }
+                    return
+                }
                 if ui
                     .add(egui::Slider::new(&mut self.stiffness, 100..=4000).text("Stiffness"))
                     .changed()
@@ -586,9 +834,9 @@ impl Workspace {
                     self.confirmed = false;
                 }
                 small(ui, "kJ/mol/nm² · per-atom pull capped at 400 kJ/mol/nm");
-                ui.label("Response of chain A");
+                ui.label("Receptor flexibility");
                 ui.horizontal_wrapped(|ui| {
-                    for (i, name) in ["Restrained", "Cys side chain", "All"].iter().enumerate() {
+                    for (i, name) in ["Restrained", "Side chains", "All tethered", "Pocket", "Free", "Rigid"].iter().enumerate() {
                         if ui.selectable_value(&mut self.region, i, *name).changed() {
                             self.confirmed = false;
                         }
@@ -596,7 +844,7 @@ impl Workspace {
                 });
                 small(
                     ui,
-                    "Weaker tethers on mobile atoms. All neighbors remain present.",
+                    match self.region{5=>"Receptor positions fixed at the chosen parent frame.",0=>"Strong receptor tethers. Atoms may still move.",4=>"No receptor tethers. Vacuum may distort exposed groups.",_=>"Weak tethers on mobile atoms. Other receptor atoms remain strongly tethered."},
                 );
             });
         }
@@ -613,36 +861,80 @@ impl Workspace {
                 ui.label("Session limit reached. Save a checkpoint and restart.");
             } else {
                 ui.add_enabled_ui(!jobs.busy(),|ui|{
-                    ui.checkbox(&mut self.confirmed,"Authorize this synthetic calculation");
+                    if !self.final_frame(){small(ui,"Playback · choose End to edit the accepted result.");return}
+                    if !self.product{
+                        ui.collapsing("Short MD · after release",|ui|{
+                            if ui.add(egui::Slider::new(&mut self.temperature,50..=400).text("K")).changed()
+                            || ui.add(egui::Slider::new(&mut self.steps,20..=2000).text("Steps")).changed(){self.confirmed=false}
+                            ui.horizontal(|ui|{ui.label("Seed");if ui.add(egui::DragValue::new(&mut self.seed).range(1..=2147483645)).changed(){self.confirmed=false;}});
+                            small(ui,"Langevin · 0.5 fs · independent velocities · vacuum. Use a converged, released endpoint and the same flexibility.");
+                        });
+                    }
+                    if !self.product && self.grab{
+                        if ui.checkbox(&mut self.model.armed,"Authorize next drag to minimize on release").changed(){self.confirmed=false;}
+                    }
+                    if ui.checkbox(&mut self.confirmed,"Authorize one calculation").changed(){self.model.armed=false;}
                     ui.horizontal_wrapped(|ui|{
                         let lab=if self.product{"Scan torsions"}else{"Minimize to target"};
                         if ui.add_enabled(self.confirmed,egui::Button::new(lab)).clicked(){self.calculate(false)}
                         if !self.product && ui.add_enabled(self.confirmed && self.index>0,egui::Button::new("Release & relax"))
                             .on_hover_text("Remove the cursor force and minimize again. Boundary restraints stay active.").clicked(){self.calculate(true)}
+                        if !self.product && ui.add_enabled(self.confirmed&&self.md_ready(),egui::Button::new(format!("Run MD · {} K · {} steps",self.temperature,self.steps))).clicked(){self.run_md()}
                     });
                 });
             }
         }
-        if self.completed >= 32
-            && self.session.is_some()
-            && ui.button("Start fresh session").clicked()
-        {
-            self.restart(self.product, None);
+        if self.completed >= 32 && self.session.is_some() && ui.button("End session").clicked() {
+            self.stop("Session complete. Reopen a system to continue.".into());
             return;
         }
         if self.index > 0
             && self.doc["exportedBy"].is_null()
             && !self.busy()
-            && self.target.length() == 0.
+            && !self.changed()
             && ui.button("Save checkpoint…").clicked()
         {
-            jobs.status = save(
-                "refinement.json",
-                &serde_json::to_vec(&self.checkpoint()).unwrap(),
-            );
+            let raw = serde_json::to_vec(&self.checkpoint()).unwrap();
+            jobs.status = if raw.len() <= 15_500_000 {
+                save("refinement.json", &raw)
+            } else {
+                "Checkpoint exceeds the 15.5 MB limit.".into()
+            };
         }
+        if self.index > 0
+            && self.history.len() > 1
+            && !self.product
+            && !self.busy()
+            && self.doc["exportedBy"].is_null()
+            && ui.button("Save all branches…").clicked()
+        {
+            let mut record = self.checkpoint();
+            record["schema"] = "oxiranyl-branches/1".into();
+            record.as_object_mut().unwrap().remove("result");
+            record["nodes"] = self
+                .history
+                .iter()
+                .zip(&self.parents)
+                .map(|(r, p)| json!({"parent":p,"result":r}))
+                .collect::<Vec<J>>()
+                .into();
+            record["selected"] = self.index.into();
+            let raw = serde_json::to_vec(&record).unwrap();
+            jobs.status = if raw.len() <= 15_500_000 {
+                save("branches.json", &raw)
+            } else {
+                "Archive too large. Save individual checkpoints.".into()
+            };
+        }
+        self.contact_panel(ui);
         self.metrics(ui);
-        if !self.product && self.index > 0 && self.target.length() == 0. {
+        if !self.busy()
+            && !self.product
+            && self.index > 0
+            && !self.changed()
+            && self.final_frame()
+            && self.result()["hydrogen"].is_array()
+        {
             let r = self.result();
             ui.collapsing("Hydrogen bond geometry",|ui|{
                 let hits=list(&r["hydrogen"]);
@@ -660,22 +952,49 @@ impl Workspace {
             ui.add_enabled_ui(!self.busy(), |ui| {
                 for (s, p) in [("Unlinked peptides", false), ("Fixed product", true)] {
                     if ui
-                        .selectable_label(self.product == p && self.session.is_some(), s)
+                        .selectable_label(
+                            self.doc["topology"]["kind"] == if p { "disulfide" } else { "thiols" }
+                                && self.session.is_some(),
+                            s,
+                        )
                         .on_hover_text("Open a fresh synthetic session. Save results first.")
                         .clicked()
-                        && (self.session.is_none() || self.product != p)
+                        && (self.session.is_none()
+                            || self.doc["topology"]["kind"]
+                                != if p { "disulfide" } else { "thiols" })
                     {
                         self.restart(p, None);
                     }
                 }
+                if ui
+                    .selectable_label(self.doc["topology"]["kind"] == "helix", "Helix + ligand")
+                    .clicked()
+                {
+                    self.begin("helix", None);
+                }
+                let pose_input = self.pose();
+                ui.toggle_value(
+                    &mut self.model.show_input,
+                    if pose_input {
+                        "Match AMBER…"
+                    } else {
+                        "AMBER pair…"
+                    },
+                );
+                if self.model.from_pose && ui.button("Back to docking").clicked() {
+                    self.back = true;
+                }
                 if ui.button("Open checkpoint…").clicked() {
-                    pick(&["json"], 180000, |app, file| {
+                    pick(&["json"], 16000000, |app, file| {
                         let w = &mut app.motion.refine;
                         match file.and_then(|(_, s)| {
                             serde_json::from_str::<J>(&s)
                                 .map_err(|_| "Invalid checkpoint.".to_string())
                         }) {
-                            Ok(j) if j["schema"] == "oxiranyl-refinement/1" => {
+                            Ok(j)
+                                if j["schema"] == "oxiranyl-refinement/1"
+                                    || j["schema"] == "oxiranyl-branches/1" =>
+                            {
                                 w.restart(j["kind"] == "disulfide", Some(j))
                             }
                             _ => w.note = "Choose an Oxiranyl refinement checkpoint.".into(),
@@ -684,6 +1003,9 @@ impl Workspace {
                 }
             });
         });
+        if !self.busy() {
+            self.inputs(ui);
+        }
         if !self.history.is_empty() && self.session.is_some() {
             small(
                 ui,
@@ -702,15 +1024,81 @@ impl Workspace {
                 }
             } else {
                 ui.add_space(18.);
-                ui.heading("Explore a synthetic binding site");
+                ui.heading("Explore a complete complex");
+                ui.label(
+                    "Start with Helix + ligand, or use Refine pose from Docking to review a study.",
+                );
                 ui.label("Choose Unlinked peptides to drag a ligand or Fixed product to explore two torsions of a disulfide.");
                 small(ui,"Each example has its own graph. Save a checkpoint before switching. No calculation starts on open.");
             }
             return;
         }
         ui.horizontal_wrapped(|ui| {
-            if !self.product && self.session.is_some() {
-                ui.toggle_value(&mut self.grab, "Grab B");
+            if self.pose() || self.prepared() || self.doc["topology"]["kind"] == "helix" {
+                if ui
+                    .toggle_value(&mut self.model.full, "Fit assembly")
+                    .changed()
+                {
+                    self.camera.zoom = 1.;
+                    self.camera.pan = egui::Vec2::ZERO;
+                    self.dirty = true;
+                    self.model.surface = None;
+                }
+                if ui
+                    .add_enabled(
+                        !self.busy() && !self.player.playing && self.model.waiting.is_none(),
+                        egui::Button::new(if self.model.waiting.is_some() {
+                            "Building…"
+                        } else if self.model.surface.is_some() {
+                            "Hide surface"
+                        } else {
+                            "Surface"
+                        }),
+                    )
+                    .on_hover_text("Surface of this receptor frame. Clears on protein movement.")
+                    .clicked()
+                {
+                    if self.model.surface.take().is_none() {
+                        self.model.surface_request = true;
+                    }
+                }
+                if self.model.surface.is_some() {
+                    ui.add(egui::Slider::new(&mut self.camera.surface, 0.0..=1.0).text("Opacity"));
+                }
+                if ui
+                    .toggle_value(&mut self.model.hide_ribbon, "Hide backbone")
+                    .changed()
+                {
+                    self.dirty = true;
+                }
+                if ui
+                    .add_enabled(
+                        split(&self.doc) <= 8000,
+                        egui::Button::new("All atoms").selected(self.model.wire),
+                    )
+                    .clicked()
+                {
+                    self.model.wire = !self.model.wire;
+                    self.dirty = true;
+                }
+            }
+            if !self.product && ui.toggle_value(&mut self.model.lines, "Contacts").changed() {
+                self.dirty = true;
+            }
+            if !self.product && (self.session.is_some() || self.pose()) {
+                if ui
+                    .toggle_value(
+                        &mut self.grab,
+                        if self.doc["topology"]["split"].is_number() {
+                            "Grab ligand"
+                        } else {
+                            "Grab B"
+                        },
+                    )
+                    .changed()
+                {
+                    self.model.armed = false;
+                }
             }
             if ui
                 .toggle_value(&mut self.compare, "Original overlay")
@@ -724,8 +1112,9 @@ impl Workspace {
                     self.selected = list(&self.doc["topology"]["atoms"])
                         .iter()
                         .position(|a| a["id"] == "B:2:SG")
-                        .unwrap();
+                        .unwrap_or_else(|| split(&self.doc));
                     self.target = Vec3::ZERO;
+                    self.turn = None;
                     self.confirmed = false;
                 }
                 self.dirty = true;
@@ -737,16 +1126,16 @@ impl Workspace {
                 .add_enabled(!self.busy() && self.index > 0, egui::Button::new("Undo"))
                 .clicked()
             {
-                self.to(self.index - 1)
+                self.to(self.parents[self.index - 1])
             }
             if ui
                 .add_enabled(
-                    !self.busy() && self.index < self.history.len(),
+                    !self.busy() && self.parents.contains(&self.index),
                     egui::Button::new("Redo"),
                 )
                 .clicked()
             {
-                self.to(self.index + 1)
+                self.to(self.parents.iter().rposition(|&p| p == self.index).unwrap() + 1)
             }
             if ui
                 .add_enabled(!self.busy(), egui::Button::new("Restore original"))
@@ -759,7 +1148,13 @@ impl Workspace {
             ui,
             if self.product {
                 "Synthetic covalent product   ·   drag to orbit   ·   scroll to zoom"
-            } else if self.target.length() > 0. {
+            } else if self.busy() {
+                "Calculating · provisional coordinates · accepted state preserved until completion"
+            } else if !self.final_frame() {
+                "Recorded coordinates · End returns to the accepted state"
+            } else if self.pose() {
+                "Geometry preview · drag the ligand to compare contacts · no force field active"
+            } else if self.changed() {
                 "Geometric preview   ·   bonds may stretch   ·   minimize starts from the last accepted geometry"
             } else if self.grab && self.session.is_some() {
                 "Drag a gold-chain atom to set a target   ·   drag empty space to orbit   ·   scroll to zoom"
@@ -767,6 +1162,59 @@ impl Workspace {
                 "Drag to orbit   ·   scroll to zoom   ·   violet shows original coordinates"
             },
         );
+        if self.history.len() > 1 {
+            ui.horizontal_wrapped(|ui| {
+                let mut select = self.index;
+                ui.add_enabled_ui(!self.busy(), |ui| {
+                    egui::ComboBox::from_id_salt("refine-branches")
+                        .selected_text(if select == 0 {
+                            "Original".to_owned()
+                        } else {
+                            format!("Result {select}")
+                        })
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut select, 0, "Original");
+                            for (i, r) in self.history.iter().enumerate() {
+                                let kind = if r["method"] == "LangevinMiddle" {
+                                    "MD"
+                                } else if self.product {
+                                    "Scan"
+                                } else if r["command"]["k"] == 0 {
+                                    "Released"
+                                } else {
+                                    "Pulled"
+                                };
+                                ui.selectable_value(
+                                    &mut select,
+                                    i + 1,
+                                    format!("{}  ·  {kind}  ·  from {}", i + 1, self.parents[i]),
+                                );
+                            }
+                        });
+                });
+                if select != self.index {
+                    self.to(select);
+                }
+            });
+        }
+        self.playback(ui);
+        if self.index > 0 && !self.product && !self.busy() && !self.changed() {
+            let r = self.result();
+            let md = r["method"] == "LangevinMiddle";
+            let cursor = if md {
+                self.player.cursor
+            } else {
+                num(&self.instant()["step"]) as usize
+            };
+            ui.horizontal(|ui| {
+                ui.label(if md {
+                    "Potential · MD"
+                } else {
+                    "Potential · iteration"
+                });
+                trace(ui, &r["trace"], 1., cursor);
+            });
+        }
         let size = ui.available_size();
         let side = size.x >= 635.;
         let canvas = if side {
@@ -865,6 +1313,57 @@ impl Workspace {
             4 => assert!(self.index == 1 && self.session.is_none(), "{}", self.note),
             6 => assert_eq!(self.result()["evaluated"], 72, "{}", self.note),
             7 => assert_eq!(self.frame()["xyz"], self.doc["xyz"]),
+            _ => (),
+        }
+        true
+    }
+}
+
+impl Workspace {
+    pub(crate) fn check_complex(&mut self, step: usize, first: bool) -> bool {
+        if first {
+            match step {
+                10 => self.begin("helix", None),
+                11 => {
+                    self.target = Vec3::new(0.6, -0.3, 0.);
+                    self.confirmed = true;
+                    self.calculate(false);
+                }
+                12 => {
+                    self.confirmed = true;
+                    self.calculate(true);
+                }
+                13 => {
+                    self.to(2);
+                    assert!(self.md_ready(), "{}", self.note);
+                    self.confirmed = true;
+                    self.run_md();
+                }
+                14 => {
+                    self.to(3);
+                    self.model.full = false;
+                    self.dirty = true;
+                }
+                15 => {
+                    let checkpoint = self.checkpoint();
+                    self.restart(false, Some(checkpoint));
+                }
+                _ => {}
+            }
+        }
+        if self.busy() {
+            return false;
+        }
+        assert!(!self.doc.is_null(), "{}", self.note);
+        match step {
+            11..=13 => {
+                assert_eq!(self.index, step - 10, "{}", self.note);
+                assert!(list(&self.result()["samples"]).len() > 1);
+                if step == 13 {
+                    assert_eq!(self.result()["method"], "LangevinMiddle");
+                }
+            }
+            15 => assert!(self.session.is_none() && self.index == 1, "{}", self.note),
             _ => (),
         }
         true

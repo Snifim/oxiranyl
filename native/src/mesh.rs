@@ -164,7 +164,7 @@ impl Mesh {
 #[derive(Default)]
 pub struct Protein {
     pub atoms: Vec<(V, f32)>,
-    chain: Vec<(V, V, char, usize)>,
+    pub(crate) chain: Vec<(V, V, char, usize)>,
     pub center: V,
     pub extent: f32,
 }

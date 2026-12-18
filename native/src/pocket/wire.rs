@@ -352,3 +352,61 @@ mod tests {
         assert_eq!(draw(&mut wire, &p), 0);
     }
 }
+
+// Copy exactly the selected pose into a display-only configuration. Never infer
+// a simulation topology from a wire or docking atom type.
+impl Catalog {
+    pub(crate) fn pose_snapshot(&self, m:&Molecule, title:&str)->Result<J,String>{
+        use serde_json::json;
+        let mut xyz=Vec::new();
+        let mut atoms=Vec::new();
+        let mut edges=Vec::new();
+        let mut previous:Option<(&str,usize)>=None;
+        for r in &self.rows {
+            if xyz.len()+r.atoms.len()+m.xyz.len()>150000{return Err("Use a smaller assembly for refinement (150,000 display atoms).".into())}
+            let mut fields=r.id.split_whitespace();
+            let (Some(chain),Some(res),Some(num))=(fields.next(),fields.next(),fields.next()) else {return Err("Missing residue identity.".into())};
+            let mut by_name=BTreeMap::new();
+            for atom in &r.atoms {
+                let k=xyz.len();
+                by_name.insert(atom.name.as_str(),k);
+                let element=if r.extra && res!="HOH" {res.to_owned()}else{atom.name.chars().find(char::is_ascii_alphabetic).unwrap_or('?').to_string()};
+                atoms.push(json!({"id":format!("{chain}:{num}:{}",atom.name),"residue":res,"element":element,"extra":r.extra}));
+                xyz.push(atom.xyz);
+            }
+            if !r.extra{
+                for path in ["N-CA-C-O C-OXT",bonds(res).unwrap_or("")] {
+                    for branch in path.split_whitespace(){
+                        for ab in branch.split('-').collect::<Vec<_>>().windows(2){
+                            if let (Some(&a),Some(&b))=(by_name.get(ab[0]),by_name.get(ab[1])){
+                                if xyz[a].distance(xyz[b])<2.15 {edges.push([a,b,1]);}
+                            }
+                        }
+                    }
+                }
+                if let (Some((name,c)),Some(&n))=(previous,by_name.get("N")){
+                    if consecutive(name,&r.id)&&xyz[c].distance(xyz[n])<1.75{edges.push([c,n,1]);}
+                }
+                previous=by_name.get("C").map(|&i|(r.id.as_str(),i));
+            }
+        }
+        let split=xyz.len();
+        if split==0 || m.xyz.is_empty() || m.xyz.len()!=m.symbols.len() || m.xyz.len()>1024{
+            return Err("Select one protein and a complete ligand.".into())
+        }
+        for (i,(p,el)) in m.xyz.iter().zip(&m.symbols).enumerate(){
+            let sym=mesh::symbol(el);
+            atoms.push(json!({"id":format!("Lig:1:{sym}{}",i+1),"residue":"LIG","element":sym}));
+            xyz.push(*p);
+        }
+        for (i,&[a,b]) in m.bonds.iter().enumerate(){
+            if a>=m.xyz.len()||b>=m.xyz.len(){return Err("Invalid pose graph.".into())}
+            let order=match m.topology.orders.get(i){
+                Some(crate::chemistry::Order::Double)=>2,
+                Some(crate::chemistry::Order::Triple)=>3,_=>1};
+            edges.push([a+split,b+split,order]);
+        }
+        Ok(json!({"topology":{"kind":"pose","assembly":title,"source":self.hash,"atoms":atoms,
+                 "bonds":edges,"split":split,"units":"angstrom","connectivityOnly":true},"xyz":xyz}))
+    }
+}

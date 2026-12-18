@@ -11,7 +11,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
-const LIMIT: u64 = 262144;
+const LIMIT: u64 = 16 * 1024 * 1024;
 
 #[derive(Deserialize)]
 struct Reply {
@@ -116,17 +116,28 @@ impl Session {
                         .write_all(&bytes)
                         .and_then(|_| writer.flush())
                         .map_err(|_| "Worker disconnected.")?;
-                    let mut line = Vec::new();
-                    reader
-                        .by_ref()
-                        .take(LIMIT + 1)
-                        .read_until(b'\n', &mut line)
-                        .map_err(|_| "Worker failed.")?;
-                    if line.is_empty() {
-                        return Err("Worker closed. Reopen the example.".into());
-                    }
-                    if output.send(Ok(line)).is_err() {
-                        break;
+                    for chunk in 0..=1600 {
+                        let mut line = Vec::new();
+                        reader
+                            .by_ref()
+                            .take(LIMIT + 1)
+                            .read_until(b'\n', &mut line)
+                            .map_err(|_| "Worker failed.")?;
+                        if line.is_empty() {
+                            return Err("Worker closed. Reopen the example.".into());
+                        }
+                        let more = serde_json::from_slice::<J>(&line)
+                            .map_err(|_| "Malformed worker packet.")?["more"]
+                            == true;
+                        if more && chunk == 1600 {
+                            return Err("Worker exceeded preview budget.".into());
+                        }
+                        if output.send(Ok(line)).is_err() {
+                            return Ok(());
+                        }
+                        if !more {
+                            break;
+                        }
                     }
                 }
                 Ok(())
@@ -164,7 +175,7 @@ impl Session {
     }
     pub fn poll(&mut self, rev: &str) -> Option<Result<J, String>> {
         let elapsed = self.start?.elapsed();
-        let result = if elapsed > Duration::from_secs(25) {
+        let result = if elapsed > Duration::from_secs(120) {
             Err("Worker timed out. Last frame retained.".into())
         } else {
             match self.rx.try_recv() {
@@ -174,7 +185,9 @@ impl Session {
                 _ => Err("Worker unavailable. Reopen the example.".into()),
             }
         };
-        self.start = None;
+        if !matches!(&result,Ok(j) if j["preview"].is_object()) {
+            self.start = None;
+        }
         Some(result)
     }
 }
@@ -209,7 +222,7 @@ fn timeout_and_disconnected_worker_keep_the_previous_frame() {
         seq: 1,
         tx,
         rx,
-        start: Some(Instant::now() - Duration::from_secs(26)),
+        start: Some(Instant::now() - Duration::from_secs(121)),
     };
     assert!(session.poll("").unwrap().unwrap_err().contains("timed out"));
     drop(out);

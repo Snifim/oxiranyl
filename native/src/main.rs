@@ -152,6 +152,7 @@ struct App {
     studies_open: bool,
     pocket: pocket::Pocket,
     study: study::Wizard,
+    ensemble:study::ensemble::Ensemble,
     reference: Option<study::Reference>,
     appearance: appearance::Appearance,
     display_font: bool,
@@ -252,6 +253,7 @@ impl App {
             studies_open: false,
             pocket: Default::default(),
             study: Default::default(),
+            ensemble: Default::default(),
             reference: None,
             inspector,
             appearance,
@@ -1067,6 +1069,29 @@ impl App {
                     }
                     _ => format!("{} · pose {}",self.jobs.custom["formula"].as_str().unwrap_or("Study"),self.pose+1),
                 };
+                if !preview && matches!(self.system,2|4) && jobs::extended_reader() {
+                    let cat=if self.system==2 {Some(&self.d.catalogs[1])}else{self.study.catalog.as_ref()};
+                    if let Some(cat)=cat {
+                        if ui.add_enabled(!self.jobs.busy()&&!self.motion.refine.in_progress(),egui::Button::new("Refine pose"))
+                            .on_hover_text("Open the full pose and live contacts. Replaces the current refinement workspace. Original study is preserved.").clicked(){
+                            match cat.pose_snapshot(&m,&label) {
+                                Ok(mut doc)=>{
+                                    doc["topology"]["poseEvidence"]=if self.system==2{
+                                        let v=&self.d.abl["results"];
+                                        serde_json::json!({"score":v["runs"][self.trial]["poses"][self.pose]["score"],"reference":v["reference"],"maps":[],"protein":self.d.abl_sha})
+                                    }else{
+                                        let study=&self.jobs.custom;
+                                        serde_json::json!({"score":study["poses"][self.pose]["score"],"reference":study["review"]["reference"]["xyz"],"maps":study["review"]["permutations"],"output":study["outputSHA256"]})
+                                    };
+                                    self.motion.refine.dock(doc,&self.v.camera);
+                                    self.motion.refine.display_protein(model.clone());
+                                    self.motion.page=4;self.tab=8;
+                                },
+                                Err(e)=>self.jobs.status=e,
+                            }
+                        }
+                    }
+                }
                 if !m.stretch.is_empty() {
                     ui.label("MMFF94 · active bond colors").on_hover_text("Bond stretch overrides the active pose tint. Reference and interaction colors stay separate.");
                 }
@@ -1444,7 +1469,8 @@ impl eframe::App for App {
         if let Some(job) = self.jobs.poll(ctx) {
             if job.starts_with("study_") {
                 let result=self.jobs.study.take();
-                if job=="study_motion" {self.motion.ready(result, &self.jobs.status);} else if job=="study_panel" {self.dashboard.ready(result,&self.jobs.status);} else if job=="study_edit" {self.editor.ready(result,&self.jobs.status);self.v.revision+=1;} else if job == "study_bbb" {
+                if job=="study_dock" && self.ensemble.running(){self.ensemble.finish(&mut self.jobs,result);}
+                else if job=="study_motion" {self.motion.ready(result, &self.jobs.status);} else if job=="study_panel" {self.dashboard.ready(result,&self.jobs.status);} else if job=="study_edit" {self.editor.ready(result,&self.jobs.status);self.v.revision+=1;} else if job == "study_bbb" {
                     self.bbb_error = result.is_null().then(||self.jobs.status.clone());
                     self.bbb=result;
                 } else if job=="study_conformer" {self.conformer_ready(result);}
@@ -1486,8 +1512,9 @@ impl eframe::App for App {
             ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. In Box, choose a chain to preview it. Select a residue or a verified entry in Ligands & extras to center the box. The full receptor stays loaded. Check the chain, box size and position. Review preparation, seeds and limits before running. Save the study before starting over. Open Validation → Current study for recurrence and reference ranks. Scores are exploratory.");
             ui.label("Pick a residue, then choose a specific atom if needed. Fit side to selection adds padding on each face. Drag an amber corner for manual sizing. Save box keeps coordinates for the same file and model. Verify the site and authorize the search separately.");
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
-            ui.heading("Synthetic refinement on Mac");
-            ui.label("Dynamics → Refine → Unlinked peptides. Drag a chain B atom, review the response region and authorize one minimization. Release & relax removes the cursor force. Save checkpoints before switching examples. Fixed product scans two torsions of a synthetic disulfide. No bonds form or break.");
+            ui.heading("Whole-complex refinement on Mac");
+            ui.label("Docking → Refine pose opens a copy of the selected noncovalent pose. Explore geometric contacts or match an independently reviewed AMBER pair. Use Dynamics → Refine → Helix + ligand for a fully synthetic demonstration. Choose the mobile region and drag the gold ligand. Minimize, play recorded iterations, then Release & relax. Only a converged, released result enables short MD. Use End before editing and save branches before switching.");
+            ui.label("Review → Add reviewed state to ensemble stages up to four separately reviewed receptors. Verify the common frame, then Dock ensemble. Save each study independently. No score is transferred to a moved pose.");
             ui.label("Validation → CP-17 → Inspect the X5C discrepancy explains the chemistry hold. External panel compares top and lower ranks on the same returned poses.");
             ui.heading("Dynamics on Mac");
             ui.label("Save your current result, then choose Dynamics → 350 K replay. Step from frame 32 to 33 with the right arrow and jump to 48. Violet dashes mark the frames that meet the geometric criteria. Teal H1 and amber H2 stay on the same water. Use H bonds on other trajectories with qualifying contacts.");
@@ -1561,6 +1588,7 @@ impl eframe::App for App {
                     ui.set_min_size(ui.available_size());
                     if self.tab == 8 {
                         self.motion.ui(ui, &mut self.jobs, &self.v.renderer);
+                        if std::mem::take(&mut self.motion.refine.back){self.tab=0;}
                         return;
                     }
                     if self.tab <= 1 {

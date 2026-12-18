@@ -92,7 +92,7 @@ pub fn extended_reader() -> bool {
     { false }
 }
 
-fn worker_command(action: &str, project: Option<PathBuf>) -> Result<Command, String> {
+pub(crate) fn worker_command(action: &str, project: Option<PathBuf>) -> Result<Command, String> {
     #[cfg(target_os = "macos")]
     if action.starts_with("study_") || matches!(action, "properties" | "report" | "bundle" | "preview" | "scheme") {
         if let Some((python, script)) = bundled_files() {

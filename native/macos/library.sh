@@ -72,5 +72,5 @@ fetch 'https://raw.githubusercontent.com/openmm/openmm/8.6.1/docs-source/license
 fetch 'https://raw.githubusercontent.com/openmm/openmm/8.6.1/docs-source/licenses/LGPL.txt' openmm-LGPL.txt 9ccf26cfe845e0eb8bb58053e47366e7ab6b697ae010f7650978d4b71b7d1fc1
 cp "$cache"/openmm-{Licenses,GPL,LGPL}.txt "$props/"
 mkdir -p "$props/chemflow/dynamics/data"
-cp chemflow/dynamics/*.py "$props/chemflow/dynamics/"
+cp chemflow/dynamics/gcg.json chemflow/dynamics/*.py "$props/chemflow/dynamics/"
 cp native/data/{abl,docking,labels}.json chemflow/web/{tv-results,tv20s}.json "$props/chemflow/dynamics/data/"

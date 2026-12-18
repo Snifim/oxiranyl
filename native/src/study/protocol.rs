@@ -408,7 +408,11 @@ fn support(ui: &mut Ui, a: &J, policy: &J) {
             "Within {} Å of supplied reference\nRank one   {} / {}     Any rank   {} / {}",
             policy["threshold"], a["rankOneHits"], a["planned"], a["anyHits"], a["planned"]
         ));
+        let lower=a["anyHits"].as_u64().unwrap_or(0).saturating_sub(a["rankOneHits"].as_u64().unwrap_or(0));
+        small(ui,&format!("Lower ranks only   {lower}   ·   Best possible top-rank hits by reordering these poses   {}",a["anyHits"]));
         small(ui,"Heavy atoms in the original frame. Independence unverified. Missing runs stay in the denominator.");
+    } else {
+        small(ui,"No usable reference comparison. Family recurrence measures consistency only.");
     }
 }
 pub(crate) fn dashboard(ui: &mut Ui, r: &J, status: &mut String) {

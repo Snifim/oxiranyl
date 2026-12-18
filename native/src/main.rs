@@ -669,7 +669,11 @@ impl App {
                         }
                     });
                 });
-                small(ui,"The parent failed pose recovery. The modified receptor omits catalytic Thr1. Scores cannot establish potency.");
+                small(ui,"The saved noncovalent search omitted catalytic Thr1. Covalent recovery is unassessed.");
+                if ui.button("Review CP-17 identity…").clicked() {
+                    self.dashboard.open_cp();
+                    self.tab=6;
+                }
             }
             1 => {
                 ui.heading("Pose geometry");
@@ -678,7 +682,7 @@ impl App {
                 if !self.heatmap {
                     pose_rows(ui, list(&cf["poses"]), &mut self.pose, None);
                 }
-                ui.strong("Covalent geometry");
+                ui.strong("Prereaction distance check");
                 let mol = self.d.cf_pose(self.pose);
                 for ((a, b), label) in mol
                     .guides
@@ -1374,12 +1378,13 @@ fn pose_rows(ui: &mut Ui, runs: &[J], index: &mut usize, metric: Option<&str>) {
 }
 impl eframe::App for App {
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
-        if appearance::translucent(){[0.;4]}else{visuals.panel_fill.to_normalized_gamma_f32()}
+        appearance::chrome(visuals.panel_fill).to_normalized_gamma_f32()
     }
     fn raw_input_hook(&mut self,ctx:&egui::Context,input:&mut egui::RawInput) {
         if let Some(c)=self.capture.as_ref(){c.pointer_input(ctx,input);}
     }
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.motion.refine.poll(ctx);
         if self.capture.is_none() {
             self.appearance.sync(ctx);
         }
@@ -1481,6 +1486,9 @@ impl eframe::App for App {
             ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. In Box, choose a chain to preview it. Select a residue or a verified entry in Ligands & extras to center the box. The full receptor stays loaded. Check the chain, box size and position. Review preparation, seeds and limits before running. Save the study before starting over. Open Validation → Current study for recurrence and reference ranks. Scores are exploratory.");
             ui.label("Pick a residue, then choose a specific atom if needed. Fit side to selection adds padding on each face. Drag an amber corner for manual sizing. Save box keeps coordinates for the same file and model. Verify the site and authorize the search separately.");
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
+            ui.heading("Synthetic refinement on Mac");
+            ui.label("Dynamics → Refine → Unlinked peptides. Drag a chain B atom, review the response region and authorize one minimization. Release & relax removes the cursor force. Save checkpoints before switching examples. Fixed product scans two torsions of a synthetic disulfide. No bonds form or break.");
+            ui.label("Validation → CP-17 → Inspect the X5C discrepancy explains the chemistry hold. External panel compares top and lower ranks on the same returned poses.");
             ui.heading("Dynamics on Mac");
             ui.label("Save your current result, then choose Dynamics → 350 K replay. Step from frame 32 to 33 with the right arrow and jump to 48. Violet dashes mark the frames that meet the geometric criteria. Teal H1 and amber H2 stay on the same water. Use H bonds on other trajectories with qualifying contacts.");
             ui.label("In Fragments, open CP-17 and choose Trp 1 or Trp 2. Turn on Reference. The mapped comparison covers 44 atoms. Select Use current as baseline and Overlay to keep a violet copy of a pose. Click the plot to change frames. Three independent search results have no time axis. Use Current study to inspect your own saved poses.");
@@ -1634,7 +1642,7 @@ fn main() -> eframe::Result {
         .with_min_inner_size([980., 640.]);
     #[cfg(target_os="macos")]
     let viewport=viewport.with_fullsize_content_view(true)
-        .with_titlebar_shown(false).with_title_shown(false).with_transparent(true);
+        .with_titlebar_shown(false).with_title_shown(false).with_transparent(false);
     let mut opt = eframe::NativeOptions {
         viewport,
         renderer: eframe::Renderer::Wgpu,

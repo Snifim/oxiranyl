@@ -1,0 +1,90 @@
+{
+  "Synthetic A": {
+    "1": [
+      {
+        "rank": 1,
+        "frame": "original",
+        "atoms": [
+          "a",
+          "b"
+        ],
+        "xyz": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "contacts": [
+          "X"
+        ],
+        "stereo": true,
+        "identity": true,
+        "strain": true,
+        "clashes": 0,
+        "alternateScore": 0.75
+      }
+    ],
+    "2": [
+      {
+        "rank": 1,
+        "frame": "original",
+        "atoms": [
+          "a",
+          "b"
+        ],
+        "xyz": [
+          [
+            3,
+            0,
+            0
+          ],
+          [
+            4,
+            0,
+            0
+          ]
+        ],
+        "contacts": [],
+        "stereo": true,
+        "identity": true,
+        "strain": true,
+        "clashes": 0,
+        "alternateScore": 0.75
+      },
+      {
+        "rank": 2,
+        "frame": "original",
+        "atoms": [
+          "a",
+          "b"
+        ],
+        "xyz": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "contacts": [
+          "X"
+        ],
+        "stereo": true,
+        "identity": true,
+        "strain": true,
+        "clashes": 0,
+        "alternateScore": 0.25
+      }
+    ]
+  }
+}

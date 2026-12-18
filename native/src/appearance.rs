@@ -141,23 +141,9 @@ pub fn accessibility(flags: u8) {
 pub fn high_contrast() -> bool {
     ACCESS.load(std::sync::atomic::Ordering::Relaxed) & 8 != 0
 }
-fn use_material(mac: bool, flags: u8) -> bool {
-    mac && flags & 12 == 0
-}
-pub fn translucent() -> bool {
-    use_material(
-        cfg!(target_os = "macos"),
-        ACCESS.load(std::sync::atomic::Ordering::Relaxed),
-    )
-}
-// The alpha channel is confined to window chrome. Plots and model surfaces
-// are always drawn against an opaque background.
+// Platform chrome stays opaque independently of scientific layer controls.
 pub fn chrome(base: Color32) -> Color32 {
-    if translucent() {
-        Color32::from_rgba_unmultiplied(base.r(), base.g(), base.b(), 244)
-    } else {
-        base
-    }
+    base.to_opaque()
 }
 pub fn selection(ui: &egui::Ui) -> Color32 {
     if high_contrast() {
@@ -170,14 +156,13 @@ pub fn selection(ui: &egui::Ui) -> Color32 {
     Color32::from_gray(if ui.visuals().dark_mode { 52 } else { 222 })
 }
 #[test]
-fn system_accessibility_disables_transparency() {
-    assert!(!use_material(false, 0));
-    assert!(use_material(true, 0));
-    for mask in [4, 8, 12, 15] {
-        assert!(!use_material(true, mask));
+fn chrome_is_opaque_in_both_appearances() {
+    for dark in [true,false] {
+        let base=surface(dark);
+        assert_eq!(chrome(base),base);
+        assert_eq!(chrome(base.gamma_multiply(0.7)).a(),255);
     }
 }
-
 pub fn surface(dark: bool) -> Color32 {
     if dark {
         Color32::from_gray(33)

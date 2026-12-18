@@ -1,0 +1,42 @@
+{
+  "C46": {
+    "C45": "SING",
+    "H40": "SING",
+    "H41": "SING",
+    "H42": "SING"
+  },
+  "assemblyCopies": {
+    "CA": "I",
+    "DA": "L",
+    "EA": "W",
+    "FA": "Z"
+  },
+  "connection": "X5C C51 to THR N (author 2, label 1)",
+  "correspondence": "C37 to C45 to C46 versus parent C to C to O",
+  "element": "C",
+  "expected": {
+    "C": 44,
+    "N": 6,
+    "O": 7
+  },
+  "hold": [
+    "element and product stereochemistry",
+    "local density",
+    "independent atom map",
+    "product parameters and linkage review"
+  ],
+  "hypothesis": "free CP-17 plus one in-chain Thr, no heavy atom loss",
+  "observed": {
+    "C": 45,
+    "N": 6,
+    "O": 6
+  },
+  "promotion": false,
+  "schema": "cp17-evidence/1",
+  "searchAllowed": false,
+  "sources": {
+    "8p0t.cif.gz": "1c5b22afdff4d377d8c1f734cd66e517ea7be48fbd9c9f1f43cde60ba13e1346",
+    "X5C.cif": "68c544cacec9377583c1c29dfbee7db86ba095746426d90723d60023d37e0bf6",
+    "tv-results.json": "9424c7a27eeb041a48b3ce92f6fff3ec17187c18484d9ff957e0b1257fc653c1"
+  }
+}

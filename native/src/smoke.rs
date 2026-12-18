@@ -8,6 +8,7 @@ pub struct Capture {
     typing: bool,
     pub(super) contacts: bool,
     motion: bool,
+    grab: Option<(egui::Pos2,f32)>,
     interface:bool,
     phase_start:Option<f64>,
     repeatability: bool,
@@ -27,6 +28,17 @@ pub struct Capture {
 }
 impl Capture {
     pub fn pointer_input(&self,ctx:&egui::Context,input:&mut egui::RawInput){
+        if self.step==1 && self.motion {
+            if let Some((start,scale))=self.grab{
+                input.focused=true;
+                let pos=if self.frames==0{start}else{start+egui::vec2(0.7,0.3)*scale};
+                input.events.push(egui::Event::PointerMoved(pos));
+                if self.frames==0 || self.frames==2 {
+                    input.events.push(egui::Event::PointerButton{pos,button:egui::PointerButton::Primary,
+                    pressed:self.frames==0,modifiers:egui::Modifiers::NONE});
+                }
+            }
+        }
         if self.typing {
             // One text event per two frames, without using the system keyboard.
             input.focused = true;
@@ -73,7 +85,7 @@ impl Capture {
     pub fn from_args() -> Option<Self> {
         let files = cfg!(target_os = "macos") && std::env::args_os().any(|s| s == "--check-085");
         let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091"||s=="--check-092"||s=="--check-093"||s=="--check-viewer");
-        let motion = std::env::args_os().any(|s|s=="--check-motion" || s=="--check-water");
+        let motion = std::env::args_os().any(|s|s=="--check-refinement" || s=="--check-motion" || s=="--check-water");
         let typing = std::env::args_os().any(|s| s == "--check-086");
         let worksheet=std::env::args_os().any(|s|s=="--check-084");
         let interface=std::env::args_os().any(|s|s=="--check-083");
@@ -121,6 +133,10 @@ impl App {
             return;
         }
         if self.capture.as_ref().is_some_and(|s| s.motion) {
+            if std::env::args_os().any(|s|s=="--check-refinement"){
+                self.refinement_check(ctx);
+                return;
+            }
             self.motion_check(ctx);
             return;
         }
@@ -1203,5 +1219,38 @@ impl App {
             self.capture=None;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
+    }
+}
+
+impl App {
+    // Explicit synthetic checks only. Opens no user studies, and never starts MD.
+    fn refinement_check(&mut self,ctx:&egui::Context){
+        use std::io::Write;
+        self.tab=8;
+        self.motion.page=4;
+        ctx.request_repaint();
+        let c=self.capture.as_mut().unwrap();
+        if c.step==0 {c.grab=self.motion.refine.handle;}
+        let ready=match c.step {
+            8=>{self.tab=6; self.dashboard.open_cp();true},
+            9=>{self.tab=6; self.dashboard.check_rerank(&mut self.jobs,c.frames==0)},
+            _=>self.motion.refine.capture_step(c.step,c.frames==0)
+        };
+        c.frames+=1;
+        if !ready{return}
+        if !c.pending{c.frames=1; c.pending=true;return}
+        if c.frames==6{ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));}
+        if let Some(img)=ctx.input(|i|i.events.iter().find_map(|e| match e {
+            egui::Event::Screenshot{image,..}=>Some(image.clone()),_=>None
+        })){
+            let bytes=super::picture::encode(&img,ctx.screen_rect(),ctx.pixels_per_point()).unwrap();
+            let name=format!("refinement-{}.png",c.step);
+            std::fs::File::create_new(&name).unwrap().write_all(&bytes).unwrap();
+            println!("{} · {name}",self.adapter);
+            c.step+=1;
+            c.pending=false;
+            c.frames=0;
+            if c.step==10{self.capture=None;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
+        }else{assert!(c.frames<250);}
     }
 }

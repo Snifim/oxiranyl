@@ -142,6 +142,25 @@ def interval(cases):
     return [rates[49], rates[1949]]
 
 
+def linked_evidence(case, fixed):
+    """Evidence references are declarations. A geometric result cannot approve them."""
+    name = "".join(c for c in json.dumps(case).upper() if c.isalnum())
+    require(not any(x in name for x in ("CP17", "8P0T", "X5C")),
+            "CP-17 / 8P0T product identity is on hold.")
+    require(isinstance(fixed,list) and fixed, "Declare every imposed anchor")
+    if "product" not in case:
+        return False  # Read legacy panels, but withhold qualification in the UI.
+    product = case["product"]
+    require(product.get("state")=="fixed-product" and
+            product.get("anchors")==[case["atoms"][i] for i in fixed],
+            "Match product state and imposed atoms")
+    for key in ("topology","atomMap","parameters","density","independentReview"):
+        h = product.get(key)
+        require(isinstance(h,str) and len(h)==64 and all(c in "0123456789abcdef" for c in h),
+                "Missing product evidence hash")
+    return True
+
+
 def panel(plan, predictions):
     """Score an already unblinded panel. Only reviewed correspondence and contact sets are inputs."""
     require(plan["chemistry"] in ("covalent", "noncovalent")
@@ -153,6 +172,11 @@ def panel(plan, predictions):
     ids = {c["id"] for c in cases}
     require(cases and len(ids) == len(cases) and predictions.keys() <= ids, "Invalid case IDs")
     rows = []
+    rescore = plan.get("rescore")
+    if rescore is not None:
+        require(isinstance(rescore,dict) and rescore.get("order") in ("lower","higher")
+                and all(isinstance(rescore.get(k),str) and rescore[k].strip()
+                        for k in ("method","version","units")), "Freeze the rescore method first")
     for case in cases:
         key = case["id"]
         require(all(case[field] and case[field] not in plan["development"][field]
@@ -172,6 +196,7 @@ def panel(plan, predictions):
         require(not fixed or covalent, "Unexpected constraints")
         check_shift(points, maps)
         deviation(points, points, maps, fixed)
+        evidence = linked_evidence(case, fixed) if covalent else None
         contacts([], case["contacts"])
         results = predictions.get(key, {})
         require(results.keys() <= set(map(str, seeds)), "Unknown seed")
@@ -187,6 +212,16 @@ def panel(plan, predictions):
                 require(type(pose["rank"]) is int and pose["rank"] == rank
                         and pose["frame"] == case["frame"] and pose["atoms"] == case["atoms"], "Frame, atom identity or rank mismatch")
                 metrics = deviation(pose["xyz"], points, maps, fixed)
+                if covalent:
+                    require(all(math.dist(pose["xyz"][i], points[i])<=0.001 for i in fixed),
+                            "Imposed anchor moved outside 0.001 Å tolerance")
+                    if evidence:
+                        require(pose.get("productTopology")==case["product"]["topology"],
+                                "Product topology mismatch")
+                if rescore is not None:
+                    value=pose.get("alternateScore")
+                    require(type(value) in (int,float) and math.isfinite(value), "Missing alternate score")
+                    metrics["alternateScore"]=value
                 metrics.update(contacts(pose["contacts"], case["contacts"]))
                 gates = ["stereo", "strain", "identity"] + (["linkage"] if covalent else [])
                 require(type(pose["clashes"]) is int and pose["clashes"] >= 0, "Missing clash count")
@@ -195,12 +230,27 @@ def panel(plan, predictions):
                       and pose["clashes"] == 0 and not failed)
                 scored.append(dict(**metrics, rank=rank, passed=ok, failedChecks=failed,
                                    clashes=pose["clashes"]))
-            runs.append(dict(seed=seed, passed=scored[0]["passed"], leader=scored[0],
+            extra={}
+            if rescore is not None:
+                # Stable input ranks break exact ties. Both methods use identical pose records.
+                second=sorted(scored,key=lambda m:m["alternateScore"], reverse=rescore["order"]=="higher")
+                extra=dict(rescoredRank=second[0]["rank"],rescoredPassed=second[0]["passed"],
+                           tied=sum(x["alternateScore"]==second[0]["alternateScore"] for x in second)>1)
+            runs.append(dict(seed=seed, passed=scored[0]["passed"], leader=scored[0], **extra,
                              best=min(m["rmsd"] for m in scored),
                              anyPassed=any(m["passed"] for m in scored)))
-        rows.append(dict(id=key, family=case["family"], runs=runs,
+        first=sum(r["passed"] for r in runs)
+        any_rank=sum(bool(r.get("anyPassed")) for r in runs)
+        missing=sum(bool(r.get("missing")) for r in runs)
+        outcomes=dict(planned=len(seeds),first=first,anyRank=any_rank,lowerOnly=any_rank-first,
+                      noReturnedPass=len(seeds)-any_rank-missing,missing=missing)
+        if rescore is not None:
+            outcomes.update(rescoredFirst=sum(bool(r.get("rescoredPassed")) for r in runs),
+                            ties=sum(bool(r.get("tied")) for r in runs))
+        rows.append(dict(id=key, family=case["family"], runs=runs, outcomes=outcomes,
+                         evidenceDeclared=evidence, excludedAtoms=len(fixed), evaluatedAtoms=len(points)-len(fixed),
                          passed=3*sum(r["passed"] for r in runs) >= 2*len(seeds)))
-    return dict(schema="external-audit/1", chemistry=plan["chemistry"], task=plan["task"],
+    return dict(schema="external-audit/1", rescore=rescore, chemistry=plan["chemistry"], task=plan["task"],
                 engine=plan["engine"], settings=plan["settings"], seeds=seeds,
                 n=len(rows), recovered=sum(r["passed"] for r in rows), cases=rows,
                 familyInterval95=interval(rows), promotion=False)

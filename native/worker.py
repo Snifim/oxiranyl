@@ -78,6 +78,12 @@ def dispatch(job):
 
 
 if __name__ == "__main__":
+    if BUNDLED and sys.argv[1:] == ["--refinement"]:
+        from contextlib import redirect_stdout
+        with redirect_stdout(sys.stderr):
+            from chemflow.dynamics.refinement import serve
+            serve(sys.stdin.buffer, sys.__stdout__.buffer)
+        sys.exit(0)
     try:
         reply = dispatch(json.load(sys.stdin.buffer))
     except (ValueError, OSError, KeyError, ImportError, RuntimeError) as exc:

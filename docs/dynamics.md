@@ -1,6 +1,8 @@
 # Dynamics on Apple Silicon
 
-Oxiranyl 0.10.2 · Build 36 · Development candidate
+Oxiranyl 0.11.0 · Build 38 · Development candidate
+
+For the separate synthetic editor and disulfide example, see [Refine](refinement.md#using-the-development-build).
 
 Open **Research → Dynamics**. Data stay in the app's local worker. Use only public or synthetic inputs. Save the current result before loading another one. Loading a study for comparison leaves its poses and original docking coordinates unchanged.
 

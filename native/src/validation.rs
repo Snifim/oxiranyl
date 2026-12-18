@@ -149,6 +149,20 @@ impl Dashboard {
         ui.separator();
         if cp {
             ui.strong("Covalent recovery   ·   Blocked");
+            let record: J = data::json(include_str!("../../benchmarks/cp17-identity.json"));
+            ui.collapsing("Inspect the X5C discrepancy", |ui| {
+                ui.label("All four copies in 8P0T agree. They share one experimental model.");
+                for (label,key) in [("Deposited X5C","observed"),("Proposed sum","expected")] {
+                    let e=&record[key];
+                    ui.label(format!("{label}   ·   C{}  N{}  O{}",e["C"],e["N"],e["O"]));
+                }
+                ui.label("C46 connects to C45 and three hydrogens. The deposited protein link is at C51 to Thr 2 N in author numbering. That link cannot resolve the C46 identity.");
+                small(ui,"The free ligand and prepared receptor differ from the product. Product stereochemistry, density, correspondence and parameters need independent review.");
+                if ui.button("Save identity evidence…").clicked(){
+                    *status=save("cp17-identity.json",&crate::provenance::export(&record));
+                }
+            });
+            small(ui,"Try a separate synthetic disulfide in Dynamics → Refine → Fixed product.");
             ui.label("X5C records C46 bonded to C45. Under the proposed atom mapping this position would be oxygen. The experimental product needs independent review.");
             small(ui,"PyMOL measured the same coordinates. No second search, ligand fitting or atom substitution.");
         }
@@ -233,11 +247,32 @@ impl Dashboard {
 }
 
 impl Dashboard {
+    pub fn open_cp(&mut self){
+        self.panel=false;
+        self.current=false;
+        self.cp=true;
+    }
+
     pub fn open_current(&mut self){
         self.panel=true;
         self.current=true;
     }
 
+    pub fn check_rerank(&mut self,jobs:&mut Jobs,start:bool)->bool{
+        if start{
+            self.panel=true;
+            self.current=false;
+            self.external.load_rerank();
+            self.external.evaluate(jobs);
+            return false;
+        }
+        if jobs.busy(){return false}
+        let o=&self.external.report["cases"][0]["outcomes"];
+        assert_eq!(o["first"],1,"{}",self.external.error);
+        assert_eq!(o["rescoredFirst"],2);
+        assert_eq!(o["missing"],1);
+        true
+    }
     pub fn try_example(&mut self, jobs: &mut Jobs) {
         self.panel = true;
         self.current = false;
@@ -254,6 +289,11 @@ impl External {
             .into();
         self.ranked = include_str!("../../examples/validation/ranked.json").into();
     }
+    fn load_rerank(&mut self) {
+        self.plan = include_str!("../../examples/validation/rerank.json").into();
+        self.expected = include_str!("../../examples/validation/rerank.sha256").trim().into();
+        self.ranked = include_str!("../../examples/validation/rerank-poses.json").into();
+    }
     fn evaluate(&mut self, jobs: &mut Jobs) {
         self.error.clear();
         self.report = J::Null;
@@ -269,6 +309,10 @@ impl External {
                 if ui.button("Try synthetic panel").clicked() {
                     self.load_example();
                     run = true;
+                }
+                if ui.button("Try reranking").on_hover_text("Synthetic scores on the same coordinates. No docking.").clicked(){
+                    self.load_rerank();
+                    run=true;
                 }
                 for (plan, label) in [(true, "Open plan…"), (false, "Open ranked results…")] {
                     if ui.button(label).clicked() {
@@ -332,7 +376,7 @@ impl External {
         }
         ui.separator();
         ui.heading(format!(
-            "{} of {} cases recovered",
+            "{} of {} cases met numeric criteria",
             report["recovered"], report["n"]
         ));
         ui.label(format!(
@@ -362,6 +406,18 @@ impl External {
         }
         let case = &cases[self.case];
         ui.strong(case["id"].as_str().unwrap());
+        let o=&case["outcomes"];
+        ui.label(format!("Top rank {} / {}    ·    Any rank {} / {}",o["first"],o["planned"],o["anyRank"],o["planned"]));
+        small(ui,&format!("Only lower ranks {}    ·    No returned pass {}    ·    Missing {}",o["lowerOnly"],o["noReturnedPass"],o["missing"]));
+        small(ui,"Any-rank successes set the reranking ceiling on these returned poses. An absent pass cannot diagnose the search alone.");
+        if report["chemistry"]=="covalent"{
+            ui.label(format!("Fixed atoms excluded {}   ·   Free atoms {}",case["excludedAtoms"],case["evaluatedAtoms"]));
+            small(ui,if case["evidenceDeclared"]==true{"Product hashes supplied. Independent review pending."}else{"Legacy inputs without product evidence · geometry only, covalent validation withheld."});
+        }
+        if report["rescore"].is_object(){
+            ui.label(format!("{}   ·   {} / {} after reranking   ·   {} tied", report["rescore"]["method"].as_str().unwrap_or("Second method"),o["rescoredFirst"],o["planned"],o["ties"]));
+            small(ui,"Same coordinates. Ties retain original order. See the exported report for each selected rank.");
+        }
         let rows = list(&case["runs"])
             .iter()
             .map(|r| {

@@ -521,7 +521,7 @@ impl Panel {
                     paint.rect_stroke(
                         r,
                         6.,
-                        egui::Stroke::new(if appearance::high_contrast(){2.}else{1.}, stroke),
+                        egui::Stroke::new(if appearance::high_contrast(){2_f32}else{1_f32}, stroke),
                         egui::StrokeKind::Inside,
                     );
                     paint.galley(r.min + vec2(7., 4.), t, fg);

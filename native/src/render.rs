@@ -587,6 +587,24 @@ impl Camera {
         center: Vec3,
         extent: f32,
     ) -> (egui::Rect, bool) {
+        self.interactive(ui,renderer,draws,wire,ribbon,surface,envelope,protein,volume,opacity,center,extent,true)
+    }
+    pub fn interactive(
+        &mut self,
+        ui: &mut egui::Ui,
+        renderer: &Arc<Renderer>,
+        draws: Vec<Draw>,
+        wire: Option<Draw>,
+        ribbon: Option<Draw>,
+        surface: Option<Draw>,
+        envelope: Option<&w::BindGroup>,
+        protein: Option<bool>,
+        volume: Option<w::BindGroup>,
+        opacity: f32,
+        center: Vec3,
+        extent: f32,
+        orbit: bool,
+    ) -> (egui::Rect, bool) {
         let (rect, r) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         if rect.width() < 1. || rect.height() < 1. {
             return (rect, false);
@@ -596,7 +614,7 @@ impl Camera {
             || (r.dragged() && ui.input(|i| i.modifiers.shift))
         {
             self.pan += delta
-        } else if r.dragged() {
+        } else if orbit && r.dragged() {
             self.rot = (Quat::from_rotation_y(delta.x * 0.009)
                 * Quat::from_rotation_x(delta.y * 0.009)
                 * self.rot)
@@ -605,7 +623,7 @@ impl Camera {
         if r.hovered() {
             ui.input(|i| self.gestures(&i.events, protein));
         }
-        if r.double_clicked() {
+        if orbit && r.double_clicked() {
             self.reset_view()
         }
         let w = rect.width();

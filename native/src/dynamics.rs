@@ -8,10 +8,13 @@ use glam::Vec3;
 use serde_json::json;
 mod hydrogen;
 mod movie;
+mod session;
+mod refine;
 const SAVED_WATER: &str = include_str!("../../examples/tutorial/Water-350K.json");
 use movie::Movie;
 
 pub struct Motion {
+    pub(crate) refine: refine::Workspace,
     pub page: usize,
     pub movie: Option<Movie>,
     error: String,
@@ -35,6 +38,7 @@ impl Default for Motion {
     fn default() -> Self {
         Self {
             page: 0,
+            refine: Default::default(),
             movie: None,
             error: String::new(),
             cutoff: 15.,
@@ -329,7 +333,7 @@ impl Motion {
     }
     pub fn ui(&mut self, ui: &mut Ui, jobs: &mut Jobs, renderer: &Arc<render::Renderer>) {
         ui.horizontal_wrapped(|ui| {
-            for (page, name) in ["Fragments", "Flexibility", "Trajectory", "Simulate"]
+            for (page, name) in ["Fragments", "Flexibility", "Trajectory", "Simulate", "Refine"]
                 .iter()
                 .enumerate()
             {
@@ -346,6 +350,10 @@ impl Motion {
         ui.add_space(8.);
         if !crate::jobs::extended_reader() {
             ui.label("Dynamics requires the packaged Apple Silicon app.");
+            return;
+        }
+        if self.page == 4 {
+            self.refine.ui(ui, renderer, jobs);
             return;
         }
         let area = ui.available_size();

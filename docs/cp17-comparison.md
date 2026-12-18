@@ -54,3 +54,9 @@ The four archived C45–C46 distances span 1.469–1.472 Å. These are model dis
 > Could you confirm the element, connectivity and atom correspondence intended at X5C C46 adjacent to C45 in 8P0T, and provide the refinement restraint dictionary or an authoritative revision? The archived dictionary encodes a methyl group at that site, while the proposed correspondence to the free inhibitor accounts for an oxygen there.
 
 Keep the reference unassessed for covalent recovery until independent chemistry and local density review agree. This discrepancy does not explain the noncovalent misses by itself.
+
+## 18 December 2026 · Public file reconciliation
+
+The [8P0T model](https://www.rcsb.org/structure/8P0T) and [X5C dictionary](https://files.rcsb.org/ligands/download/X5C.cif) were retrieved again. Both hashes match the archived inputs. The [read-only check](../benchmarks/cp17_identity.py) compares all heavy-atom names and elements across the four X5C copies with the CCD, reads the explicit protein links and checks the proposed mapping against the saved parent. Run it on a directory containing the two pinned public files named 8p0t.cif.gz and X5C.cif. Its [machine-readable result](../benchmarks/cp17-identity.json) is also available in Validation.
+
+The four copies agree on C46. The deposited inter-residue connection is X5C C51 to the backbone N of author Thr 2 (label residue 1). This is distinct from the disputed substituent at C45. The [paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC11452676/) describes the Thr1 adduct. Treating the composite component as a free ligand and adding another complete Thr1 would require an independently justified mapping. The archive establishes the recorded carbon assignment, while the intended product remains unresolved. No graph was edited, no local density interpreted and no CP-17 search performed. The request for a restraint dictionary above remains open.

@@ -22,7 +22,10 @@ def dispatch(job):
     if BUNDLED and action.startswith("study_"):
         from contextlib import redirect_stdout
         with redirect_stdout(sys.stderr):
-            from chemflow.mac_study import process
+            if action == "study_motion":
+                from chemflow.dynamics import process
+            else:
+                from chemflow.mac_study import process
             return json.dumps(process(job), allow_nan=False).encode()
     if BUNDLED and action not in ("report", "bundle", "properties", "preview", "scheme"):
         raise ValueError("Unsupported bundled file operation")

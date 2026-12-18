@@ -7,6 +7,7 @@ pub struct Capture {
     worksheet: bool,
     typing: bool,
     pub(super) contacts: bool,
+    motion: bool,
     interface:bool,
     phase_start:Option<f64>,
     repeatability: bool,
@@ -64,6 +65,7 @@ impl Capture {
     pub fn from_args() -> Option<Self> {
         let files = cfg!(target_os = "macos") && std::env::args_os().any(|s| s == "--check-085");
         let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091"||s=="--check-092"||s=="--check-093");
+        let motion = std::env::args_os().any(|s|s=="--check-motion");
         let typing = std::env::args_os().any(|s| s == "--check-086");
         let worksheet=std::env::args_os().any(|s|s=="--check-084");
         let interface=std::env::args_os().any(|s|s=="--check-083");
@@ -78,7 +80,7 @@ impl Capture {
         let repeatability=std::env::args_os().any(|s|s=="--check-080");
         let layout = layers || dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
-        (contacts || typing || files || worksheet || update || interface
+        (motion || contacts || typing || files || worksheet || update || interface
             || repeatability
             || layout
             || study
@@ -88,7 +90,7 @@ impl Capture {
         .then_some(Self {
             #[cfg(target_os = "macos")]
             files,
-            contacts,typing, worksheet,interface,repeatability,
+            motion,contacts,typing, worksheet,interface,repeatability,
             layers,
             dashboard,
             cp17,
@@ -108,6 +110,10 @@ impl App {
         #[cfg(target_os = "macos")]
         if self.capture.as_ref().is_some_and(|s| s.files) {
             self.file_panel_check(ctx);
+            return;
+        }
+        if self.capture.as_ref().is_some_and(|s| s.motion) {
+            self.motion_check(ctx);
             return;
         }
         if self.capture.as_ref().is_some_and(|s| s.contacts) {
@@ -1092,5 +1098,60 @@ impl App {
         t.step += 1;
         t.frames = 0;
         t.pending = false;
+    }
+}
+
+impl App {
+    // Explicit local regression only. No user files, system screen capture or docking.
+    fn motion_check(&mut self, ctx: &egui::Context) {
+        use serde_json::json;
+        use std::io::Write;
+        ctx.request_repaint();
+        let c = self.capture.as_mut().unwrap();
+        if c.frames == 0 {
+            self.tab = 8;
+            self.motion.page = [0, 1, 3, 2][c.step];
+            let mut request = match c.step {
+                0 => json!({"mode":"cp"}),
+                1 => json!({"mode":"anm"}),
+                2 => json!({"mode":"md","confirmed":true,"source":"demo","steps":500,
+                    "stride":5,"temperature":298,"seed":17001}),
+                _ => json!({"mode":"reopen","text":self.motion.movie.as_ref().unwrap().doc.to_string()}),
+            };
+            request["action"] = json!("study_motion");
+            self.jobs.submit(request);
+        }
+        c.frames += 1;
+        if self.jobs.busy() { return; }
+        assert_eq!(self.jobs.status,"Complete");
+        let movie = self.motion.movie.as_mut().unwrap();
+        let expected = [3,48,101,101][c.step];
+        assert_eq!(movie.doc["analysis"]["frames"],expected);
+        assert_eq!(movie.csv().lines().count(),expected+1);
+        movie.frame = [0,12,50,100][c.step];
+        if !c.pending {
+            if c.frames < 14 {return;}
+            // One complete render pass after the worker returns.
+            c.pending=true;
+            c.frames=1;
+            return;
+        }
+        if c.frames==5 {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+        }
+        let Some(image)=ctx.input(|i|i.events.iter().find_map(|e| match e {
+            egui::Event::Screenshot{image,..} => Some(image.clone()),_=>None
+        })) else {assert!(c.frames<250);return;};
+        let bytes=super::picture::encode(&image,ctx.screen_rect(),ctx.pixels_per_point()).unwrap();
+        let name=format!("motion-{}.png",c.step);
+        std::fs::File::create_new(&name).unwrap().write_all(&bytes).unwrap();
+        println!("{} · {name} · {expected} frames",self.adapter);
+        c.step+=1;
+        c.frames=0;
+        c.pending=false;
+        if c.step==4{
+            self.capture=None;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
     }
 }

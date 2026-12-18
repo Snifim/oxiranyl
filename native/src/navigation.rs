@@ -23,6 +23,7 @@ const GROUPS: &[(&str, &[(usize, &str)])] = &[
         &[
             (0, "Docking"),
             (9, "Binding Analysis"),
+            (13, "Dynamics"),
             (4, "SAR"),
             (5, "BBB"),
         ],
@@ -30,7 +31,7 @@ const GROUPS: &[(&str, &[(usize, &str)])] = &[
     ("Projects", &[(10, "Saved Studies"), (11, "Export Results")]),
     ("Tools", &[(7, "Compute"), (6, "Validation"), (12, "Guide")]),
 ];
-const ICONS: [&str; 13] = [
+const ICONS: [&str; 14] = [
     "cube",
     "point.3.connected.trianglepath.dotted",
     "list.bullet.rectangle",
@@ -44,6 +45,7 @@ const ICONS: [&str; 13] = [
     "folder",
     "square.and.arrow.up",
     "book",
+    "waveform.path.ecg",
 ];
 const ACTIONS: &[(usize, &str)] = &[
     (27, "Toggle sidebar"),
@@ -74,7 +76,7 @@ impl App {
             }
             small(ui, group);
             for &(tab, name) in *items {
-                let active = if self.tab == 0 && self.system != 4 && self.pocket.active {
+                let active = if self.tab == 8 { tab == 13 } else if self.tab == 0 && self.system != 4 && self.pocket.active {
                     tab == 9
                 } else {
                     self.tab == tab
@@ -271,6 +273,7 @@ impl App {
                 };
             }
             12 => self.guide = true,
+            13 => self.open_tab(8),
             k => self.open_tab(k),
         }
     }

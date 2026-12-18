@@ -17,6 +17,7 @@ mod table;
 mod pocket;
 mod study;
 mod compute;
+mod dynamics;
 mod density;
 mod data;
 mod jobs;
@@ -52,7 +53,7 @@ const SYSTEMS: [&str; 5] = [
     "Custom study",
 ];
 const EDITS: [&str; 5] = ["parent", "minusC", "plusC", "plusO", "plusF"];
-const TABS: [&str; 8] = [
+const TABS: [&str; 9] = [
     "Docking",
     "Workspace",
     "Properties",
@@ -61,6 +62,7 @@ const TABS: [&str; 8] = [
     "BBB",
     "Validation",
     "Compute",
+    "Dynamics",
 ];
 const SAMPLE: &str = include_str!("../../chemflow/web/Aster-01.mol");
 const CANVAS: Color32 = Color32::from_gray(247);
@@ -164,6 +166,7 @@ struct App {
     trial: usize,
     edit: usize,
     site: usize,
+    motion: dynamics::Motion,
     jobs: Jobs,
     library: library::Library,
     sterics: sterics::Inspector,
@@ -262,6 +265,7 @@ impl App {
             site: 0,
             sterics: Default::default(),
             library: Default::default(),
+            motion: Default::default(),
             jobs: Jobs {
                 center: [134.782, 167.762, 171.667],
                 size: 24.,
@@ -1411,7 +1415,7 @@ impl eframe::App for App {
         if let Some(job) = self.jobs.poll(ctx) {
             if job.starts_with("study_") {
                 let result=self.jobs.study.take();
-                if job=="study_panel" {self.dashboard.ready(result,&self.jobs.status);} else if job=="study_edit" {self.editor.ready(result,&self.jobs.status);self.v.revision+=1;} else if job == "study_bbb" {
+                if job=="study_motion" {self.motion.ready(result, &self.jobs.status);} else if job=="study_panel" {self.dashboard.ready(result,&self.jobs.status);} else if job=="study_edit" {self.editor.ready(result,&self.jobs.status);self.v.revision+=1;} else if job == "study_bbb" {
                     self.bbb_error = result.is_null().then(||self.jobs.status.clone());
                     self.bbb=result;
                 } else if job=="study_conformer" {self.conformer_ready(result);}
@@ -1453,6 +1457,9 @@ impl eframe::App for App {
             ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. In Box, choose a chain to preview it. Select a residue or a verified entry in Ligands & extras to center the box. The full receptor stays loaded. Check the chain, box size and position. Review preparation, seeds and limits before running. Save the study before starting over. Open Validation → Current study for recurrence and reference ranks. Scores are exploratory.");
             ui.label("Pick a residue, then choose a specific atom if needed. Fit side to selection adds padding on each face. Drag an amber corner for manual sizing. Save box keeps coordinates for the same file and model. Verify the site and authorize the search separately.");
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
+            ui.heading("Dynamics on Mac");
+            ui.label("In Fragments, open CP-17 and choose Trp 1 or Trp 2. Turn on Reference. The mapped comparison covers 44 atoms. Select Use current as baseline and Overlay to keep a violet copy of a pose. Click the plot to change frames. Three independent search results have no time axis. Use Current study to inspect your own saved poses.");
+            ui.label("Flexibility shows a scaled spring motion. Trajectory reads ordered PDB models. In Simulate, review the water demo and run it locally. Prepared AMBER inputs require a matching topology and coordinates. Short vacuum checks cannot establish binding or equilibrium. Save JSON before switching results. Trace CSV includes selected atom IDs.");
             ui.heading("Compare poses");
             ui.label("Choose Wireframe or Layers → Surface + wire. Pocket wires can also be combined with Ribbons or Both. Adjust each opacity separately. Select a contact to emphasize residue bonds.");
             ui.label("Compare contacts uses rose bonds for A and cyan for B. Atom colors show elements. Each row starts with the closest pair per pose. Use the pair arrows or Draw all pairs. Several nearby atoms can describe the same contact. Conserved means the same atom pairs. Shifted means the same residue and class with changed pairs. Gained and Lost refer to B.");
@@ -1515,6 +1522,10 @@ impl eframe::App for App {
                 if self.tab<=1 { frame=frame.inner_margin(if self.shell.presenting {0}else{10}); }
                 frame.show(ui, |ui| {
                     ui.set_min_size(ui.available_size());
+                    if self.tab == 8 {
+                        self.motion.ui(ui, &mut self.jobs, &self.v.renderer);
+                        return;
+                    }
                     if self.tab <= 1 {
                         self.scene(ui);
                         return;

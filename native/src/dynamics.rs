@@ -1,0 +1,371 @@
+//! Docking samples, elastic modes and physical time use separate sources.
+use crate::{
+    appearance, egui,
+    jobs::{pick, save, Jobs},
+    list, mesh, num, render, small, vec3, Arc, Ui, J,
+};
+use glam::Vec3;
+use serde_json::json;
+mod movie;
+use movie::Movie;
+
+pub struct Motion {
+    pub page: usize,
+    pub movie: Option<Movie>,
+    error: String,
+    cutoff: f32,
+    amplitude: f32,
+    mode: usize,
+    model: Option<String>,
+    amber: bool,
+    topology: Option<String>,
+    positions: Option<String>,
+    confirmed: bool,
+    align: bool,
+    ligand: String,
+    seed: i32,
+    temp: i32,
+    intervals: i32,
+    stride: i32,
+}
+
+impl Default for Motion {
+    fn default() -> Self {
+        Self {
+            page: 0,
+            movie: None,
+            error: String::new(),
+            cutoff: 15.,
+            amplitude: 2.,
+            mode: 1,
+            model: None,
+            amber: false,
+            topology: None,
+            positions: None,
+            confirmed: false,
+            align: false,
+            ligand: String::new(),
+            seed: 17001,
+            temp: 298,
+            intervals: 100,
+            stride: 5,
+        }
+    }
+}
+
+fn start(jobs: &mut Jobs, mut request: J) {
+    request["action"] = json!("study_motion");
+    jobs.submit(request);
+}
+
+impl Motion {
+    pub fn ready(&mut self, result: J, status: &str) {
+        if result.is_null() {
+            self.error = status.to_owned();
+            return;
+        }
+        self.error.clear();
+        self.movie = Some(Movie::new(result));
+    }
+    fn open(&mut self, slot: usize) {
+        let ext: &'static [&'static str] = match slot {
+            0 | 1 => &["pdb"],
+            2 => &["prmtop", "parm7"],
+            3 => &["inpcrd", "rst7"],
+            _ => &["json"],
+        };
+        pick(
+            ext,
+            [24, 24, 8, 1, 48][slot] * 1_000_000,
+            move |app, response| {
+                let m = &mut app.motion;
+                m.confirmed = false;
+                match response {
+                    Err(e) => m.error = e,
+                    Ok((_, s)) => {
+                        m.error.clear();
+                        match slot {
+                            0 => m.model = Some(s),
+                            2 => m.topology = Some(s),
+                            3 => m.positions = Some(s),
+                            _ => start(
+                                &mut app.jobs,
+                                json!({"mode":if slot==1{"import"}else{"reopen"},
+                            "text":s,"align":m.align,"ligand":m.ligand}),
+                            ),
+                        }
+                    }
+                }
+            },
+        );
+    }
+    fn choices(&mut self, ui: &mut Ui) {
+        if ui
+            .checkbox(&mut self.align, "Align protein Cα to frame 1")
+            .changed()
+        {
+            self.confirmed = false;
+        }
+        if appearance::entry(
+            ui,
+            ui.available_width(),
+            egui::TextEdit::singleline(&mut self.ligand).char_limit(8),
+            "Optional unique ligand code",
+            false,
+        )
+        .changed()
+        {
+            self.confirmed = false;
+        }
+    }
+    fn source(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
+        match self.page {
+            0 => {
+                ui.strong("Compare saved searches");
+                ui.horizontal_wrapped(|ui|{
+                    for (label,mode) in [("CP-17 · 8P0T","cp"),("Imatinib · 1IEP","abl")] {
+                        if ui.button(label).clicked(){start(jobs,json!({"mode":mode}));}
+                    }
+                    let s=&jobs.custom;
+                    let poses=list(&s["poses"]);
+                    let leaders=poses.iter().filter(|p|p["rank"]==1).count();
+                    let all=ui.add_enabled(poses.len()>1,egui::Button::new("Current study · all"))
+                        .on_disabled_hover_text("Open a docking result with at least two poses first.").clicked();
+                    let top=leaders>1 && ui.button(format!("Current study · {leaders} leaders")).clicked();
+                    if all || top {
+                        let payload=json!({"model":s["model"],"poses":s["poses"],"bonds":s["bonds"],"outputSHA256":s["outputSHA256"]});
+                        start(jobs,json!({"mode":"custom","study":payload,"leaders":top}));
+                    }
+                });
+                small(ui,"Compare positions in the receptor frame. A consistent pose can still miss the reference.");
+            }
+            1 => {
+                ui.strong("Elastic network");
+                ui.horizontal_wrapped(|ui| {
+                    if ui.selectable_label(self.model.is_none(), "1IEP").clicked() {
+                        self.model = None;
+                    }
+                    if ui
+                        .button(if self.model.is_some() {
+                            "Replace PDB…"
+                        } else {
+                            "Single PDB…"
+                        })
+                        .clicked()
+                    {
+                        self.open(0);
+                    }
+                });
+                ui.add(egui::Slider::new(&mut self.mode, 1..=6).text("Mode"));
+                ui.add(egui::Slider::new(&mut self.cutoff, 8.0..=20.).text("Cutoff Å"));
+                ui.add(egui::Slider::new(&mut self.amplitude, 0.1..=5.).text("Peak Å"));
+                if ui
+                    .button(if self.model.is_some() {
+                        "Build PDB mode"
+                    } else {
+                        "Build 1IEP mode"
+                    })
+                    .clicked()
+                {
+                    let mut job = json!({"mode":"anm","cutoff":self.cutoff,"amplitude":self.amplitude,"index":self.mode});
+                    if let Some(s) = &self.model {
+                        job["text"] = json!(s);
+                    }
+                    start(jobs, job);
+                }
+                small(ui,"6–600 Cα nodes. Motion shows a spring eigenvector with an exaggerated amplitude.");
+            }
+            2 => {
+                ui.strong("Multi-model PDB");
+                small(ui,"Use whole, unwrapped coordinates in Å with fixed atom order and explicit elements. CONECT supplies bonds.");
+                self.choices(ui);
+                if ui.button("Open trajectory…").clicked() {
+                    self.open(1);
+                }
+            }
+            _ => self.simulate(ui, jobs),
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Reopen JSON…").clicked() {
+                self.open(4);
+            }
+            if let Some(m) = &self.movie {
+                if ui.button("Save JSON").clicked() {
+                    jobs.status = save("motion.json", &serde_json::to_vec(&m.doc).unwrap());
+                }
+                if ui.button("Trace CSV").clicked() {
+                    jobs.status = save("trace.csv", m.csv().as_bytes());
+                }
+            }
+        });
+    }
+    fn simulate(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
+        ui.strong("OpenMM 8.6.1 · CPU");
+        ui.horizontal_wrapped(|ui| {
+            for (val, label) in [(false, "Water demo"), (true, "Prepared AMBER")] {
+                if ui.selectable_value(&mut self.amber, val, label).changed() {
+                    self.confirmed = false;
+                }
+            }
+        });
+        if self.amber {
+            small(ui,"Public or synthetic systems only. Verify matching atom order, parameters and explicit H. No periodic cells, velocities or covalent ligands.");
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .button(if self.topology.is_some() {
+                        "Replace prmtop…"
+                    } else {
+                        "prmtop…"
+                    })
+                    .clicked()
+                {
+                    self.open(2);
+                }
+                if ui
+                    .button(if self.positions.is_some() {
+                        "Replace inpcrd…"
+                    } else {
+                        "inpcrd…"
+                    })
+                    .clicked()
+                {
+                    self.open(3);
+                }
+            });
+            self.choices(ui);
+        } else {
+            small(ui, "Three synthetic TIP3P water molecules in vacuum.");
+        }
+        egui::Grid::new("md_settings")
+            .num_columns(2)
+            .show(ui, |ui| {
+                for (label, value, range) in [
+                    ("Temperature · K", &mut self.temp, 50..=400),
+                    ("Intervals", &mut self.intervals, 1..=1200),
+                    ("Steps per interval", &mut self.stride, 1..=1000),
+                    ("Seed", &mut self.seed, 1..=2147483646),
+                ] {
+                    ui.label(label);
+                    if ui.add(egui::DragValue::new(value).range(range)).changed() {
+                        self.confirmed = false;
+                    }
+                    ui.end_row();
+                }
+            });
+        let steps = self.intervals * self.stride;
+        small(ui,&format!("Langevin · 1 fs · {:.3} ps total · vacuum. A short check cannot establish stability or affinity.",steps as f64/1000.));
+        if !(10..=10000).contains(&steps) {
+            ui.label("Choose 10–10,000 steps.");
+        }
+        ui.checkbox(&mut self.confirmed, "I reviewed this system and settings");
+        let can = self.confirmed
+            && (10..=10000).contains(&steps)
+            && (!self.amber || (self.topology.is_some() && self.positions.is_some()));
+        if ui
+            .add_enabled(can, egui::Button::new("Run short simulation"))
+            .clicked()
+        {
+            let mut j = json!({"mode":"md","confirmed":true,"source":"demo","steps":steps,"stride":self.stride,
+                "seed":self.seed,"temperature":self.temp});
+            if self.amber {
+                j["source"] = json!("amber");
+                j["topology"] = json!(self.topology);
+                j["coordinates"] = json!(self.positions);
+                j["align"] = json!(self.align);
+                j["ligand"] = json!(self.ligand);
+            }
+            self.confirmed = false;
+            start(jobs, j);
+        }
+    }
+    fn inspector(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
+        egui::ScrollArea::vertical()
+            .id_salt("motion_options")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.set_max_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = 7.;
+                ui.add_enabled_ui(!jobs.busy(), |ui| self.source(ui, jobs));
+                if jobs.busy() && jobs.action == "study_motion" {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label("Working locally…");
+                        if ui.button("Cancel").clicked() {
+                            jobs.cancel
+                                .store(true, std::sync::atomic::Ordering::Relaxed);
+                        }
+                    });
+                } else if !self.error.is_empty() {
+                    ui.colored_label(ui.visuals().error_fg_color, &self.error);
+                    if self.movie.is_some() {
+                        small(ui, "Still showing the previous result.");
+                    }
+                }
+                if let Some(m) = &mut self.movie {
+                    ui.separator();
+                    m.inspector(ui);
+                }
+            });
+    }
+    pub fn ui(&mut self, ui: &mut Ui, jobs: &mut Jobs, renderer: &Arc<render::Renderer>) {
+        ui.horizontal_wrapped(|ui| {
+            for (page, name) in ["Fragments", "Flexibility", "Trajectory", "Simulate"]
+                .iter()
+                .enumerate()
+            {
+                if ui.selectable_value(&mut self.page, page, *name).changed() {
+                    self.confirmed = false;
+                }
+            }
+        });
+        ui.add_space(8.);
+        if !crate::jobs::extended_reader() {
+            ui.label("Dynamics requires the packaged Apple Silicon app.");
+            return;
+        }
+        let area = ui.available_size();
+        let width = area.x.min(326.);
+        if area.x < 630. {
+            if let Some(m) = &mut self.movie {
+                ui.allocate_ui(egui::vec2(area.x, area.y * 0.48), |ui| {
+                    m.stage(ui, renderer)
+                });
+            }
+            self.inspector(ui, jobs);
+        } else {
+            ui.horizontal_top(|ui| {
+                let w = area.x - width - ui.spacing().item_spacing.x - 6.;
+                ui.allocate_ui_with_layout(
+                    egui::vec2(w, area.y),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        ui.set_max_width(w);
+                        if let Some(m) = &mut self.movie {
+                            m.stage(ui, renderer);
+                        } else {
+                            ui.centered_and_justified(|ui| {
+                                ui.label(
+                                    egui::RichText::new(
+                                        [
+                                            "Choose a saved ligand to compare fragments",
+                                            "Build a mode to explore protein flexibility",
+                                            "Open a trajectory to inspect its frames",
+                                            "Review a system and run a short simulation",
+                                        ][self.page],
+                                    )
+                                    .size(16.)
+                                    .weak(),
+                                )
+                            });
+                        }
+                    },
+                );
+                ui.allocate_ui_with_layout(
+                    egui::vec2(width, area.y),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| self.inspector(ui, jobs),
+                );
+            });
+        }
+    }
+}

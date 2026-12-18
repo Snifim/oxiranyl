@@ -53,7 +53,7 @@ pub struct View {
     pub focus: bool,
     pub overlay: bool,
     pub guides: bool,
-    renderer: Arc<Renderer>,
+    pub(crate) renderer: Arc<Renderer>,
     last: Option<Key>,
     tx: mpsc::Sender<Request>,
     rx: mpsc::Receiver<Reply>,
@@ -689,7 +689,7 @@ fn layer_button(ui: &mut Ui, open: &mut bool, inspector: &mut bool) -> bool {
     false
 }
 
-fn pick_atom(
+pub(crate) fn pick_atom(
     cam: &Camera,
     rect: eframe::egui::Rect,
     center: Vec3,

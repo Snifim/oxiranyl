@@ -63,3 +63,14 @@ codesign --verify --strict "$bundle/Contents/MacOS/vina"
 cp "$cache/vina-license" "$props/Vina-LICENSE.txt"
 cp benchmarks/mac-bbb.json "$props/chemflow/"
 cp chemflow/{custom.py,mac_study.py,study_plan.py,study_record.py,pose_families.py,local_bbb.py,atom_preview.py,bbb-forest.json.gz,studies.py,sar.py,public-inputs.json} "$props/chemflow/"
+
+# CPU dynamics. Load only from the isolated app worker.
+fetch 'https://files.pythonhosted.org/packages/b7/e3/6186297d001c6107d1615f3f8b9b5d06a38de991cfa2fa987467a448e848/openmm-8.6.1-cp312-cp312-macosx_10_12_universal2.whl' openmm-1ab4a634ae.whl 1ab4a634ae3d0b0784dc5731ae5efb658ec92baf0e4a139c72f6510309791d22
+unzip -qo "$cache/openmm-1ab4a634ae.whl" -d "$props"
+fetch 'https://raw.githubusercontent.com/openmm/openmm/8.6.1/docs-source/licenses/Licenses.txt' openmm-Licenses.txt 437b7168cc997abea3b5f2a9e0fb6894f96de77b9c69be428ccfcfe9bed58293
+fetch 'https://raw.githubusercontent.com/openmm/openmm/8.6.1/docs-source/licenses/GPL.txt' openmm-GPL.txt 8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903
+fetch 'https://raw.githubusercontent.com/openmm/openmm/8.6.1/docs-source/licenses/LGPL.txt' openmm-LGPL.txt 9ccf26cfe845e0eb8bb58053e47366e7ab6b697ae010f7650978d4b71b7d1fc1
+cp "$cache"/openmm-{Licenses,GPL,LGPL}.txt "$props/"
+mkdir -p "$props/chemflow/dynamics/data"
+cp chemflow/dynamics/*.py "$props/chemflow/dynamics/"
+cp native/data/{abl,docking,labels}.json chemflow/web/{tv-results,tv20s}.json "$props/chemflow/dynamics/data/"

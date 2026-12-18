@@ -1,5 +1,7 @@
 # Oxiranyl guide
 
+**Mac 0.10.1** · [Compare fragments, view flexible modes and play a short synthetic simulation](dynamics.md)
+
 **Mac 0.6.2** · [Illustrated guide to local studies, stereo previews, ChemDraw import, saved pockets, Thermal Cloud, Structure Library and offline files](structure-library.md)
 
 See the [CP-17 PyMOL comparison and covalent status](cp17-comparison.md).

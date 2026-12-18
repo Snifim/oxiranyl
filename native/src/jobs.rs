@@ -153,8 +153,16 @@ fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> Result<J, St
         if bytes.len() as u64>limit { return Err(std::io::Error::other("Worker response too large")); }
         Ok(bytes)
     });
+    let started = std::time::Instant::now();
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|_|"Worker interrupted")? {break status}
+        if job["action"] == "study_motion" &&
+            (cancel.load(std::sync::atomic::Ordering::Relaxed) || started.elapsed().as_secs() >= 180) {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = read.join();
+            return Err("Motion job cancelled or exceeded three minutes.".into());
+        }
         if docking && cancel.load(std::sync::atomic::Ordering::Relaxed) {
             #[cfg(target_os="macos")]
             unsafe {

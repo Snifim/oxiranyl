@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.10.1 Mac development candidate · build 35** combines fragment comparisons, Cα elastic modes, trajectory playback and short offline OpenMM experiments. Start with [Dynamics → Fragments](docs/dynamics.md). No new docking is required. Independent review and scientific promotion remain pending.
+
 **0.9.3 development candidate · build 31** adds [interaction filters, mixed representations and reusable docking boxes](docs/pocket-tools.md). Read the [dynamics feasibility assessment](docs/dynamics-feasibility.md) for the proposed research sequence and limits. Independent review is pending.
 
 **0.9.2 for Mac · build 30** adds [element colors, adjustable surface and wire layers, and chain selection](docs/viewer-092.md). In **New study → Box**, select a chain, then choose a residue or deposited component to fill the center coordinates.

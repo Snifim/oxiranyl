@@ -110,15 +110,18 @@ impl Mesh {
         self.idx.extend([a, b, c, a, c, d])
     }
     pub fn sphere(&mut self, p: V, r: f32, c: V) {
+        self.ball(p,r,c,14,20)
+    }
+    pub fn ball(&mut self,p: V,r:f32,c:V,rings:u32,segments:u32) {
         let mut prev = 0;
-        for j in 0..=14 {
-            let (s, t) = (std::f32::consts::PI * j as f32 / 14.).sin_cos();
-            for i in 0..=20 {
-                let (a, b) = (std::f32::consts::TAU * i as f32 / 20.).sin_cos();
+        for j in 0..=rings {
+            let (s, t) = (std::f32::consts::PI * j as f32 / rings as f32).sin_cos();
+            for i in 0..=segments {
+                let (a, b) = (std::f32::consts::TAU * i as f32 / segments as f32).sin_cos();
                 let n = V::new(s * a, s * b, t);
                 let k = self.point(p + n * r, n, c, 1.);
                 if i > 0 && j > 0 {
-                    self.quad(k - 21, prev - 21, prev, k)
+                    self.quad(k - segments - 1, prev - segments - 1, prev, k)
                 }
                 prev = k;
             }

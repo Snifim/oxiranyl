@@ -116,9 +116,11 @@ def check_geometry(doc, xyz):
     original = np.array(doc["xyz"])
     require(xyz.shape==original.shape and np.isfinite(xyz).all() and np.max(abs(xyz-original))<(20 if doc["topology"]["kind"]=="disulfide" else 10),
             "Invalid coordinates. Previous frame retained.")
-    for i,j,_ in doc["topology"]["bonds"]:
-        ratio = np.linalg.norm(xyz[i]-xyz[j])/np.linalg.norm(original[i]-original[j])
-        require(.75 < ratio < 1.25, "Bond distortion. Reduce displacement.")
+    edges = np.asarray(doc["topology"]["bonds"],dtype=int)
+    if len(edges):
+        i,j=edges[:,:2].T
+        ratio=np.linalg.norm(xyz[i]-xyz[j],axis=1)/np.linalg.norm(original[i]-original[j],axis=1)
+        require(np.all((ratio>.75)&(ratio<1.25)), "Bond distortion. Reduce displacement.")
     idx = {a["id"]:i for i,a in enumerate(doc["topology"]["atoms"])}
     for residue in {s.rsplit(":",1)[0] for s in idx if s.endswith(":CA")}:
         keys=[residue+":"+name for name in ("N","CA","C","CB")]
@@ -219,7 +221,8 @@ class Relax:
         from .analysis import geometry
         mapped = [[a["id"], a["element"], a["id"].rsplit(":",1)[0]] for a in atoms]
         edges = [b[:2] for b in self.doc["topology"]["bonds"]]
-        hits = geometry([end], mapped, edges, list(range(split,len(atoms))))[1]
+        hits = geometry([end], mapped, edges, list(range(split,len(atoms))),
+                       acceptor_indices=self.doc["topology"].get("additionalAcceptors",()))[1]
         hydrogen=[]
         for hit in hits:
             d,h,a=hit["atoms"]
@@ -304,7 +307,9 @@ class Session:
                 return dict(**self.doc,branches=rows,selected=record["selected"],exportedBy=record["exportedBy"])
             require(record["schema"]=="oxiranyl-refinement/1", "Unsupported checkpoint.")
             if record["kind"]=="amber":
-                self.doc=record["document"]
+                # Older readers inserted null player fields into AMBER documents.
+                # Only the four source fields belong to a replayable system.
+                self.doc={k:record["document"][k] for k in ("revision","topology","original","xyz")}
                 require(self.doc['topology']['kind']=='amber' and digest(self.doc['topology'])==record['revision']
                         and digest(self.doc['xyz'])==record['original'],'Changed saved AMBER document.')
             else:
@@ -350,7 +355,10 @@ class Session:
             return dict(**self.doc,replay=result,exportedBy=record["exportedBy"])
         if op=="open":
             require(self.doc is None and seq==1, "Start a fresh session.")
-            if request["kind"]=="amber":
+            if request["kind"]=="abl":
+                from .abl import open_abl
+                self.doc,self.parameters=open_abl(request)
+            elif request["kind"]=="amber":
                 self.doc,self.parameters=attach(request)
             else:
                 self.doc=fixture(request["kind"])

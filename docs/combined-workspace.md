@@ -2,6 +2,8 @@
 
 **0.15.0 · build 39 · Apple Silicon development build**
 
+For 0.16.0, use the [prepared 1IEP model](interactive-abl.md) to run short imatinib–ABL demonstrations directly from a saved pose. The instructions below describe 0.15.0.
+
 ## Watch a ligand move
 
 1. In **Dynamics → Refine**, choose **Helix + ligand**. The full 24-residue synthetic helix and a Gly–Cys–Gly peptide appear together. Gold carbons identify the peptide. Turn off **Fit assembly** for a closer view. Drag empty space to orbit.

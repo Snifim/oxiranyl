@@ -108,34 +108,72 @@ def region(doc, mode, selected=()):
             for i,a in enumerate(atoms)]
 
 
-def pair_terms(ctx, doc, x):
-    """Direct interchain NoCutoff Coulomb + LJ terms, restricted to these additive models."""
+def nonbonded(ctx, count):
+    """Extract once for a complete set of recorded frames."""
     import openmm as mm
     from openmm import unit
     nb,=[f for f in ctx.getSystem().getForces() if isinstance(f,mm.NonbondedForce)]
-    atoms=doc['topology']['atoms']
-    n=doc['topology'].get('split',len(x)//2)
     def params(i):
         q,s,e=nb.getParticleParameters(i)
         return q.value_in_unit(unit.elementary_charge),s.value_in_unit(unit.nanometer),e.value_in_unit(unit.kilojoule_per_mole)
-    q,s,e=np.asarray([params(i) for i in range(len(x))]).T
+    return np.asarray([params(i) for i in range(count)]).T
+
+
+def pair_terms(ctx, doc, x, parameters=None, subset=None):
+    """Direct interchain NoCutoff Coulomb + LJ terms for additive models."""
+    atoms=doc["topology"]["atoms"]
+    n=doc["topology"].get("split",len(x)//2)
+    q,s,e=nonbonded(ctx,len(x)) if parameters is None else parameters
     sums=defaultdict(lambda:np.zeros(2))
-    for start in range(0,n,128):
-        ix=slice(start,min(n,start+128))
+    ids=np.arange(n) if subset is None else np.asarray(subset,dtype=int)
+    for start in range(0,len(ids),128):
+        ix=ids[start:start+128]
         r=np.linalg.norm(x[ix,None,:]-x[None,n:,:],axis=-1)*.1
         require(r.min()>.025,'Interchain overlap.')
         sr6=((s[ix,None]+s[None,n:])/(2*r))**6
         elec=(138.935456*q[ix,None]*q[None,n:]/r).sum(axis=1)
         lj=(4*np.sqrt(e[ix,None]*e[None,n:])*(sr6**2-sr6)).sum(axis=1)
         for j,(a,b) in enumerate(zip(elec,lj)):
-            sums[atoms[start+j]['id'].rsplit(':',1)[0]]+=[a,b]
+            sums[atoms[ix[j]]['id'].rsplit(':',1)[0]]+=[a,b]
     return {k:v.tolist() for k,v in sums.items()}
+
+
+def describe(values):
+    a=np.asarray(values,dtype=float)
+    require(a.size and np.isfinite(a).all(), "Invalid sampled measurement.")
+    counts,edges=np.histogram(a,bins=10)
+    return dict(mean=float(a.mean()),sd=float(a.std()),low=float(a.min()),high=float(a.max()),
+                counts=counts.tolist(),edges=edges.tolist())
+
+
+def sampled_report(ctx,doc,rows,samples,contacts):
+    """Equal weight per retained sample. Raw, common-frame displacements in Å."""
+    atoms=doc["topology"]["atoms"]
+    n=doc["topology"].get("split",len(atoms)//2)
+    ligand=[i for i in range(n,len(atoms)) if atoms[i]["element"]!="H"]
+    x=np.asarray(samples,dtype=float)
+    rmsd=np.sqrt(np.sum((x[:,ligand]-x[0,ligand])**2,axis=2).mean(axis=1))
+    rmsf=np.sqrt(np.sum((x-x.mean(axis=0))**2,axis=2).mean(axis=0))
+    out=dict(potential=describe([r["energy"] for r in rows]),ligandRMSD=rmsd.tolist(),
+             atomicRMSF=rmsf.tolist(),pairSeries={},samples=len(rows))
+    # Include every atom of each contacted residue, including H, even in
+    # frames in which the contact is absent. Bound work for large imported systems.
+    keys={r["residue"] for r in contacts}
+    ids=[i for i,a in enumerate(atoms[:n]) if a["id"].rsplit(":",1)[0] in keys]
+    if len(ids)*(len(atoms)-n)*len(rows)>12000000 or len(keys)>512:
+        out["limited"]=True
+        return out
+    pars=nonbonded(ctx,len(atoms))
+    for frame in x:
+        for k,v in pair_terms(ctx,doc,frame,pars,ids).items():
+            out["pairSeries"].setdefault(k,[]).append(v)
+    return out
 
 
 class Timeline:
     """Keep first and last plus a bounded decimation of actual optimizer or MD reports."""
     def __init__(self, base, potential, emit=None, md=False):
-        self.limit=min(121,360000//len(base))
+        self.limit=min(121,(120000 if len(base)>3000 else 360000)//len(base))
         self.rows=[]
         self.stride=1
         self.emit=emit
@@ -176,8 +214,8 @@ def dynamics(engine,base,req,emit):
     ctx=mm.Context(sys,integrator,mm.Platform.getPlatformByName("CPU"),{"Threads":"1","DeterministicForces":"true"})
     ctx.setPositions(np.asarray(base)*.1)
     ctx.setVelocitiesToTemperature(temp*unit.kelvin, seed+1)
-    stride=max(1,math.ceil(steps/min(100,360000//n-2)))
     timeline=Timeline(base,energy(ctx),emit,True)
+    stride=max(1,math.ceil(steps/min(100,timeline.limit-1)))
     for start in range(0,steps,stride):
         count=min(stride,steps-start)
         integrator.step(count)
@@ -193,10 +231,16 @@ def dynamics(engine,base,req,emit):
     atoms=[[a['id'],a['element'],a['id'].rsplit(':',1)[0]] for a in graph['atoms']]
     samples=np.stack([np.frombuffer(base64.b64decode(r['positions']),dtype='<f4').reshape(n,3) for r in timeline.rows])
     contacts,hb,_,_=geometry(samples,atoms,[b[:2] for b in graph['bonds']],
-                             list(range(graph.get('split',n//2),n)),include_frames=True)
+                             list(range(graph.get('split',n//2),n)),include_frames=True,
+                             acceptor_indices=graph.get("additionalAcceptors",()))
     for row in hb:
+        active=row["activeFrames"]
+        gaps=sum(b>a+1 for a,b in zip(active,active[1:]))
+        row["entries"]=gaps+int(active[0]>0)
+        row["exits"]=gaps+int(active[-1]<len(samples)-1)
         row['pair']=' · '.join(atoms[i][0] for i in row['atoms'])
-    return dict(xyz=end.tolist(),occupancy=dict(contacts=contacts,hydrogen=hb),parameters=engine.info,method='LangevinMiddle',timestepFs=.5,
+    return dict(xyz=end.tolist(),statistics=sampled_report(ctx,engine.doc,timeline.rows,samples,contacts),
+                occupancy=dict(contacts=contacts,hydrogen=hb),parameters=engine.info,method='LangevinMiddle',timestepFs=.5,
                 frictionPerPs=1,temperature=temp,seed=seed,steps=steps,units='kJ/mol',
                 samples=timeline.rows,trace=[r['energy'] for r in timeline.rows],
                 physical=energy(ctx,1),boundary=energy(ctx,2),tug=0.,total=energy(ctx),

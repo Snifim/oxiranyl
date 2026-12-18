@@ -37,7 +37,7 @@ def groups(x, fragments, reference=None):
     return result
 
 
-def geometry(x, atoms, edges, ligand, fragments=None, *, include_frames=False):
+def geometry(x, atoms, edges, ligand, fragments=None, *, include_frames=False, acceptor_indices=()):
     """A frame contributes at most once per residue contact and per D-H-A triple."""
     from scipy.spatial import cKDTree
     contacts, hb = Counter(), Counter()
@@ -55,6 +55,9 @@ def geometry(x, atoms, edges, ligand, fragments=None, *, include_frames=False):
     # Only terminal carbon-bound oxygen or explicit water. Never invent an H.
     acceptors = [i for i,a in enumerate(atoms) if a[1]=="O" and
                  sorted(atoms[j][1] for j in adj[i]) in (["C"],["H","H"])]
+    # Prepared STI uses a pinned, charge-aware nitrogen list. Never infer N
+    # acceptors from element alone, or from a display-only docking graph.
+    acceptors += list(acceptor_indices)
     for frame_index, frame in enumerate(x):
         if lig and rec:
             distances = cKDTree(frame[lig]).query(frame[rec])[0]

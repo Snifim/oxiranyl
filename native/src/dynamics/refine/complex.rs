@@ -17,6 +17,7 @@ pub(super) struct Model {
     pub pin: Option<String>,
     pub snapshot: J,
     pub show_input: bool,
+    pub show_abl: bool,
     pub notice: String,
     pub surface: Option<render::Draw>,
     pub surface_request: bool,
@@ -41,7 +42,17 @@ pub(super) fn key(a: &J) -> &str {
         .map(|x| x.0)
         .unwrap_or("")
 }
-fn atom_name(a: &J) -> &str {
+pub(super) fn residue_shell(atoms: &[J], xyz: &[Vec3], center: Vec3, radius: f32) -> Vec<bool> {
+    let included = atoms
+        .iter()
+        .zip(xyz)
+        .filter(|(a, p)| a["element"] != "H" && p.distance(center) <= radius)
+        .map(|(a, _)| key(a))
+        .collect::<BTreeSet<_>>();
+    atoms.iter().map(|a| included.contains(key(a))).collect()
+}
+
+pub(super) fn atom_name(a: &J) -> &str {
     a["id"]
         .as_str()
         .unwrap_or("")
@@ -88,7 +99,7 @@ impl Workspace {
         self.camera.rot = cam.rot;
         self.model = Model {
             from_pose: true,
-            full: true,
+            full: false,
             lines: true,
             ..Default::default()
         };
@@ -133,6 +144,61 @@ impl Workspace {
         self.model.from_pose = !snapshot.is_null();
         self.model.snapshot = snapshot;
         self.send("Checking AMBER inputs", req);
+    }
+    pub(super) fn load_abl(&mut self) {
+        let mut req = json!({"op":"open","kind":"abl","confirmed":true,"run":1,"rank":1});
+        let pose = self.pose();
+        if pose {
+            let d = &self.doc;
+            let ids = &d["topology"]["poseEvidence"]["abl"];
+            req["run"] = ids[0].clone();
+            req["rank"] = ids[1].clone();
+            req["source"] = d["topology"]["source"].clone();
+            req["mapping"] = list(&d["topology"]["atoms"])
+                .iter()
+                .enumerate()
+                .filter(|(_, a)| a["element"] != "H" && a["extra"] != true)
+                .map(|(i, a)| {
+                    json!({"id":a["id"],"element":a["element"],"residue":a["residue"],
+                                  "ligand":i>=split(d),"xyz":d["xyz"][i]})
+                })
+                .collect::<Vec<_>>()
+                .into();
+        }
+        let cam = self.camera.clone();
+        let pending_pair = if pose { self.view_pair() } else { J::Null };
+        let snapshot = if pose { self.doc.take() } else { J::Null };
+        *self = Self {
+            session: Some(Session::new()),
+            grab: true,
+            group: 2,
+            region: 3,
+            stiffness: 2000,
+            pending_pair,
+            camera: if pose { cam } else { Default::default() },
+            ..Default::default()
+        };
+        self.model.snapshot = snapshot;
+        self.model.from_pose = pose;
+        self.send("Checking 1IEP atoms and parameters", req);
+    }
+    pub(super) fn abl_setup(&mut self, ui: &mut Ui) {
+        if !self.model.show_abl {
+            return;
+        }
+        let mut open = false;
+        ui.group(|ui|{
+            ui.strong(if self.pose(){"Prepare the original saved pose"}else{"Imatinib · ABL · 1IEP · run 1 · pose 1"});
+            small(ui,"Chain A 225–498 · ff14SB · modeled OXT and H · charged termini · neutral HIE. Imatinib +1 · GAFF2 with AM1-BCC and estimated terms.");
+            small(ui,"Exploratory vacuum model without waters or ions. No binding or stability estimate. Opening replaces this workspace and resets manual changes. Save first.");
+            ui.horizontal_wrapped(|ui|{
+                open=ui.button("Open prepared complex").clicked();
+                if ui.button("Cancel").clicked(){self.model.show_abl=false;}
+            });
+        });
+        if open {
+            self.load_abl();
+        }
     }
     pub(super) fn inputs(&mut self, ui: &mut Ui) {
         if !self.model.show_input {
@@ -326,6 +392,7 @@ pub(super) fn contacts(d: &J, x: &[Vec3], cutoff: f32) -> BTreeMap<String, Hit> 
     let heavy: Vec<_> = (n..x.len())
         .filter(|&i| atoms[i]["element"] != "H")
         .collect();
+    let supported = list(&d["topology"]["additionalAcceptors"]);
     let mut grid = BTreeMap::<[i32; 3], Vec<usize>>::new();
     let cell = |p: Vec3| (p / cutoff).floor().as_ivec3().to_array();
     for j in heavy {
@@ -360,10 +427,14 @@ pub(super) fn contacts(d: &J, x: &[Vec3], cutoff: f32) -> BTreeMap<String, Hit> 
                             "Water / ion"
                         } else if polar(i) && polar(j) && dist <= 3.5 {
                             for (d, a) in [(i, j), (j, i)] {
-                                if atoms[a]["element"] != "O"
-                                    || !(adj[a].len() == 1 && atoms[adj[a][0]]["element"] == "C"
-                                        || adj[a].len() == 2
-                                            && adj[a].iter().all(|&id| atoms[id]["element"] == "H"))
+                                if !supported.iter().any(|x| x.as_u64() == Some(a as u64))
+                                    && (atoms[a]["element"] != "O"
+                                        || !(adj[a].len() == 1
+                                            && atoms[adj[a][0]]["element"] == "C"
+                                            || adj[a].len() == 2
+                                                && adj[a]
+                                                    .iter()
+                                                    .all(|&id| atoms[id]["element"] == "H")))
                                 {
                                     continue;
                                 }
@@ -416,12 +487,16 @@ impl Workspace {
         }
         let x = self.moved();
         let d = &self.doc;
-        let atoms = list(&d["topology"]["atoms"]);
         let orig = xyz(d);
         let start = contacts(d, &orig, 4.);
         let now = contacts(d, &x, 4.);
         let active = contacts(d, &orig, 5.);
-        audit::show(ui, d, &x, atoms, &now);
+        audit::show(ui, d, &x, list(&d["topology"]["atoms"]), &now);
+        if let Some(k) = self.model.pin.clone() {
+            self.track_residue(ui, &k, &orig, &x, start.get(&k), now.get(&k));
+        }
+        self.trajectory_report(ui);
+        let atoms = list(&self.doc["topology"]["atoms"]);
         let mut keys = now
             .keys()
             .chain(start.keys())
@@ -458,15 +533,11 @@ impl Workspace {
                 }
             });
         }
-        if let Some(k) = &self.model.pin {
-            if let Some(h) = now
-                .get(k)
-                .or_else(|| start.get(k))
-                .or_else(|| active.get(k))
-            {
+        if let Some(k) = self.model.pin.clone().as_ref() {
+            if let Some(h) = now.get(k) {
                 let a = &atoms[h.i];
                 ui.label(format!(
-                    "{}  ↔  {}  ·  {:.2} Å",
+                    "Nearest   {}  ↔  {}  ·  {:.2} Å",
                     label(a),
                     label(&atoms[h.j]),
                     x[h.i].distance(x[h.j])
@@ -480,69 +551,65 @@ impl Workspace {
                         small(ui,&format!("Direct pair sum · kJ/mol\nCoulomb {:.2}   ·   LJ {:.2}\nVacuum terms only. No affinity estimate.",num(&t[0]),num(&t[1])));
                     }
                 }
-                if self.result()["method"] == "LangevinMiddle" {
-                    let rows = list(&self.result()["samples"]);
-                    let hits = rows
-                        .iter()
-                        .filter_map(|r| timeline::decode(r, x.len()).ok())
-                        .filter(|f| f[h.i].distance(f[h.j]) <= 4.)
-                        .count();
-                    small(
-                        ui,
-                        &format!(
-                            "This heavy pair within 4 Å   {hits} / {} MD samples",
-                            rows.len()
-                        ),
-                    );
-                }
-            } else {
-                small(ui, "Pinned residue left the pocket.");
             }
+
             if ui.small_button("Unpin").clicked() {
                 pin = None
             }
         }
-        for k in keys {
-            let (a, b) = (start.get(k), now.get(k));
-            let h = b.or(a).unwrap();
-            let change = match (a, b) {
-                (Some(l), Some(r)) if l.i == r.i && l.j == r.j => "Kept",
-                (Some(_), Some(_)) => "Shifted",
-                (None, _) => "Gained",
-                _ => "Lost",
-            };
-            let dist = |h: Option<&Hit>| h.map_or("—".to_owned(), |v| format!("{:.2}", v.dist));
-            if ui
-                .selectable_label(
-                    pin.as_ref() == Some(k),
-                    format!("{} {}    {} → {} Å", code(&atoms[h.i]), k, dist(a), dist(b)),
-                )
-                .clicked()
-            {
-                pin = Some(k.clone());
-            }
-            small(
-                ui,
-                &format!(
-                    "{change} · {} · {} ↔ {}",
-                    h.class,
-                    atom_name(&atoms[h.i]),
-                    atom_name(&atoms[h.j])
-                ),
-            );
-        }
-        if self.result()["method"] == "LangevinMiddle" {
+        egui::ScrollArea::vertical()
+            .id_salt("contact-list")
+            .max_height(260.)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for k in keys {
+                    let (a, b) = (start.get(k), now.get(k));
+                    let h = b.or(a).unwrap();
+                    let change = match (a, b) {
+                        (Some(l), Some(r)) if l.i == r.i && l.j == r.j => "Kept",
+                        (Some(_), Some(_)) => "Shifted",
+                        (None, _) => "Gained",
+                        _ => "Lost",
+                    };
+                    let dist =
+                        |h: Option<&Hit>| h.map_or("—".to_owned(), |v| format!("{:.2}", v.dist));
+                    if ui
+                        .selectable_label(
+                            pin.as_ref() == Some(k),
+                            format!("{} {}    {} → {} Å", code(&atoms[h.i]), k, dist(a), dist(b)),
+                        )
+                        .clicked()
+                    {
+                        pin = Some(k.clone());
+                    }
+                    small(
+                        ui,
+                        &format!(
+                            "{change} · {} · {} ↔ {}",
+                            h.class,
+                            atom_name(&atoms[h.i]),
+                            atom_name(&atoms[h.j])
+                        ),
+                    );
+                }
+            });
+        if self.result()["method"] == "LangevinMiddle" && !self.changed() && !self.busy() {
             let report = &self.result()["occupancy"];
             ui.collapsing("MD occupancy · explicit H",|ui|{
                 let total=list(&self.result()["samples"]).len();
                 for h in list(&report["hydrogen"]){
                     ui.label(format!("{}    {} / {total}",h["pair"].as_str().unwrap_or(""),h["count"]));
+                    if h["entries"].is_number(){
+                        let on=list(&h["activeFrames"]).iter().any(|x|x.as_u64()==Some(self.player.cursor as u64));
+                        small(ui,&format!("{} now · {} gained · {} lost between samples",if on{"Present"}else{"Absent"},h["entries"],h["exits"]));
+                    }
                 }
                 if list(&report["hydrogen"]).is_empty(){small(ui,"No qualifying cross-chain hydrogen geometry.")}
-                small(ui,"Terminal carbon-bound O or water acceptors. D–A 2–3.5 Å, H–A ≤2.5 Å, D–H–A ≥120°. Short sampled counts only.");
+                small(ui,"Carbonyl / water O and supported STI nitrogen acceptors. D–A 2–3.5 Å, H–A ≤2.5 Å, D–H–A ≥120°. Short sampled counts only.");
             });
         }
         if pin != self.model.pin {
+            self.tracking = tracking::Tracker::default();
             self.model.pin = pin;
             self.dirty = true;
         }
@@ -570,4 +637,19 @@ fn comparison_uses_both_receptor_and_ligand_coordinates() {
     x[2].x = 1.;
     x[3].x = 0.;
     assert_eq!(contacts(&d, &x, 4.)["A:1"].dist, 3.);
+}
+
+#[test]
+fn pocket_shell_preserves_whole_residues_without_borrowing_other_chains() {
+    let a = json!([{"id":"A:1:CA","element":"C"},{"id":"A:1:O","element":"O"},
+                  {"id":"B:1:CA","element":"C"},{"id":"B:1:H","element":"H"}]);
+    assert_eq!(
+        residue_shell(
+            list(&a),
+            &[Vec3::X, 3. * Vec3::X, 4. * Vec3::X, Vec3::ZERO],
+            Vec3::ZERO,
+            1.5
+        ),
+        [true, true, false, false]
+    );
 }

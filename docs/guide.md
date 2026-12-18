@@ -1,5 +1,7 @@
 # Oxiranyl guide
 
+**Mac 0.16.0** · [Watch imatinib move in ABL, track the same atom pair and compare two short runs](interactive-abl.md)
+
 See the [0.15.0 combined workspace guide](combined-workspace.md) for the new Docking handoff, streamed playback, reviewed systems and updated limits. The 0.11.0 workflow below is historical.
 
 **Mac 0.10.3** · [Read the molecular viewer and pose table](viewer-0103.md) · [Follow a hydrogen bond switch](dynamics.md#follow-a-hydrogen-bond-switch) · [Compare fragments, view flexible modes and play a short synthetic simulation](dynamics.md)

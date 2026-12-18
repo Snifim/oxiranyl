@@ -85,7 +85,7 @@ impl Capture {
     pub fn from_args() -> Option<Self> {
         let files = cfg!(target_os = "macos") && std::env::args_os().any(|s| s == "--check-085");
         let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091"||s=="--check-092"||s=="--check-093"||s=="--check-viewer");
-        let motion = std::env::args_os().any(|s|s=="--check-refinement"||s=="--check-complex" || s=="--check-motion" || s=="--check-water");
+        let motion = std::env::args_os().any(|s|s=="--check-refinement"||s=="--check-complex"||s=="--check-abl" || s=="--check-motion" || s=="--check-water");
         let typing = std::env::args_os().any(|s| s == "--check-086");
         let worksheet=std::env::args_os().any(|s|s=="--check-084");
         let interface=std::env::args_os().any(|s|s=="--check-083");
@@ -133,7 +133,7 @@ impl App {
             return;
         }
         if self.capture.as_ref().is_some_and(|s| s.motion) {
-            if std::env::args_os().any(|s|s=="--check-refinement"||s=="--check-complex"){
+            if std::env::args_os().any(|s|s=="--check-refinement"||s=="--check-complex"||s=="--check-abl"){
                 self.refinement_check(ctx);
                 return;
             }
@@ -1223,7 +1223,7 @@ impl App {
 }
 
 impl App {
-    // Explicit synthetic checks only. Opens no user studies, and never starts MD.
+    // Explicit, opt-in synthetic or public controls. Opens no user studies.
     fn refinement_check(&mut self,ctx:&egui::Context){
         use std::io::Write;
         self.tab=8;
@@ -1231,8 +1231,21 @@ impl App {
         ctx.request_repaint();
         let c=self.capture.as_mut().unwrap();
         let combined=std::env::args_os().any(|s|s=="--check-complex");
+        let abl=std::env::args_os().any(|s|s=="--check-abl");
         if c.step==0 {c.grab=self.motion.refine.handle;}
         let ready=match c.step {
+            0 if abl=>{
+                if c.frames==0 {
+                    let v=&self.d.abl["results"];
+                    let m=super::data::Molecule::from(v,&v["runs"][0]["poses"][0]["xyz"]);
+                    let mut doc=self.d.catalogs[1].pose_snapshot(&m,"Imatinib · run 1 · pose 1").unwrap();
+                    doc["topology"]["poseEvidence"]=serde_json::json!({"abl":[1,1],"score":v["runs"][0]["poses"][0]["score"],"reference":v["reference"],"maps":[]});
+                    self.motion.refine.dock(doc,&self.v.camera);
+                    self.motion.refine.display_protein(self.d.structures[1].clone());
+                }
+                true
+            },
+            _ if abl=>self.motion.refine.check_abl(c.step,c.frames==0),
             8 if combined=>{
                 if c.frames==0 {
                     let v=&self.d.abl["results"];
@@ -1262,7 +1275,7 @@ impl App {
             c.step+=1;
             c.pending=false;
             c.frames=0;
-            if c.step==if combined{16}else{10}{self.capture=None;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
+            if c.step==if abl{9}else if combined{16}else{10}{self.capture=None;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
         }else{assert!(c.frames<250);}
     }
 }

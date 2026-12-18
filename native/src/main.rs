@@ -1078,7 +1078,7 @@ impl App {
                                 Ok(mut doc)=>{
                                     doc["topology"]["poseEvidence"]=if self.system==2{
                                         let v=&self.d.abl["results"];
-                                        serde_json::json!({"score":v["runs"][self.trial]["poses"][self.pose]["score"],"reference":v["reference"],"maps":[],"protein":self.d.abl_sha})
+                                        serde_json::json!({"score":v["runs"][self.trial]["poses"][self.pose]["score"],"reference":v["reference"],"maps":[],"protein":self.d.abl_sha,"abl":[self.trial+1,self.pose+1]})
                                     }else{
                                         let study=&self.jobs.custom;
                                         serde_json::json!({"score":study["poses"][self.pose]["score"],"reference":study["review"]["reference"]["xyz"],"maps":study["review"]["permutations"],"output":study["outputSHA256"]})
@@ -1513,7 +1513,7 @@ impl eframe::App for App {
             ui.label("Pick a residue, then choose a specific atom if needed. Fit side to selection adds padding on each face. Drag an amber corner for manual sizing. Save box keeps coordinates for the same file and model. Verify the site and authorize the search separately.");
             ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
             ui.heading("Whole-complex refinement on Mac");
-            ui.label("Docking → Refine pose opens a copy of the selected noncovalent pose. Explore geometric contacts or match an independently reviewed AMBER pair. Use Dynamics → Refine → Helix + ligand for a fully synthetic demonstration. Choose the mobile region and drag the gold ligand. Minimize, play recorded iterations, then Release & relax. Only a converged, released result enables short MD. Use End before editing and save branches before switching.");
+            ui.label("Docking → Refine pose opens a copy of the selected noncovalent pose. For imatinib use 1IEP dynamics… → Open prepared complex. Authorize Release & relax, choose End and run Short MD. Select a residue to track a specific pair. Explore geometric contacts or match an independently reviewed AMBER pair. Use Dynamics → Refine → Helix + ligand for a fully synthetic demonstration. Choose the mobile region and drag the gold ligand. Minimize, play recorded iterations, then Release & relax. Only a converged, released result enables short MD. Use End before editing and save branches before switching.");
             ui.label("Review → Add reviewed state to ensemble stages up to four separately reviewed receptors. Verify the common frame, then Dock ensemble. Save each study independently. No score is transferred to a moved pose.");
             ui.label("Validation → CP-17 → Inspect the X5C discrepancy explains the chemistry hold. External panel compares top and lower ranks on the same returned poses.");
             ui.heading("Dynamics on Mac");

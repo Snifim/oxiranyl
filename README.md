@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.16.0 Mac development candidate · build 40** adds [interactive imatinib–ABL dynamics](docs/interactive-abl.md) for 26 saved 1IEP poses. Start in **Dynamics → Refine → 1IEP dynamics…**. Track one atom pair as its neighbors change, replay a short OpenMM trajectory and compare runs from the same released frame. This restrained vacuum example is exploratory. Independent scientific and release review are pending.
+
 **0.15.0 Mac development candidate · build 39** combines [whole-complex refinement, live contacts, branch replay and receptor ensembles](docs/combined-workspace.md). Try Dynamics → Refine → Helix + ligand. A docking pose opens in geometry mode until matched to a reviewed AMBER system. CP-17 remains blocked. Scientific and release review are pending.
 
 **0.11.0 Mac development candidate · build 38** adds an opaque desktop interface, [synthetic interactive refinement and a preformed disulfide torsion scan](docs/refinement.md), alternate-score comparisons in Validation and the [four-copy X5C check](docs/cp17-comparison.md). CP-17 covalent docking remains blocked. Independent review and scientific promotion are pending.

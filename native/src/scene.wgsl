@@ -5,6 +5,7 @@ struct Camera {
     style: vec4<f32>, // front depth, contrast, volume opacity, surface opacity
     layers: vec4<f32>, // back depth, ribbon opacity, light azimuth, ambient occlusion
     wires: vec4<f32>, // opacity, surface tone, ribbon tone, carbon tone
+    contrast: vec4<f32>, // light canvas
 }
 @group(0) @binding(0) var<uniform> cam: Camera;
 struct Out {
@@ -60,6 +61,12 @@ fn tone(code:f32) -> vec3<f32> {
     } else if wire && i.occlusion > 0.5 {
         // Only ordinary wire carbons carry this flag. No tint on heteroatoms.
         rgb *= tone(cam.wires.w);
+    }
+    // An achromatic silhouette keeps pale atoms visible on a soft-white canvas.
+    // Scientific hue, depth ordering, cut planes and opacity stay unchanged.
+    if !protein && cam.contrast.x > 0.5 {
+        let pale = smoothstep(0.48, 0.84, min(i.color.r, min(i.color.g, i.color.b)));
+        rgb *= 1. - 0.32 * pale * (1. - smoothstep(0.12, 0.58, n.z));
     }
     return vec4(rgb,select(1.,alpha,protein || wire));
 }

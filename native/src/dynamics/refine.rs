@@ -61,42 +61,10 @@ fn accepted(row: &J, count: usize) -> bool {
                     .all(|a| a.as_f64().is_some_and(|n| n.abs() < 10000.))
         })
 }
-fn trace(ui: &mut Ui, data: &J, unit: f64, focus: usize) {
-    let vals: Vec<_> = list(data)
-        .iter()
-        .filter_map(J::as_f64)
-        .map(|v| v / unit)
-        .collect();
-    if vals.len() < 2 {
-        return;
-    }
-    let low = vals.iter().copied().fold(f64::INFINITY, f64::min);
-    let high = vals.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let (rect, _) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 43.), egui::Sense::hover());
-    let paint = ui.painter();
-    paint.rect_filled(rect, 8., ui.visuals().faint_bg_color);
-    let r = rect.shrink(7.);
-    let pts = vals
-        .iter()
-        .enumerate()
-        .map(|(i, v)| {
-            Pos2::new(
-                r.left() + r.width() * i as f32 / (vals.len() - 1) as f32,
-                r.bottom() - r.height() * ((v - low) / (high - low).max(1e-8)) as f32,
-            )
-        })
-        .collect();
-    let xpos = r.left() + r.width() * focus.min(vals.len() - 1) as f32 / (vals.len() - 1) as f32;
-    paint.vline(
-        xpos,
-        r.y_range(),
-        egui::Stroke::new(1.0_f32, ui.visuals().text_color()),
-    );
-    paint.add(egui::Shape::line(
-        pts,
-        egui::Stroke::new(1.8_f32, Color32::from_rgb(47, 166, 143)),
-    ));
+fn trace(ui:&mut Ui,data:&J,unit:f64,focus:usize,label:&str){
+    let Some(vals)=list(data).iter().map(|v|v.as_f64().map(|x|x/unit)).collect::<Option<Vec<_>>>() else{return};
+    let mut t=crate::chart::Trace::new(label,&vals);
+    t.focus=Some(focus); t.show(ui);
 }
 impl Workspace {
     fn busy(&self) -> bool {
@@ -995,7 +963,7 @@ impl Workspace {
             });
         }
     }
-    pub fn ui(&mut self, ui: &mut Ui, renderer: &Arc<render::Renderer>, jobs: &mut Jobs) {
+    pub fn ui(&mut self, ui: &mut Ui, renderer: &Arc<render::Renderer>, jobs: &mut Jobs,layout:&mut crate::analysis_panel::Layout) {
         ui.horizontal_wrapped(|ui| {
             ui.add_enabled_ui(!self.busy(), |ui| {
                 for (s, p) in [("Unlinked peptides", false), ("Fixed product", true)] {
@@ -1282,45 +1250,29 @@ impl Workspace {
             } else {
                 num(&self.instant()["step"]) as usize
             };
-            ui.horizontal(|ui| {
-                ui.label(if md {
-                    "Potential · MD"
-                } else {
-                    "Potential · iteration"
-                });
-                trace(ui, &r["trace"], 1., cursor);
+            let unit=if self.kcal {4.184}else{1.};
+            let name=if self.kcal {"Potential · kcal/mol"}else{"Potential · kJ/mol"};
+            ui.horizontal_wrapped(|ui|{
+                layout.toggle(ui);ui.label(name);
+                small(ui,if md{"MD samples"}else{"Minimizer iterations"});
+            });
+            layout.show(ui,"refine",|ui|{
+                if let Some(values)=list(&r["trace"]).iter().map(|v|v.as_f64().map(|x|x/unit)).collect::<Option<Vec<_>>>(){
+                    let mut t=crate::chart::Trace::new(name,&values);t.focus=Some(cursor);
+                    t.height=(ui.available_height()-4.).max(76.);
+                    t.x=if md{"Sample"}else{"Record"};t.show(ui);
+                }
             });
         }
-        let size = ui.available_size();
-        let side = size.x >= 635.;
-        let canvas = if side {
-            egui::vec2(size.x - 334., size.y)
-        } else {
-            egui::vec2(size.x, size.y * 0.43)
-        };
-        let body = |ui: &mut Ui| {
-            ui.allocate_ui_with_layout(canvas, egui::Layout::top_down(egui::Align::Min), |ui| {
-                ui.set_max_size(canvas);
-                self.renderer(ui, renderer);
-            });
-            let panel = if side {
-                egui::vec2(320., size.y)
-            } else {
-                ui.available_size()
-            };
-            ui.allocate_ui_with_layout(panel, egui::Layout::top_down(egui::Align::Min), |ui| {
-                ui.set_max_size(panel);
-                egui::ScrollArea::vertical()
-                    .id_salt("refinement")
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| self.inspector(ui, jobs));
-            });
-        };
-        if side {
-            ui.horizontal_top(body);
-        } else {
-            ui.vertical(body);
-        }
+        layout.inspector(ui,false,|ui|{
+            egui::ScrollArea::vertical().id_salt("refinement").auto_shrink([false,false]).show(ui,|ui|self.inspector(ui,jobs));
+        });
+        let rect=ui.available_rect_before_wrap();
+        ui.scope_builder(egui::UiBuilder::new().max_rect(rect),|ui|{
+            ui.set_clip_rect(ui.clip_rect().intersect(rect));
+            self.renderer(ui,renderer);
+        });
+
     }
 }
 

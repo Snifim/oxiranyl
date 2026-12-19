@@ -18,6 +18,8 @@ fn report() -> &'static J {
 }
 
 fn plot(ui: &mut Ui, errors: &[J]) {
+    if errors.is_empty(){return;}
+    small(ui,"Atom displacement · Å     /     dashed line at 2 Å");
     let (rect, response) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), 92.), egui::Sense::hover());
     let scale = errors.iter().map(num).fold(2.5, f64::max) as f32;
@@ -30,16 +32,16 @@ fn plot(ui: &mut Ui, errors: &[J]) {
             egui::pos2(rect.left() + (i + 1) as f32 * x - 1., rect.bottom()),
         );
         let color = if d > 2. {
-            Color32::from_rgb(217, 134, 85)
+            crate::chart::ink(ui).threshold
         } else {
-            Color32::from_rgb(72, 162, 146)
+            crate::chart::ink(ui).primary
         };
         ui.painter().rect_filled(bar, 2., color);
     }
-    ui.painter()
-        .hline(rect.x_range(), y(2.), (1., ui.visuals().text_color()));
+    ui.painter().extend(egui::Shape::dashed_line(&[egui::pos2(rect.left(),y(2.)),egui::pos2(rect.right(),y(2.))],egui::Stroke::new(1.5_f32,crate::chart::ink(ui).second),5.,3.));
     if let Some(p) = response.hover_pos() {
         let index = (((p.x - rect.left()) / x) as usize).min(errors.len() - 1);
+        ui.painter().vline(rect.left()+(index as f32+0.5)*x,rect.y_range(),(1.,crate::appearance::colors(ui).accent));
         response.on_hover_text(format!(
             "Atom {}   ·   {:.3} Å",
             index + 1,

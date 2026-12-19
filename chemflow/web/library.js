@@ -101,7 +101,7 @@ function applyAppearance(mode){
  document.documentElement.dataset.theme=dark?"dark":"light";
  if(viewer){viewer.setBackgroundColor(sceneBackground());viewer.render()}
 }
-const sceneBackground=()=>document.documentElement.dataset.theme==="dark"?"#191919":"#f7f7f7";
+const sceneBackground=()=>getComputedStyle(document.documentElement).getPropertyValue("--scene").trim();
 window.addEventListener("unhandledrejection",e=>fail(e.reason));
 
 async function api(path,data={},binary=false,upload=false){

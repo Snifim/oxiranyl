@@ -66,13 +66,19 @@ const TABS: [&str; 9] = [
     "Dynamics",
 ];
 const SAMPLE: &str = include_str!("../../chemflow/web/Aster-01.mol");
-const CANVAS: Color32 = Color32::from_gray(247);
 const INK: Color32 = Color32::from_rgb(29, 29, 31);
 
 fn install_fonts(ctx: &egui::Context) -> bool {
     #[cfg(target_os = "macos")]
     let (text, display) = {
-        let Ok(text) = std::fs::read("/System/Library/Fonts/SFNS.ttf") else {
+        use std::os::unix::ffi::OsStrExt;
+        extern "C" {fn ox_system_font(out:*mut std::ffi::c_char,capacity:usize)->bool;}
+        let mut path=[0u8;4096];
+        // AppKit writes a bounded, null-terminated path on success.
+        let found=unsafe{ox_system_font(path.as_mut_ptr().cast(),path.len())};
+        let selected=std::ffi::CStr::from_bytes_until_nul(&path).ok()
+            .filter(|_|found).and_then(|s|std::fs::read(std::ffi::OsStr::from_bytes(s.to_bytes())).ok());
+        let Some(text) = selected.or_else(||std::fs::read("/System/Library/Fonts/SFNS.ttf").ok()) else {
             return false;
         };
         (text.clone(), text)
@@ -122,22 +128,15 @@ fn num(v: &J) -> f64 {
     v.as_f64().unwrap_or_default()
 }
 fn primary_button(ui: &Ui, title: &'static str) -> egui::Button<'static> {
-    let (text, fill) = if ui.visuals().dark_mode {
-        (Color32::from_gray(28), Color32::from_gray(236))
-    } else {
-        (Color32::WHITE, Color32::from_gray(38))
-    };
+    let p=appearance::colors(ui);
+    let (text,fill)=(p.canvas,p.ink);
     egui::Button::new(RichText::new(title).color(text).strong())
         .fill(fill)
         .corner_radius(appearance::CONTROL_RADIUS)
 }
 
-fn group(ui: &Ui) -> egui::Frame {
-    egui::Frame::new()
-        .fill(appearance::surface(ui.visuals().dark_mode))
-        .inner_margin(18)
-        .corner_radius(appearance::PANEL_RADIUS)
-}
+mod chart;
+mod analysis_panel;
 
 struct App {
     shell: shell::Shell,
@@ -205,40 +204,11 @@ impl App {
         let thermal = std::env::args_os().any(|s| s == "--show-thermal");
         let adapter = format!("{:?}  ·  {}", gpu.backend, gpu.name);
         let appearance = appearance::Appearance::new(&cc.egui_ctx);
-        cc.egui_ctx.all_styles_mut(|s| {
-            let dark = s.visuals.dark_mode;
-            let accent = if dark { Color32::from_gray(242) } else { Color32::from_gray(35) };
-            s.spacing.item_spacing = egui::vec2(8., 9.);
-            s.spacing.button_padding = egui::vec2(9., 6.);
-            s.spacing.interact_size.y = 29.;
-            s.visuals.panel_fill = if dark { Color32::from_gray(23) } else { CANVAS };
-            s.visuals.extreme_bg_color = s.visuals.panel_fill;
-            s.visuals.faint_bg_color = if dark { Color32::from_gray(42) } else { Color32::from_gray(250) };
-            s.visuals.hyperlink_color = accent;
-            s.visuals.text_cursor.stroke.color = accent;
-            s.visuals.window_fill = appearance::surface(dark);
-            appearance::rounded_controls(&mut s.visuals);
-            appearance::scrollbars(s);
-            s.visuals.widgets.hovered.bg_stroke = egui::Stroke::NONE;
-            s.visuals.widgets.active.weak_bg_fill = if dark { Color32::from_gray(78) } else { Color32::from_gray(214) };
-            s.visuals.widgets.active.bg_stroke = egui::Stroke::NONE;
-            s.visuals.override_text_color = Some(if dark { Color32::from_gray(237) } else { Color32::from_gray(33) });
-            s.visuals.selection.bg_fill = if dark { Color32::from_gray(69) } else { Color32::from_gray(225) };
-            s.visuals.selection.stroke = egui::Stroke::new(1_f32, accent);
-            s.visuals.widgets.inactive.bg_stroke = egui::Stroke::NONE;
-            s.visuals.widgets.noninteractive.bg_stroke = egui::Stroke::NONE;
-            s.visuals.widgets.inactive.weak_bg_fill = if dark { Color32::from_gray(48) } else { Color32::from_gray(241) };
-            s.visuals.widgets.hovered.weak_bg_fill = if dark { Color32::from_gray(59) } else { Color32::from_gray(232) };
-            s.text_styles.get_mut(&egui::TextStyle::Heading).unwrap().size = 16.;
-            s.text_styles.get_mut(&egui::TextStyle::Small).unwrap().size = 12.;
-            for t in [egui::TextStyle::Body, egui::TextStyle::Button] {
-                s.text_styles.get_mut(&t).unwrap().size = 14.;
-            }
-        });
         let capture=smoke::Capture::from_args();
         let replay=jobs::extended_reader() && std::env::args_os().any(|s|s=="--water-replay");
         let recovery=recovery::Recovery::new(capture.is_some()||replay);
         let mut shell=shell::Shell::new();
+        appearance::install(&cc.egui_ctx,shell.still);
         let (sidebar,inspector)=recovery.layout(&mut shell);
         let mut v=View::new(render::Renderer::new(state));
         recovery.restore_display(&mut v);
@@ -479,7 +449,7 @@ impl App {
         }
         egui::TopBottomPanel::top("study-heading")
             .frame(egui::Frame::new().fill(ctx.style().visuals.panel_fill)
-                .inner_margin(egui::Margin { left: 34, right: 34, top: 12, bottom: 6 }))
+                .inner_margin(egui::Margin { left: 16, right: 16, top: 8, bottom: 8 }))
             .show(ctx, |ui| {
                 let old = self.system;
                 let ready = self.study.page == 4 && self.jobs.custom["action"] == "dock";
@@ -712,6 +682,8 @@ impl App {
                 let runs = list(&abl["runs"]);
                 if !self.heatmap {
                     ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x=4.;
+                        ui.spacing_mut().button_padding.x=6.;
                         for (i, _) in runs.iter().enumerate() {
                             if ui
                                 .selectable_value(&mut self.trial, i, format!("Run {}", i + 1))
@@ -1057,6 +1029,12 @@ impl App {
             ui.horizontal_wrapped(|ui|{
                 if self.system!=4 && ui.selectable_label(self.pocket.active,"Pocket labels").on_hover_text("Inspect nearby residues and measure saved coordinates").clicked() {
                     self.toggle_labels();
+                }
+                if self.system!=4 && self.pocket.active && !self.pocket.residues_hidden() {
+                    self.pocket.measure_picker(ui);
+                }
+                if matches!(self.system,0|1|2) || self.system==4&&self.study.page==4&&!preview {
+                    self.shell.layout.toggle(ui);
                 }
                 let label=match self.system {
                     0 => format!("CP-17 · {} · seed {}",EDITS[self.edit],self.d.cp["variants"][EDITS[self.edit]]["runs"][self.pose]["seed"]),
@@ -1503,7 +1481,7 @@ impl eframe::App for App {
         if !dialogs::pending() { self.shortcuts(ctx); }
         self.receive_picture(ctx);
         let canvas = ctx.style().visuals.panel_fill;
-        egui::Window::new("Oxiranyl guide").open(&mut self.guide).default_width(440.).vscroll(true).show(ctx,|ui|{
+        egui::Window::new("Oxiranyl guide").fade_in(false).fade_out(false).open(&mut self.guide).default_width(440.).vscroll(true).show(ctx,|ui|{
             ui.heading(RELEASE);
             provenance::show(ui);
             ui.label("Hover at the left or right edge to reveal a hidden panel. Pin keeps it visible. Use ⌘1 and ⌘2 to toggle panels or ⌘K to find commands. Use − and + below Guide for text size. Drag the inspector edge to resize it.");
@@ -1548,6 +1526,7 @@ impl eframe::App for App {
             ui.label("CP-17 edits load saved searches. Carfilzomib distance guides use the reacted positions in CP-17. Choose the experimental study to inspect its deposited bonds.");
             ui.heading("Work with your own files");
             ui.label("Use Open structure… in Molecular Workspace for V2000 or V3000 MOL/SDF and expanded CDXML on Mac. Verify the filename and record. Choose Generate 3D for a separate preview of a flat drawing. Use Properties for descriptors, or Stoichiometry to review a reaction and export CSV. New study accepts fitted atomic models and a reviewed rigid receptor for docking.");
+            ui.label("Use the layout icon beside the sidebar button to switch between Compact, Expanded and Hidden or restore the default layout. Drag panel edges to resize. Click a table heading to sort. Click a third time for source order. Analysis opens the lower plots in supported views.");
             ui.label("On Mac, choose Oxiranyl → Settings… for System, Light or Dark appearance. In Stoichiometry, File → Open… accepts worksheet JSON. In Molecular Workspace it accepts MOL, SDF or CDXML. The installer includes offline file inspection and RDKit properties.");
             ui.heading("Presentation and recovery");
             ui.label("Use ⇧⌘P for presentation, Esc to return and ⇧⌘E to export a PNG of the viewer. Select Focus cloud to dim the protein temporarily. Selecting a residue centers it without resetting rotation.");
@@ -1559,7 +1538,8 @@ impl eframe::App for App {
             .frame(egui::Frame::new().fill(canvas).inner_margin(10))
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(&self.jobs.status).color(ui.visuals().hyperlink_color));
+                    if self.jobs.busy(){ui.spinner();}
+                    ui.label(&self.jobs.status);
                     if !self.jobs.busy() && ui.small_button("Dismiss").clicked(){self.jobs.status.clear();}
                 });
             });
@@ -1579,20 +1559,39 @@ impl eframe::App for App {
                 });
         }
         self.v.rect=None;
-        let pad=if self.shell.presenting {0} else if self.tab<=1 {8} else {16};
+        let model=self.tab<=1 || self.tab==8;
+        let pad=if self.shell.presenting {0} else if model {8} else {16};
+        let fill=if model {appearance::palette(ctx.style().visuals.dark_mode).viewport}else{canvas};
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(canvas).inner_margin(pad))
+            .frame(egui::Frame::new().fill(fill).inner_margin(pad))
             .show(ctx, |ui| {
-                let mut frame=group(ui);
-                if self.tab<=1 { frame=frame.inner_margin(if self.shell.presenting {0}else{10}); }
-                frame.show(ui, |ui| {
+                ui.scope(|ui| {
                     ui.set_min_size(ui.available_size());
                     if self.tab == 8 {
-                        self.motion.ui(ui, &mut self.jobs, &self.v.renderer);
+                        self.motion.ui(ui, &mut self.jobs, &self.v.renderer,&mut self.shell.layout);
                         if std::mem::take(&mut self.motion.refine.back){self.tab=0;}
                         return;
                     }
                     if self.tab <= 1 {
+                        if self.has_model()&&!self.shell.presenting&&self.shell.layout.expanded {
+                            let poses=match self.system{
+                                0=>list(&self.d.cp["variants"][EDITS[self.edit]]["runs"]),
+                                1=>list(&self.d.cf["poses"]),
+                                2=>list(&self.d.abl["results"]["runs"][self.trial]["poses"]),
+                                4 if self.study.page==4=>list(&self.jobs.custom["poses"]),
+                                _=>&[]
+                            };
+                            if !poses.is_empty(){
+                                self.shell.layout.show(ui,"scores",|ui|{
+                                    ui.strong("Vina score · kcal/mol");
+                                    if let Some(values)=poses.iter().map(|p|p["score"].as_f64()).collect::<Option<Vec<_>>>(){
+                                        let mut t=chart::Trace::new("Vina · kcal/mol",&values);
+                                        t.dots=true;t.focus=Some(self.pose);t.interactive=true;t.x="Row";t.height=(ui.available_height()-4.).max(66.);
+                                        if let Some(idx)=t.show(ui){self.pose=idx;}
+                                    }else{small(ui,"Scores unavailable for this view.");}
+                                });
+                            }
+                        }
                         self.scene(ui);
                         return;
                     }

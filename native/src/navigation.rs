@@ -65,18 +65,23 @@ impl App {
     }
     pub fn destinations(&mut self, ui: &mut Ui) {
         let width = ui.available_width();
+        let compact = width < 96.;
         let short = ui.ctx().screen_rect().height() < 750.;
-        ui.spacing_mut().item_spacing.y = if short { 1. } else { 3. };
+        ui.spacing_mut().item_spacing.y = if short { 2. } else { 4. };
         for (index, (group, items)) in GROUPS.iter().enumerate() {
-            let gap = if short { 7. } else { 13. };
+            let gap = if short { 8. } else { 16. };
             if index == 0 {
                 ui.add_space(4.);
             } else {
                 appearance::group_gap(ui, gap);
             }
-            small(ui, group);
+            if !compact {
+                small(ui, group);
+            }
             for &(tab, name) in *items {
-                let active = if self.tab == 8 { tab == 13 } else if self.tab == 0 && self.system != 4 && self.pocket.active {
+                let active = if self.tab == 8 {
+                    tab == 13
+                } else if self.tab == 0 && self.system != 4 && self.pocket.active {
                     tab == 9
                 } else {
                     self.tab == tab
@@ -85,14 +90,22 @@ impl App {
                     egui::vec2(width, if short { 26. } else { 30. }),
                     egui::Sense::click(),
                 );
-                if active || response.hovered() {
-                    let fill = if active {
+                let fade = ui.ctx().animate_bool_with_time(
+                    response.id,
+                    active || response.hovered() || response.has_focus(),
+                    if self.shell.still { 0. } else { 0.14 },
+                );
+                if fade > 0. {
+                    let color = if active {
                         appearance::selection(ui)
                     } else {
-                        ui.visuals().widgets.hovered.weak_bg_fill
+                        appearance::colors(ui).hover
                     };
-                    ui.painter()
-                        .rect_filled(rect, appearance::CONTROL_RADIUS, fill);
+                    ui.painter().rect_filled(
+                        rect,
+                        appearance::CONTROL_RADIUS,
+                        color.gamma_multiply(fade),
+                    );
                 }
                 response.widget_info(|| {
                     egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name)
@@ -101,24 +114,32 @@ impl App {
                     ui,
                     ICONS[tab],
                     egui::Rect::from_center_size(
-                        rect.left_center() + egui::vec2(17., 0.),
-                        egui::vec2(15., 15.),
+                        if compact {
+                            rect.center()
+                        } else {
+                            rect.left_center() + egui::vec2(16., 0.)
+                        },
+                        egui::vec2(16., 16.),
                     ),
                     ui.visuals().text_color(),
                 );
-                let label = RichText::new(name).size(13.);
-                let text = egui::WidgetText::from(if active { label.strong() } else { label });
-                let galley = text.into_galley(
-                    ui,
-                    Some(egui::TextWrapMode::Extend),
-                    rect.width(),
-                    egui::TextStyle::Button,
-                );
-                ui.painter().galley(
-                    rect.left_center() + egui::vec2(34., -galley.size().y * 0.5),
-                    galley,
-                    ui.visuals().text_color(),
-                );
+                if compact {
+                    response.clone().on_hover_text(name);
+                } else {
+                    let label = RichText::new(name).size(13.);
+                    let text = egui::WidgetText::from(if active { label.strong() } else { label });
+                    let galley = text.into_galley(
+                        ui,
+                        Some(egui::TextWrapMode::Extend),
+                        rect.width(),
+                        egui::TextStyle::Button,
+                    );
+                    ui.painter().galley(
+                        rect.left_center() + egui::vec2(34., -galley.size().y * 0.5),
+                        galley,
+                        ui.visuals().text_color(),
+                    );
+                }
                 response.context_menu(|ui| {
                     if ui.button(format!("Open {name}")).clicked() {
                         self.destination(tab);
@@ -139,7 +160,10 @@ impl App {
                 }
             }
         }
-        appearance::group_gap(ui, 13.);
+        if compact {
+            return;
+        }
+        appearance::group_gap(ui, 16.);
         #[cfg(not(target_os = "macos"))]
         self.appearance.menu(ui, &mut self.jobs.status);
         ui.horizontal(|ui| {
@@ -186,7 +210,7 @@ impl App {
     pub fn navigation(&mut self, ctx: &egui::Context) {
         if self.studies_open {
             let mut open = true;
-            egui::Window::new("Saved Studies")
+            egui::Window::new("Saved Studies").fade_in(false).fade_out(false)
                 .open(&mut open)
                 .resizable(false)
                 .default_width(410.)

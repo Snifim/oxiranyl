@@ -52,7 +52,7 @@ fn summary(series: &[f32]) -> (f32, f32, f32, f32) {
 }
 fn spark(ui: &mut Ui, values: &[f32], cursor: usize) {
     if values.len() > 1 {
-        trace(ui, &json!(values), 1., cursor.min(values.len() - 1))
+        trace(ui, &json!(values), 1., cursor.min(values.len() - 1),"Distance · Å")
     }
 }
 fn histogram(ui: &mut Ui, data: &J) {
@@ -72,7 +72,7 @@ fn histogram(ui: &mut Ui, data: &J) {
             egui::pos2(left + (w - 2.).max(0.), rect.bottom()),
         );
         ui.painter()
-            .rect_filled(bar, 2., Color32::from_rgb(47, 166, 143));
+            .rect_filled(bar, 2., crate::chart::ink(ui).primary);
         ui.interact(bar, ui.id().with(("energy", i)), egui::Sense::hover())
             .on_hover_text(format!(
                 "{:.2} to {:.2} kJ/mol · {} samples",
@@ -255,11 +255,11 @@ impl Workspace {
                 )
             };
             let paint = ui.painter();
-            paint.rect_filled(bounds, 7., ui.visuals().faint_bg_color);
+            paint.hline(rect.x_range(),rect.bottom(),(1.,crate::appearance::colors(ui).rule));
             for w in samples.windows(2) {
                 paint.line_segment(
                     [plot(w[0]), plot(w[1])],
-                    (1.8, Color32::from_rgb(47, 166, 143)),
+                    (1.8, crate::chart::ink(ui).primary),
                 );
             }
             if let Some(point) = samples.last() {
@@ -314,7 +314,7 @@ impl Workspace {
                             let v = terms.iter().map(|p| num(&p[i]) as f32).collect::<Vec<_>>();
                             let (mean, sd, _, _) = summary(&v);
                             ui.label(format!("{label}   {mean:.2} ± {sd:.2}"));
-                            spark(ui, &v, self.player.cursor);
+                            trace(ui,&json!(v),1.,self.player.cursor,&format!("{label} · kJ/mol"));
                         }
                         small(
                             ui,
@@ -365,7 +365,7 @@ impl Workspace {
                 rmsd.get(self.player.cursor).map(num).unwrap_or_default()
             ),
         );
-        trace(ui, &stats["ligandRMSD"], 1., self.player.cursor);
+        trace(ui, &stats["ligandRMSD"], 1., self.player.cursor,"Ligand RMSD · Å");
         small(ui,"Fixed frame · no fitting. Equal weight per stored sample. These short runs cannot establish equilibrium.");
         if stats["limited"] == true {
             small(ui, "Per-frame energy series exceed the analysis limit.");

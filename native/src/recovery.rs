@@ -16,6 +16,8 @@ const SCHEMA: &str = "oxiranyl-recovery/1";
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone, Copy)]
 struct Preferences {
+    #[serde(default)]
+    layout:crate::analysis_panel::Layout,
     sidebar: bool,
     inspector: bool,
     width: f32,
@@ -229,6 +231,7 @@ impl Recovery {
     }
     pub fn layout(&self, shell: &mut shell::Shell) -> (bool, bool) {
         if let Some(p) = self.prefs {
+            shell.layout=p.layout.bounded();
             shell.width = p.width.clamp(270., 540.);
             return (p.sidebar, p.inspector);
         }
@@ -299,6 +302,7 @@ impl App {
             return Ok(());
         };
         let prefs = Preferences {
+            layout:self.shell.layout,
             sidebar: self.sidebar,
             inspector: self.inspector,
             width: self.shell.width,

@@ -32,7 +32,7 @@ impl Panel {
         }
     }
 
-    pub fn scale(&self,factor:f32) {
+    pub fn scale(&self, factor: f32) {
         self.ctx.set_pixels_per_point(factor);
     }
     fn frame(&mut self, draw: &mut impl FnMut(&mut Ui), pointer: Option<(Pos2, bool)>) {
@@ -68,7 +68,10 @@ impl Panel {
         self.colors.clear();
         for shape in output.shapes {
             if let egui::Shape::Rect(r) = &shape.shape {
-                if r.corner_radius.nw == 11 || r.corner_radius.nw == 16 {
+                if [crate::appearance::CONTROL_RADIUS, 10].contains(&r.corner_radius.nw)
+                    && r.fill
+                        == crate::appearance::palette(self.ctx.style().visuals.dark_mode).field
+                {
                     self.fields.push(r.rect);
                 }
             }
@@ -169,7 +172,7 @@ impl Panel {
 }
 
 #[test]
-fn table_centers_complete_values_and_selects_pose() {
+fn table_right_aligns_complete_values_and_selects_pose() {
     for w in [310., 580., 1100.] {
         let mut panel = Panel::new(w);
         let mut selection = 0;
@@ -185,7 +188,7 @@ fn table_centers_complete_values_and_selects_pose() {
         assert_eq!(selection, 2);
         panel.show(|ui| crate::table::show(ui, "panel", &headers, &rows, None));
         for row in &rows {
-            let dx = panel.label(&row[1]).center().x - panel.label("Value").center().x;
+            let dx = panel.label(&row[1]).right() - panel.label("Value").right();
             assert!(dx.abs() <= 1., "misaligned value at {w} by {dx}");
         }
     }
@@ -252,7 +255,7 @@ fn entry_padding_and_baseline_match_for_hints_and_text() {
                 });
                 let text = panel.label("Type here");
                 let field = panel.fields[0];
-                assert!((10.0..=12.5).contains(&(text.left() - field.left())));
+                assert!((7.0..=9.5).contains(&(text.left() - field.left())));
                 if multiline {
                     assert!(text.top() - field.top() >= 8.);
                 } else {
@@ -285,7 +288,7 @@ fn placeholder_color_is_distinct_from_entered_text_in_both_themes() {
                     };
                     crate::appearance::entry(ui, 190., edit, "Name", multiline);
                 });
-                let gray = egui::Color32::from_gray(if dark { 162 } else { 105 });
+                let gray = crate::appearance::muted(dark);
                 let visible = panel
                     .labels
                     .iter()
@@ -321,5 +324,57 @@ fn heading_has_no_duplicate_label_or_overlapping_actions() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn sorting_does_not_renumber_pose_selection() {
+    let rows = vec![
+        vec!["Pose 1".to_string(), "-7.20".to_string()],
+        vec!["Pose 2".to_string(), "-9.40".to_string()],
+        vec!["Pose 3".to_string(), "-8.10".to_string()],
+    ];
+    let mut panel = Panel::new(350.);
+    let mut selected = 0;
+    let mut draw = |ui: &mut Ui| {
+        crate::table::show(
+            ui,
+            "pose-sort",
+            &["Pose", "Score"],
+            &rows,
+            Some(&mut selected),
+        )
+    };
+    panel.click("Score", &mut draw);
+    assert!(panel.label("Pose 2").top() < panel.label("Pose 1").top());
+    panel.click("Pose 2", &mut draw);
+    panel.click("Score", &mut draw);
+    assert!(panel.label("Pose 2").top() > panel.label("Pose 1").top());
+    panel.click("Score", &mut draw);
+    assert!(panel.label("Pose 1").top() < panel.label("Pose 2").top());
+    assert_eq!(selected, 1);
+}
+#[test]
+fn lower_panel_reserves_space_and_restores_the_view() {
+    for height in [340., 540., 880.] {
+        let mut panel = Panel::new(700.);
+        let mut layout = crate::analysis_panel::Layout::default();
+        let mut bottom = 0.;
+        let mut shown = 0.;
+        let mut hidden = 0.;
+        panel.show(|ui| {
+            ui.set_max_height(height);
+            layout.expanded = true;
+            layout.show(ui, "test", |ui| bottom = ui.max_rect().top());
+            shown = ui.available_rect_before_wrap().bottom();
+        });
+        assert!(shown <= bottom);
+        panel.show(|ui| {
+            ui.set_max_height(height);
+            layout.expanded = false;
+            layout.show(ui, "test", |_| panic!("collapsed panel was drawn"));
+            hidden = ui.available_rect_before_wrap().bottom();
+        });
+        assert!(hidden > shown + 72.);
     }
 }

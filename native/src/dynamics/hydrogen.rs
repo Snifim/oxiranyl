@@ -324,7 +324,7 @@ impl Guide {
                     && !occupied.iter().any(|b: &egui::Rect| b.intersects(area))
                 {
                     occupied.push(area);
-                    painter.rect_filled(area, 5., ui.visuals().panel_fill.gamma_multiply(0.93));
+                    painter.rect_filled(area, 5., crate::appearance::colors(ui).inspector);
                     painter.galley(area.min + egui::vec2(5., 2.), galley, color);
                     break;
                 }
@@ -378,16 +378,14 @@ impl Guide {
             let (dh, ha, angle) = p.metrics(current, t.id);
             let deg = angle.map(|v| format!("{v:.1}°")).unwrap_or("—".into());
             egui::Frame::new()
-                .fill(if dark {
-                    Color32::from_gray(48)
-                } else {
-                    Color32::from_gray(239)
-                })
-                .inner_margin(11)
+                .fill(crate::appearance::colors(ui).raised)
+                .inner_margin(12)
                 .corner_radius(10.)
                 .show(ui, |ui| {
                     ui.set_min_width(ui.available_width());
                     ui.horizontal_wrapped(|ui| {
+                        let (key,_)=ui.allocate_exact_size(egui::vec2(10.,10.),egui::Sense::hover());
+                        ui.painter().rect_filled(key,2,crate::chart::series_color(i,dark));
                         ui.colored_label(ink(i, dark), RichText::new(short(r, t.id)).strong());
                         ui.label(if t.active(frame) {
                             "Meets criteria"
@@ -457,7 +455,7 @@ impl Guide {
                 paint.rect_filled(
                     egui::Rect::from_min_size(pt, egui::vec2(width + 0.25, h)),
                     0.,
-                    ink(j, dark),
+                    crate::chart::series_color(j, dark),
                 );
             }
         }

@@ -1,7 +1,7 @@
 //! Solvated studies have their own worker and on-disk checkpoints.
 //! Existing geometry previews and vacuum results never become physical inputs.
 use super::{session::Session, *};
-use egui::{Color32, RichText};
+use egui::RichText;
 use std::time::Duration;
 mod playback;
 mod report;
@@ -30,7 +30,11 @@ fn plan_name(p: &J) -> String {
     }
 }
 fn muted(ui: &mut Ui, s: impl Into<String>) {
-    ui.label(RichText::new(s).small().weak());
+    ui.label(
+        RichText::new(s)
+            .small()
+            .color(appearance::colors(ui).secondary),
+    );
 }
 fn heading(ui: &mut Ui, s: &str) {
     ui.add_space(5.);
@@ -397,7 +401,13 @@ impl Study {
             self.note = "Stopped. Open Local studies to resume the latest committed step.".into();
         }
     }
-    pub fn ui(&mut self, ui: &mut Ui, renderer: &Arc<render::Renderer>, jobs: &mut Jobs) {
+    pub fn ui(
+        &mut self,
+        ui: &mut Ui,
+        renderer: &Arc<render::Renderer>,
+        jobs: &mut Jobs,
+        layout: &mut crate::analysis_panel::Layout,
+    ) {
         if self.session.is_some() {
             if !self.note.is_empty() {
                 ui.label(&self.note);
@@ -431,7 +441,7 @@ impl Study {
         }
         ui.add_space(10.);
         if self.page == 4 {
-            self.compare_ui(ui, renderer);
+            self.compare_ui(ui, renderer, layout);
             return;
         }
         egui::ScrollArea::vertical()
@@ -505,4 +515,33 @@ fn solvent_plan_requires_paired_temperatures_and_regular_samples() {
     assert!(p.valid());
     p.steps += 1;
     assert!(!p.valid());
+}
+
+// The design harness may only reopen an existing isolated display fixture.
+impl Study {
+    pub(crate) fn capture_state(&self) -> Vec<u8> {
+        serde_json::to_vec(&(&self.result, self.playback.points().collect::<Vec<_>>())).unwrap()
+    }
+    pub(crate) fn display_check(&mut self, page: usize, first: bool) -> bool {
+        if first && page == 0 {
+            self.send(json!({"op":"catalog"}));
+            return false;
+        }
+        if self.session.is_some() {
+            return false;
+        }
+        assert!(self.note.is_empty(), "{}", self.note);
+        if !self.result.is_object() {
+            let studies = list(&self.catalog["studies"]);
+            assert_eq!(
+                studies.len(),
+                1,
+                "Provide exactly one saved display fixture"
+            );
+            self.send(json!({"op":"load","key":studies[0]["key"]}));
+            return false;
+        }
+        self.page = page + 2;
+        true
+    }
 }

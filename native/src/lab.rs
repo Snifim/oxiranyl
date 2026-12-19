@@ -115,7 +115,7 @@ pub fn assays(ui: &mut Ui, bbb: bool, data: &J) {
                     ui.vertical(|ui| {
                         ui.set_width(side);
                         ui.strong(name);
-                        let (rect, _) = ui.allocate_exact_size(
+                        let (rect, response) = ui.allocate_exact_size(
                             egui::vec2(side, side + 26.),
                             egui::Sense::hover(),
                         );
@@ -130,7 +130,7 @@ pub fn assays(ui: &mut Ui, bbb: bool, data: &J) {
                                 plot.bottom() - y * plot.height(),
                             )
                         };
-                        use egui::{vec2, Align2, Color32, FontId, Stroke};
+                        use egui::{vec2, Align2, FontId, Stroke};
                         let ink = ui.visuals().text_color();
                         let paint = ui.painter();
                         paint.text(
@@ -170,10 +170,15 @@ pub fn assays(ui: &mut Ui, bbb: bool, data: &J) {
                         }
                         paint.extend(egui::Shape::dashed_line(
                             &[pt(0., 0.), pt(1., 1.)],
-                            Stroke::new(1.25_f32, Color32::from_gray(147)),
+                            Stroke::new(1.25_f32, crate::chart::ink(ui).second),
                             5.,
                             4.,
                         ));
+                        if let Some(q)=response.hover_pos().filter(|q|plot.contains(*q)){
+                            let line=(1.,crate::appearance::colors(ui).secondary);
+                            paint.vline(q.x,plot.y_range(),line);
+                            paint.hline(plot.x_range(),q.y,line);
+                        }
                         let mut last = None;
                         for bin in list(&m["calibration"]) {
                             let (Some(x), Some(y)) =
@@ -185,12 +190,12 @@ pub fn assays(ui: &mut Ui, bbb: bool, data: &J) {
                             if let Some(prev) = last {
                                 ui.painter().line_segment(
                                     [prev, p],
-                                    egui::Stroke::new(1.5_f32, ui.visuals().hyperlink_color),
+                                    egui::Stroke::new(1.5_f32, crate::chart::ink(ui).primary),
                                 );
                             }
                             last = Some(p);
                             ui.painter()
-                                .circle_filled(p, 3.4, ui.visuals().hyperlink_color);
+                                .circle_filled(p, 3.4, crate::chart::ink(ui).primary);
                             ui.interact(
                                 egui::Rect::from_center_size(p, egui::vec2(13., 13.)),
                                 ui.id().with((name, bin["bin"].to_string())),

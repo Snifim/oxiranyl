@@ -1,5 +1,7 @@
 # Oxiranyl guide
 
+**Mac 0.17.1** · [Arrange the workspace, sort results and compare synchronized traces](desktop-0171.md)
+
 **Mac 0.17.0** · [Run paired explicit-water studies, resume and inspect contacts over time](solvent-md.md)
 
 **Mac 0.16.0** · [Watch imatinib move in ABL, track the same atom pair and compare two short runs](interactive-abl.md)

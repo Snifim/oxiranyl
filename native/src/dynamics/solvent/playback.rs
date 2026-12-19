@@ -41,6 +41,9 @@ fn coords(x: &J, n: usize) -> Result<Vec<Vec3>, String> {
         .collect()
 }
 impl Playback {
+    pub(super) fn points(&self) -> impl Iterator<Item = [f32; 3]> + '_ {
+        self.views.iter().flatten().flatten().map(|v| v.to_array())
+    }
     pub fn len(&self) -> usize {
         self.sample.len()
     }
@@ -203,7 +206,12 @@ impl Playback {
 }
 
 impl Study {
-    pub(super) fn compare_ui(&mut self, ui: &mut Ui, renderer: &Arc<render::Renderer>) {
+    pub(super) fn compare_ui(
+        &mut self,
+        ui: &mut Ui,
+        renderer: &Arc<render::Renderer>,
+        layout: &mut crate::analysis_panel::Layout,
+    ) {
         let d = &self.result;
         let p = &mut self.playback;
         let runs = list(&d["runs"]);
@@ -229,6 +237,7 @@ impl Study {
             }
             ui.toggle_value(&mut p.full, "Whole solute");
             ui.toggle_value(&mut p.water, "Nearby solvent");
+            layout.toggle(ui);
         });
         if p.ids != p.choice {
             self.swapping = true;
@@ -280,6 +289,36 @@ impl Study {
         if p.water {
             muted(ui,"Within 6 Å of ligand heavy atoms · red spheres are water O, violet Na⁺, green Cl⁻.");
         }
+        layout.show(ui, "solvent", |ui| {
+            ui.spacing_mut().item_spacing.y = 4.;
+            ui.columns(2, |cols| {
+                for (col, (key, name)) in cols.iter_mut().zip([
+                    ("rmsd", "Ligand RMSD · Å"),
+                    ("potential", "Box potential · kJ/mol"),
+                ]) {
+                    let series = |i: usize| {
+                        list(&runs[p.ids[i]]["traces"][key])
+                            .iter()
+                            .map(J::as_f64)
+                            .collect::<Option<Vec<_>>>()
+                    };
+                    if let (Some(a), Some(b)) = (series(0), series(1)) {
+                        col.horizontal_wrapped(|ui| {
+                            ui.strong(name);
+                            muted(ui, "A solid   B dashed");
+                        })
+                        .response
+                        .on_hover_text("All samples. Markers follow the saved 3D frames.");
+
+                        let mut t = crate::chart::Trace::new(name, &a);
+                        t.b = Some(&b);
+                        t.focus = Some(p.sample[p.frame]);
+                        t.height = (col.available_height() - 4.).max(64.);
+                        t.show(col);
+                    }
+                }
+            });
+        });
         p.draw(renderer, d, &self.selected);
         let s = p.sample[p.frame];
         let extent = if p.full {
@@ -291,43 +330,49 @@ impl Study {
         } else {
             p.extent
         };
-        ui.columns(2, |cols| {
-            for (i, col) in cols.iter_mut().enumerate() {
-                let r = &runs[p.ids[i]];
-                col.strong(label(r));
-                let mask = count(&r["fp"][self.selected.as_str()]["bins"][s]);
-                let name = if mask & 8 != 0 {
-                    "H geometry"
-                } else if mask > 0 {
-                    "Contact"
-                } else {
-                    "Outside 4 Å"
-                };
-                let text = if self.selected.is_empty() {
-                    String::new()
-                } else {
-                    format!("  ·  {}  {name}", self.selected)
-                };
-                muted(
-                    col,
-                    format!("RMSD {:.3} Å{text}", num(&r["traces"]["rmsd"][s])),
-                );
-                p.cam.interactive(
-                    col,
-                    renderer,
-                    p.draws[i].iter().cloned().collect(),
-                    None,
-                    None,
-                    None,
-                    None,
-                    Some(false),
-                    None,
-                    0.,
-                    p.center,
-                    extent,
-                    true,
-                );
-            }
+        // Ui::columns uses max_rect, which still contains the lower analysis
+        // panel. Limit the camera's parent to the remaining scene before drawing.
+        let scene = ui.available_rect_before_wrap();
+        ui.scope_builder(egui::UiBuilder::new().max_rect(scene), |ui| {
+            ui.set_clip_rect(ui.clip_rect().intersect(scene));
+            ui.columns(2, |cols| {
+                for (i, col) in cols.iter_mut().enumerate() {
+                    let r = &runs[p.ids[i]];
+                    col.strong(label(r));
+                    let mask = count(&r["fp"][self.selected.as_str()]["bins"][s]);
+                    let name = if mask & 8 != 0 {
+                        "H geometry"
+                    } else if mask > 0 {
+                        "Contact"
+                    } else {
+                        "Outside 4 Å"
+                    };
+                    let text = if self.selected.is_empty() {
+                        String::new()
+                    } else {
+                        format!("  ·  {}  {name}", self.selected)
+                    };
+                    muted(
+                        col,
+                        format!("RMSD {:.3} Å{text}", num(&r["traces"]["rmsd"][s])),
+                    );
+                    p.cam.interactive(
+                        col,
+                        renderer,
+                        p.draws[i].iter().cloned().collect(),
+                        None,
+                        None,
+                        None,
+                        None,
+                        Some(false),
+                        None,
+                        0.,
+                        p.center,
+                        extent,
+                        true,
+                    );
+                }
+            });
         });
     }
 }

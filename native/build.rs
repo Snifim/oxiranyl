@@ -83,6 +83,7 @@ fn main() {
         assert!(status.success(), "Failed to compile AppKit commands");
         println!("cargo:rustc-link-arg={}", object.display());
         println!("cargo:rustc-link-lib=framework=AppKit");
+        println!("cargo:rustc-link-lib=framework=CoreText");
     }
     let source = "../chemflow/web/research.js";
     println!("cargo:rerun-if-changed={source}");

@@ -1,5 +1,50 @@
-//! Content-sized, horizontally scrollable tables with a fixed header.
+//! Sort and resize a projection. Selection always refers to the source row.
 use eframe::egui::{self, Align2, FontId, Sense, Ui};
+
+#[derive(Default, Clone)]
+struct State {
+    widths: Vec<f32>,
+    sort: Option<(usize, bool)>,
+}
+
+fn magnitude(s: &str) -> Option<f64> {
+    let token = s
+        .trim()
+        .trim_start_matches(['<', '>', '≤', '≥'])
+        .split_whitespace()
+        .next()?
+        .trim_end_matches('%');
+    token
+        .replace('−', "-")
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+}
+fn order(rows: &[Vec<String>], sort: Option<(usize, bool)>) -> Vec<usize> {
+    let mut indices: Vec<_> = (0..rows.len()).collect();
+    if let Some((column, desc)) = sort {
+        indices.sort_by(|&i, &j| {
+            let a = &rows[i][column];
+            let b = &rows[j][column];
+            let missing = |s: &str| matches!(s, "" | "—" | "N/A");
+            if missing(a) != missing(b) {
+                return missing(a).cmp(&missing(b));
+            }
+            let cmp = match (magnitude(a), magnitude(b)) {
+                (Some(x), Some(y)) => x.total_cmp(&y),
+                (Some(_), None) => std::cmp::Ordering::Less,
+                (None, Some(_)) => std::cmp::Ordering::Greater,
+                _ => a.cmp(b),
+            };
+            if desc {
+                cmp.reverse()
+            } else {
+                cmp
+            }
+        });
+    }
+    indices
+}
 
 pub fn show(
     ui: &mut Ui,
@@ -8,120 +53,105 @@ pub fn show(
     rows: &[Vec<String>],
     mut selected: Option<&mut usize>,
 ) {
+    let key = ui.id().with(("table", id, headers));
+    let mut state = ui.data(|d| d.get_temp::<State>(key)).unwrap_or_default();
     let normal = FontId::proportional(13.);
     let number = FontId::monospace(13.);
-    let ink = ui.visuals().text_color();
+    let ink = crate::appearance::colors(ui);
     let width = |s: &str, font: &FontId| {
         ui.painter()
-            .layout_no_wrap(s.into(), font.clone(), ink)
+            .layout_no_wrap(s.into(), font.clone(), ink.ink)
             .size()
             .x
     };
-    let mut widths: Vec<_> = headers.iter().map(|h| width(h, &normal)).collect();
+    let mut minima: Vec<_> = headers.iter().map(|h| width(h, &normal) + 28.).collect();
     for row in rows {
         for (i, s) in row.iter().enumerate() {
-            widths[i] = widths[i].max(width(s, if i == 0 { &normal } else { &number }));
+            minima[i] = minima[i].max(width(s, if i == 0 { &normal } else { &number }) + 20.);
         }
     }
     let extra =
-        ((ui.available_width() - widths.iter().sum::<f32>() - 4.) / headers.len() as f32).max(18.);
-    for w in &mut widths {
-        *w += extra;
+        ((ui.available_width() - minima.iter().sum::<f32>() - 4.) / headers.len() as f32).max(0.);
+    let mut widths: Vec<_> = minima.iter().map(|w| w + extra).collect();
+    if state.widths.len() == widths.len() {
+        for (i, w) in widths.iter_mut().enumerate() {
+            *w = state.widths[i].max(minima[i]);
+        }
     }
     let total = widths.iter().sum::<f32>();
-    if total > ui.available_width() {
+    if total > ui.available_width() + 1. {
         crate::small(ui, "Scroll sideways for more columns");
     }
-    egui::ScrollArea::horizontal()
-        .id_salt((id, "columns"))
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
-            ui.set_width(total);
-            ui.spacing_mut().item_spacing.y = 0.;
-            let (header, _) = ui.allocate_exact_size(egui::vec2(total, 32.), Sense::hover());
-            let mut x = header.left();
-            for (i, h) in headers.iter().enumerate() {
-                let (ax, align) = if i == 0 {
-                    (x + 9., Align2::LEFT_CENTER)
-                } else {
-                    (x + widths[i] * 0.5, Align2::CENTER_CENTER)
-                };
-                ui.painter().text(
-                    egui::pos2(ax, header.center().y),
-                    align,
-                    h,
-                    normal.clone(),
-                    ui.visuals().strong_text_color(),
-                );
-                x += widths[i];
+    egui::ScrollArea::horizontal().id_salt((id,"columns")).auto_shrink([false,true]).show(ui,|ui|{
+    ui.set_width(total);
+    ui.spacing_mut().item_spacing.y=0.;
+    let (header,_)=ui.allocate_exact_size(egui::vec2(total,30.),Sense::hover());
+    let mut x=header.left();
+    for (i,h) in headers.iter().enumerate(){
+        let end=x+widths[i];
+        let cell=header.with_min_x(x).with_max_x(end);
+        let hit=cell.shrink2(egui::vec2(5.,0.));
+        let response=ui.interact(hit,key.with(("sort",i)),Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        response.widget_info(||egui::WidgetInfo::labeled(egui::WidgetType::Button,true,format!("Sort by {h}")));
+        if response.hovered()||response.has_focus(){ui.painter().rect_filled(hit,4,ink.hover);}
+        if response.on_hover_text("Sort ascending, descending, then restore source order. Numeric sorting uses the displayed leading value. Drag a divider to resize.").clicked(){
+            state.sort=match state.sort{Some((j,false))if i==j=>Some((i,true)),Some((j,true))if i==j=>None,_=>Some((i,false))};
+        }
+        let (anchor,align)=if i==0{(x+10.,Align2::LEFT_CENTER)}else{(end-10.,Align2::RIGHT_CENTER)};
+        ui.painter().text(egui::pos2(anchor,cell.center().y),align,h,normal.clone(),ink.secondary);
+        if let Some((_,desc))=state.sort.filter(|(j,_)|*j==i){
+            let center=egui::pos2(if i==0{end-11.}else{x+11.},cell.center().y);
+            let dy=if desc{2.}else{-2.};
+            ui.painter().add(egui::Shape::line(vec![center+egui::vec2(-3.,-dy),center+egui::vec2(0.,dy),center+egui::vec2(3.,-dy)],egui::Stroke::new(1.5_f32,ink.ink)));
+        }
+        let divider=cell.with_min_x(end-1.).expand2(egui::vec2(4.,0.));
+        let handle=ui.interact(divider,key.with(("width",i)),Sense::click_and_drag()).on_hover_and_drag_cursor(egui::CursorIcon::ResizeHorizontal);
+        ui.painter().vline(end-1.,cell.shrink(8.).y_range(),(1.,if handle.dragged()||handle.hovered(){ink.secondary}else{ink.rule}));
+        if handle.dragged(){
+            state.widths=widths.clone();
+            let dx=handle.drag_delta().x;
+            state.widths[i]=(widths[i]+dx).clamp(minima[i],minima[i]+1024.);
+            ui.ctx().request_repaint();
+        }
+        if handle.double_clicked(){state.widths.clear();ui.ctx().request_repaint();}
+        x=end;
+    }
+    ui.painter().hline(header.x_range(),header.bottom(),(1.,ink.rule));
+    let indices=order(rows,state.sort);
+    egui::ScrollArea::vertical().id_salt((id,"rows")).max_height(if selected.is_some(){210.}else{f32::INFINITY}).show(ui,|ui|{
+        for (stripe,k) in indices.into_iter().enumerate(){
+            let row=&rows[k];
+            let active=selected.as_deref()==Some(&k);
+            let sense=if selected.is_some(){Sense::click()}else{Sense::hover()};
+            let (rect,response)=ui.allocate_exact_size(egui::vec2(total,30.),sense);
+            if !ui.is_rect_visible(rect){continue}
+            if active||response.hovered()||response.has_focus()||stripe%2==1{
+                let color=if active{ink.selected}else if response.hovered()||response.has_focus(){ink.hover}else{ink.zebra};
+                ui.painter().rect_filled(rect,4,color);
             }
-            egui::ScrollArea::vertical()
-                .id_salt((id, "rows"))
-                .max_height(if selected.is_some() {
-                    204.
-                } else {
-                    f32::INFINITY
-                })
-                .show(ui, |ui| {
-                    for (k, row) in rows.iter().enumerate() {
-                        let active = selected.as_deref() == Some(&k);
-                        let sense = if selected.is_some() {
-                            Sense::click()
-                        } else {
-                            Sense::hover()
-                        };
-                        let (rect, response) =
-                            ui.allocate_exact_size(egui::vec2(total, 34.), sense);
-                        if active || response.hovered() || k % 2 == 0 {
-                            let v = ui.visuals();
-                            let color = if active {
-                                v.selection.bg_fill
-                            } else if response.hovered() {
-                                v.widgets.hovered.weak_bg_fill
-                            } else {
-                                v.faint_bg_color
-                            };
-                            ui.painter().rect_filled(
-                                rect,
-                                crate::appearance::CONTROL_RADIUS,
-                                color,
-                            );
-                        }
-                        if selected.is_some() {
-                            response
-                                .clone()
-                                .on_hover_cursor(egui::CursorIcon::PointingHand);
-                        }
-                        if response.clicked() {
-                            if let Some(current) = selected.as_deref_mut() {
-                                *current = k;
-                            }
-                        }
-                        response.on_hover_text(
-                            headers
-                                .iter()
-                                .zip(row)
-                                .map(|(h, s)| format!("{h}   {s}"))
-                                .collect::<Vec<_>>()
-                                .join("\n"),
-                        );
-                        let mut x = rect.left();
-                        for (i, s) in row.iter().enumerate() {
-                            let font = if i == 0 {
-                                normal.clone()
-                            } else {
-                                number.clone()
-                            };
-                            let (ax, align) = if i == 0 {
-                                (x + 9., Align2::LEFT_CENTER)
-                            } else {
-                                (x + widths[i] * 0.5, Align2::CENTER_CENTER)
-                            };
-                            ui.painter()
-                                .text(egui::pos2(ax, rect.center().y), align, s, font, ink);
-                            x += widths[i];
-                        }
-                    }
-                });
-        });
+            if let Some(current)=selected.as_deref_mut(){
+                response.widget_info(||egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel,true,active,row[0].clone()));
+                if response.clicked(){*current=k;}
+                response.clone().on_hover_cursor(egui::CursorIcon::PointingHand);
+            }
+            response.on_hover_ui(|ui|{
+                for (h,s) in headers.iter().zip(row){ui.label(format!("{h}   {s}"));}
+            });
+            let mut x=rect.left();
+            for (i,s) in row.iter().enumerate(){
+                let (ax,align,font)=if i==0{(x+10.,Align2::LEFT_CENTER,normal.clone())}else{(x+widths[i]-10.,Align2::RIGHT_CENTER,number.clone())};
+                ui.painter().text(egui::pos2(ax,rect.center().y),align,s,font,ink.ink);
+                x+=widths[i];
+            }
+        }
+    });
+ });
+    ui.data_mut(|d| d.insert_temp(key, state));
+}
+#[test]
+fn numeric_order_preserves_source_and_absent_values() {
+    let data = ["−0.48", "-1.23 ± 0.05", "—", ">72", "9.5%"].map(|s| vec![s.to_owned()]);
+    assert_eq!(order(&data, Some((0, false))), [1, 0, 4, 3, 2]);
+    assert_eq!(order(&data, Some((0, true))), [3, 4, 0, 1, 2]);
+    assert_eq!(order(&data, None), [0, 1, 2, 3, 4]);
 }

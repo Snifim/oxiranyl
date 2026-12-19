@@ -1,5 +1,15 @@
 // Cocoa owns the menu bar and Settings window. The active workspace handles file commands.
 #import <AppKit/AppKit.h>
+#import <CoreText/CoreText.h>
+
+// Query the installed UI font. Never bundle platform fonts.
+bool ox_system_font(char *out, size_t capacity) {
+    @autoreleasepool {
+        NSFont *font = [NSFont systemFontOfSize:NSFont.systemFontSize];
+        NSURL *url = CFBridgingRelease(CTFontCopyAttribute((__bridge CTFontRef)font, kCTFontURLAttribute));
+        return url.isFileURL && [url getFileSystemRepresentation:out maxLength:capacity];
+    }
+}
 
 typedef void (*OXCommand)(unsigned char);
 @interface OXCommands : NSObject
@@ -48,7 +58,7 @@ extern void ox_document(const char *path);
 }
 - (void)showSettings:(id)sender {
     if (!self.settings) {
-        self.settings = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 434, 194)
+        self.settings = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 442, 212)
             styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
             backing:NSBackingStoreBuffered defer:NO];
         self.settings.title = @"Oxiranyl Settings";
@@ -59,22 +69,22 @@ extern void ox_document(const char *path);
             trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(changeMode:)];
         self.appearance.selectedSegment = currentMode;
         self.appearance.accessibilityLabel = @"Appearance";
-        self.appearance.selectedSegmentBezelColor = NSColor.darkGrayColor;
+        self.appearance.segmentStyle = NSSegmentStyleRounded;
         NSTextField *detail = [NSTextField wrappingLabelWithString:@"System follows your Mac’s appearance. Changes also apply to Structure Library."];
         detail.textColor = NSColor.secondaryLabelColor;
         detail.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
         NSStackView *row = [NSStackView stackViewWithViews:@[label, self.appearance]];
-        row.spacing = 18;
+        row.spacing = 16;
         NSStackView *stack = [NSStackView stackViewWithViews:@[row, detail,
             [self toggle:@"Reveal hidden panels at window edges" key:@"OXReveal"],
             [self toggle:@"Reduce motion" key:@"OXStill"]]];
         stack.orientation = NSUserInterfaceLayoutOrientationVertical;
         stack.alignment = NSLayoutAttributeLeading;
-        stack.spacing = 10;
+        stack.spacing = 12;
         stack.translatesAutoresizingMaskIntoConstraints = NO;
         [self.settings.contentView addSubview:stack];
         [NSLayoutConstraint activateConstraints:@[
-            [detail.widthAnchor constraintEqualToConstant:354],
+            [detail.widthAnchor constraintEqualToConstant:368],
             [stack.centerXAnchor constraintEqualToAnchor:self.settings.contentView.centerXAnchor],
             [stack.centerYAnchor constraintEqualToAnchor:self.settings.contentView.centerYAnchor]
         ]];

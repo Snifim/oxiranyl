@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.17.1 Mac development candidate · build 42** adds [the redesigned desktop](docs/desktop-0171.md), compact navigation, resizable analysis panels, sortable results and sample-level comparisons. The 0.17.0 solvent study format remains compatible.
+
 **0.17.0 Mac development candidate · build 41** adds [Solvent MD](docs/solvent-md.md). In Dynamics, prepare an explicit periodic water box, run paired temperatures and replicates, resume local studies and compare contact fingerprints in synchronized 3D views. Short checks are exploratory. Scientific and release review remain pending.
 
 **0.16.0 Mac development candidate · build 40** adds [interactive imatinib–ABL dynamics](docs/interactive-abl.md) for 26 saved 1IEP poses. Start in **Dynamics → Refine → 1IEP dynamics…**. Track one atom pair as its neighbors change, replay a short OpenMM trajectory and compare runs from the same released frame. This restrained vacuum example is exploratory. Independent scientific and release review are pending.

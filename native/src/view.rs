@@ -287,20 +287,22 @@ impl View {
         if !has_ligand && matches!(self.style,2|4) {
             self.style = 1;
         }
-        let fill = if ui.visuals().dark_mode {
-            egui::Color32::from_gray(41)
-        } else {
-            egui::Color32::from_gray(243)
-        };
-        egui::Frame::new()
-            .fill(fill)
-            .inner_margin(4)
-            .corner_radius(12)
+        crate::appearance::tool_strip(ui)
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = egui::vec2(3., 4.);
                     ui.spacing_mut().button_padding = egui::vec2(8., 4.);
-                    if representation(ui, &mut self.style, has_ligand) {
+                    let changed=if ui.available_width()<614.{
+                        let old=self.style;
+                        let names=["Surface","Ribbons","Ligand only","Both","Wireframe"];
+                        crate::appearance::dropdown(ui,"render-mode",116.,names[old],|ui|{
+                            for i in [0,1,3,4,2] {
+                                if has_ligand||!matches!(i,2|4){ui.selectable_value(&mut self.style,i,names[i]);}
+                            }
+                        });
+                        old!=self.style
+                    }else{representation(ui,&mut self.style,has_ligand)};
+                    if changed {
                         self.preferred = self.display();
                         if self.style==4 {
                             self.full=false;
@@ -631,7 +633,7 @@ impl View {
                 .and_then(|cursor| pick_atom(&self.camera, rect, origin, radius, &mol.xyz, cursor));
         }
         if system == 10 {
-            use eframe::egui::{self, Color32};
+            use eframe::egui;
             let paint = ui.painter().with_clip_rect(rect);
             if clicked {
                 if let Some(cursor) = ui
@@ -643,6 +645,17 @@ impl View {
                 }
             }
             let mut occupied = Vec::new();
+            let palette=crate::appearance::colors(ui);
+            // Reserve the projected atom centers before trying nearby annotation slots.
+            if !self.stereo.is_empty(){
+                let scale=self.camera.zoom*rect.width().min(rect.height())/(2.*radius);
+                for atom in mol.xyz.iter().take(1024){
+                    let p=self.camera.rot*(*atom-origin);
+                    let pos=rect.center()+self.camera.pan+egui::vec2(p.x,-p.y)*scale;
+                    occupied.push(egui::Rect::from_center_size(pos,egui::vec2(14.,14.)));
+                }
+            }
+            let reserved=occupied.len();
             for (xyz, label) in &self.stereo {
                 let p = self.camera.rot * (*xyz - origin);
                 let point = rect.center()
@@ -652,13 +665,14 @@ impl View {
                 if !rect.contains(point) {
                     continue;
                 }
-                let text=paint.layout_no_wrap(label.clone(),egui::FontId::proportional(13.),Color32::WHITE);
+                let text=paint.layout_no_wrap(label.clone(),egui::FontId::proportional(13.),palette.ink);
                 let size=text.size()+egui::vec2(12.,8.);
-                if let Some(bounds)=crate::pocket::place_label(rect,&occupied,point,size){
+                if let Some(bounds)=crate::pocket::place_label(rect,&occupied,point,size).or_else(||crate::pocket::place_label(rect,&occupied[reserved..],point,size)){
                     occupied.push(bounds.expand(3.));
                     paint.line_segment([point,bounds.clamp(point)],egui::Stroke::new(1_f32,ui.visuals().text_color()));
-                    paint.rect_filled(bounds,7.,Color32::from_gray(40));
-                    paint.galley(bounds.min+egui::vec2(6.,4.),text,Color32::WHITE);
+                    paint.rect_filled(bounds,7.,palette.raised);
+                    paint.rect_stroke(bounds,7.,egui::Stroke::new(1_f32,palette.rule),egui::StrokeKind::Inside);
+                    paint.galley(bounds.min+egui::vec2(6.,4.),text,palette.ink);
                 }
             }
         }

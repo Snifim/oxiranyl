@@ -334,6 +334,17 @@ impl Pocket {
         self.points.clear();
     }
 
+    pub fn measure_picker(&mut self,ui:&mut Ui){
+        let name=match self.measure{2=>"Distance",3=>"Angle",_=>"Pin"};
+        ui.menu_button(format!("Measure · {name}"),|ui|{
+            for (n,s) in [(0,"Pin mode"),(2,"Distance · Å"),(3,"Angle · °")]{
+                if ui.selectable_value(&mut self.measure,n,s).clicked(){
+                    self.points.clear();if n>0&&!self.backbone&&!self.side{self.backbone=true;self.side=true;}ui.close_menu();
+                }
+            }
+            if ui.button("Clear markers").clicked(){self.clear_focus();ui.close_menu();}
+        });
+    }
     pub fn recenter(&mut self) {
         self.center = None;
         self.highlight = None;

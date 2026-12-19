@@ -10,49 +10,15 @@ fn estimate(d: &J) -> String {
         format!("{:.3}", num(&d["mean"]))
     }
 }
-fn series(ui: &mut Ui, title: &str, v: &[f32], target: Option<f32>) {
-    if v.len() < 2 {
+fn series(ui: &mut Ui, title: &str, v: &[f64], target: Option<f64>) {
+    if v.is_empty() {
         return;
     }
-    let min = v.iter().copied().fold(f32::INFINITY, f32::min);
-    let max = v.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-    muted(ui, format!("{title}    {min:.2} – {max:.2}"));
-    let lo = min.min(target.unwrap_or(min));
-    let hi = max.max(target.unwrap_or(max));
-    let (r, response) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 55.), egui::Sense::hover());
-    let p = ui.painter_at(r);
-    p.rect_filled(r, 6., ui.visuals().faint_bg_color);
-    let r = r.shrink(5.);
-    let pt = |i: usize, y: f32| {
-        egui::pos2(
-            r.left() + i as f32 * r.width() / (v.len() - 1) as f32,
-            r.bottom() - (y - lo) * r.height() / (hi - lo).max(1e-6),
-        )
-    };
-    if let Some(t) = target {
-        p.line_segment(
-            [pt(0, t), pt(v.len() - 1, t)],
-            egui::Stroke::new(1_f32, ui.visuals().weak_text_color()),
-        );
-    }
-    let line = if ui.visuals().dark_mode {
-        Color32::from_rgb(88, 208, 185)
-    } else {
-        Color32::from_rgb(7, 117, 99)
-    };
-    p.add(egui::Shape::line(
-        v.iter().enumerate().map(|(i, y)| pt(i, *y)).collect(),
-        egui::Stroke::new(1.7_f32, line),
-    ));
-    if let Some(pos) = response.hover_pos() {
-        let idx = (((pos.x - r.left()) / r.width()).clamp(0., 1.) * (v.len() - 1) as f32).round()
-            as usize;
-        p.circle_filled(pt(idx, v[idx]), 3., line);
-        response.on_hover_text(format!("Sample {} · {:.3}", idx + 1, v[idx]));
-    }
+    let mut t = crate::chart::Trace::new(title, v);
+    t.target = target;
+    ui.strong(title);
+    t.show(ui);
 }
-
 impl Study {
     pub(super) fn summary_ui(&mut self, ui: &mut Ui, jobs: &Jobs) {
         let d = &self.result;
@@ -111,53 +77,45 @@ impl Study {
                     || num(&r["diagnostics"]["densityChangePct"]).abs() > 2.
             })
         {
-            ui.group(|ui|{ui.strong("Equilibration needs review");muted(ui,"Short preparation, temperature offset above 5 K or late density change above 2%. Inspect trends before drawing conclusions.");});
+            ui.group(|ui|{ui.colored_label(ui.visuals().warn_fg_color,"Equilibration needs review");muted(ui,"Short preparation, temperature offset above 5 K or late density change above 2%. Inspect trends before drawing conclusions.");});
         }
         if !runs.is_empty() {
             heading(ui, "Run comparison");
             muted(ui,"Means over saved samples. Ligand heavy-atom RMSD uses the original pose after fitting protein Cα atoms.");
-            egui::ScrollArea::horizontal()
-                .id_salt("leg_table")
-                .show(ui, |ui| {
-                    egui::Grid::new("legs")
-                        .striped(true)
-                        .spacing([22., 9.])
-                        .show(ui, |ui| {
-                            for h in [
-                                "Target / seed",
-                                "RMSD · Å",
-                                "Measured K",
-                                "bar",
-                                "g/mL",
-                                "Potential · kJ/mol",
-                                "Contacts",
-                                "H bonds¹",
-                            ] {
-                                ui.strong(h);
-                            }
-                            ui.end_row();
-                            for (i, r) in runs.iter().enumerate() {
-                                if ui
-                                    .selectable_label(self.diagnostic == i, label(r))
-                                    .clicked()
-                                {
-                                    self.diagnostic = i;
-                                }
-                                for (k, n) in [
-                                    ("rmsd", 3),
-                                    ("kelvin", 1),
-                                    ("bar", 1),
-                                    ("density", 3),
-                                    ("potential", 1),
-                                    ("contacts", 1),
-                                    ("hb", 1),
-                                ] {
-                                    ui.monospace(format!("{:.*}", n, scale(&r["means"], k)));
-                                }
-                                ui.end_row();
-                            }
-                        });
-                });
+            let rows = runs
+                .iter()
+                .map(|r| {
+                    let mut row = vec![label(r)];
+                    for (k, n) in [
+                        ("rmsd", 3),
+                        ("kelvin", 1),
+                        ("bar", 1),
+                        ("density", 3),
+                        ("potential", 1),
+                        ("contacts", 1),
+                        ("hb", 1),
+                    ] {
+                        row.push(format!("{:.*}", n, scale(&r["means"], k)));
+                    }
+                    row
+                })
+                .collect::<Vec<_>>();
+            crate::table::show(
+                ui,
+                "leg_table",
+                &[
+                    "Target / seed",
+                    "RMSD · Å",
+                    "Measured K",
+                    "bar",
+                    "g/mL",
+                    "Potential · kJ/mol",
+                    "Contacts",
+                    "H bonds¹",
+                ],
+                &rows,
+                Some(&mut self.diagnostic),
+            );
             muted(ui,"¹ Mean residues with qualifying hydrogen geometry. Potential covers the entire water box.");
             heading(ui, "Between replicates");
             muted(ui,"Mean ± sample SD of run means. Paired changes subtract the first temperature at each shared seed.");
@@ -193,11 +151,7 @@ impl Study {
                 ui.strong(phase);
                 ui.columns(3, |cols| {
                     for (j, (k, name, target)) in [
-                        (
-                            "kelvin",
-                            "Temperature · K",
-                            Some(num(&r["temperature"]) as f32),
-                        ),
+                        ("kelvin", "Temperature · K", Some(num(&r["temperature"]))),
                         (
                             "bar",
                             "Pressure · bar",
@@ -209,14 +163,11 @@ impl Study {
                     .enumerate()
                     {
                         let v: Vec<_> = if key.is_empty() {
-                            list(&r["traces"][*k])
-                                .iter()
-                                .map(|x| num(x) as f32)
-                                .collect()
+                            list(&r["traces"][*k]).iter().map(num).collect()
                         } else {
                             log.iter()
                                 .filter(|f| f["phase"] == key)
-                                .map(|f| num(&f[*k]) as f32)
+                                .map(|f| num(&f[*k]))
                                 .collect()
                         };
                         series(&mut cols[j], name, &v, *target);
@@ -230,10 +181,7 @@ impl Study {
                 series(
                     ui,
                     title,
-                    &list(&r["traces"][k])
-                        .iter()
-                        .map(|v| num(v) as f32)
-                        .collect::<Vec<_>>(),
+                    &list(&r["traces"][k]).iter().map(num).collect::<Vec<_>>(),
                     None,
                 );
             }
@@ -296,7 +244,7 @@ impl Study {
                         for (i,v) in bins.iter().enumerate(){
                             if on(v){
                                 let cell=egui::Rect::from_min_size(rect.min+egui::vec2(w*i as f32,0.),egui::vec2(w,rect.height()));
-                                ui.painter().rect_filled(cell,0.,Color32::from_rgb(36,155,135));
+                                ui.painter().rect_filled(cell,0.,crate::chart::ink(ui).second);
                             }
                         }
                         if response.clicked(){self.selected=k.into();}
@@ -335,12 +283,9 @@ impl Study {
                         for r in runs {
                             let hits = list(&r["fp"][k]["bins"]).iter().filter(|x| on(x)).count();
                             let frac = hits as f32 / n as f32;
-                            let bg = Color32::from_rgba_unmultiplied(
-                                20,
-                                152,
-                                131,
-                                (12. + frac * 165.) as u8,
-                            );
+                            let bg = crate::chart::ink(ui)
+                                .second
+                                .gamma_multiply(0.05 + frac * 0.43);
                             let button = egui::Button::new(if hits == 0 {
                                 "—".into()
                             } else {
@@ -386,7 +331,7 @@ impl Study {
                     ui.painter().rect_filled(
                         egui::Rect::from_min_size(pos, egui::vec2(width, 18.)),
                         1.,
-                        Color32::from_rgb(36, 155, 135),
+                        crate::chart::ink(ui).second,
                     );
                 }
             }

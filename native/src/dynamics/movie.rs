@@ -1,5 +1,5 @@
 use super::*;
-use egui::{Color32, Stroke};
+
 
 pub struct Movie {
     pub doc: J,
@@ -65,57 +65,12 @@ fn ramp(q: f32) -> Vec3 {
 }
 
 fn plot(ui: &mut Ui, label: &str, values: &[f64], frame: &mut usize, discrete: bool) {
-    let min = values.iter().copied().fold(f64::INFINITY, f64::min);
-    let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    ui.label(format!("{label}    {:.3}", values[*frame]));
-    let (rect, response) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width(), 58.),
-        egui::Sense::click_and_drag(),
-    );
-    let rect = rect.shrink(5.);
-    if (response.clicked() || response.dragged()) && rect.width() > 0. {
-        if let Some(p) = response.interact_pointer_pos() {
-            *frame = (((p.x - rect.left()) / rect.width()).clamp(0., 1.)
-                * (values.len() - 1) as f32)
-                .round() as usize;
-        }
+    if let Some(v)=values.get(*frame){
+        ui.label(format!("{label}    {v:.3}"));
+        let mut t=crate::chart::Trace::new(label,values);
+        t.focus=Some(*frame);t.dots=discrete;t.interactive=true;t.x="Frame";
+        if let Some(idx)=t.show(ui){*frame=idx;}
     }
-    let paint = ui.painter();
-    let accent = if ui.visuals().dark_mode {
-        Color32::from_rgb(92, 204, 180)
-    } else {
-        Color32::from_rgb(12, 116, 100)
-    };
-    let points: Vec<_> = values
-        .iter()
-        .enumerate()
-        .map(|(i, &val)| {
-            egui::pos2(
-                rect.left() + i as f32 * rect.width() / (values.len() - 1) as f32,
-                rect.bottom()
-                    - if (max - min).abs() < 1.0e-10 {
-                        rect.height() / 2.
-                    } else {
-                        ((val - min) / (max - min)) as f32 * rect.height()
-                    },
-            )
-        })
-        .collect();
-    let here = points[*frame];
-    if !discrete {
-        paint.add(egui::Shape::line(points, Stroke::new(1.5_f32, accent)));
-    } else {
-        for p in points {
-            paint.circle_filled(p, 3., accent);
-        }
-    }
-    paint.vline(
-        here.x,
-        rect.y_range(),
-        Stroke::new(1_f32, ui.visuals().weak_text_color()),
-    );
-    paint.circle_filled(here, 4., ui.visuals().text_color());
-    small(ui, &format!("Range {min:.3} – {max:.3}"));
 }
 
 fn default_camera(example: bool) -> render::Camera {
@@ -438,6 +393,25 @@ impl Movie {
         }
         self.draw = renderer.upload(&model);
         self.cache = Some(key);
+    }
+    pub fn analysis(&mut self,ui:&mut Ui,layout:&mut crate::analysis_panel::Layout){
+        let r=&self.doc["record"];
+        let energy=list(&r["energy"]);
+        let have_energy=!energy.is_empty() && energy.len()==self.frames.len() && energy.iter().all(J::is_number);
+        ui.horizontal_wrapped(|ui|{
+            layout.toggle(ui);
+            small(ui,if have_energy{"Potential · kJ/mol"}else{"RMSD to baseline · Å"});
+        });
+        let mut next=None;
+        layout.show(ui,"movie",|ui|{
+            let label=if have_energy{"Potential · kJ/mol"}else{"RMSD to baseline · Å"};
+            let values=if have_energy{energy.iter().map(num).collect()}else{self.values().0};
+            let mut t=crate::chart::Trace::new(label,&values);
+            t.interactive=true;t.x="Frame";t.dots=r["kind"]=="poses";t.focus=Some(self.frame);
+            t.height=(ui.available_height()-4.).max(76.);
+            next=t.show(ui);
+        });
+        if let Some(i)=next{self.frame=i;self.playing=false;}
     }
     pub fn stage(&mut self, ui: &mut Ui, renderer: &Arc<render::Renderer>) {
         let r = &self.doc["record"];

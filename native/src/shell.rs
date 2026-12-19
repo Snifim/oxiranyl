@@ -9,6 +9,7 @@ const COMPACT: f32 = 1160.;
 
 #[derive(Default)]
 pub struct Shell {
+    pub layout: crate::analysis_panel::Layout,
     left: Edge,
     right: Edge,
     compact_pin: bool,
@@ -139,22 +140,7 @@ pub fn symbol(ui: &Ui, name: &str, rect: Rect, color: Color32) {
             return;
         }
     }
-    let ch = match name {
-        "sidebar.left" => "◧",
-        "sidebar.right" => "◨",
-        "magnifyingglass" => "⌕",
-        "info.circle" => "i",
-        "arrow.up.left.and.arrow.down.right" => "⤢",
-        "square.and.arrow.up" => "↑",
-        _ => "·",
-    };
-    ui.painter().text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        ch,
-        egui::FontId::proportional(16.),
-        color,
-    );
+    appearance::icons::vector(ui, name, rect, color);
 }
 fn tool(ui: &mut Ui, name: &str, tip: &str) -> bool {
     let (rect, r) = ui.allocate_exact_size(vec2(32., 30.), Sense::click());
@@ -178,7 +164,10 @@ impl App {
         matches!(self.tab, 0 | 1 | 4 | 5)
     }
     fn sidebar_visible(&self, ctx: &Context) -> bool {
-        self.sidebar && (ctx.screen_rect().width() >= COMPACT || self.shell.compact_pin)
+        self.sidebar
+            && (ctx.screen_rect().width() >= COMPACT
+                || self.shell.compact_pin
+                || self.shell.layout.compact)
     }
     pub fn has_model(&self) -> bool {
         self.tab == 0
@@ -224,7 +213,10 @@ impl App {
                 self.studies_open = true;
                 self.recovery.resume = false;
             }
-            13 => self.shell.preferences(),
+            13 => {
+                self.shell.preferences();
+                appearance::install(ctx, self.shell.still);
+            }
             14 => self.shell.info = true,
             _ => {}
         }
@@ -263,19 +255,29 @@ impl App {
             self.shell.compact_pin = false;
         }
         let visible = self.sidebar_visible(ctx);
+        let palette = appearance::palette(ctx.style().visuals.dark_mode);
         let canvas = ctx.style().visuals.panel_fill;
-        let title_inset=if cfg!(target_os="macos") && !ctx.input(|i|i.viewport().fullscreen.unwrap_or(false)) {
+        let title_inset = if cfg!(target_os = "macos")
+            && !ctx.input(|i| i.viewport().fullscreen.unwrap_or(false))
+        {
             (92. / ctx.zoom_factor()).ceil() as i8
-        }else{13};
+        } else {
+            13
+        };
         egui::TopBottomPanel::top("navigation")
             .frame(
                 egui::Frame::new()
                     .fill(appearance::chrome(canvas))
-                    .inner_margin(egui::Margin{left:title_inset,right:13,top:6,bottom:6}),
+                    .inner_margin(egui::Margin {
+                        left: title_inset,
+                        right: 13,
+                        top: 6,
+                        bottom: 6,
+                    }),
             )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 5.;
+                    ui.spacing_mut().item_spacing.x = 4.;
                     if tool(
                         ui,
                         "sidebar.left",
@@ -287,6 +289,53 @@ impl App {
                     ) {
                         self.command(ctx, 8);
                     }
+                    if tool(ui, "rectangle.split.3x1", "Layout and appearance") {
+                        ui.memory_mut(|m| m.toggle_popup(Id::new("layout-menu")));
+                    }
+                    let anchor =
+                        ui.interact(ui.min_rect(), ui.id().with("layout-anchor"), Sense::hover());
+                    egui::popup_below_widget(
+                        ui,
+                        Id::new("layout-menu"),
+                        &anchor,
+                        egui::PopupCloseBehavior::CloseOnClickOutside,
+                        |ui| {
+                            ui.set_min_width(184.);
+                            ui.strong("Sidebar");
+                            for (mode, label) in
+                                ["Expanded", "Compact", "Hidden"].iter().enumerate()
+                            {
+                                if ui
+                                    .selectable_label(
+                                        if mode == 2 {
+                                            !visible
+                                        } else {
+                                            visible && self.shell.layout.compact == (mode == 1)
+                                        },
+                                        *label,
+                                    )
+                                    .clicked()
+                                {
+                                    self.sidebar = mode != 2;
+                                    self.shell.layout.compact = mode == 1;
+                                    self.shell.compact_pin =
+                                        self.sidebar && ctx.screen_rect().width() < COMPACT;
+                                    self.shell.close_left();
+                                    ui.close_menu();
+                                }
+                            }
+                            ui.separator();
+                            self.appearance.menu(ui, &mut self.jobs.status);
+                            if ui.button("Restore layout").clicked() {
+                                self.shell.layout = Default::default();
+                                self.sidebar = true;
+                                self.inspector = true;
+                                self.shell.width = RIGHT;
+                                self.shell.compact_pin = false;
+                                ui.close_menu();
+                            }
+                        },
+                    );
                     ui.add_space(4.);
                     ui.strong(if self.tab == 0 && self.system != 4 && self.pocket.active {
                         "Binding Analysis"
@@ -328,26 +377,38 @@ impl App {
                         if tool(ui, "magnifyingglass", "Find command  ⌘K") {
                             self.command(ctx, 7);
                         }
-                        #[cfg(target_os="macos")]
+                        #[cfg(target_os = "macos")]
                         {
-                            let drag=ui.allocate_response(vec2(ui.available_width(),29.),Sense::click_and_drag());
-                            if drag.drag_started(){ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);}
+                            let drag = ui.allocate_response(
+                                vec2(ui.available_width(), 29.),
+                                Sense::click_and_drag(),
+                            );
+                            if drag.drag_started() {
+                                ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                            }
                         }
                     });
                 })
             });
         if self.sidebar_visible(ctx) {
             egui::SidePanel::left("sections")
-                .exact_width(LEFT)
+                .exact_width(if self.shell.layout.compact {
+                    68.
+                } else {
+                    self.shell.layout.navigation
+                })
                 .resizable(false)
                 .show_separator_line(false)
-                .frame(appearance::side_frame(appearance::chrome(canvas)))
+                .frame(appearance::side_frame(palette.sidebar))
                 .show(ctx, |ui| {
                     appearance::sidebar_rule(ui);
+                    if !self.shell.layout.compact {
+                        appearance::resize_navigation(ui, &mut self.shell.layout.navigation);
+                    }
                     egui::ScrollArea::vertical().show(ui, |ui| self.destinations(ui));
                 });
         }
-        egui::Window::new("View information").open(&mut self.shell.info).resizable(false)
+        egui::Window::new("View information").fade_in(false).fade_out(false).open(&mut self.shell.info).resizable(false)
             .default_width(345.).show(ctx, |ui| {
                 ui.label(self.v.camera.gesture_hint(self.tab==0 && !matches!(self.v.style,2|4) && !self.pocket.isolate));
                 small(ui,"Hover at either window edge to reveal a hidden panel. Use Esc to leave presentation mode.");
@@ -363,6 +424,7 @@ impl App {
             self.palette(ctx);
             return;
         }
+        let palette = appearance::palette(ctx.style().visuals.dark_mode);
         let rect = ctx.screen_rect();
         let (now, mouse, down, focused) = ctx.input(|i| {
             (
@@ -434,12 +496,23 @@ impl App {
                 .default_size(size)
                 .show(ctx, |ui| {
                     let mut frame = egui::Frame::popup(ui.style());
-                    if ui.visuals().dark_mode {
-                        frame = frame.fill(appearance::DARK_PANEL);
-                    }
-                    frame.stroke=if appearance::high_contrast() {egui::Stroke::new(1_f32,ui.visuals().text_color())}else{egui::Stroke::NONE};
-                    frame.shadow.color=egui::Color32::from_black_alpha(if appearance::high_contrast(){0}else{36});
-                    frame.inner_margin(16).corner_radius(16).show(ui, |ui| {
+                    frame = frame.fill(if left {
+                        palette.sidebar
+                    } else {
+                        palette.inspector
+                    });
+                    frame.stroke = if appearance::high_contrast() {
+                        egui::Stroke::new(1_f32, ui.visuals().text_color())
+                    } else {
+                        egui::Stroke::NONE
+                    };
+                    frame.shadow.color =
+                        egui::Color32::from_black_alpha(if appearance::high_contrast() {
+                            0
+                        } else {
+                            36
+                        });
+                    frame.inner_margin(16).corner_radius(12).show(ui, |ui| {
                         let size = size - vec2(34., 34.);
                         ui.set_min_size(size);
                         ui.set_max_size(size);

@@ -101,7 +101,7 @@ impl Session {
             let task = || -> Result<(), String> {
                 use std::io::Read;
                 let mut cmd = jobs::worker_command("study_motion", None)?;
-                let flag = if solvent && std::env::args_os().any(|arg| arg == "--check-solvent") {
+                let flag = if solvent && std::env::args_os().any(|arg| arg == "--check-solvent" || arg == "--check-design") {
                     cmd.current_dir(
                         std::env::current_dir().map_err(|_| "Unavailable output directory.")?,
                     );

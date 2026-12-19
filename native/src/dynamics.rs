@@ -334,7 +334,7 @@ impl Motion {
                 }
             });
     }
-    pub fn ui(&mut self, ui: &mut Ui, jobs: &mut Jobs, renderer: &Arc<render::Renderer>) {
+    pub fn ui(&mut self, ui: &mut Ui, jobs: &mut Jobs, renderer: &Arc<render::Renderer>,layout:&mut crate::analysis_panel::Layout) {
         ui.horizontal_wrapped(|ui| {
             for (page, name) in ["Fragments", "Flexibility", "Trajectory", "Simulate", "Refine", "Solvent MD"]
                 .iter()
@@ -344,6 +344,9 @@ impl Motion {
                     if let Some(m)=&mut self.movie{m.close_guide();}
                     self.confirmed = false;
                 }
+            }
+            if self.page<5 && (self.page==4 || self.movie.is_some()){
+                if ui.selectable_label(!layout.dynamics_hidden,"Inspector").on_hover_text("Show or hide dynamics controls").clicked(){layout.dynamics_hidden=!layout.dynamics_hidden;}
             }
             if crate::jobs::extended_reader() && ui.add_enabled(!jobs.busy(),egui::Button::new("350 K replay"))
                 .on_hover_text("Open a saved synthetic trajectory without running a simulation. Replaces the displayed result.").clicked(){
@@ -355,53 +358,27 @@ impl Motion {
             ui.label("Dynamics requires the packaged Apple Silicon app.");
             return;
         }
-        if self.page == 5 { self.solvent.ui(ui,renderer,jobs);return; }
+        if self.page == 5 { self.solvent.ui(ui,renderer,jobs,layout);return; }
         if self.page == 4 {
-            self.refine.ui(ui, renderer, jobs);
+            self.refine.ui(ui, renderer, jobs,layout);
             return;
         }
-        let area = ui.available_size();
-        let width = area.x.min(326.);
-        if area.x < 630. {
-            if let Some(m) = &mut self.movie {
-                ui.allocate_ui(egui::vec2(area.x, area.y * 0.48), |ui| {
-                    m.stage(ui, renderer)
-                });
-            }
-            self.inspector(ui, jobs);
-        } else {
-            ui.horizontal_top(|ui| {
-                let w = area.x - width - ui.spacing().item_spacing.x - 6.;
-                ui.allocate_ui_with_layout(
-                    egui::vec2(w, area.y),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| {
-                        ui.set_max_width(w);
-                        if let Some(m) = &mut self.movie {
-                            m.stage(ui, renderer);
-                        } else {
-                            ui.centered_and_justified(|ui| {
-                                ui.label(
-                                    egui::RichText::new(
-                                        [
-                                            "Choose a saved ligand to compare fragments",
-                                            "Build a mode to explore protein flexibility",
-                                            "Open a trajectory to inspect its frames",
-                                            "Review a system and run a short simulation",
-                                        ][self.page],
-                                    )
-                                    .size(16.)
-                                    .weak(),
-                                )
-                            });
-                        }
-                    },
-                );
-                ui.allocate_ui_with_layout(
-                    egui::vec2(width, area.y),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| self.inspector(ui, jobs),
-                );
+        if let Some(movie)=self.movie.as_mut(){
+            movie.analysis(ui,layout);
+        }
+        layout.inspector(ui,self.movie.is_none(),|ui|self.inspector(ui,jobs));
+        if let Some(m)=&mut self.movie{m.stage(ui,renderer);}else{
+            let (symbol,headline,detail)=[
+                ("point.3.connected.trianglepath.dotted","Compare ligand fragments","Choose a saved ligand and a baseline pose in the inspector."),
+                ("waveform.path.ecg","Explore protein flexibility","Choose a structure and build a mode in the inspector."),
+                ("folder","Inspect a trajectory","Open an ordered set of models in the inspector."),
+                ("cube","Set up a simulation","Review the system and settings before starting a run."),
+            ][self.page];
+            ui.vertical_centered(|ui|{
+                ui.add_space((ui.available_height()/2.-56.).max(4.));
+                let (r,_)=ui.allocate_exact_size(egui::vec2(30.,30.),egui::Sense::hover());
+                crate::shell::symbol(ui,symbol,r,appearance::colors(ui).secondary);
+                ui.heading(headline);small(ui,detail);
             });
         }
     }

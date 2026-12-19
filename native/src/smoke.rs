@@ -1,7 +1,10 @@
 // Explicit app-only render regression. No system screenshot or docking job.
 use super::{egui, orientations::Scope, App};
+mod design;
 #[derive(Default)]
 pub struct Capture {
+    design: bool,
+    appearance_snapshot:Option<Vec<u8>>,
     #[cfg(target_os = "macos")]
     pub(super) files: bool,
     worksheet: bool,
@@ -100,7 +103,8 @@ impl Capture {
         let repeatability=std::env::args_os().any(|s|s=="--check-080");
         let layout = layers || dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
-        (motion || contacts || typing || files || worksheet || update || interface
+        let design = std::env::args_os().any(|s| s == "--check-design");
+        (design || motion || contacts || typing || files || worksheet || update || interface
             || repeatability
             || layout
             || study
@@ -110,7 +114,7 @@ impl Capture {
         .then_some(Self {
             #[cfg(target_os = "macos")]
             files,
-            motion,contacts,typing, worksheet,interface,repeatability,
+            design,motion,contacts,typing, worksheet,interface,repeatability,
             layers,
             dashboard,
             cp17,
@@ -127,6 +131,7 @@ impl Capture {
 }
 impl App {
     pub fn render_check(&mut self, ctx: &egui::Context) {
+        if self.capture.as_ref().is_some_and(|s| s.design) {return self.design_check(ctx);}
         #[cfg(target_os = "macos")]
         if self.capture.as_ref().is_some_and(|s| s.files) {
             self.file_panel_check(ctx);
@@ -659,11 +664,12 @@ impl App {
         }))else{return};
         let name=names[step];
         if step == 2 {
-            // Sample the clear outer padding of both cards at three heights.
+            // Sample both fixed panel backgrounds away from content.
             let px = |points: f32| (points * ctx.pixels_per_point()).round() as usize;
-            for x in [px(14.), image.width() - px(14.)] {
+            let p=super::appearance::palette(true);
+            for (x, expected) in [(px(5.),p.sidebar),(image.width() - px(5.),p.inspector)] {
                 for y in [px(200.), image.height()/2, image.height()-px(66.)] {
-                    assert_eq!(image[(x, y)].r(), super::appearance::DARK_PANEL.r());
+                    assert_eq!(image[(x, y)].r(), expected.r());
                 }
             }
         }
@@ -674,7 +680,7 @@ impl App {
             let delta = image[(x, y)].r().abs_diff(base);
             println!("Inspector hover · {name} · contrast {delta} / 255");
             assert!((8..=32).contains(&delta), "missing or overly bright resize cue");
-            assert_eq!(image[(x + 1, y)].r(), base, "resize cue is too wide");
+            assert_eq!(image[(x + 1, y)].r(), image[(x+4,y)].r(), "resize cue is too wide");
         }
         if step == 13 {
             // Measure the thumb inside the 16-point inset of the temporary inspector.

@@ -241,7 +241,7 @@ impl Renderer {
         })
     }
 }
-type CameraUniform = [[f32; 4]; 9];
+type CameraUniform = [[f32; 4]; 10];
 fn opaque() -> f32 { 1. }
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Camera {
@@ -662,6 +662,8 @@ impl Camera {
         uniform[7] = [back, ribbons, self.light.to_radians(), self.shadow];
         let [surface_tint, ribbon_tint, carbon_tint] = self.tones.map(f32::from);
         uniform[8] = [self.wires, surface_tint, ribbon_tint, carbon_tint];
+        // Separate display-only rim shading. Keep the view/projection, opacity and all base colors fixed.
+        uniform[9][0]=if ui.visuals().dark_mode{0.}else{1.};
         ui.painter().add(egui_wgpu::Callback::new_paint_callback(
             rect,
             Frame {

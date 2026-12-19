@@ -72,6 +72,7 @@ pub struct Session {
     tx: SyncSender<J>,
     rx: Receiver<Result<Vec<u8>, String>>,
     start: Option<Instant>,
+    solvent: bool,
 }
 impl Drop for Session {
     fn drop(&mut self) {
@@ -80,6 +81,12 @@ impl Drop for Session {
 }
 impl Session {
     pub fn new() -> Self {
+        Self::launch(false)
+    }
+    pub fn solvent() -> Self {
+        Self::launch(true)
+    }
+    fn launch(solvent: bool) -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let sid = format!(
             "{}-{}",
@@ -93,8 +100,19 @@ impl Session {
         std::thread::spawn(move || {
             let task = || -> Result<(), String> {
                 use std::io::Read;
-                let mut process = jobs::worker_command("study_motion", None)?
-                    .arg("--refinement")
+                let mut cmd = jobs::worker_command("study_motion", None)?;
+                let flag = if solvent && std::env::args_os().any(|arg| arg == "--check-solvent") {
+                    cmd.current_dir(
+                        std::env::current_dir().map_err(|_| "Unavailable output directory.")?,
+                    );
+                    "--solvent-check"
+                } else if solvent {
+                    "--solvent"
+                } else {
+                    "--refinement"
+                };
+                let mut process = cmd
+                    .arg(flag)
                     .stdin(Stdio::piped())
                     .stdout(Stdio::piped())
                     .stderr(Stdio::null())
@@ -116,7 +134,8 @@ impl Session {
                         .write_all(&bytes)
                         .and_then(|_| writer.flush())
                         .map_err(|_| "Worker disconnected.")?;
-                    for chunk in 0..=1600 {
+                    let budget = if solvent { 120000 } else { 1600 };
+                    for chunk in 0..=budget {
                         let mut line = Vec::new();
                         reader
                             .by_ref()
@@ -129,7 +148,7 @@ impl Session {
                         let more = serde_json::from_slice::<J>(&line)
                             .map_err(|_| "Malformed worker packet.")?["more"]
                             == true;
-                        if more && chunk == 1600 {
+                        if more && chunk == budget {
                             return Err("Worker exceeded preview budget.".into());
                         }
                         if output.send(Ok(line)).is_err() {
@@ -154,6 +173,7 @@ impl Session {
             tx,
             rx,
             start: None,
+            solvent,
         }
     }
     pub fn busy(&self) -> bool {
@@ -175,7 +195,7 @@ impl Session {
     }
     pub fn poll(&mut self, rev: &str) -> Option<Result<J, String>> {
         let elapsed = self.start?.elapsed();
-        let result = if elapsed > Duration::from_secs(120) {
+        let result = if elapsed > Duration::from_secs(if self.solvent { 1800 } else { 120 }) {
             Err("Worker timed out. Last frame retained.".into())
         } else {
             match self.rx.try_recv() {
@@ -187,6 +207,8 @@ impl Session {
         };
         if !matches!(&result,Ok(j) if j["preview"].is_object()) {
             self.start = None;
+        } else if self.solvent {
+            self.start = Some(Instant::now());
         }
         Some(result)
     }
@@ -222,6 +244,7 @@ fn timeout_and_disconnected_worker_keep_the_previous_frame() {
         seq: 1,
         tx,
         rx,
+        solvent: false,
         start: Some(Instant::now() - Duration::from_secs(121)),
     };
     assert!(session.poll("").unwrap().unwrap_err().contains("timed out"));

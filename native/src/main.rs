@@ -1410,6 +1410,7 @@ impl eframe::App for App {
     }
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.motion.refine.poll(ctx);
+        self.motion.solvent.poll(ctx);
         if self.capture.is_none() {
             self.appearance.sync(ctx);
         }

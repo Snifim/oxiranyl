@@ -9,11 +9,13 @@ use serde_json::json;
 mod hydrogen;
 mod movie;
 mod session;
+mod solvent;
 mod refine;
 const SAVED_WATER: &str = include_str!("../../examples/tutorial/Water-350K.json");
 use movie::Movie;
 
 pub struct Motion {
+    pub(crate) solvent: solvent::Study,
     pub(crate) refine: refine::Workspace,
     pub page: usize,
     pub movie: Option<Movie>,
@@ -39,6 +41,7 @@ impl Default for Motion {
         Self {
             page: 0,
             refine: Default::default(),
+            solvent: Default::default(),
             movie: None,
             error: String::new(),
             cutoff: 15.,
@@ -333,7 +336,7 @@ impl Motion {
     }
     pub fn ui(&mut self, ui: &mut Ui, jobs: &mut Jobs, renderer: &Arc<render::Renderer>) {
         ui.horizontal_wrapped(|ui| {
-            for (page, name) in ["Fragments", "Flexibility", "Trajectory", "Simulate", "Refine"]
+            for (page, name) in ["Fragments", "Flexibility", "Trajectory", "Simulate", "Refine", "Solvent MD"]
                 .iter()
                 .enumerate()
             {
@@ -352,6 +355,7 @@ impl Motion {
             ui.label("Dynamics requires the packaged Apple Silicon app.");
             return;
         }
+        if self.page == 5 { self.solvent.ui(ui,renderer,jobs);return; }
         if self.page == 4 {
             self.refine.ui(ui, renderer, jobs);
             return;

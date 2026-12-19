@@ -78,6 +78,12 @@ def dispatch(job):
 
 
 if __name__ == "__main__":
+    if BUNDLED and sys.argv[1:] in (["--solvent"], ["--solvent-check"]):
+        from contextlib import redirect_stdout
+        with redirect_stdout(sys.stderr):
+            from chemflow.dynamics.solvent_runs import serve
+            serve(sys.stdin.buffer, sys.__stdout__.buffer, sys.argv[1]=="--solvent-check")
+        sys.exit(0)
     if BUNDLED and sys.argv[1:] == ["--refinement"]:
         from contextlib import redirect_stdout
         with redirect_stdout(sys.stderr):

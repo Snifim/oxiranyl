@@ -1,0 +1,333 @@
+"""Local explicit-solvent studies. Only the app's own bounded records can resume."""
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import secrets
+import sqlite3
+import sys
+
+import numpy as np
+
+from . import solvent, solvent_analysis as analysis
+from .records import digest, require
+
+VERSION = 'oxiranyl-solvent/1'
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, separators=(",",":"), allow_nan=False)
+
+
+def plan_for(p):
+    def check(x, a, b):
+        require(type(x) is int and a <= x <= b, f"Expected an integer between {a} and {b}.")
+        return x
+    require(p["model"] in ("1IEP","helix"), "Unsupported model.")
+    temps = p["temperatures"]
+    require(isinstance(temps,list) and 1<=len(temps)<=2 and len(set(temps))==len(temps),
+            "Choose one or two different temperatures.")
+    steps = check(p["steps"], 20, 10000000)
+    intervals = check(p["intervals"], 2, 500)
+    require(steps % intervals == 0, "Steps must be divisible by sampling intervals.")
+    run, rank = check(p["run"],1,100), check(p["rank"],1,100)
+    if p["model"]=="1IEP":
+        require(any((r["run"],r["rank"])==(run,rank) for r in solvent.abl.load()["poses"]),
+                "Choose a saved 1IEP run and rank.")
+    else:
+        require((run,rank)==(1,1), "Synthetic control has no saved poses.")
+    return dict(model=p["model"], run=run, rank=rank, temperatures=[check(t,275,375) for t in temps],
+                seed=check(p["seed"],1,100000000), replicates=check(p["replicates"],1,4),
+                salt=check(p["salt"],0,300), equil=check(p["equil"],25,1000000),
+                steps=steps, intervals=intervals, timestepFs=1, bar=1, friction=1,
+                schema=VERSION)
+
+
+def schedule(plan):
+    return [dict(temperature=t, seed=plan["seed"]+i) for t in plan["temperatures"]
+            for i in range(plan["replicates"])]
+
+
+def start(root, p):
+    plan = plan_for(p)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    key = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-")+secrets.token_hex(5)
+    path = root/(key+".sqlite")
+    path.touch(mode=0o600,exist_ok=False)
+    state = dict(key=key, plan=plan, leg=0, step=0, log=[], info=None,
+                 build="0.17.0", createdUTC=datetime.now(timezone.utc).isoformat())
+    with study(root,key,True) as db:
+        db.executescript("""
+        CREATE TABLE state(id INTEGER PRIMARY KEY, data TEXT, checkpoint BLOB, hash TEXT);
+        CREATE TABLE frames(leg INTEGER, sample INTEGER, metrics TEXT, coords BLOB,
+                            hash TEXT, PRIMARY KEY(leg,sample));
+        CREATE TABLE minimum(id INTEGER PRIMARY KEY, coords BLOB, hash TEXT);
+        """)
+        commit(db,state)
+    return key
+
+
+@contextmanager
+def study(root,key,write=False):
+    import fcntl
+    require(re.fullmatch(r"[0-9]{8}-[0-9]{6}-[a-f0-9]{10}",key) is not None,"Invalid study ID.")
+    path = root/(key+".sqlite")
+    require(path.is_file() and not path.is_symlink() and not root.is_symlink(),
+            "Local study unavailable.")
+    with path.with_suffix(".lock").open("ab") as lock:
+        if write:
+            try:
+                fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ValueError("Another worker is already running this study.") from None
+        db = sqlite3.connect(path,timeout=5)
+        try:
+            db.execute("PRAGMA trusted_schema=OFF")
+            if not write:
+                db.execute("PRAGMA query_only=ON")
+            yield db
+        finally:
+            db.close()
+
+
+def commit(db,state,checkpoint=b""):
+    text = encode(state)
+    h = hashlib.sha256(text.encode()+checkpoint).hexdigest()
+    db.execute("INSERT OR REPLACE INTO state VALUES(1,?,?,?)",(text,checkpoint,h))
+    db.commit()
+
+
+def restore(db,key):
+    text, checkpoint, h = db.execute("SELECT data,checkpoint,hash FROM state WHERE id=1").fetchone()
+    require(hashlib.sha256(text.encode()+checkpoint).hexdigest()==h, "Damaged checkpoint.")
+    state = json.loads(text)
+    require(state["key"]==key and state["plan"]==plan_for(state["plan"]) and
+            state["build"]=="0.17.0", "Incompatible checkpoint.")
+    return state, checkpoint
+
+
+def summary(s):
+    return {k:s[k] for k in ("key","leg","step","plan","info","log","createdUTC")}
+
+
+def catalog(root):
+    out = []
+    for path in sorted(root.glob("*.sqlite"),reverse=True):
+        try:
+            with study(root,path.stem) as db:
+                state,_ = restore(db,path.stem)
+            out.append({k:state[k] for k in ("key","plan","leg","step")})
+        except (ValueError,OSError,sqlite3.Error,TypeError,KeyError):
+            out.append(dict(key=path.stem,damaged=True))
+    return out
+
+
+def load(root,key,left=0,right=None):
+    with study(root,key) as db:
+        s,_ = restore(db,key)
+        plan = s["plan"]
+        result = summary(s)
+        if s["leg"]==0:
+            return result
+        doc,_ = solvent.solute(plan)
+        require(doc["revision"]==s["info"]["soluteSHA"],"Solute identity changed.")
+        rows = []
+        for i, job in enumerate(schedule(plan)[:s["leg"]]):
+            frames = []
+            for text,coords,h in db.execute("SELECT metrics,coords,hash FROM frames WHERE leg=? ORDER BY sample",(i,)):
+                require(hashlib.sha256(coords+text.encode()).hexdigest()==h, "Damaged sample.")
+                f=json.loads(text)
+                require(f["leg"]==i and f["sample"]==len(frames), "Frame order mismatch.")
+                frames.append(f)
+            require(len(frames)==plan["intervals"]+1, "Incomplete production samples.")
+            rows.append((job,frames))
+        result.update(analysis.report(doc,rows))
+        for i,run in enumerate(result["runs"]):
+            tail=[r for r in s["log"] if r["phase"]=="NPT" and r["leg"]==i][-5:]
+            first,last=tail[0]["density"],tail[-1]["density"]
+            run["diagnostics"]=dict(tailMeanK=float(np.mean([r["kelvin"] for r in tail])),
+                                    densityChangePct=100*(last-first)/first,
+                                    tailMeanBar=float(np.mean([r["bar"] for r in tail])))
+        result["views"] = []
+        if right is None:
+            right=plan["replicates"] if s["leg"]>plan["replicates"] else 1
+        for index in (left,right):
+            require(type(index) is int and 0<=index<len(schedule(plan))+1, "Invalid trajectory.")
+            index = min(s["leg"]-1,index)
+            result["views"].append(dict(leg=index,frames=analysis.views(db,index,
+                                      plan["intervals"]+1,len(doc["xyz"]))))
+        return result
+
+
+def context(system, kelvin, seed, pressure):
+    import openmm as mm
+    from openmm import unit
+    bar, = [f for f in system.getForces() if isinstance(f, mm.MonteCarloBarostat)]
+    bar.setFrequency(25 if pressure else 0)
+    bar.setDefaultTemperature(kelvin*unit.kelvin)
+    bar.setRandomNumberSeed(seed+200000000)
+    integrator = mm.LangevinMiddleIntegrator(kelvin*unit.kelvin,1/unit.picosecond,.001*unit.picosecond)
+    integrator.setRandomNumberSeed(seed)
+    ctx = mm.Context(system, integrator, mm.Platform.getPlatformByName("CPU"),
+                     {"Threads":"4","DeterministicForces":"true"})
+    return ctx, bar
+
+
+def measure(ctx,bar,dof,mass):
+    from openmm import unit
+    state = ctx.getState(positions=True,energy=True,enforcePeriodicBox=False)
+    x = state.getPositions(asNumpy=True).value_in_unit(unit.angstrom)
+    pot = state.getPotentialEnergy().value_in_unit(unit.kilojoule_per_mole)
+    k = state.getKineticEnergy().value_in_unit(unit.kilojoule_per_mole)
+    t = 2*k/(dof*unit.MOLAR_GAS_CONSTANT_R.value_in_unit(unit.kilojoule_per_mole/unit.kelvin))
+    v = state.getPeriodicBoxVolume().value_in_unit(unit.nanometer**3)
+    p = bar.computeCurrentPressure(ctx).value_in_unit(unit.bar)
+    require(np.isfinite(x).all() and all(math.isfinite(z) for z in (pot,t,v,p))
+            and 0<t<1000 and v>8, "Unstable state. Stopped at the previous checkpoint.")
+    return x, dict(potential=pot,kelvin=t,bar=p,volume=v,density=mass*0.00166053906660/v)
+
+
+def minimize(db,s,system,pos):
+    import openmm as mm
+    from openmm import unit
+    row = db.execute("SELECT coords,hash FROM minimum WHERE id=1").fetchone()
+    if row:
+        require(hashlib.sha256(row[0]).hexdigest()==row[1]==s["info"]["minimumSHA"],
+                "Changed initial minimum.")
+        return np.frombuffer(row[0],dtype="<f8").reshape(pos.shape)
+    require(s["step"]==0 and s["leg"]==0 and "minimumSHA" not in s["info"],"Starting minimum missing.")
+    ctx,_ = context(system,298,7,False)
+    ctx.setPositions(pos)
+    ctx.applyConstraints(1e-6)
+    unit_e = unit.kilojoule_per_mole
+    initial = ctx.getState(energy=True).getPotentialEnergy().value_in_unit(unit_e)
+    mm.LocalEnergyMinimizer.minimize(ctx,10.,300)
+    st = ctx.getState(energy=True,positions=True)
+    final = st.getPotentialEnergy().value_in_unit(unit_e)
+    coords = st.getPositions(asNumpy=True).value_in_unit(unit.nanometer)
+    require(np.isfinite(coords).all() and math.isfinite(initial) and math.isfinite(final)
+            and final<initial, "Minimization failed. No trajectories started.")
+    blob = coords.astype("<f8").tobytes()
+    h = hashlib.sha256(blob).hexdigest()
+    db.execute("INSERT INTO minimum VALUES(1,?,?)",(blob,h))
+    s["info"].update(minimumSHA=h, initial=initial, relaxed=final)
+    commit(db,s)
+    return coords
+
+
+def execute(root,key,emit):
+    """A checkpoint and its new sample become visible in the same transaction."""
+    from openmm import unit
+    with study(root,key,True) as db:
+        s, checkpoint = restore(db,key)
+        p=s["plan"]
+        jobs=schedule(p)
+        require(s["leg"]<len(jobs),"Study already complete.")
+        def progress(phase,metrics=None):
+            emit(dict(key=key,leg=s["leg"],step=s["step"],phase=phase,
+                      info=s["info"],plan=p,metrics=metrics))
+        progress("Building water box")
+        doc,system,pos,info=solvent.prepare(p)
+        if s["info"] is not None:
+            require(all(s["info"].get(k)==v for k,v in info.items()),
+                    "Runtime, solvent inventory or parameters changed. Restart blocked.")
+        else:
+            s["info"]=info
+        progress("Minimizing" if not s["step"] else "Checking restart")
+        start = minimize(db,s,system,pos)
+        analyzer = analysis.Analyzer(doc)
+        n = info["particles"]
+        dof = 3*n-system.getNumConstraints()-3
+        mass = sum(system.getParticleMass(i).value_in_unit(unit.dalton) for i in range(n))
+        eq = p["equil"]
+        stride = p["steps"]//p["intervals"]
+        end = 2*eq+p["steps"]
+        while s["leg"]<len(jobs):
+            job=jobs[s["leg"]]
+            temp, seed=job["temperature"], job["seed"]
+            ctx,bar=context(system,temp,seed,s["step"]>=eq)
+            if s["step"]:
+                require(checkpoint,"Restart state missing.")
+                ctx.loadCheckpoint(checkpoint)
+                require(ctx.getStepCount()==s["step"],"Step mismatch on restart.")
+            else:
+                ctx.setPositions(start)
+                ctx.setVelocitiesToTemperature(temp,seed+100000000)
+                ctx.applyVelocityConstraints(1e-6)
+            while s["step"] < end:
+                t=s["step"]
+                if t < eq:
+                    phase="NVT"
+                    target=min(eq,t+max(1,eq//10))
+                elif t<2*eq:
+                    phase="NPT"
+                    target=min(2*eq,t+max(1,eq//10))
+                else:
+                    phase="Sampling"
+                    target=2*eq+((t-2*eq)//stride+1)*stride
+                stop=min(t+1000,target)
+                ctx.getIntegrator().step(stop-t)
+                s["step"]=stop
+                # Change ensemble only at the saved NVT boundary. The rebuilt
+                # context preserves integrator state, positions, box and time.
+                if stop==eq:
+                    bar.setFrequency(25)
+                    ctx.reinitialize(preserveState=True)
+                xyz,metrics=measure(ctx,bar,dof,mass)
+                if phase!="Sampling" and stop==target:
+                    s["log"].append(dict(leg=s["leg"],phase=phase,step=stop,**metrics))
+                if stop>=2*eq and (stop-2*eq)%stride==0:
+                    i=(stop-2*eq)//stride
+                    measured,coords=analyzer.measure(xyz,metrics["volume"]**(1/3)*10)
+                    text=encode(dict(**metrics,**measured,sample=i,leg=s["leg"],ps=(stop-2*eq)*.001))
+                    db.execute("INSERT INTO frames VALUES(?,?,?,?,?)",
+                               (s["leg"],i,text,coords,hashlib.sha256(coords+text.encode()).hexdigest()))
+                # Avoid rewriting a multi-megabyte checkpoint for each small sample.
+                if stop==end:
+                    s["step"]=0
+                    s["leg"]+=1
+                    checkpoint=b""
+                    commit(db,s)
+                    progress("Run complete",metrics)
+                    break
+                if stop in (eq,2*eq) or stop-t==1000 or stop//500>t//500 or stop==target and stop<2*eq:
+                    commit(db,s,ctx.createCheckpoint())
+                progress(phase,metrics)
+            del ctx
+    return load(root,key)
+
+
+def serve(stream, out, testing=False):
+    root = Path.cwd()/"smoke-studies" if testing else Path.home()/"Library"/"Application Support"/"Oxiranyl"/"SolventMD"
+    os.umask(0o077)
+    try:
+        req=json.loads(stream.readline(8192))
+        require(req["v"]==1 and req["seq"]==1, "Invalid solvent command.")
+        revision=digest(req)
+        def reply(data,more=False):
+            packet=dict(v=1,seq=1,sid=req["sid"],revision=revision,more=more,
+                        data=dict(revision=revision,**data))
+            raw=encode(packet).encode()
+            require(len(raw)<16*1024*1024-1,"Display limit exceeded. Results remain on disk.")
+            out.write(raw+b"\n")
+            out.flush()
+        op=req["op"]
+        if op=="catalog":
+            result=dict(studies=catalog(root))
+        elif op=="load":
+            result=load(root,req["key"],req.get("left",0),req.get("right"))
+        else:
+            require(op in ("start","resume") and req.get("confirmed") is True,
+                    "Review and authorize the solvent protocol.")
+            key=start(root,req["plan"]) if op=="start" else req["key"]
+            result=execute(root,key,lambda p:reply(dict(preview=p),True))
+        reply(result)
+    except Exception as exc:
+        message=str(exc) if isinstance(exc,ValueError) and "/" not in str(exc) else (
+            "Could not continue the solvent study. Check the runtime, storage and saved state.")
+        out.write(encode(dict(error=message[:180])).encode()+b"\n")
+        out.flush()

@@ -145,10 +145,15 @@ def report(doc, records):
                 atoms=atoms, split=g["split"], bonds=g["bonds"])
 
 
-def views(db, run, frames, n):
+def views(db, run, frames, n, focus=None, limit=64):
     """Limit the IPC payload while keeping the full sample grid on disk."""
     import hashlib, json
-    plan = sorted(set(np.linspace(0, frames-1, min(64, frames), dtype=int).tolist()))
+    plan = sorted(set(np.linspace(0, frames-1, min(limit, frames), dtype=int).tolist()))
+    if focus is not None:
+        require(type(focus) is int and 0 <= focus < frames, "Unknown sample.")
+        if focus not in plan:
+            plan[min(range(1, len(plan)-1), key=lambda k: abs(plan[k]-focus))] = focus
+            plan.sort()
     out = []
     for i in plan:
         row = db.execute("SELECT coords,hash,metrics FROM frames WHERE leg=? AND sample=?",

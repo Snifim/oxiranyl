@@ -7,15 +7,27 @@ pub(super) struct Playback {
     pub cam: render::Camera,
     pub frame: usize,
     pub play: bool,
-    rate: f64,
+    pub(super) rate: f64,
     last: f64,
     views: Vec<Vec<Vec<Vec3>>>,
-    ids: [usize; 2],
-    choice: [usize; 2],
-    sample: Vec<usize>,
+    pub(super) ids: [usize; 2],
+    pub(super) choice: [usize; 2],
+    pub(super) sample: Vec<usize>,
     center: Vec3,
+    pub(super) focus: Option<Vec3>,
     extent: f32,
-    drawn: Option<(usize, String, bool, bool)>,
+    drawn: Option<(
+        usize,
+        String,
+        bool,
+        bool,
+        String,
+        bool,
+        bool,
+        Option<[usize; 2]>,
+        String,
+    )>,
+    nearest: [Option<[usize; 2]>; 2],
     pub water: bool,
     shells: Vec<Vec<J>>,
     pub full: bool,
@@ -41,6 +53,17 @@ fn coords(x: &J, n: usize) -> Result<Vec<Vec3>, String> {
         .collect()
 }
 impl Playback {
+    pub(super) fn focus_on(&mut self, a: usize, b: usize) {
+        self.full = false;
+        let x = &self.views[0][self.frame];
+        self.focus = Some((x[a] + x[b]) * 0.5);
+        self.cam.pan = egui::Vec2::ZERO;
+        self.cam.zoom = 1.;
+    }
+    pub(super) fn cancel_swap(&mut self) {
+        self.choice = self.ids;
+    }
+
     pub(super) fn points(&self) -> impl Iterator<Item = [f32; 3]> + '_ {
         self.views.iter().flatten().flatten().map(|v| v.to_array())
     }
@@ -100,8 +123,23 @@ impl Playback {
             * 1.53;
         Ok(out)
     }
-    fn draw(&mut self, renderer: &Arc<render::Renderer>, doc: &J, selected: &str) {
-        let cache = (self.frame, selected.to_owned(), self.full, self.water);
+    fn draw(&mut self, renderer: &Arc<render::Renderer>, doc: &J, selected: &str, ex: &Explore) {
+        let highlight = if ex.graph == Graph::Fragments {
+            ex.fragment.as_str()
+        } else {
+            ""
+        };
+        let cache = (
+            self.frame,
+            selected.to_owned(),
+            self.full,
+            self.water,
+            ex.triple.clone(),
+            ex.show_near,
+            ex.show_bond,
+            ex.pin,
+            highlight.to_owned(),
+        );
         if self.drawn.as_ref() == Some(&cache) {
             return;
         }
@@ -144,7 +182,7 @@ impl Playback {
                     continue;
                 }
                 if i >= split {
-                    mesh.ball(*point, 0.25, color(i), 9, 14);
+                    mesh.ball(*point, 0.25, color(i), 14, 20);
                 } else if residue(i) == selected {
                     mesh.ball(*point, 0.14, color(i), 8, 10);
                     for j in split..x.len() {
@@ -180,8 +218,33 @@ impl Playback {
                     }
                 }
             }
-            if let Some((i, j)) = nearest {
-                mesh.dash_tint(x[i], x[j], mesh::TEAL);
+            self.nearest[slot] = nearest.map(|(i, j)| [i, j]);
+            let sample = self.sample[self.frame];
+            let run = &doc["runs"][self.ids[slot]];
+            let mut drawn = None;
+            if ex.show_bond && hit(run, ex, sample) {
+                if let Some([d, h, a]) = track_ids(doc, ex) {
+                    mesh.cylinder(x[d], x[h], 0.043, Vec3::splat(0.84));
+                    mesh.ball(x[h], 0.095, Vec3::splat(0.92), 9, 12);
+                    mesh.dash_tint(x[h], x[a], mesh::TEAL);
+                    drawn = Some([d.min(a), d.max(a)]);
+                }
+            }
+            if let Some([i, j]) = ex.pin {
+                if drawn != ex.pin {
+                    mesh.dash_tint(x[i], x[j], mesh::VIOLET);
+                }
+            }
+            if ex.show_near && self.nearest[slot] != drawn && self.nearest[slot] != ex.pin {
+                if let Some([i, j]) = self.nearest[slot] {
+                    mesh.dash_tint(x[i], x[j], Vec3::new(0.98, 0.46, 0.55));
+                }
+            }
+            if !highlight.is_empty() {
+                for id in list(&doc["fragments"][highlight]) {
+                    let i = count(id);
+                    mesh.ball(x[i], 0.36, color(i), 14, 20);
+                }
             }
             if self.water {
                 for point in list(&self.shells[slot][self.frame]) {
@@ -205,6 +268,198 @@ impl Playback {
     }
 }
 
+fn hit(run: &J, ex: &Explore, s: usize) -> bool {
+    let t = &run["geometry"][&ex.triple];
+    t["unavailable"].is_null()
+        && list(&t["hits"])
+            .iter()
+            .any(|i| i.as_u64() == Some(s as u64))
+}
+fn short_track(d: &J, ex: &Explore) -> String {
+    track_ids(d, ex)
+        .map(|[i, h, j]| format!("{}–{} ··· {}", tag(d, i), tag(d, h), tag(d, j)))
+        .unwrap_or_default()
+}
+fn pick_pair(ui: &mut Ui, ex: &mut Explore, d: &J, selected: &str, p: &Playback) {
+    ui.set_min_width(250.);
+    heading(ui, &named(d, selected));
+    ui.checkbox(&mut ex.labels, "Measurement labels");
+    ui.checkbox(&mut ex.show_near, "Rose   ·   Nearest heavy pair ≤4 Å");
+    let candidates = eligible(d, selected);
+    if candidates.is_empty() {
+        muted(ui, "No recorded hydrogen geometry for this residue.");
+    } else {
+        ui.checkbox(&mut ex.show_bond, "Cyan   ·   Qualifying H geometry");
+        muted(ui, "Follow donor · hydrogen · acceptor");
+        for name in candidates {
+            if ui
+                .selectable_value(&mut ex.triple, name.clone(), name)
+                .clicked()
+            {
+                ex.show_bond = true;
+            }
+        }
+    }
+    ui.separator();
+    heading(ui, "Pin a heavy pair across both runs");
+    for (index, slot) in ["A", "B"].iter().enumerate() {
+        if let Some([i, j]) = p.nearest[index] {
+            let r = format!(
+                "Pin {slot}   {} ↔ {}    {:.2} Å",
+                tag(d, i),
+                tag(d, j),
+                p.views[index][p.frame][i].distance(p.views[index][p.frame][j])
+            );
+            if ui.button(r).clicked() {
+                ex.pin = Some([i, j]);
+                ex.labels = true;
+            }
+        }
+    }
+    if ex.pin.is_some() {
+        if ui.button("Clear violet pin").clicked() {
+            ex.pin = None;
+        }
+    }
+    muted(ui, "Coincident lines draw once. H geometry takes priority.");
+}
+fn plot(
+    ui: &mut Ui,
+    title: &str,
+    v: [&J; 2],
+    times: &[f64],
+    sample: usize,
+    threshold: Option<f64>,
+) -> Option<usize> {
+    let (a, b) = (samples(v[0]), samples(v[1]));
+    if a.len() != times.len() || b.len() != times.len() {
+        muted(ui, "Measurements unavailable");
+        return None;
+    }
+    let mut t = crate::chart::Trace::new(title, &a);
+    t.b = Some(&b);
+    t.times = Some(times);
+    t.focus = Some(sample);
+    t.interactive = true;
+    t.target = threshold;
+    ui.strong(title);
+    t.height = (ui.available_height() - 4.).max(64.);
+    t.show(ui)
+}
+
+fn plot_panel(ui: &mut Ui, d: &J, p: &Playback, ex: &mut Explore) -> Option<usize> {
+    let [a, b] = p.ids.map(|i| &d["runs"][i]);
+    let times = samples(&a["traces"]["ps"]);
+    let s = p.sample[p.frame];
+    let mut jump = None;
+    ui.spacing_mut().item_spacing.y = 3.;
+    ui.horizontal_wrapped(|ui| {
+        for (mode, name) in [
+            (Graph::Overview, "Overview"),
+            (Graph::Geometry, "H geometry"),
+            (Graph::Fragments, "Fragments"),
+            (Graph::Environment, "Conditions"),
+        ] {
+            if mode == Graph::Geometry && ex.triple.is_empty() {
+                continue;
+            }
+            ui.selectable_value(&mut ex.graph, mode, name);
+        }
+        if ex.graph == Graph::Fragments {
+            ex.choose_fragment(ui, d);
+        }
+        muted(ui, "A solid   ·   B dashed");
+    });
+    let charts = match ex.graph {
+        Graph::Geometry => vec![
+            ("Donor–acceptor · Å", "da", Some(3.5)),
+            ("H–acceptor · Å", "ha", Some(2.5)),
+            ("D–H–A · °", "angle", Some(120.)),
+        ],
+        Graph::Fragments => vec![
+            ("Region RMSD · Å", "fragment", None),
+            ("Ligand RMSD · Å", "rmsd", None),
+        ],
+        Graph::Environment => vec![
+            ("Temperature · K", "kelvin", None),
+            ("Density · g/mL", "density", None),
+            ("Pressure · bar", "bar", Some(1.)),
+        ],
+        Graph::Overview => vec![
+            ("Ligand RMSD · Å", "rmsd", None),
+            ("Box potential · kJ/mol", "potential", None),
+        ],
+    };
+    let cols = if ui.available_width() < charts.len() as f32 * 202. {
+        1
+    } else {
+        charts.len()
+    };
+    for group in charts.chunks(cols) {
+        ui.columns(group.len(), |uis| {
+            for (col, (title, key, target)) in uis.iter_mut().zip(group) {
+                let v = [a, b].map(|r| match *key {
+                    "fragment" => &r["fragmentRmsd"][&ex.fragment],
+                    _ if ex.graph == Graph::Geometry => &r["geometry"][&ex.triple][*key],
+                    _ => &r["traces"][*key],
+                });
+                if let Some(i) = plot(col, title, v, &times, s, *target) {
+                    jump = Some(i);
+                }
+            }
+        });
+    }
+    jump
+}
+
+fn annotate(
+    ui: &Ui,
+    rect: egui::Rect,
+    cam: &render::Camera,
+    anchor: Vec3,
+    center: Vec3,
+    extent: f32,
+    text: String,
+    second: bool,
+) {
+    if rect.height() < 110. || rect.width() < 172. {
+        return;
+    }
+    let v = cam.rot * (anchor - center);
+    let xy = rect.center()
+        + cam.pan
+        + egui::vec2(v.x, -v.y) * cam.zoom * rect.width().min(rect.height()) / (2. * extent);
+    if !rect.contains(xy) {
+        return;
+    }
+    let pal = appearance::colors(ui);
+    let painter = ui.painter_at(rect);
+    let galley = painter.layout_no_wrap(text, egui::FontId::proportional(12.), pal.ink);
+    let size = galley.size() + egui::vec2(14., 8.);
+    if size.x > rect.width() - 10. {
+        return;
+    }
+    let x = if xy.x < rect.center().x {
+        rect.left() + 8.
+    } else {
+        rect.right() - size.x - 8.
+    };
+    let x = x.clamp(rect.left() + 4., rect.right() - size.x - 4.);
+    // Keep labels outside the central binding site in both panels.
+    let y = if second {
+        rect.bottom() - size.y - 6.
+    } else {
+        rect.top() + 6.
+    };
+    let badge = egui::Rect::from_min_size(egui::pos2(x, y), size);
+    painter.line_segment(
+        [xy, badge.clamp(xy)],
+        egui::Stroke::new(0.8_f32, pal.secondary.gamma_multiply(0.5)),
+    );
+    painter.rect_filled(badge, 6., pal.raised);
+    painter.galley(badge.min + egui::vec2(7., 4.), galley, pal.ink);
+}
+
 impl Study {
     pub(super) fn compare_ui(
         &mut self,
@@ -218,32 +473,33 @@ impl Study {
         if p.len() == 0 {
             return;
         }
+        let ex = &mut self.explore;
         if runs.len() == 1 {
-            ui.label("One complete run. Both views show the same trajectory.");
+            muted(ui, "Both views show the only completed run.");
         }
-        ui.horizontal_wrapped(|ui| {
-            for (slot, prefix) in ["A", "B"].iter().enumerate() {
-                egui::ComboBox::from_id_salt(("compare-leg", slot))
-                    .width(176.)
-                    .selected_text(format!("{prefix}    {}", label(&runs[p.choice[slot]])))
-                    .show_ui(ui, |ui| {
-                        for (idx, r) in runs.iter().enumerate() {
-                            ui.selectable_value(&mut p.choice[slot], idx, label(r));
-                        }
-                    });
+        if let Some(s) = ex.cursor.take() {
+            p.play = false;
+            if let Some(i) = p.sample.iter().position(|j| *j == s) {
+                p.frame = i;
+            } else {
+                self.swapping = true;
+                let req = json!({"op":"views","key":d["key"],"viewRevision":d["viewRevision"],"left":p.choice[0],"right":p.choice[1],"focus":s});
+                ex.cursor = Some(s);
+                self.send(req);
+                return;
             }
-            if ui.button("Reset view").clicked() {
-                p.cam.reset_view();
+        }
+        if !ui.ctx().wants_keyboard_input() {
+            let next = ui.input(|i| i.key_pressed(egui::Key::ArrowRight));
+            let prev = ui.input(|i| i.key_pressed(egui::Key::ArrowLeft));
+            if next || prev {
+                p.play = false;
+                p.frame = if next {
+                    (p.frame + 1).min(p.len() - 1)
+                } else {
+                    p.frame.saturating_sub(1)
+                };
             }
-            ui.toggle_value(&mut p.full, "Whole solute");
-            ui.toggle_value(&mut p.water, "Nearby solvent");
-            layout.toggle(ui);
-        });
-        if p.ids != p.choice {
-            self.swapping = true;
-            let job = json!({"op":"load","key":d["key"],"left":p.choice[0],"right":p.choice[1]});
-            self.send(job);
-            return;
         }
         let now = ui.input(|i| i.time);
         if p.play {
@@ -253,110 +509,157 @@ impl Study {
             }
             ui.ctx().request_repaint_after(Duration::from_millis(20));
         }
+        let compact = ui.available_width() < 935.;
+        let layer_controls = |ui: &mut Ui, p: &mut Playback| {
+            ui.toggle_value(&mut p.full, "Whole solute");
+            ui.toggle_value(&mut p.water, "Nearby solvent")
+                .on_hover_text(
+                    "Within 6 Å of ligand heavy atoms. Red water O, violet Na⁺, green Cl⁻.",
+                );
+            if let Some([a, _, b]) = track_ids(d, ex) {
+                if ui
+                    .button("Focus pair")
+                    .on_hover_text("Center the same donor and acceptor in both views")
+                    .clicked()
+                {
+                    p.focus_on(a, b);
+                }
+            }
+            if ui.button("Reset view").clicked() {
+                p.focus = None;
+                p.cam.reset_view();
+            }
+        };
+        ui.horizontal_wrapped(|ui| {
+            for (slot, prefix) in ["A", "B"].iter().enumerate() {
+                egui::ComboBox::from_id_salt(("leg", slot))
+                    .width(if compact { 139. } else { 165. })
+                    .selected_text(format!("{prefix}    {}", label(&runs[p.choice[slot]])))
+                    .show_ui(ui, |ui| {
+                        for (idx, r) in runs.iter().enumerate() {
+                            ui.selectable_value(&mut p.choice[slot], idx, label(r));
+                        }
+                    });
+            }
+            if compact {
+                ui.menu_button("View", |ui| layer_controls(ui, p));
+            } else {
+                layer_controls(ui, p);
+            }
+            layout.toggle(ui);
+        });
+        if p.ids != p.choice {
+            self.swapping = true;
+            let job = json!({"op":"views","key":d["key"],"viewRevision":d["viewRevision"],"left":p.choice[0],"right":p.choice[1],"focus":p.sample[p.frame]});
+            ex.cursor = Some(p.sample[p.frame]);
+            self.send(job);
+            return;
+        }
         ui.horizontal_wrapped(|ui| {
             if ui.button(if p.play { "Pause" } else { "Play" }).clicked() {
                 p.play = !p.play;
-                p.last = now
+                p.last = now;
             }
             if ui.button("‹").clicked() {
                 p.play = false;
-                p.frame = p.frame.saturating_sub(1)
+                p.frame = p.frame.saturating_sub(1);
             }
             if ui.button("›").clicked() {
                 p.play = false;
-                p.frame = (p.frame + 1).min(p.len() - 1)
+                p.frame = (p.frame + 1).min(p.len() - 1);
             }
             let end = p.len() - 1;
-            ui.spacing_mut().slider_width = (ui.available_width() - 265.).clamp(105., 410.);
+            ui.spacing_mut().slider_width = (ui.available_width() - 440.).clamp(96., 480.);
             if ui
                 .add(egui::Slider::new(&mut p.frame, 0..=end).show_value(false))
                 .changed()
             {
                 p.play = false;
             }
-            ui.label(format!(
-                "{:.3} ps   ·   sample {}",
-                num(&runs[0]["traces"]["ps"][p.sample[p.frame]]),
-                p.sample[p.frame] + 1
+            ui.monospace(format!(
+                "{:.3} ps",
+                num(&runs[0]["traces"]["ps"][p.sample[p.frame]])
             ));
+            let mut value = p.sample[p.frame] + 1;
+            let max = count(&d["plan"]["intervals"]) + 1;
+            if ui
+                .add(
+                    egui::DragValue::new(&mut value)
+                        .range(1..=max)
+                        .prefix("Sample "),
+                )
+                .changed()
+            {
+                ex.cursor = Some(value - 1);
+                ui.ctx().request_repaint();
+            }
             ui.add(
                 egui::DragValue::new(&mut p.rate)
-                    .range(1.0..=30.0)
+                    .range(1.0..=30.)
                     .suffix(" fps"),
             );
+            if !self.selected.is_empty() {
+                ui.menu_button(format!("Pairs · {}", named(d, &self.selected)), |ui| {
+                    pick_pair(ui, ex, d, &self.selected, p)
+                });
+            }
         });
-        muted(ui,format!("{} matched snapshots · protein Cα fit · select a residue in Contacts to follow its nearest pair",p.len()));
-        if p.water {
-            muted(ui,"Within 6 Å of ligand heavy atoms · red spheres are water O, violet Na⁺, green Cl⁻.");
+        if p.len() != count(&d["plan"]["intervals"]) + 1 {
+            muted(ui,format!("{} playback frames. Click a trace or enter a sample to open its exact coordinates.",p.len()));
         }
         layout.show(ui, "solvent", |ui| {
-            ui.spacing_mut().item_spacing.y = 4.;
-            ui.columns(2, |cols| {
-                for (col, (key, name)) in cols.iter_mut().zip([
-                    ("rmsd", "Ligand RMSD · Å"),
-                    ("potential", "Box potential · kJ/mol"),
-                ]) {
-                    let series = |i: usize| {
-                        list(&runs[p.ids[i]]["traces"][key])
-                            .iter()
-                            .map(J::as_f64)
-                            .collect::<Option<Vec<_>>>()
-                    };
-                    if let (Some(a), Some(b)) = (series(0), series(1)) {
-                        col.horizontal_wrapped(|ui| {
-                            ui.strong(name);
-                            muted(ui, "A solid   B dashed");
-                        })
-                        .response
-                        .on_hover_text("All samples. Markers follow the saved 3D frames.");
-
-                        let mut t = crate::chart::Trace::new(name, &a);
-                        t.b = Some(&b);
-                        t.focus = Some(p.sample[p.frame]);
-                        t.height = (col.available_height() - 4.).max(64.);
-                        t.show(col);
-                    }
-                }
-            });
+            if let Some(s) = plot_panel(ui, d, p, ex) {
+                ex.cursor = Some(s);
+                p.play = false;
+                ui.ctx().request_repaint();
+            }
         });
-        p.draw(renderer, d, &self.selected);
+        p.draw(renderer, d, &self.selected, ex);
         let s = p.sample[p.frame];
+        let center = if p.full {
+            p.center
+        } else {
+            p.focus.unwrap_or(p.center)
+        };
         let extent = if p.full {
             p.views[0][0]
                 .iter()
                 .map(|x| x.distance(p.center))
                 .fold(p.extent, f32::max)
-                * 1.35
+                * 1.28
+        } else if p.focus.is_some() {
+            5.5
         } else {
-            p.extent
+            p.extent * 0.64
         };
-        // Ui::columns uses max_rect, which still contains the lower analysis
-        // panel. Limit the camera's parent to the remaining scene before drawing.
         let scene = ui.available_rect_before_wrap();
+        let pal = appearance::colors(ui);
+        ui.painter().rect_filled(scene, 8., pal.viewport);
+        ui.painter()
+            .vline(scene.center().x, scene.y_range(), (1., pal.rule));
         ui.scope_builder(egui::UiBuilder::new().max_rect(scene), |ui| {
             ui.set_clip_rect(ui.clip_rect().intersect(scene));
             ui.columns(2, |cols| {
                 for (i, col) in cols.iter_mut().enumerate() {
                     let r = &runs[p.ids[i]];
-                    col.strong(label(r));
                     let mask = count(&r["fp"][self.selected.as_str()]["bins"][s]);
-                    let name = if mask & 8 != 0 {
+                    let status = if mask & 8 != 0 {
                         "H geometry"
                     } else if mask > 0 {
                         "Contact"
                     } else {
                         "Outside 4 Å"
                     };
-                    let text = if self.selected.is_empty() {
-                        String::new()
-                    } else {
-                        format!("  ·  {}  {name}", self.selected)
-                    };
-                    muted(
-                        col,
-                        format!("RMSD {:.3} Å{text}", num(&r["traces"]["rmsd"][s])),
-                    );
-                    p.cam.interactive(
+                    col.add_space(6.);
+                    col.horizontal_wrapped(|ui| {
+                        ui.add_space(6.);
+                        ui.strong(if i == 0 { "A" } else { "B" });
+                        ui.monospace(format!("RMSD {:.3} Å", num(&r["traces"]["rmsd"][s])));
+                        if !self.selected.is_empty() {
+                            muted(ui, format!("{}  ·  {status}", self.selected));
+                        }
+                    });
+                    let (rect, _) = p.cam.interactive(
                         col,
                         renderer,
                         p.draws[i].iter().cloned().collect(),
@@ -367,14 +670,71 @@ impl Study {
                         Some(false),
                         None,
                         0.,
-                        p.center,
+                        center,
                         extent,
                         true,
                     );
+                    let x = &p.views[i][p.frame];
+                    if !ex.labels {
+                        continue;
+                    }
+                    let active = hit(r, ex, s);
+                    if let Some([a, _, b]) = track_ids(d, ex).filter(|_| ex.show_bond) {
+                        let z = &r["geometry"][&ex.triple];
+                        if let (Some(dist), Some(angle)) =
+                            (z["da"][s].as_f64(), z["angle"][s].as_f64())
+                        {
+                            let text = format!(
+                                "{}    {:.2} Å  ·  {:.1}°{}",
+                                short_track(d, ex),
+                                dist,
+                                angle,
+                                if active { "" } else { "   ·   miss" }
+                            );
+                            annotate(
+                                col,
+                                rect,
+                                &p.cam,
+                                (x[a] + x[b]) * 0.5,
+                                center,
+                                extent,
+                                text,
+                                false,
+                            );
+                        }
+                    }
+                    if let Some([a, b]) = ex.pin.or(p.nearest[i].filter(|_| ex.show_near)) {
+                        let kind = if ex.pin.is_some() { "Pin" } else { "Nearest" };
+                        annotate(
+                            col,
+                            rect,
+                            &p.cam,
+                            (x[a] + x[b]) * 0.5,
+                            center,
+                            extent,
+                            format!(
+                                "{kind}   {} ↔ {}   {:.2} Å",
+                                tag(d, a),
+                                tag(d, b),
+                                x[a].distance(x[b])
+                            ),
+                            true,
+                        );
+                    }
                 }
             });
         });
     }
+}
+
+#[test]
+fn only_the_selected_triple_can_light_the_hydrogen_line() {
+    let r = json!({"geometry":{"one":{"hits":[0,2]},"another":{"hits":[1]}}});
+    let mut t = Explore::default();
+    t.triple = "one".to_owned();
+    assert!(hit(&r, &t, 0) && !hit(&r, &t, 1) && hit(&r, &t, 2));
+    t.triple = "another".to_owned();
+    assert!(hit(&r, &t, 1));
 }
 
 #[test]

@@ -59,7 +59,7 @@ def start(root, p):
     path = root/(key+".sqlite")
     path.touch(mode=0o600,exist_ok=False)
     state = dict(key=key, plan=plan, leg=0, step=0, log=[], info=None,
-                 build="0.17.0", createdUTC=datetime.now(timezone.utc).isoformat())
+                 build="0.18.0", createdUTC=datetime.now(timezone.utc).isoformat())
     with study(root,key,True) as db:
         db.executescript("""
         CREATE TABLE state(id INTEGER PRIMARY KEY, data TEXT, checkpoint BLOB, hash TEXT);
@@ -106,12 +106,12 @@ def restore(db,key):
     require(hashlib.sha256(text.encode()+checkpoint).hexdigest()==h, "Damaged checkpoint.")
     state = json.loads(text)
     require(state["key"]==key and state["plan"]==plan_for(state["plan"]) and
-            state["build"]=="0.17.0", "Incompatible checkpoint.")
+            state["build"] in ("0.17.0", "0.18.0"), "Incompatible checkpoint.")
     return state, checkpoint
 
 
 def summary(s):
-    return {k:s[k] for k in ("key","leg","step","plan","info","log","createdUTC")}
+    return {k:s[k] for k in ("key","leg","step","plan","info","log","createdUTC","build")}
 
 
 def catalog(root):
@@ -126,14 +126,15 @@ def catalog(root):
     return out
 
 
-def load(root,key,left=0,right=None):
+def load(root,key,left=0,right=None,focus=None):
     with study(root,key) as db:
+        db.execute("BEGIN")
         s,_ = restore(db,key)
         plan = s["plan"]
         result = summary(s)
         if s["leg"]==0:
             return result
-        doc,_ = solvent.solute(plan)
+        doc,system = solvent.solute(plan)
         require(doc["revision"]==s["info"]["soluteSHA"],"Solute identity changed.")
         rows = []
         for i, job in enumerate(schedule(plan)[:s["leg"]]):
@@ -146,21 +147,47 @@ def load(root,key,left=0,right=None):
             require(len(frames)==plan["intervals"]+1, "Incomplete production samples.")
             rows.append((job,frames))
         result.update(analysis.report(doc,rows))
-        for i,run in enumerate(result["runs"]):
-            tail=[r for r in s["log"] if r["phase"]=="NPT" and r["leg"]==i][-5:]
-            first,last=tail[0]["density"],tail[-1]["density"]
-            run["diagnostics"]=dict(tailMeanK=float(np.mean([r["kelvin"] for r in tail])),
-                                    densityChangePct=100*(last-first)/first,
-                                    tailMeanBar=float(np.mean([r["bar"] for r in tail])))
-        result["views"] = []
-        if right is None:
-            right=plan["replicates"] if s["leg"]>plan["replicates"] else 1
-        for index in (left,right):
-            require(type(index) is int and 0<=index<len(schedule(plan))+1, "Invalid trajectory.")
-            index = min(s["leg"]-1,index)
-            result["views"].append(dict(leg=index,frames=analysis.views(db,index,
-                                      plan["intervals"]+1,len(doc["xyz"]))))
+        from . import solvent_metrics
+        solvent_metrics.analyze(db, doc, system, result)
+        result["viewRevision"] = view_revision(db, s)
+        result["views"] = view_pair(db, s, left, right, focus)
+        # Keep full-grid analysis even when many contact tracks compete with
+        # snapshots for the bounded worker response. Exact samples remain loadable.
+        while len(encode(result).encode()) > 15 * 1024 * 1024:
+            m = len(result["views"][0]["frames"])
+            if m <= 3:
+                break
+            result["views"] = view_pair(db, s, left, right, focus, max(3, m // 2))
         return result
+
+
+def view_revision(db, s):
+    state = db.execute("SELECT hash FROM state WHERE id=1").fetchone()[0]
+    rows = db.execute("SELECT leg,sample,hash FROM frames WHERE leg < ? ORDER BY leg,sample",
+                      (s["leg"],)).fetchall()
+    return digest([state, rows])
+
+
+def view_pair(db, s, left, right, focus, limit=64):
+    plan = s["plan"]
+    if right is None:
+        right = min(s["leg"] - 1, plan["replicates"] if s["leg"] > plan["replicates"] else 1)
+    out = []
+    for index in (left, right):
+        require(type(index) is int and 0 <= index < s["leg"], "Invalid trajectory.")
+        frames = analysis.views(db, index, plan["intervals"]+1, s["info"]["solute"], focus, limit)
+        out.append(dict(leg=index, frames=frames))
+    return out
+
+
+def playback(root, key, revision, left, right, focus):
+    """A view change never recalculates the batch or silently replaces its analysis."""
+    with study(root, key) as db:
+        db.execute("BEGIN")
+        s, _ = restore(db, key)
+        require(s["leg"] > 0 and revision == view_revision(db, s),
+                "Study changed. Reopen it from Local studies.")
+        return dict(viewRevision=revision, views=view_pair(db, s, left, right, focus))
 
 
 def context(system, kelvin, seed, pressure):
@@ -318,8 +345,10 @@ def serve(stream, out, testing=False):
         op=req["op"]
         if op=="catalog":
             result=dict(studies=catalog(root))
+        elif op=="views":
+            result=playback(root,req["key"],req["viewRevision"],req["left"],req["right"],req["focus"])
         elif op=="load":
-            result=load(root,req["key"],req.get("left",0),req.get("right"))
+            result=load(root,req["key"],req.get("left",0),req.get("right"),req.get("focus"))
         else:
             require(op in ("start","resume") and req.get("confirmed") is True,
                     "Review and authorize the solvent protocol.")

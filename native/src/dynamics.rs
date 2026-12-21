@@ -335,9 +335,13 @@ impl Motion {
             });
     }
     pub fn ui(&mut self, ui: &mut Ui, jobs: &mut Jobs, renderer: &Arc<render::Renderer>,layout:&mut crate::analysis_panel::Layout) {
+        let modes=["Fragments","Flexibility","Trajectory","Simulate","Refine","Solvent MD"];
+        if self.page==5 && crate::jobs::extended_reader(){
+            self.solvent.ui(ui,renderer,jobs,layout,&mut self.page,&modes);
+            return;
+        }
         ui.horizontal_wrapped(|ui| {
-            for (page, name) in ["Fragments", "Flexibility", "Trajectory", "Simulate", "Refine", "Solvent MD"]
-                .iter()
+            for (page, name) in modes.iter()
                 .enumerate()
             {
                 if ui.selectable_value(&mut self.page, page, *name).clicked() {
@@ -358,7 +362,7 @@ impl Motion {
             ui.label("Dynamics requires the packaged Apple Silicon app.");
             return;
         }
-        if self.page == 5 { self.solvent.ui(ui,renderer,jobs,layout);return; }
+        if self.page == 5 { return; }
         if self.page == 4 {
             self.refine.ui(ui, renderer, jobs,layout);
             return;
@@ -379,6 +383,13 @@ impl Motion {
                 let (r,_)=ui.allocate_exact_size(egui::vec2(30.,30.),egui::Sense::hover());
                 crate::shell::symbol(ui,symbol,r,appearance::colors(ui).secondary);
                 ui.heading(headline);small(ui,detail);
+                if matches!(self.page,0|2|3) && crate::jobs::extended_reader(){
+                    ui.add_space(16.);
+                    if ui.button("Open saved solvent study").on_hover_text("Review trajectories without starting a new simulation").clicked(){
+                        self.page=5;
+                        self.solvent.open_local();
+                    }
+                }
             });
         }
     }

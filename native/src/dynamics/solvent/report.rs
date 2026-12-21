@@ -10,12 +10,13 @@ fn estimate(d: &J) -> String {
         format!("{:.3}", num(&d["mean"]))
     }
 }
-fn series(ui: &mut Ui, title: &str, v: &[f64], target: Option<f64>) {
+fn series(ui: &mut Ui, title: &str, v: &[f64], target: Option<f64>, times: &[f64]) {
     if v.is_empty() {
         return;
     }
     let mut t = crate::chart::Trace::new(title, v);
     t.target = target;
+    t.times = Some(times);
     ui.strong(title);
     t.show(ui);
 }
@@ -71,13 +72,26 @@ impl Study {
                 ),
             );
         }
-        if count(&p["equil"]) < 50000
-            || runs.iter().any(|r| {
-                (num(&r["means"]["kelvin"]) - num(&r["temperature"])).abs() > 5.
-                    || num(&r["diagnostics"]["densityChangePct"]).abs() > 2.
-            })
-        {
-            ui.group(|ui|{ui.colored_label(ui.visuals().warn_fg_color,"Equilibration needs review");muted(ui,"Short preparation, temperature offset above 5 K or late density change above 2%. Inspect trends before drawing conclusions.");});
+        let flagged = runs
+            .iter()
+            .filter(|r| !list(&r["diagnostics"]["flags"]).is_empty())
+            .count();
+        if !runs.is_empty() {
+            ui.add_space(6.);
+            if flagged > 0 {
+                ui.horizontal_wrapped(|ui| {
+                    ui.colored_label(
+                        crate::chart::ink(ui).threshold,
+                        format!(
+                            "Equilibration needs review   ·   {flagged} of {} runs",
+                            runs.len()
+                        ),
+                    );
+                    muted(ui, "Select a run below to inspect the reasons.");
+                });
+            } else {
+                muted(ui,"No screening thresholds exceeded. Inspect traces before inferring equilibrium.");
+            }
         }
         if !runs.is_empty() {
             heading(ui, "Run comparison");
@@ -117,7 +131,8 @@ impl Study {
                 Some(&mut self.diagnostic),
             );
             muted(ui,"¹ Mean residues with qualifying hydrogen geometry. Potential covers the entire water box.");
-            heading(ui, "Between replicates");
+            ui.collapsing("Between replicates and paired differences",|ui|{
+
             muted(ui,"Mean ± sample SD of run means. Paired changes subtract the first temperature at each shared seed.");
             for group in list(&d["summary"]) {
                 let v = &group["values"];
@@ -134,11 +149,47 @@ impl Study {
                     muted(ui,format!("Paired seeds {}   ·   Δ RMSD {} Å   ·   Δ contacts {}   ·   Δ H bonds {}",group["pairs"],estimate(&delta["rmsd"]),estimate(&delta["contacts"]),estimate(&delta["hb"])));
                 }
             }
+
+            });
             let r = &runs[self.diagnostic.min(runs.len() - 1)];
             heading(ui, &format!("Diagnostics   ·   {}", label(r)));
-            muted(ui,"Select a row above. Each chart shows saved samples in order. The horizontal line marks the target.");
             let tail = &r["diagnostics"];
-            muted(ui,format!("Last five NPT readings   ·   mean {:.1} K   ·   mean {:.1} bar   ·   density change {:+.2}%",num(&tail["tailMeanK"]),num(&tail["tailMeanBar"]),num(&tail["densityChangePct"])));
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 26.;
+                metric(
+                    ui,
+                    "Mean − target",
+                    format!("{:+.1} K", num(&tail["offsetK"])),
+                );
+                metric(
+                    ui,
+                    "Second half − first",
+                    format!("{:+.1} K", num(&tail["halfChangeK"])),
+                );
+                metric(
+                    ui,
+                    "Late NPT density",
+                    format!("{:+.2}%", num(&tail["densityChangePct"])),
+                );
+                metric(
+                    ui,
+                    "Late NPT mean",
+                    format!("{:.1} K", num(&tail["tailMeanK"])),
+                );
+                metric(
+                    ui,
+                    "Late NPT pressure",
+                    format!("{:.1} bar", num(&tail["tailMeanBar"])),
+                );
+            });
+            for reason in list(&tail["flags"]) {
+                ui.colored_label(
+                    crate::chart::ink(ui).threshold,
+                    format!("•   {}", raw(reason)),
+                );
+            }
+            muted(ui,"Temperature change compares equal sampling halves. Late NPT uses five readings. Reference lines mark targets.");
+            ui.add_space(6.);
             let log = list(&d["log"])
                 .iter()
                 .filter(|f| count(&f["leg"]) == self.diagnostic)
@@ -170,7 +221,16 @@ impl Study {
                                 .map(|f| num(&f[*k]))
                                 .collect()
                         };
-                        series(&mut cols[j], name, &v, *target);
+                        let time = if key.is_empty() {
+                            samples(&r["traces"]["ps"])
+                        } else {
+                            let start = if key == "NPT" { num(&p["equil"]) } else { 0. };
+                            log.iter()
+                                .filter(|f| f["phase"] == key)
+                                .map(|f| (num(&f["step"]) - start) * 0.001)
+                                .collect::<Vec<_>>()
+                        };
+                        series(&mut cols[j], name, &v, *target, &time);
                     }
                 });
             }
@@ -183,6 +243,7 @@ impl Study {
                     title,
                     &list(&r["traces"][k]).iter().map(num).collect::<Vec<_>>(),
                     None,
+                    &samples(&r["traces"]["ps"]),
                 );
             }
             muted(ui,"Exploratory. Samples within each trace are correlated. These readings cannot establish equilibrium or binding affinity.");
@@ -256,106 +317,231 @@ impl Study {
                 }
             });
         });
-        heading(ui, "Fraction of samples");
-        muted(ui,"Choose a residue to follow its timeline. Empty cells are zero. Stronger color means higher occupancy.");
-        egui::ScrollArea::both()
-            .id_salt("residue-map")
-            .max_height(260.)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                egui::Grid::new("fp").spacing([6., 3.]).show(ui, |ui| {
-                    ui.strong("Residue");
-                    for r in runs {
-                        ui.strong(label(r));
-                    }
-                    ui.end_row();
-                    for key in keys {
-                        let k = raw(key);
-                        if ui
-                            .selectable_label(
-                                self.selected == k,
-                                format!("{}  {k}", raw(&d["names"][k])),
-                            )
-                            .clicked()
-                        {
-                            self.selected = k.to_string();
-                        }
+        let wide = ui.available_width() > 935.;
+        let grid = |ui: &mut Ui, selected: &mut String, ex: &mut Explore| {
+            heading(ui, "Fraction of samples");
+            ui.horizontal_wrapped(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut ex.residue_filter)
+                        .hint_text("Find residue or number")
+                        .desired_width(176.),
+                );
+                ui.checkbox(&mut ex.active_only, "Hide zero rows");
+            });
+            let query = ex.residue_filter.trim().to_uppercase();
+            let mut matching = 0;
+            egui::ScrollArea::both()
+                .id_salt("residue-map")
+                .max_height(if wide { 440. } else { 210. })
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    egui::Grid::new("fp").spacing([6., 3.]).show(ui, |ui| {
+                        ui.strong("Residue");
                         for r in runs {
-                            let hits = list(&r["fp"][k]["bins"]).iter().filter(|x| on(x)).count();
-                            let frac = hits as f32 / n as f32;
-                            let bg = crate::chart::ink(ui)
-                                .second
-                                .gamma_multiply(0.05 + frac * 0.43);
-                            let button = egui::Button::new(if hits == 0 {
-                                "—".into()
-                            } else {
-                                format!("{:.1}%", frac * 100.)
-                            })
-                            .fill(bg);
-                            let b = ui
-                                .add_sized([128., 25.], button)
-                                .on_hover_text(format!("{hits}/{n} recorded samples"));
-                            if b.clicked() {
-                                self.selected = k.to_owned();
-                            }
+                            ui.strong(label(r));
                         }
                         ui.end_row();
+                        for key in keys {
+                            let k = raw(key);
+                            if !named(d, k).to_uppercase().contains(&query)
+                                || (ex.active_only
+                                    && !runs
+                                        .iter()
+                                        .any(|r| list(&r["fp"][k]["bins"]).iter().any(on)))
+                            {
+                                continue;
+                            }
+                            matching += 1;
+                            if ui
+                                .selectable_label(
+                                    *selected == k,
+                                    format!("{}  {k}", raw(&d["names"][k])),
+                                )
+                                .clicked()
+                            {
+                                *selected = k.to_string();
+                            }
+                            for r in runs {
+                                let hits =
+                                    list(&r["fp"][k]["bins"]).iter().filter(|x| on(x)).count();
+                                let frac = hits as f32 / n as f32;
+                                let bg = crate::chart::ink(ui)
+                                    .second
+                                    .gamma_multiply(0.05 + frac * 0.43);
+                                let button = egui::Button::new(if hits == 0 {
+                                    "—".into()
+                                } else {
+                                    format!("{:.1}%", frac * 100.)
+                                })
+                                .fill(bg);
+                                let b = ui
+                                    .add_sized([128., 25.], button)
+                                    .on_hover_text(format!("{hits}/{n} recorded samples"));
+                                if b.clicked() {
+                                    *selected = k.to_owned();
+                                }
+                            }
+                            ui.end_row();
+                        }
+                    });
+                });
+
+            if matching == 0 {
+                muted(ui, "No matching residues.");
+            }
+        };
+        let detail = |ui: &mut Ui,
+                      selected: &str,
+                      ex: &mut Explore,
+                      page: &mut usize,
+                      playback: &mut Playback| {
+            let k = selected;
+
+            ex.sync(d, k);
+            ui.add_space(8.);
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Inspect in 3D").clicked() {
+                    *page = 4;
+                }
+                if !ex.triple.is_empty() && ui.button("Follow H geometry").clicked() {
+                    ex.graph = Graph::Geometry;
+                    ex.show_bond = true;
+                    ex.labels = true;
+                    ex.cursor = Some(playback.sample[playback.frame]);
+                    *page = 4;
+                }
+                muted(ui, "Click a timeline to inspect that sample.");
+            });
+            heading(
+                ui,
+                &format!(
+                    "{}   {k}    ·    interaction fingerprint",
+                    raw(&d["names"][k])
+                ),
+            );
+            for (slot, r) in runs.iter().enumerate() {
+                let row = &r["fp"][k];
+                let missing = vec![J::Null; n];
+                let bins = if row["bins"].is_array() {
+                    list(&row["bins"])
+                } else {
+                    &missing[..]
+                };
+                let hits = bins.iter().filter(|v| on(v)).count();
+                let changes = bins.windows(2).filter(|w| on(&w[0]) != on(&w[1])).count();
+                ui.add_space(6.);
+                ui.horizontal_wrapped(|ui| {
+                    ui.strong(label(r));
+                    ui.monospace(format!(
+                        "{hits}/{n}    {:.1}%",
+                        100. * hits as f64 / n as f64
+                    ));
+                    muted(ui, format!("{changes} switches"));
+                    if changes > 0 && ui.small_button("First switch").clicked() {
+                        if let Some(j) = bins.windows(2).position(|w| on(&w[0]) != on(&w[1])) {
+                            choose_run(playback, slot);
+                            ex.cursor = Some(j + 1);
+                            playback.play = false;
+                            *page = 4;
+                            if bit == 8 && !ex.triple.is_empty() {
+                                ex.graph = Graph::Geometry;
+                                ex.show_bond = true;
+                            }
+                        }
                     }
                 });
-            });
-        let k = self.selected.as_str();
-        heading(
-            ui,
-            &format!(
-                "{}   {k}    ·    interaction fingerprint",
-                raw(&d["names"][k])
-            ),
-        );
-        for r in runs {
-            let row = &r["fp"][k];
-            let bins = list(&row["bins"]);
-            let hits = bins.iter().filter(|v| on(v)).count();
-            let changes = bins.windows(2).filter(|w| on(&w[0]) != on(&w[1])).count();
-            ui.label(format!(
-                "{}     {hits}/{n}     ·     {changes} switches",
-                label(r)
-            ));
-            let (rect, response) =
-                ui.allocate_exact_size(egui::vec2(ui.available_width(), 18.), egui::Sense::hover());
-            ui.painter()
-                .rect_filled(rect, 4., ui.visuals().faint_bg_color);
-            let width = rect.width() / n as f32;
-            for (i, x) in bins.iter().enumerate() {
-                if on(x) {
-                    let pos = rect.min + egui::vec2(width * i as f32, 0.);
-                    ui.painter().rect_filled(
-                        egui::Rect::from_min_size(pos, egui::vec2(width, 18.)),
-                        1.,
-                        crate::chart::ink(ui).second,
-                    );
-                }
-            }
-            if let Some(pos) = response.hover_pos() {
-                let i = (((pos.x - rect.left()) / width) as usize).min(n - 1);
-                response.on_hover_text(format!(
-                    "{:.3} ps   ·   {}",
-                    num(&r["traces"]["ps"][i]),
-                    if bins.get(i).is_some_and(on) {
-                        "Present"
-                    } else {
-                        "Absent"
+                let (rect, response) = ui.allocate_exact_size(
+                    egui::vec2(ui.available_width(), 18.),
+                    egui::Sense::click(),
+                );
+                ui.painter()
+                    .rect_filled(rect, 4., ui.visuals().faint_bg_color);
+                let width = rect.width() / n as f32;
+                for (i, x) in bins.iter().enumerate() {
+                    if on(x) {
+                        let pos = rect.min + egui::vec2(width * i as f32, 0.);
+                        ui.painter().rect_filled(
+                            egui::Rect::from_min_size(pos, egui::vec2(width, 18.)),
+                            1.,
+                            crate::chart::ink(ui).second,
+                        );
                     }
-                ));
-            }
-            if let Some(map) = row["triples"].as_object() {
-                for (name, indices) in map {
-                    muted(
-                        ui,
-                        format!("{name}     {}/{n} H geometry", list(indices).len()),
-                    );
+                }
+                if let Some(pos) = response.hover_pos() {
+                    let i = (((pos.x - rect.left()) / width) as usize).min(n - 1);
+                    if response.clicked() {
+                        choose_run(playback, slot);
+                        ex.cursor = Some(i);
+                        playback.play = false;
+                        *page = 4;
+                        if bit == 8 && !ex.triple.is_empty() {
+                            ex.graph = Graph::Geometry;
+                            ex.show_bond = true;
+                        }
+                    }
+                    response.on_hover_text(format!(
+                        "{:.3} ps   ·   {}",
+                        num(&r["traces"]["ps"][i]),
+                        if bins.get(i).is_some_and(on) {
+                            "Present"
+                        } else {
+                            "Absent"
+                        }
+                    ));
+                }
+                if let Some(map) = row["triples"].as_object() {
+                    for (name, indices) in map {
+                        if ui
+                            .selectable_label(
+                                ex.triple == *name,
+                                format!("{name}    ·    {}/{n}", list(indices).len()),
+                            )
+                            .on_hover_text("Follow this donor, hydrogen and acceptor in both views")
+                            .clicked()
+                        {
+                            ex.triple = name.clone();
+                            ex.show_bond = true;
+                        }
+                    }
                 }
             }
+            muted(ui,"The first bin is the end of NPT preparation. A switch is a change between saved samples.");
+            egui::CollapsingHeader::new("Direct pair energies · kJ/mol").default_open(wide).show(ui,|ui|{
+            muted(ui,"Means over every sample for the selected residue against the ligand. Isolated Coulomb and Lennard-Jones terms omit solvent, periodic images, PME and entropy. They cannot establish affinity.");
+            let rows=runs.iter().map(|r|{
+                let energy=&r["pairMeans"][k];
+                let show=|i:usize|energy[i].as_f64().map(|v|format!("{v:.2}")).unwrap_or("—".to_string());
+                vec![label(r),show(0),show(1)]
+            }).collect::<Vec<_>>();
+            crate::table::show(ui,"pair-means",&["Run","Coulomb","Lennard-Jones"],&rows,None);
+        });
+        };
+        ui.add_space(8.);
+        if wide {
+            ui.columns(2, |cols| {
+                grid(&mut cols[0], &mut self.selected, &mut self.explore);
+                detail(
+                    &mut cols[1],
+                    &self.selected,
+                    &mut self.explore,
+                    &mut self.page,
+                    &mut self.playback,
+                );
+            });
+        } else {
+            grid(ui, &mut self.selected, &mut self.explore);
+            detail(
+                ui,
+                &self.selected,
+                &mut self.explore,
+                &mut self.page,
+                &mut self.playback,
+            );
         }
-        muted(ui,"The first bin is the end of NPT preparation. A switch is a change between saved samples.");
+    }
+}
+fn choose_run(playback: &mut Playback, slot: usize) {
+    if !playback.ids.contains(&slot) {
+        playback.choice[0] = slot;
     }
 }

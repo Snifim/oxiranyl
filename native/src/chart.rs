@@ -54,6 +54,8 @@ fn axis(v: f64, span: f64) -> String {
 pub struct Trace<'a> {
     pub label: &'a str,
     pub x: &'a str,
+    pub labels: Option<&'a [String]>,
+    pub times: Option<&'a [f64]>,
     pub a: &'a [f64],
     pub b: Option<&'a [f64]>,
     pub target: Option<f64>,
@@ -67,6 +69,8 @@ impl<'a> Trace<'a> {
         Self {
             label,
             x: "Sample",
+            labels: None,
+            times: None,
             a,
             b: None,
             target: None,
@@ -74,6 +78,23 @@ impl<'a> Trace<'a> {
             dots: false,
             interactive: false,
             height: 96.,
+        }
+    }
+    fn caption(&self, i: usize, detail: bool) -> String {
+        if let Some(s) = self.labels.and_then(|l| l.get(i)) {
+            return s.clone();
+        }
+        if let Some(t) = self.times.and_then(|l| l.get(i)) {
+            return if detail {
+                format!("{t:.3} ps  ·  sample {}", i + 1)
+            } else {
+                format!("{t:.3} ps")
+            };
+        }
+        if i == 0 || detail {
+            format!("{} {}", self.x, i + 1)
+        } else {
+            (i + 1).to_string()
         }
     }
     pub fn show(&self, ui: &mut Ui) -> Option<usize> {
@@ -153,9 +174,26 @@ impl<'a> Trace<'a> {
                 break;
             }
         }
-        let ticks = if n < 3 || r.width() < 152. {
+        let labelled = self.labels.is_some() || self.times.is_some();
+        let label_width = if labelled {
+            [0, (n - 1) / 2, n - 1]
+                .into_iter()
+                .map(|i| {
+                    paint
+                        .layout_no_wrap(self.caption(i, false), font.clone(), p.secondary)
+                        .size()
+                        .x
+                })
+                .fold(0., f32::max)
+                + 10.
+        } else {
+            66.
+        };
+        let ticks = if n == 1 || r.width() < label_width * 2. {
+            vec![0]
+        } else if n < 3 || r.width() < label_width * 4. {
             vec![0, n - 1]
-        } else if n <= 7 {
+        } else if n <= 7 && r.width() > label_width * (n - 1) as f32 * 1.65 {
             (0..n).collect()
         } else {
             vec![0, (n - 1) / 2, n - 1]
@@ -169,11 +207,7 @@ impl<'a> Trace<'a> {
             }
             let x = pt(i, lo).x;
             paint.vline(x, r.y_range(), grid);
-            let text = if i == 0 {
-                format!("{} 1", self.x)
-            } else {
-                (i + 1).to_string()
-            };
+            let text = self.caption(i, false);
             paint.text(
                 pos2(x, r.bottom() + 6.),
                 if i == 0 {
@@ -195,7 +229,7 @@ impl<'a> Trace<'a> {
             let y = pt(0, t).y;
             paint.extend(Shape::dashed_line(
                 &[pos2(r.left(), y), pos2(r.right(), y)],
-                Stroke::new(1.25_f32, colors.second),
+                Stroke::new(1.25_f32, colors.threshold),
                 5.,
                 4.,
             ));
@@ -216,7 +250,11 @@ impl<'a> Trace<'a> {
                 .collect::<Vec<_>>();
             if self.dots || n == 1 {
                 for q in points {
-                    paint.circle_filled(q, 3., color);
+                    if second {
+                        paint.rect_filled(egui::Rect::from_center_size(q, vec2(5., 5.)), 0, color);
+                    } else {
+                        paint.circle_filled(q, 3.5, color);
+                    }
                 }
             } else if second {
                 paint.extend(Shape::dashed_line(
@@ -259,9 +297,8 @@ impl<'a> Trace<'a> {
                 format!("A {:.4}   ·   B {:.4}", self.a[i], b[i])
             };
             response.on_hover_text(format!(
-                "{} {}    {}\n{}",
-                self.x,
-                i + 1,
+                "{}    {}\n{}",
+                self.caption(i, true),
                 self.label,
                 values
             ));
@@ -275,4 +312,14 @@ fn picks_real_samples_without_fitting() {
     assert_eq!(nearest(1.1, 6), 5);
     assert_eq!(nearest(-1., 6), 0);
     assert_eq!(nearest(0.55, 1), 0);
+}
+
+#[test]
+fn captions_distinguish_snapshots_from_ranked_poses() {
+    let mut t = Trace::new("RMSD", &[2., 1.]);
+    t.times = Some(&[0., 1.32]);
+    assert_eq!(t.caption(1, true), "1.320 ps  ·  sample 2");
+    let labels = vec!["Run 3 · Pose 2".into(), "Run 1 · Pose 5".into()];
+    t.labels = Some(&labels);
+    assert_eq!(t.caption(1, false), "Run 1 · Pose 5");
 }

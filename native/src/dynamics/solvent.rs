@@ -3,6 +3,8 @@
 use super::{session::Session, *};
 use egui::RichText;
 use std::time::Duration;
+mod explore;
+use explore::*;
 mod playback;
 mod report;
 use playback::Playback;
@@ -194,6 +196,7 @@ pub(crate) struct Study {
     selected: String,
     bit: u8,
     playback: Playback,
+    explore: Explore,
     resume_ok: bool,
     diagnostic: usize,
     swapping: bool,
@@ -211,7 +214,12 @@ impl Study {
         let mut session = Session::solvent();
         match session.submit(job) {
             Ok(()) => self.session = Some(session),
-            Err(e) => self.note = e,
+            Err(e) => {
+                self.note = e;
+                self.explore.cursor = None;
+                self.playback.cancel_swap();
+                self.swapping = false;
+            }
         }
     }
     pub(crate) fn poll(&mut self, ctx: &egui::Context) {
@@ -233,20 +241,43 @@ impl Study {
             }
             Ok(mut data) => {
                 let views = data["views"].take();
-                match Playback::new(&data, &views) {
+                let from = if self.swapping { &self.result } else { &data };
+                let decoded =
+                    if self.swapping && data["viewRevision"] != self.result["viewRevision"] {
+                        Err("Reopen the study to refresh its saved samples.".to_owned())
+                    } else {
+                        Playback::new(from, &views)
+                    };
+                match decoded {
                     Ok(mut playback) => {
                         if self.swapping {
                             playback.cam = self.playback.cam.clone();
                             playback.water = self.playback.water;
                             playback.full = self.playback.full;
+                            playback.focus = self.playback.focus;
+                            playback.rate = self.playback.rate;
+                            if self
+                                .explore
+                                .cursor
+                                .is_some_and(|i| !playback.sample.contains(&i))
+                            {
+                                self.explore.cursor = None;
+                                self.note = "Exact snapshot unavailable.".into();
+                                self.playback.cancel_swap();
+                                self.session = None;
+                                self.swapping = false;
+                                return;
+                            }
                             playback.frame =
                                 self.playback.frame.min(playback.len().saturating_sub(1));
                         }
+
                         self.playback = playback;
                         self.note.clear();
                         if !self.swapping {
                             self.page = 2;
                             self.bit = 1;
+                            self.explore = Explore::default();
                             self.diagnostic = 0;
                             self.selected = if data["names"]["A:318"].is_string() {
                                 "A:318".into()
@@ -258,12 +289,25 @@ impl Study {
                                     .to_owned()
                             };
                         }
-                        self.result = data;
+                        if !self.swapping {
+                            self.explore.sync(&data, &self.selected);
+                            self.result = data;
+                        }
                     }
-                    Err(e) => self.note = e,
+                    Err(e) => {
+                        self.note = e;
+                        self.explore.cursor = None;
+                        self.playback.cancel_swap();
+                        self.swapping = false;
+                    }
                 }
             }
-            Err(e) => self.note = e,
+            Err(e) => {
+                self.note = e;
+                self.explore.cursor = None;
+                self.playback.cancel_swap();
+                self.swapping = false;
+            }
         }
         self.progress = J::Null;
         self.session = None;
@@ -271,7 +315,7 @@ impl Study {
     }
     fn setup(&mut self, ui: &mut Ui, jobs: &Jobs) {
         let old = self.form.clone();
-        ui.heading("Solvent MD");
+        ui.heading("New solvent study");
         muted(
             ui,
             "Start from a saved pose. Your open refinement stays separate.",
@@ -301,9 +345,14 @@ impl Study {
         r.group(|ui|{
                 ui.set_width((ui.available_width()-2.).max(300.));
                 let p=self.form.as_json();
-                heading(ui,"Protocol");
+                heading(ui,"Batch preview");
+                let a=self.form.seed;
+                let seeds=(a..a+self.form.repeats).map(|s|s.to_string()).collect::<Vec<_>>().join("   ·   ");
+                for k in list(&p["temperatures"]){
+                    ui.horizontal(|ui|{ui.strong(format!("{k} K"));muted(ui,format!("Seeds   {seeds}"));});
+                }
                 ui.label(format!("{} runs   ·   {:.3} ps sampled per run", total(&p),self.form.steps as f64*0.001));
-                muted(ui,format!("Seeds {}–{} · 1 fs per step",self.form.seed,self.form.seed+self.form.repeats-1));
+                muted(ui,format!("1 fs per step   ·   {} mM NaCl   ·   OpenMM CPU",self.form.salt));
                 for (name,details) in [
                     ("1   Prepare and minimize","TIP3P water · Na⁺ / Cl⁻ · periodic PME · 1 nm cutoff".to_owned()),
                     ("2   Equilibrate",format!("{:.3} ps at fixed volume, then {:.3} ps at 1 bar. Each run starts from the same minimum.",self.form.equil as f64*0.001,self.form.equil as f64*0.001)),
@@ -320,6 +369,9 @@ impl Study {
                     self.send(json!({"op":"start","plan":p,"confirmed":true}));
                 }
             });
+    }
+    pub(super) fn open_local(&mut self) {
+        self.send(json!({"op":"catalog"}));
     }
     fn history(&mut self, ui: &mut Ui) {
         ui.heading("Local studies");
@@ -371,7 +423,20 @@ impl Study {
             (job + 1).min(runs),
             runs
         ));
-        ui.add(egui::ProgressBar::new(frac).show_percentage());
+        if matches!(
+            raw(&d["phase"]),
+            "Building water box" | "Minimizing" | "Checking restart"
+        ) {
+            ui.horizontal_wrapped(|ui| {
+                ui.spinner();
+                muted(
+                    ui,
+                    "Preparing the system. Step progress starts with integration.",
+                );
+            });
+        } else {
+            ui.add(egui::ProgressBar::new(frac).show_percentage());
+        }
         let replica = count(&p["replicates"]).max(1);
         let idx = job.min(runs.saturating_sub(1));
         ui.label(format!(
@@ -401,13 +466,62 @@ impl Study {
             self.note = "Stopped. Open Local studies to resume the latest committed step.".into();
         }
     }
+    fn navigation(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
+        let previous = self.page;
+        ui.selectable_value(&mut self.page, 0, "New batch");
+        if ui
+            .selectable_label(self.page == 1, "Local studies")
+            .clicked()
+        {
+            self.send(json!({"op":"catalog"}));
+        }
+        if self.result.is_object() {
+            ui.selectable_value(&mut self.page, 2, "Summary");
+            if !list(&self.result["runs"]).is_empty() {
+                ui.selectable_value(&mut self.page, 3, "Contacts");
+                ui.selectable_value(&mut self.page, 5, "Motion");
+                ui.selectable_value(&mut self.page, 4, "Compare in 3D");
+                if ui.button("Export report…").clicked() {
+                    if let Ok(bytes) = serde_json::to_vec_pretty(&self.result) {
+                        jobs.status = save("solvent-report.json", &bytes);
+                    }
+                }
+            }
+        }
+
+        if self.page != previous {
+            self.playback.play = false;
+        }
+    }
     pub fn ui(
         &mut self,
         ui: &mut Ui,
         renderer: &Arc<render::Renderer>,
         jobs: &mut Jobs,
         layout: &mut crate::analysis_panel::Layout,
+        mode: &mut usize,
+        modes: &[&str],
     ) {
+        ui.horizontal_wrapped(|ui| {
+            egui::ComboBox::from_id_salt("workspace")
+                .width(122.)
+                .selected_text(RichText::new("Solvent MD").strong())
+                .show_ui(ui, |ui| {
+                    for (i, name) in modes.iter().enumerate() {
+                        ui.selectable_value(mode, i, *name);
+                    }
+                });
+            if self.session.is_none() {
+                self.navigation(ui, jobs);
+            }
+        });
+        ui.add_space(3.);
+        ui.separator();
+        ui.add_space(3.);
+        if *mode != 5 {
+            self.playback.play = false;
+            return;
+        }
         if self.session.is_some() {
             if !self.note.is_empty() {
                 ui.label(&self.note);
@@ -415,32 +529,18 @@ impl Study {
             self.running(ui);
             return;
         }
-        ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.page, 0, "New batch");
-            if ui
-                .selectable_label(self.page == 1, "Local studies")
-                .clicked()
-            {
-                self.send(json!({"op":"catalog"}));
-            }
-            if self.result.is_object() {
-                ui.selectable_value(&mut self.page, 2, "Summary");
-                if !list(&self.result["runs"]).is_empty() {
-                    ui.selectable_value(&mut self.page, 3, "Contacts");
-                    ui.selectable_value(&mut self.page, 4, "Compare in 3D");
-                    if ui.button("Export report…").clicked() {
-                        if let Ok(bytes) = serde_json::to_vec_pretty(&self.result) {
-                            jobs.status = save("solvent-report.json", &bytes);
-                        }
-                    }
-                }
-            }
-        });
         if !self.note.is_empty() {
             ui.colored_label(ui.visuals().error_fg_color, &self.note);
         }
-        ui.add_space(10.);
         if self.page == 4 {
+            self.explore.sync(&self.result, &self.selected);
+        }
+        if self.page == 4 {
+            if self.explore.cursor.is_some()
+                && matches!(self.explore.graph, Graph::Fragments | Graph::Geometry)
+            {
+                layout.expanded = true;
+            }
             self.compare_ui(ui, renderer, layout);
             return;
         }
@@ -450,6 +550,7 @@ impl Study {
                 0 => self.setup(ui, jobs),
                 1 => self.history(ui),
                 2 => self.summary_ui(ui, jobs),
+                5 => self.motion_ui(ui),
                 _ => self.contacts_ui(ui),
             });
     }
@@ -483,7 +584,10 @@ impl Study {
                     self.send(json!({"op":"catalog"}));
                 }
                 6 => {
-                    self.send(json!({"op":"load","key":self.result["key"],"left":1,"right":0}));
+                    self.swapping = true;
+                    self.page = 4;
+                    self.explore.cursor = Some(4);
+                    self.send(json!({"op":"views","key":self.result["key"],"viewRevision":self.result["viewRevision"],"left":1,"right":0,"focus":4}));
                 }
                 _ => (),
             }
@@ -497,6 +601,10 @@ impl Study {
             assert_eq!(self.result["summary"][1]["pairs"], 1);
             assert_eq!(self.playback.len(), 6);
             assert_eq!(self.result["names"]["A:318"], "MET");
+        }
+        if step == 6 {
+            assert_eq!(self.playback.ids, [1, 0]);
+            assert!(self.result["runs"][0]["fragmentRmsd"]["Pyridine"].is_array());
         }
         if step == 5 {
             assert!(!list(&self.catalog["studies"]).is_empty())
@@ -541,7 +649,30 @@ impl Study {
             self.send(json!({"op":"load","key":studies[0]["key"]}));
             return false;
         }
-        self.page = page + 2;
+        self.page = (page + 2).min(5);
+        if page == 7 {
+            self.page = 4;
+            self.explore.graph = Graph::Geometry;
+            self.explore.show_near = true;
+            if let Some([i, _, j]) = track_ids(&self.result, &self.explore) {
+                self.playback.focus_on(i, j);
+            }
+        }
+        if page == 6 {
+            self.page = 4;
+            self.explore.graph = Graph::Environment;
+        }
+        if page == 4 {
+            self.page = 4;
+            self.explore.graph = Graph::Geometry;
+        }
+        if page == 5 {
+            self.page = 4;
+            self.explore.graph = Graph::Fragments;
+        }
+        if page == 1 {
+            self.bit = 8;
+        }
         true
     }
 }

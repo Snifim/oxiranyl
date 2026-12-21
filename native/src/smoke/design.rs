@@ -25,6 +25,11 @@ const PAGES: &[(&str, usize)] = &[
     ("summary", 8),
     ("contacts", 8),
     ("compare", 8),
+    ("motion", 8),
+    ("geometry", 8),
+    ("regions", 8),
+    ("conditions", 8),
+    ("focus", 8),
 ];
 impl App {
     pub(super) fn design_check(&mut self, ctx: &egui::Context) {
@@ -34,10 +39,14 @@ impl App {
         let flag = |s: &str| std::env::args_os().any(|a| a == s);
         let saved = flag("--saved-display");
         let (name, tab) = PAGES[c.step];
-        ctx.request_repaint();
+        let now = ctx.input(|i| i.time);
         if c.frames == 0 {
+            c.phase_start = Some(now);
             self.tab = tab;
-            self.shell.layout.expanded = matches!(name, "compare" | "binding");
+            self.shell.layout.expanded = matches!(
+                name,
+                "compare" | "binding" | "geometry" | "regions" | "conditions" | "focus" | "docking"
+            );
             self.shell.layout.compact = flag("--small-window") && name != "docking";
             self.system = if name == "new-study" { 4 } else { 2 };
             self.pocket.active = name == "binding";
@@ -81,10 +90,15 @@ impl App {
                 .solvent
                 .display_check(c.step - 19, c.frames == 0);
         c.frames += 1;
-        assert!(c.frames < 1200, "Missing frame for {name}");
+        assert!(
+            now - c.phase_start.unwrap_or(now) < 45.,
+            "Timed out capturing {name}"
+        );
         if !ready {
+            ctx.request_repaint_after(std::time::Duration::from_millis(24));
             return;
         }
+        ctx.request_repaint();
         if !c.pending {
             c.pending = true;
             c.frames = 1;

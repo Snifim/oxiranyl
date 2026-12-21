@@ -1496,6 +1496,8 @@ impl eframe::App for App {
             ui.label("Review → Add reviewed state to ensemble stages up to four separately reviewed receptors. Verify the common frame, then Dock ensemble. Save each study independently. No score is transferred to a moved pose.");
             ui.label("Validation → CP-17 → Inspect the X5C discrepancy explains the chemistry hold. External panel compares top and lower ranks on the same returned poses.");
             ui.heading("Dynamics on Mac");
+            ui.label("Solvent MD → Local studies reopens a saved batch. Select a Summary row for temperature and density checks. A short run cannot establish equilibrium. Choose Motion for fragment RMSD from the input pose and atomic RMSF about each atom’s mean.");
+            ui.label("In Contacts, search for MET 318 by number. Select H geometry and use First switch or click a timeline. In Compare in 3D, choose Pairs to follow a specific hydrogen or pin the nearest pair. Cyan marks qualifying H geometry, rose marks a nearest contact, and violet marks a pin. Click Analysis to compare distances and angles, then click a trace to open a saved sample.");
             ui.label("Save your current result, then choose Dynamics → 350 K replay. Step from frame 32 to 33 with the right arrow and jump to 48. Violet dashes mark the frames that meet the geometric criteria. Teal H1 and amber H2 stay on the same water. Use H bonds on other trajectories with qualifying contacts.");
             ui.label("In Fragments, open CP-17 and choose Trp 1 or Trp 2. Turn on Reference. The mapped comparison covers 44 atoms. Select Use current as baseline and Overlay to keep a violet copy of a pose. Click the plot to change frames. Three independent search results have no time axis. Use Current study to inspect your own saved poses.");
             ui.label("Flexibility shows a scaled spring motion. Trajectory reads ordered PDB models. In Simulate, review the water demo and run it locally. Prepared AMBER inputs require a matching topology and coordinates. Short vacuum checks cannot establish binding or equilibrium. Save JSON before switching results. Trace CSV includes selected atom IDs.");
@@ -1586,7 +1588,17 @@ impl eframe::App for App {
                                     ui.strong("Vina score · kcal/mol");
                                     if let Some(values)=poses.iter().map(|p|p["score"].as_f64()).collect::<Option<Vec<_>>>(){
                                         let mut t=chart::Trace::new("Vina · kcal/mol",&values);
-                                        t.dots=true;t.focus=Some(self.pose);t.interactive=true;t.x="Row";t.height=(ui.available_height()-4.).max(66.);
+                                        let labels=poses.iter().enumerate().map(|(i,item)|{
+                                            let rank=item["rank"].as_u64().unwrap_or((i+1) as u64);
+                                            match self.system {
+                                                0=>format!("Seed {}",item["seed"]),
+                                                2=>format!("Run {} · Pose {rank}",self.trial+1),
+                                                _ if item["run"].is_number()=>format!("Run {} · Pose {rank}",item["run"]),
+                                                _=>format!("Pose {rank}"),
+                                            }
+                                        }).collect::<Vec<_>>();
+                                        t.labels=Some(&labels);
+                                        t.dots=true;t.focus=Some(self.pose);t.interactive=true;t.height=(ui.available_height()-4.).max(66.);
                                         if let Some(idx)=t.show(ui){self.pose=idx;}
                                     }else{small(ui,"Scores unavailable for this view.");}
                                 });

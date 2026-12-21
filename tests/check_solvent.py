@@ -78,8 +78,15 @@ class Controls(unittest.TestCase):
                 self.assertAlmostEqual(row["traces"]["ps"][-1],.05)
                 self.assertTrue(np.all(np.isfinite(row["traces"]["bar"])))
                 self.assertTrue(all(len(r["bins"])==6 for r in row["fp"].values()))
+                self.assertEqual(len(row["rmsf"]),len(out["atoms"]))
+                self.assertTrue(all(len(v)==6 for v in row["fragmentRmsd"].values()))
             self.assertNotEqual(out["views"][0]["frames"][-1],out["views"][1]["frames"][-1])
             self.assertEqual(runs.load(root,key,2,3)["views"][0]["leg"],2)
+            data = runs.playback(root,key,out["viewRevision"],2,3,4)
+            self.assertEqual(data["views"][1]["leg"],3)
+            self.assertNotIn("runs",data)
+            self.assertRaises(ValueError,runs.playback,root,key,"stale",2,3,4)
+            self.assertRaises(ValueError,runs.playback,root,key,out["viewRevision"],0,4,1)
             self.assertRaises(ValueError,runs.execute,root,key,lambda p:None)
             with runs.study(root,key,True) as db:
                 db.execute("UPDATE frames SET hash='invalid' WHERE leg=0 AND sample=0")
@@ -106,6 +113,14 @@ class Public(unittest.TestCase):
             self.assertEqual(result["runs"][0]["traces"]["ps"][-1],.05)
             self.assertEqual(result["summary"][0]["n"],1)
             self.assertTrue(result["views"][0]["frames"][0]["shell"])
+            pair = "A:318:N · A:318:H · Lig:1:N35"
+            run = result["runs"][0]
+            self.assertEqual(len(run["rmsf"]), 4480)
+            self.assertIn("A:318",run["pairMeans"])
+            self.assertEqual(len(run["fragmentRmsd"]["Pyridine"]), 6)
+            self.assertIn(pair, result["hydrogenTracks"])
+            self.assertEqual(run["geometry"][pair]["hits"], run["fp"]["A:318"]["triples"][pair])
+            self.assertEqual(len(run["geometry"][pair]["angle"]),6)
             print("Public system",json.dumps(info,sort_keys=True))
 
 

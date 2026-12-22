@@ -1048,6 +1048,17 @@ impl App {
                     _ => format!("{} · pose {}",self.jobs.custom["formula"].as_str().unwrap_or("Study"),self.pose+1),
                 };
                 if !preview && matches!(self.system,2|4) && jobs::extended_reader() {
+                    if self.system==2 || self.jobs.custom["poses"][self.pose]["rank"].is_number() {
+                        let ready=!self.jobs.busy() && self.motion.solvent.available() && !self.motion.refine.in_progress();
+                        if ui.add_enabled(ready,egui::Button::new("Send to Dynamics"))
+                            .on_hover_text("Copy this original pose into Solvent MD. Review chemistry before starting a batch.")
+                            .on_disabled_hover_text("Wait for the active worker to finish.").clicked(){
+                            self.jobs.status.clear();
+                            self.motion.solvent.from_docking((self.system==4).then_some(&self.jobs.custom),self.trial,self.pose);
+                            self.motion.page=5;
+                            self.tab=8;
+                        }
+                    }
                     let cat=if self.system==2 {Some(&self.d.catalogs[1])}else{self.study.catalog.as_ref()};
                     if let Some(cat)=cat {
                         if ui.add_enabled(!self.jobs.busy()&&!self.motion.refine.in_progress(),egui::Button::new("Refine pose"))
@@ -1496,6 +1507,7 @@ impl eframe::App for App {
             ui.label("Review → Add reviewed state to ensemble stages up to four separately reviewed receptors. Verify the common frame, then Dock ensemble. Save each study independently. No score is transferred to a moved pose.");
             ui.label("Validation → CP-17 → Inspect the X5C discrepancy explains the chemistry hold. External panel compares top and lower ranks on the same returned poses.");
             ui.heading("Dynamics on Mac");
+            ui.label("Docking → Send to Dynamics copies the selected pose. Use a complete single chain and one noncovalent ligand. Review the drawn protonation and each histidine, then Prepare complex. Check the atom types, charges and any warnings before authorizing a batch. The original pose stays unchanged.");
             ui.label("Solvent MD → Local studies reopens a saved batch. Select a Summary row for temperature and density checks. A short run cannot establish equilibrium. Choose Motion for fragment RMSD from the input pose and atomic RMSF about each atom’s mean.");
             ui.label("In Contacts, search for MET 318 by number. Select H geometry and use First switch or click a timeline. In Compare in 3D, choose Pairs to follow a specific hydrogen or pin the nearest pair. Cyan marks qualifying H geometry, rose marks a nearest contact, and violet marks a pin. Click Analysis to compare distances and angles, then click a trace to open a saved sample.");
             ui.label("Save your current result, then choose Dynamics → 350 K replay. Step from frame 32 to 33 with the right arrow and jump to 48. Violet dashes mark the frames that meet the geometric criteria. Teal H1 and amber H2 stay on the same water. Use H bonds on other trajectories with qualifying contacts.");

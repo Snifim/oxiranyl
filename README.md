@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.19.0 Mac development candidate · build 44** adds [custom molecular dynamics from docking](docs/custom-dynamics.md). Pick a supported pose in Docking, choose **Send to Dynamics**, review the generated parameters and run a local explicit-solvent batch. Custom preparation requires the optional local AmberTools build. Public or synthetic inputs only. Independent review remains pending.
+
 **0.18.0 Mac development candidate · build 43** adds [motion and contact analysis](docs/dynamics-0180.md), atom-level RMSF, fragment RMSD, selected hydrogen geometry traces and per-run equilibration checks. Reopen saved 0.17 solvent batches without restarting dynamics. Scientific and release review remain pending.
 
 **0.17.1 Mac development candidate · build 42** adds [the redesigned desktop](docs/desktop-0171.md), compact navigation, resizable analysis panels, sortable results and sample-level comparisons. The 0.17.0 solvent study format remains compatible.

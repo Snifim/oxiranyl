@@ -4,6 +4,7 @@ use super::{session::Session, *};
 use egui::RichText;
 use std::time::Duration;
 mod explore;
+mod handoff;
 use explore::*;
 mod playback;
 mod report;
@@ -25,7 +26,9 @@ fn scale(v: &J, k: &str) -> f64 {
     v[k].as_f64().unwrap_or_default()
 }
 fn plan_name(p: &J) -> String {
-    if p["model"] == "1IEP" {
+    if p["model"] == "docking" {
+        format!("{}    Run {} · pose {}",raw(&p["formula"]),p["run"],p["rank"])
+    } else if p["model"] == "1IEP" {
         format!("1IEP    Run {} · pose {}", p["run"], p["rank"])
     } else {
         "Helix + peptide".into()
@@ -115,24 +118,27 @@ impl Plan {
     fn valid(&self) -> bool {
         (!self.dual || self.a != self.b) && self.steps % self.intervals == 0
     }
-    fn form(&mut self, ui: &mut Ui) {
-        heading(ui, "Starting structure");
-        ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.helix, false, "Imatinib · ABL");
-            ui.selectable_value(&mut self.helix, true, "Helix control");
-        });
-        if !self.helix {
+    fn form(&mut self, ui: &mut Ui, custom: bool) {
+        if !custom {
+            heading(ui, "Starting structure");
             ui.horizontal_wrapped(|ui| {
-                ui.label("Run");
-                ui.add(egui::DragValue::new(&mut self.run).range(1..=6));
-                ui.label("Pose");
-                let max = [4, 4, 4, 5, 4, 5][self.run - 1];
-                self.rank = self.rank.min(max);
-                ui.add(egui::DragValue::new(&mut self.rank).range(1..=max));
+                ui.selectable_value(&mut self.helix, false, "Imatinib · ABL");
+                ui.selectable_value(&mut self.helix, true, "Helix control");
             });
-            muted(ui,"Saved 1IEP chain A · ff14SB · HIE · charged termini · STI +1 · GAFF2 with estimated terms.");
-        } else {
-            muted(ui, "Synthetic 24-residue helix and GCG peptide · ff14SB.")
+            if !self.helix {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Run");
+                    ui.add(egui::DragValue::new(&mut self.run).range(1..=6));
+                    ui.label("Pose");
+                    let max = [4, 4, 4, 5, 4, 5][self.run - 1];
+                    self.rank = self.rank.min(max);
+                    ui.add(egui::DragValue::new(&mut self.rank).range(1..=max));
+                });
+                muted(ui,"Saved 1IEP chain A · ff14SB · HIE · charged termini · STI +1 · GAFF2 with estimated terms.");
+            } else {
+                muted(ui, "Synthetic 24-residue helix and GCG peptide · ff14SB.")
+            }
+            muted(ui,"For your own pose, use Docking → Send to Dynamics.");
         }
         heading(ui, "Run design");
         ui.horizontal_wrapped(|ui| {
@@ -186,6 +192,7 @@ impl Plan {
 #[derive(Default)]
 pub(crate) struct Study {
     form: Plan,
+    transfer: Option<handoff::Transfer>,
     session: Option<Session>,
     progress: J,
     result: J,
@@ -233,6 +240,10 @@ impl Study {
                 self.note.clear();
                 self.progress = data["preview"].take();
                 return;
+            }
+            Ok(data) if data["package"].is_object() => {
+                self.note = self.transfer.as_mut().ok_or_else(||"Send the pose again.".to_owned())
+                    .and_then(|t|t.accept(data)).err().unwrap_or_default();
             }
             Ok(data) if data["studies"].is_array() => {
                 self.catalog = data;
@@ -313,16 +324,18 @@ impl Study {
         self.session = None;
         self.swapping = false;
     }
-    fn setup(&mut self, ui: &mut Ui, jobs: &Jobs) {
+    fn setup(&mut self, ui: &mut Ui, jobs: &Jobs, renderer:&Arc<render::Renderer>) {
         let old = self.form.clone();
         ui.heading("New solvent study");
-        muted(
-            ui,
-            "Start from a saved pose. Your open refinement stays separate.",
-        );
+        muted(ui, if self.transfer.is_some() {
+            "Docking snapshot   ·   Public or synthetic inputs only   ·   The original study stays unchanged"
+        } else {
+            "Start from a saved pose. Your open refinement stays separate."
+        });
         ui.add_space(9.);
+        if !self.prepare_ui(ui, jobs, renderer) { return; }
         if ui.available_width() < 735. {
-            self.form.form(ui);
+            self.form.form(ui,self.transfer.is_some());
             if old != self.form {
                 self.approved = false;
             }
@@ -333,7 +346,7 @@ impl Study {
         ui.columns(2, |c| {
             c[0].group(|ui| {
                 ui.set_width((ui.available_width() - 2.).max(300.));
-                self.form.form(ui);
+                self.form.form(ui,self.transfer.is_some());
             });
             if old != self.form {
                 self.approved = false;
@@ -344,7 +357,7 @@ impl Study {
     fn protocol(&mut self, r: &mut Ui, jobs: &Jobs) {
         r.group(|ui|{
                 ui.set_width((ui.available_width()-2.).max(300.));
-                let p=self.form.as_json();
+                let p=self.batch_plan();
                 heading(ui,"Batch preview");
                 let a=self.form.seed;
                 let seeds=(a..a+self.form.repeats).map(|s|s.to_string()).collect::<Vec<_>>().join("   ·   ");
@@ -364,11 +377,26 @@ impl Study {
                 if self.form.equil<50000{muted(ui,"Short preparation. Use for workflow checks only.");}
                 muted(ui,format!("{} integration steps across this batch. Longer studies can take hours or days on CPU.",total(&p)*(self.form.steps+2*self.form.equil) as usize));
                 muted(ui,"Checkpoints save locally. Stop at any time and resume from the last completed checkpoint.");
-                ui.checkbox(&mut self.approved,"Authorize this batch on this Mac");
-                if ui.horizontal(|ui|ui.add_enabled(self.approved&&self.form.valid()&&!jobs.busy(),crate::primary_button(ui,"Start batch"))).inner.clicked(){
-                    self.send(json!({"op":"start","plan":p,"confirmed":true}));
+                let ready=self.transfer.as_ref().is_none_or(|t|t.can_start());
+                if !ready { self.approved=false; }
+                ui.add_enabled_ui(ready, |ui|{ui.checkbox(&mut self.approved,"Authorize this batch on this Mac");});
+                if ui.horizontal(|ui|ui.add_enabled(ready&&self.approved&&self.form.valid()&&!jobs.busy(),crate::primary_button(ui,"Start batch"))).inner.clicked(){
+                    self.start_batch();
                 }
             });
+    }
+    fn batch_plan(&self) -> J {
+        let p=self.form.as_json();
+        if let Some(t)=&self.transfer { t.plan(p) } else { p }
+    }
+    fn start_batch(&mut self) {
+        if !self.approved || !self.form.valid() {return;}
+        let mut job=json!({"op":"start","plan":self.batch_plan(),"confirmed":true});
+        if let Some(t)=&self.transfer {
+            if !t.can_start() {return;}
+            t.attach(&mut job);
+        }
+        self.send(job);
     }
     pub(super) fn open_local(&mut self) {
         self.send(json!({"op":"catalog"}));
@@ -547,7 +575,7 @@ impl Study {
         egui::ScrollArea::vertical()
             .id_salt(("solvent", self.page))
             .show(ui, |ui| match self.page {
-                0 => self.setup(ui, jobs),
+                0 => self.setup(ui, jobs, renderer),
                 1 => self.history(ui),
                 2 => self.summary_ui(ui, jobs),
                 5 => self.motion_ui(ui),
@@ -559,6 +587,9 @@ impl Study {
 // Opt-in GUI verification. The worker uses an isolated directory for this flag.
 impl Study {
     pub(crate) fn check(&mut self, step: usize, first: bool) -> bool {
+        if std::env::args_os().any(|s|s=="--synthetic-dock-md") {
+            return self.custom_check(step,first);
+        }
         if first {
             match step {
                 1 => {

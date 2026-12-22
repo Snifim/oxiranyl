@@ -127,7 +127,8 @@ impl Session {
                 for request in input {
                     let mut bytes = serde_json::to_vec(&request).map_err(|_| "Invalid command.")?;
                     bytes.push(b'\n');
-                    if bytes.len() as u64 > LIMIT {
+                    let cap=if solvent && request["op"]=="prepare" { 72*1024*1024 } else {LIMIT};
+                    if bytes.len() as u64 > cap {
                         return Err("Command too large.".into());
                     }
                     writer

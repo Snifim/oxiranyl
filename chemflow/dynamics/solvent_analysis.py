@@ -21,6 +21,7 @@ class Analyzer:
         self.names = {a["id"].rsplit(":", 1)[0]: a["residue"] for a in g["atoms"][:self.n]}
         self.bonds = [b[:2] for b in g["bonds"]]
         self.acceptors = g.get("additionalAcceptors", ())
+        self.mapped_ligand = g.get("example") == "docking"
         self.ca = [i for i, a in enumerate(self.a[:self.n]) if a[0].endswith(":CA")]
         self.lig = np.array([i for i in range(self.n, len(self.a)) if self.a[i][1] != "H"])
         self.rec = np.array([i for i in range(self.n) if self.a[i][1] != "H"])
@@ -62,7 +63,7 @@ class Analyzer:
         for k, shift in shifts.items():
             local[self.groups[k]] += shift
         _, hb, _, _ = geometry(local[None, :, :], self.a, self.bonds, range(self.n, len(self.a)),
-                               acceptor_indices=self.acceptors)
+                               acceptor_indices=self.acceptors, mapped_ligand=self.mapped_ligand)
         for item in hb:
             ids = item["atoms"]
             k = self.a[min(ids)][2]

@@ -74,3 +74,8 @@ cp "$cache"/openmm-{Licenses,GPL,LGPL}.txt "$props/"
 mkdir -p "$props/chemflow/dynamics/data"
 cp chemflow/dynamics/abl16.json chemflow/dynamics/gcg.json chemflow/dynamics/helix.json chemflow/dynamics/*.py "$props/chemflow/dynamics/"
 cp native/data/{abl,docking,labels}.json chemflow/web/{tv-results,tv20s}.json "$props/chemflow/dynamics/data/"
+
+# Optional local development build. No ambient PATH lookup or package downloads.
+if [[ -n "${OXIRANYL_AMBER_PREFIX:-}" ]]; then
+    python3 -I native/macos/amber_runtime.py "$OXIRANYL_AMBER_PREFIX" "$props/amber"
+fi

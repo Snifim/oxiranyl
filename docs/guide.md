@@ -1,5 +1,7 @@
 # Oxiranyl guide
 
+**Mac 0.19.0** · [Send a custom docking pose to Solvent MD](custom-dynamics.md)
+
 **Mac 0.18.0** · [Compare fragment motion, track hydrogen geometry and inspect equilibration](dynamics-0180.md)
 
 **Mac 0.17.1** · [Arrange the workspace, sort results and compare synchronized traces](desktop-0171.md)

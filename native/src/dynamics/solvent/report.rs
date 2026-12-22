@@ -38,6 +38,9 @@ impl Study {
                 p["steps"]
             ),
         );
+        if d["chemistry"].is_object() {
+            ui.collapsing("Prepared complex and docking source", |ui| handoff::chemistry(ui,&d["chemistry"]));
+        }
         if count(&d["leg"]) < total(p) {
             ui.group(|ui| {
                 ui.label(format!("Paused at step {} of the current run", d["step"]));

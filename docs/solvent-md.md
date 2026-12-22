@@ -2,6 +2,8 @@
 
 **0.17.0 · build 41 · development workflow**
 
+See [custom dynamics](custom-dynamics.md) for the additional docking workflow in 0.19.0. The example and model limits below describe the original 0.17.0 build.
+
 ## Compare imatinib at two temperatures
 
 1. Open **Dynamics → Solvent MD → New batch**. Choose **Imatinib · ABL**, run 1, pose 1. This starts from the saved 1IEP coordinates. Your Refine workspace and older vacuum results stay separate.

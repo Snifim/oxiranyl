@@ -1240,7 +1240,37 @@ impl App {
         let combined=std::env::args_os().any(|s|s=="--check-complex");
         let abl=std::env::args_os().any(|s|s=="--check-abl");
         if c.step==0 {c.grab=self.motion.refine.handle;}
+        let custom=solvent && std::env::args_os().any(|s|s=="--synthetic-dock-md");
         let ready=match c.step {
+            0 if custom=>{
+                self.tab=0;
+                self.system=4;
+                if c.frames==0 {
+                    let day=std::env::args_os().any(|s|s=="--day");
+                    ctx.set_theme(if day {egui::Theme::Light} else {egui::Theme::Dark});
+                    if std::env::args_os().any(|s|s=="--small-window") {
+                        ctx.set_zoom_factor(1.15);
+                        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(980.,660.)));
+                    }
+                    let saved=std::fs::read_to_string("fixture.json").expect("Provide the synthetic test fixture");
+                    self.jobs.submit(serde_json::json!({"action":"study_restore","saved":saved}));
+                }
+                if !self.jobs.busy() {
+                    assert_eq!(self.jobs.custom["formula"],"C4H9NO2");
+                    assert_eq!(self.jobs.custom["model"]["residues"],24);
+                    self.pose=1;
+                    assert_eq!(self.jobs.custom["poses"][self.pose]["id"],"1.2");
+                }
+                !self.jobs.busy()
+            }
+            1 if custom=>{
+                if c.frames==0 {
+                    self.jobs.status.clear();
+                    self.motion.solvent.from_docking(Some(&self.jobs.custom),0,self.pose);
+                }
+                true
+            }
+            _ if custom=>self.motion.solvent.check(c.step-1,c.frames==0),
             _ if solvent=>self.motion.solvent.check(c.step,c.frames==0),
             0 if abl=>{
                 if c.frames==0 {
@@ -1283,7 +1313,7 @@ impl App {
             c.step+=1;
             c.pending=false;
             c.frames=0;
-            if c.step==if solvent{7}else if abl{9}else if combined{16}else{10}{self.capture=None;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
+            if c.step==if custom{8}else if solvent{7}else if abl{9}else if combined{16}else{10}{self.capture=None;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
         }else{assert!(c.frames<250);}
     }
 }

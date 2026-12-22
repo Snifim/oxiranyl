@@ -1,4 +1,4 @@
-"""Periodic explicit water for a pinned public solute or the synthetic control."""
+"""Periodic explicit water for pinned examples and reviewed docking complexes."""
 import os
 import random
 
@@ -42,19 +42,21 @@ def topology(doc):
     return top
 
 
-def prepare(plan):
+def prepare(plan, custom=None):
     """Preserve solute particle order and force terms. Append only rigid TIP3P and ions."""
     os.environ.pop("OPENMM_PLUGIN_DIR", None)
     import openmm as mm
     from openmm import app, unit
     from scipy.spatial.distance import pdist
     require(mm.__version__ == "8.6.1", "Use the pinned OpenMM runtime.")
-    doc, system = solute(plan)
+    require((custom is not None) == (plan["model"] == "docking"), "Missing reviewed complex.")
+    doc, system = custom[:2] if custom else solute(plan)
     top = topology(doc)
     n = top.getNumAtoms()
     xyz = np.asarray(doc["xyz"]) * .1
     # Keep at least 1.2 nm between solute images in any initial orientation.
     side = max(3., np.ceil((pdist(xyz).max() + 1.2)*10)/10)
+    require(not custom or side <= 10., "Use a smaller receptor. Custom CPU solvent box exceeds 10 nm.")
     nb = nonbonded(system)
     require(n == system.getNumParticles() and system.getNumConstraints() == 0
             and nb.getNumParticles() == n, "Unexpected solute inventory.")

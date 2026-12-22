@@ -37,7 +37,7 @@ fn coords(x: &J, n: usize) -> Result<Vec<Vec3>, String> {
     let b = base64::engine::general_purpose::STANDARD
         .decode(raw(x))
         .map_err(|_| "Invalid view data.")?;
-    if b.len() != 12 * n || n == 0 || n > 5000 {
+    if b.len() != 12 * n || n == 0 || n > 8192 {
         return Err("Atom count mismatch.".into());
     }
     b.chunks_exact(12)

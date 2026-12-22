@@ -37,7 +37,7 @@ def groups(x, fragments, reference=None):
     return result
 
 
-def geometry(x, atoms, edges, ligand, fragments=None, *, include_frames=False, acceptor_indices=()):
+def geometry(x, atoms, edges, ligand, fragments=None, *, include_frames=False, acceptor_indices=(), mapped_ligand=False):
     """A frame contributes at most once per residue contact and per D-H-A triple."""
     from scipy.spatial import cKDTree
     contacts, hb = Counter(), Counter()
@@ -57,7 +57,10 @@ def geometry(x, atoms, edges, ligand, fragments=None, *, include_frames=False, a
                  sorted(atoms[j][1] for j in adj[i]) in (["C"],["H","H"])]
     # Prepared STI uses a pinned, charge-aware nitrogen list. Never infer N
     # acceptors from element alone, or from a display-only docking graph.
-    acceptors += list(acceptor_indices)
+    if mapped_ligand:
+        # Use only the mapped ligand graph. A carbonyl must not enter twice.
+        acceptors = [i for i in acceptors if i not in ligand]
+    acceptors = list(dict.fromkeys([*acceptors, *acceptor_indices]))
     for frame_index, frame in enumerate(x):
         if lig and rec:
             distances = cKDTree(frame[lig]).query(frame[rec])[0]

@@ -27,7 +27,7 @@ def plan_for(p):
     def check(x, a, b):
         require(type(x) is int and a <= x <= b, f"Expected an integer between {a} and {b}.")
         return x
-    require(p["model"] in ("1IEP","helix"), "Unsupported model.")
+    require(p["model"] in ("1IEP","helix","docking"), "Unsupported model.")
     temps = p["temperatures"]
     require(isinstance(temps,list) and 1<=len(temps)<=2 and len(set(temps))==len(temps),
             "Choose one or two different temperatures.")
@@ -35,7 +35,12 @@ def plan_for(p):
     intervals = check(p["intervals"], 2, 500)
     require(steps % intervals == 0, "Steps must be divisible by sampling intervals.")
     run, rank = check(p["run"],1,100), check(p["rank"],1,100)
-    if p["model"]=="1IEP":
+    extra = {}
+    if p["model"] == "docking":
+        require(re.fullmatch("[0-9a-f]{64}", p["preparation"]) and
+                re.fullmatch("[A-Za-z0-9+-]{1,80}", p["formula"]), "Invalid docking identity.")
+        extra = dict(preparation=p["preparation"], formula=p["formula"])
+    elif p["model"]=="1IEP":
         require(any((r["run"],r["rank"])==(run,rank) for r in solvent.abl.load()["poses"]),
                 "Choose a saved 1IEP run and rank.")
     else:
@@ -44,7 +49,7 @@ def plan_for(p):
                 seed=check(p["seed"],1,100000000), replicates=check(p["replicates"],1,4),
                 salt=check(p["salt"],0,300), equil=check(p["equil"],25,1000000),
                 steps=steps, intervals=intervals, timestepFs=1, bar=1, friction=1,
-                schema=VERSION)
+                schema=VERSION, **extra)
 
 
 def schedule(plan):
@@ -52,14 +57,38 @@ def schedule(plan):
             for i in range(plan["replicates"])]
 
 
-def start(root, p):
+def verified_package(plan, package):
+    from .dock_amber import rebuild
+    require(isinstance(package, dict) and digest(package) == plan["preparation"],
+            "Prepared complex is missing or changed. Review the selected pose again.")
+    doc, system, review = rebuild(package)
+    require(all(plan[k] == review[k] for k in ("run","rank","formula","preparation")),
+            "Pose differs from the reviewed batch.")
+    return doc, system, review
+
+
+def prepared_study(db, plan):
+    if plan["model"] == "docking":
+        row = db.execute("SELECT data FROM preparation WHERE id=1").fetchone()
+        require(row and len(row[0]) <= 14000000, "Missing or oversized parameter record.")
+        return verified_package(plan, json.loads(row[0]))
+    return None
+
+
+def start(root, p, package=None, reviewed=None):
     plan = plan_for(p)
+    if plan["model"] == "docking":
+        require(reviewed == plan["preparation"], "Confirm the selected pose and parameters.")
+        verified_package(plan, package)
+        require(len(encode(package)) <= 14000000, "Parameter record exceeds the local limit.")
+    else:
+        require(package is None and reviewed is None, "Unexpected docking attachment.")
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     key = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-")+secrets.token_hex(5)
     path = root/(key+".sqlite")
     path.touch(mode=0o600,exist_ok=False)
     state = dict(key=key, plan=plan, leg=0, step=0, log=[], info=None,
-                 build="0.18.0", createdUTC=datetime.now(timezone.utc).isoformat())
+                 build="0.19.0", createdUTC=datetime.now(timezone.utc).isoformat())
     with study(root,key,True) as db:
         db.executescript("""
         CREATE TABLE state(id INTEGER PRIMARY KEY, data TEXT, checkpoint BLOB, hash TEXT);
@@ -67,6 +96,9 @@ def start(root, p):
                             hash TEXT, PRIMARY KEY(leg,sample));
         CREATE TABLE minimum(id INTEGER PRIMARY KEY, coords BLOB, hash TEXT);
         """)
+        if package is not None:
+            db.execute("CREATE TABLE preparation(id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
+            db.execute("INSERT INTO preparation VALUES(1,?)", (encode(package),))
         commit(db,state)
     return key
 
@@ -106,7 +138,7 @@ def restore(db,key):
     require(hashlib.sha256(text.encode()+checkpoint).hexdigest()==h, "Damaged checkpoint.")
     state = json.loads(text)
     require(state["key"]==key and state["plan"]==plan_for(state["plan"]) and
-            state["build"] in ("0.17.0", "0.18.0"), "Incompatible checkpoint.")
+            state["build"] in ("0.17.0", "0.18.0", "0.19.0"), "Incompatible checkpoint.")
     return state, checkpoint
 
 
@@ -132,9 +164,12 @@ def load(root,key,left=0,right=None,focus=None):
         s,_ = restore(db,key)
         plan = s["plan"]
         result = summary(s)
+        custom = prepared_study(db, plan)
+        if custom:
+            result["chemistry"] = custom[2]
         if s["leg"]==0:
             return result
-        doc,system = solvent.solute(plan)
+        doc,system = custom[:2] if custom else solvent.solute(plan)
         require(doc["revision"]==s["info"]["soluteSHA"],"Solute identity changed.")
         rows = []
         for i, job in enumerate(schedule(plan)[:s["leg"]]):
@@ -258,7 +293,7 @@ def execute(root,key,emit):
             emit(dict(key=key,leg=s["leg"],step=s["step"],phase=phase,
                       info=s["info"],plan=p,metrics=metrics))
         progress("Building water box")
-        doc,system,pos,info=solvent.prepare(p)
+        doc,system,pos,info=solvent.prepare(p, prepared_study(db, p))
         if s["info"] is not None:
             require(all(s["info"].get(k)==v for k,v in info.items()),
                     "Runtime, solvent inventory or parameters changed. Restart blocked.")
@@ -332,7 +367,9 @@ def serve(stream, out, testing=False):
     root = Path.cwd()/"smoke-studies" if testing else Path.home()/"Library"/"Application Support"/"Oxiranyl"/"SolventMD"
     os.umask(0o077)
     try:
-        req=json.loads(stream.readline(8192))
+        line = stream.readline(72*1024*1024 + 1)
+        require(len(line) <= 72*1024*1024 and line.endswith(b"\n"), "Invalid or oversized solvent request.")
+        req=json.loads(line)
         require(req["v"]==1 and req["seq"]==1, "Invalid solvent command.")
         revision=digest(req)
         def reply(data,more=False):
@@ -343,7 +380,11 @@ def serve(stream, out, testing=False):
             out.write(raw+b"\n")
             out.flush()
         op=req["op"]
-        if op=="catalog":
+        if op == "prepare":
+            require(req.get("confirmed") is True, "Review chemistry before local preparation.")
+            from .dock_prepare import prepare
+            result = prepare(req["study"], req["index"], req["histidines"])
+        elif op=="catalog":
             result=dict(studies=catalog(root))
         elif op=="views":
             result=playback(root,req["key"],req["viewRevision"],req["left"],req["right"],req["focus"])
@@ -352,7 +393,8 @@ def serve(stream, out, testing=False):
         else:
             require(op in ("start","resume") and req.get("confirmed") is True,
                     "Review and authorize the solvent protocol.")
-            key=start(root,req["plan"]) if op=="start" else req["key"]
+            key = (start(root, req["plan"], req.get("package"), req.get("reviewed"))
+                   if op == "start" else req["key"])
             result=execute(root,key,lambda p:reply(dict(preview=p),True))
         reply(result)
     except Exception as exc:

@@ -14,7 +14,9 @@ def fragment_map(doc):
     n = g["split"]
     atoms = g["atoms"]
     ids = [i for i in range(n, len(atoms)) if atoms[i]["element"] != "H"]
-    if g.get("example") == "1IEP":
+    if g.get("example") == "docking":
+        groups = g["regions"]
+    elif g.get("example") == "1IEP":
         # Disjoint assignment using the pinned STI chemical component names.
         regions = {
             "Pyridine": "C1 C2 N3 C4 C5 C6",
@@ -131,7 +133,7 @@ def analyze(db, doc, system, result):
     params = pair_parameters(system, split)
     residues = set(result["residues"])
     subset = [i for i, a in enumerate(atoms[:split]) if a["id"].rsplit(":", 1)[0] in residues]
-    result.update(fragments=groups, hydrogenTracks=pairs, analysisVersion="0.18.0",
+    result.update(fragments=groups, hydrogenTracks=pairs, analysisVersion="0.19.0",
                   analysisUnits=dict(rmsf="Å about each atom mean, population convention",
                     fragmentRmsd="Å from input pose after protein Cα fit, no fragment fit",
                     geometry="D–A, H–A, D–H in Å and D–H–A in degrees. Saved hits define occupancy.",

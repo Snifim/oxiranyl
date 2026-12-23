@@ -3,6 +3,8 @@
 use super::{session::Session, *};
 use egui::RichText;
 use std::time::Duration;
+mod breakdown;
+use breakdown::Fit;
 mod explore;
 mod handoff;
 use explore::*;
@@ -311,6 +313,16 @@ impl Study {
                     self.page = 7;
                 } else {
                     self.note = "Study or selection changed. Open the residue again.".into();
+                }
+            }
+            Ok(mut data) if data["motion"].is_object() && data["runs"].is_null() => {
+                if data["viewRevision"] == self.result["viewRevision"]
+                    && list(&data["motion"]["rows"]).len() == list(&self.result["runs"]).len()
+                {
+                    self.result["motion"] = data["motion"].take();
+                    self.note.clear();
+                } else {
+                    self.note = "Study changed. Reopen it before changing the reference.".into();
                 }
             }
             Ok(mut data) => {
@@ -633,6 +645,9 @@ impl Study {
         }
 
         if self.page != previous {
+            if self.page == 5 && previous == 4 {
+                self.explore.motion_sample = self.playback.sample[self.playback.frame];
+            }
             self.playback.play = false;
             self.approved = false;
             self.resume_ok = false;
@@ -688,7 +703,7 @@ impl Study {
         }
         if self.page == 4 {
             if self.explore.cursor.is_some()
-                && matches!(self.explore.graph, Graph::Fragments | Graph::Geometry)
+                && matches!(self.explore.graph, Graph::Fragments | Graph::Geometry | Graph::Breakdown)
             {
                 layout.expanded = true;
             }
@@ -824,6 +839,35 @@ impl Study {
             return false;
         }
         self.page = (page + 2).min(5);
+        if page == 10 {
+            let anchor = 40.min(count(&self.result["plan"]["intervals"])-1);
+            if first {
+                self.explore.motion_sample = anchor+1;
+                self.reference(Some(anchor));
+                return false;
+            }
+            assert_eq!(self.result["motion"]["sample"], anchor);
+            let last = list(&self.result["runs"]).len()-1;
+            if self.playback.ids != [last,last.saturating_sub(1)] {
+                self.playback.choice = [last,last.saturating_sub(1)];
+                return false;
+            }
+        }
+        if (11..=13).contains(&page) {
+            if first && page==11 {
+                self.view_motion();
+            }
+            self.page = 4;
+            self.explore.fit = [Fit::Original,Fit::Centered,Fit::Fitted][page-11];
+            if first || self.explore.cursor.is_some() {
+                return false;
+            }
+            assert_eq!(self.playback.sample[self.playback.frame], self.explore.motion_sample);
+            self.playback.check_overlay(&self.result,self.explore.fit);
+        }
+        if page == 14 {
+            self.explore.show_fragments = true;
+        }
         if page == 8 {
             if first && !self.selected.is_empty() {
                 if self.result["names"]["A:12"].is_string() {self.selected = "A:12".into();}

@@ -9,10 +9,15 @@ pub(super) enum Graph {
     Fragments,
     Environment,
     Migration,
+    Breakdown,
 }
 
 pub(super) struct Explore {
     pub graph: Graph,
+    pub fit: Fit,
+    pub atom_shift: bool,
+    pub motion_sample: usize,
+    pub show_fragments: bool,
     pub fragment: String,
     pub triple: String,
     pub pin: Option<[usize; 2]>,
@@ -33,6 +38,10 @@ impl Default for Explore {
     fn default() -> Self {
         Self {
             graph: Graph::Overview,
+            fit: Fit::default(),
+            atom_shift: true,
+            motion_sample: 0,
+            show_fragments: false,
             fragment: String::new(),
             triple: String::new(),
             pin: None,
@@ -124,6 +133,14 @@ fn column(ui: &mut Ui, title: &str, note: &str) {
 }
 impl Study {
     pub(super) fn motion_ui(&mut self, ui: &mut Ui) {
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut self.explore.show_fragments, false, "Ligand motion");
+            ui.selectable_value(&mut self.explore.show_fragments, true, "Fragments & RMSF");
+        });
+        if !self.explore.show_fragments {
+            self.breakdown_ui(ui);
+            return;
+        }
         let d = &self.result;
         let ex = &mut self.explore;
         ex.sync(d, &self.selected);

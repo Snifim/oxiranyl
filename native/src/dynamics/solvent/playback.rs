@@ -34,6 +34,8 @@ pub(super) struct Playback {
     center: Vec3,
     pub(super) focus: Option<Vec3>,
     extent: f32,
+    ghosts: [Option<Vec<Vec3>>; 2],
+    shifts: [Vec<(usize,f32)>; 2],
     drawn: Option<(
         usize,
         String,
@@ -45,6 +47,7 @@ pub(super) struct Playback {
         Option<[usize; 2]>,
         String,
         [bool; 3],
+        (Option<Fit>, Option<u64>),
     )>,
     nearest: [Option<[usize; 2]>; 2],
     pub water: bool,
@@ -72,6 +75,28 @@ fn coords(x: &J, n: usize) -> Result<Vec<Vec3>, String> {
         .collect()
 }
 impl Playback {
+    // The display harness checks the actual draw cache against the worker's
+    // independent, double precision RMSD for each successive reference layer.
+    pub(super) fn check_overlay(&self, d: &J, fit: Fit) {
+        let s = self.sample[self.frame];
+        let metric = match fit {
+            Fit::Original => "total",
+            Fit::Centered => "centered",
+            Fit::Fitted => "deformation",
+            Fit::Off => unreachable!(),
+        };
+        for (slot, &run) in self.ids.iter().enumerate() {
+            let row = &d["motion"]["rows"][run];
+            let shifts = &self.shifts[slot];
+            if fit == Fit::Fitted && row["matrix"][s].is_null() {
+                assert!(shifts.is_empty() && self.ghosts[slot].is_none());
+                continue;
+            }
+            assert_eq!(shifts.len(), list(&d["motion"]["heavyAtomIndices"]).len());
+            let ms = shifts.iter().map(|(_,r)| f64::from(*r).powi(2)).sum::<f64>() / shifts.len() as f64;
+            assert!((ms.sqrt()-row[metric][s].as_f64().unwrap()).abs()<1e-4, "Overlay mismatch for {metric}");
+        }
+    }
     pub(super) fn focus_on(&mut self, a: usize, b: usize) {
         self.full = false;
         self.framing = Framing::Protein;
@@ -152,7 +177,7 @@ impl Playback {
             * 1.12;
         Ok(out)
     }
-    fn draw(&mut self, renderer: &Arc<render::Renderer>, doc: &J, selected: &str, ex: &Explore) {
+    fn draw(&mut self, renderer: &Arc<render::Renderer>, doc: &J, selected: &str, ex: &Explore, fit: Option<Fit>) {
         let highlight = if ex.graph == Graph::Fragments {
             ex.fragment.as_str()
         } else {
@@ -169,6 +194,7 @@ impl Playback {
             ex.pin,
             highlight.to_owned(),
             [self.overlay, self.trail, self.reference],
+            (fit, doc["motion"]["sample"].as_u64()),
         );
         if self.drawn.as_ref() == Some(&cache) {
             return;
@@ -295,14 +321,23 @@ impl Playback {
                     mesh.ball(pos, radius, color, 8, 12);
                 }
             }
-            // Overlays use the same Cα frame. Never align one ligand to another.
+            // Recorded A/B poses stay in the protein frame. Only the reference can move.
+            let ghost = breakdown::ghost(&doc["motion"]["rows"][self.ids[slot]], sample,
+                fit.unwrap_or(Fit::Off)).filter(|points| points.len() == x.len()-split);
+            self.shifts[slot] = ghost.as_ref().map(|ref_xyz| breakdown::shifts(doc, x, ref_xyz)).unwrap_or_default();
+            if let Some(ref_xyz) = &ghost {
+                for &(i,_) in &self.shifts[slot] {
+                    mesh.ball(ref_xyz[i-split], 0.12, mesh::element(raw(&atoms[i][0]),mesh::VIOLET), 8, 10);
+                }
+            }
             for (enabled, xyz, tint) in [
                 (
                     self.overlay,
                     &self.views[1 - slot][self.frame][split..],
                     mesh::TEAL,
                 ),
-                (self.reference, self.input.as_slice(), mesh::VIOLET),
+                (self.reference && fit.is_none(), self.input.as_slice(), mesh::VIOLET),
+                (ghost.is_some(), ghost.as_deref().unwrap_or(&[]), mesh::VIOLET),
             ] {
                 if !enabled {
                     continue;
@@ -325,6 +360,7 @@ impl Playback {
                     }
                 }
             }
+            self.ghosts[slot] = ghost;
             if self.trail {
                 let trail = list(&run["centroids"]);
                 for (j, v) in trail.iter().take(sample + 1).enumerate() {
@@ -430,6 +466,7 @@ fn plot_panel(ui: &mut Ui, d: &J, p: &Playback, ex: &mut Explore) -> Option<usiz
             (Graph::Fragments, "Fragments"),
             (Graph::Environment, "Conditions"),
             (Graph::Migration, "Migration"),
+            (Graph::Breakdown, "Motion"),
         ] {
             if mode == Graph::Geometry && ex.triple.is_empty() {
                 continue;
@@ -456,6 +493,7 @@ fn plot_panel(ui: &mut Ui, d: &J, p: &Playback, ex: &mut Explore) -> Option<usiz
             ("Density · g/mL", "density", None),
             ("Pressure · bar", "bar", Some(1.)),
         ],
+        Graph::Breakdown => breakdown::SERIES.iter().map(|&(title,key)| (title,key,None)).collect(),
         Graph::Migration => vec![
             ("Centroid from input · Å", "migration", None),
             ("Ligand RMSD · Å", "rmsd", None),
@@ -473,11 +511,13 @@ fn plot_panel(ui: &mut Ui, d: &J, p: &Playback, ex: &mut Explore) -> Option<usiz
     for group in charts.chunks(cols) {
         ui.columns(group.len(), |uis| {
             for (col, (title, key, target)) in uis.iter_mut().zip(group) {
-                let v = [a, b].map(|r| match *key {
+                let v = if ex.graph == Graph::Breakdown {
+                    p.ids.map(|i| &d["motion"]["rows"][i][*key])
+                } else { [a, b].map(|r| match *key {
                     "fragment" => &r["fragmentRmsd"][&ex.fragment],
                     _ if ex.graph == Graph::Geometry => &r["geometry"][&ex.triple][*key],
                     _ => &r["traces"][*key],
-                });
+                }) };
                 if let Some(i) = plot(col, title, v, &times, s, *target) {
                     jump = Some(i);
                 }
@@ -495,9 +535,9 @@ fn annotate(
     center: Vec3,
     extent: f32,
     text: String,
-    second: bool,
+    row: usize,
 ) {
-    if rect.height() < 110. || rect.width() < 172. {
+    if rect.height() < 74. || rect.width() < 172. {
         return;
     }
     let v = cam.rot * (anchor - center);
@@ -521,10 +561,10 @@ fn annotate(
     };
     let x = x.clamp(rect.left() + 4., rect.right() - size.x - 4.);
     // Keep labels outside the central binding site in both panels.
-    let y = if second {
-        rect.bottom() - size.y - 6.
-    } else {
-        rect.top() + 6.
+    let y = match row {
+        0 => rect.top()+6.,
+        1 => rect.bottom()-size.y-6.,
+        _ => rect.top()+size.y+10.,
     };
     let badge = egui::Rect::from_min_size(egui::pos2(x, y), size);
     painter.line_segment(
@@ -564,16 +604,23 @@ impl Study {
                 return;
             }
         }
+        let motion = ex.graph == Graph::Breakdown;
+        let end_sample = count(&d["plan"]["intervals"]);
+        let step = |p: &mut Playback, ex: &mut Explore, next: bool| {
+            p.play = false;
+            let advance = |at:usize, last:usize| if next {(at+1).min(last)} else {at.saturating_sub(1)};
+            if motion {
+                ex.cursor = Some(advance(p.sample[p.frame],end_sample));
+            } else {
+                p.frame = advance(p.frame, p.len()-1);
+            }
+        };
         if !ui.ctx().wants_keyboard_input() {
             let next = ui.input(|i| i.key_pressed(egui::Key::ArrowRight));
             let prev = ui.input(|i| i.key_pressed(egui::Key::ArrowLeft));
             if next || prev {
-                p.play = false;
-                p.frame = if next {
-                    (p.frame + 1).min(p.len() - 1)
-                } else {
-                    p.frame.saturating_sub(1)
-                };
+                step(p,ex,next);
+                ui.ctx().request_repaint();
             }
         }
         let now = ui.input(|i| i.time);
@@ -632,7 +679,7 @@ impl Study {
                     p.focus=None;
                     for cam in [&mut p.cam,&mut p.other_cam] {cam.zoom=1.;cam.pan=egui::Vec2::ZERO;}
                     if mode==Framing::Protein {p.full=true;}
-                    if mode==Framing::Input {p.reference=true;}
+                    if mode==Framing::Input && !motion {p.reference=true;}
                 }
             }
             ui.separator();
@@ -640,7 +687,9 @@ impl Study {
                 p.other_cam=p.cam.clone();
             }
             ui.toggle_value(&mut p.overlay,"Overlay A/B").on_hover_text("Other ligand in teal in the same protein frame");
-            ui.toggle_value(&mut p.reference,"Input pose").on_hover_text("Violet carbons mark the original docking pose");
+            if !motion {
+                ui.toggle_value(&mut p.reference,"Input pose").on_hover_text("Violet carbons mark the original docking pose");
+            }
             ui.toggle_value(&mut p.trail,"Centroid trail").on_hover_text("One dot per saved ligand center through the current sample. Periodic wrapping can cause jumps.");
         });
         if p.ids != p.choice {
@@ -656,12 +705,12 @@ impl Study {
                 p.last = now;
             }
             if ui.button("‹").clicked() {
-                p.play = false;
-                p.frame = p.frame.saturating_sub(1);
+                step(p,ex,false);
+                ui.ctx().request_repaint();
             }
             if ui.button("›").clicked() {
-                p.play = false;
-                p.frame = (p.frame + 1).min(p.len() - 1);
+                step(p,ex,true);
+                ui.ctx().request_repaint();
             }
             let end = p.len() - 1;
             ui.spacing_mut().slider_width = (ui.available_width() - 440.).clamp(96., 480.);
@@ -699,7 +748,45 @@ impl Study {
                 });
             }
         });
-        if p.len() != count(&d["plan"]["intervals"]) + 1 {
+        if motion {
+            ui.horizontal_wrapped(|ui| {
+                muted(ui,format!("Violet reference   ·   {}",breakdown::baseline(&d["motion"])));
+                for (fit, title) in [(Fit::Off,"Hide"),(Fit::Original,"Original"),
+                        (Fit::Centered,"Centered"),(Fit::Fitted,"Best fit")] {
+                    ui.selectable_value(&mut ex.fit,fit,title);
+                }
+                if ui.button("Motion details").clicked() {
+                    ex.motion_sample = p.sample[p.frame];
+                    ex.show_fragments = false;
+                    self.page = 5;
+                    p.play = false;
+                }
+                if ex.fit != Fit::Off {
+                    ui.menu_button("Atom shifts", |ui| {
+                        p.play = false;
+                        p.draw(renderer, d, &self.selected, ex, Some(ex.fit));
+                        ui.set_width(295.);
+                        ui.checkbox(&mut ex.atom_shift, "Label largest shift");
+                        muted(ui,"Distance from the displayed reference · Å");
+                        muted(ui,"Use Best fit for internal deformation.");
+                        ui.columns(2, |cols| {
+                            for (slot, col) in cols.iter_mut().enumerate() {
+                                col.strong(if slot==0 { "A" } else { "B" });
+                                egui::ScrollArea::vertical().id_salt(("shifts",slot)).max_height(210.).show(col,|ui|{
+                                    if p.shifts[slot].is_empty() {muted(ui,"Unavailable");}
+                                    for &(idx, distance) in &p.shifts[slot] {
+                                        ui.monospace(format!("{}  {distance:.3}",tag(d,idx)));
+                                    }
+                                });
+                            }
+                        });
+                    });
+                }
+                if p.len() < end_sample+1 {
+                    muted(ui,"Play skips samples.");
+                }
+            });
+        } else if p.len() != count(&d["plan"]["intervals"]) + 1 {
             muted(ui,format!("{} playback frames. Enter a sample for exact coordinates. Click a contact residue to inspect.",p.len()));
         }
         layout.show(ui, "solvent", |ui| {
@@ -709,8 +796,13 @@ impl Study {
                 ui.ctx().request_repaint();
             }
         });
-        p.draw(renderer, d, &self.selected, ex);
+        let fit = (ex.graph == Graph::Breakdown).then_some(ex.fit);
+        p.draw(renderer, d, &self.selected, ex, fit);
         let s = p.sample[p.frame];
+        let follow = fit.map(|mode| [0,1].map(|slot| {
+            let c = vec3(&runs[p.ids[slot]]["centroids"][s]);
+            breakdown::bounds(d, &p.views[slot][p.frame], p.ghosts[slot].as_deref().unwrap_or(&[]), c, mode)
+        }));
         let mut picked = None;
         let peer = p.peer.get_or_insert_with(|| renderer.second_view()).clone();
         let scene = ui.available_rect_before_wrap();
@@ -735,9 +827,13 @@ impl Study {
                     col.horizontal_wrapped(|ui| {
                         ui.add_space(6.);
                         ui.strong(if i == 0 { "A" } else { "B" });
-                        ui.monospace(format!("RMSD {:.3} Å", num(&r["traces"]["rmsd"][s])));
-                        if !self.selected.is_empty() {
-                            muted(ui, format!("{}  ·  {status}", named(d, &self.selected)));
+                        if fit.is_some() {
+                            ui.monospace(breakdown::readout(&d["motion"]["rows"][p.ids[i]],s));
+                        } else {
+                            ui.monospace(format!("RMSD {:.3} Å", num(&r["traces"]["rmsd"][s])));
+                            if !self.selected.is_empty() {
+                                muted(ui, format!("{}  ·  {status}", named(d, &self.selected)));
+                            }
                         }
                     });
                     let (center, extent) = if let Some(c) = p.focus {
@@ -746,6 +842,10 @@ impl Study {
                         match p.framing {
                             Framing::Protein => (p.center, p.extent),
                             Framing::Input => (p.origin, 10.),
+                            Framing::Follow if follow.is_some() => {
+                                let bounds = follow.unwrap();
+                                (bounds[i].0, bounds[0].1.max(bounds[1].1))
+                            }
                             Framing::Follow => {
                                 let c = vec3(&r["centroids"][s]);
                                 let span = p.views[i][p.frame][count(&d["split"])..]
@@ -826,11 +926,18 @@ impl Study {
                             }
                         }
                     }
+                    if fit.is_some() && ex.atom_shift {
+                        if let Some(&(idx, distance)) = p.shifts[i].first().filter(|v| v.1 >= 0.0005) {
+                            annotate(col, rect, camera, x[idx], center, extent,
+                                format!("Max shift   {}  {:.3} Å", tag(d,idx), distance),
+                                if rect.height()>=110. && ex.labels && ex.show_bond && !ex.triple.is_empty() {2} else {0});
+                        }
+                    }
                     if !ex.labels {
                         continue;
                     }
                     let active = hit(r, ex, s);
-                    if let Some([a, _, b]) = track_ids(d, ex).filter(|_| ex.show_bond) {
+                    if let Some([a, _, b]) = track_ids(d, ex).filter(|_| ex.show_bond && (rect.height() >= 110. || fit.is_none() || !ex.atom_shift)) {
                         let z = &r["geometry"][&ex.triple];
                         if let (Some(dist), Some(angle)) =
                             (z["da"][s].as_f64(), z["angle"][s].as_f64())
@@ -850,7 +957,7 @@ impl Study {
                                 center,
                                 extent,
                                 text,
-                                false,
+                                0,
                             );
                         }
                     }
@@ -869,7 +976,7 @@ impl Study {
                                 tag(d, b),
                                 x[a].distance(x[b])
                             ),
-                            true,
+                            1,
                         );
                     }
                 }

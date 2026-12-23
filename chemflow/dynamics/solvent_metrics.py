@@ -4,7 +4,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from . import complexes
+from . import complexes, ligand_motion
 from .records import require
 
 
@@ -130,6 +130,19 @@ def pair_parameters(system, split):
                      for q, s, e in (nb.getParticleParameters(i) for i in range(nb.getNumParticles()))]).T
 
 
+def checked_frames(db, atoms, i, n):
+    x = np.empty((n, len(atoms), 3), dtype=np.float32)
+    samples = db.execute("SELECT sample,coords,metrics,hash FROM frames WHERE leg=? ORDER BY sample", (i,))
+    seen = 0
+    for j, buf, text, sha in samples:
+        require(j == seen < n and len(buf) == 12 * len(atoms) and
+                hashlib.sha256(buf + text.encode()).hexdigest() == sha, "Damaged coordinates.")
+        x[j] = np.frombuffer(buf, "<f4").reshape(-1, 3)
+        seen += 1
+    require(seen == n and np.isfinite(x).all(), "Incomplete coordinate grid.")
+    return x
+
+
 def analyze(db, doc, system, result):
     g = doc["topology"]
     atoms, split = g["atoms"], g["split"]
@@ -147,7 +160,8 @@ def analyze(db, doc, system, result):
     params = pair_parameters(system, split)
     residues = set(result["residues"])
     subset = [i for i, a in enumerate(atoms[:split]) if a["id"].rsplit(":", 1)[0] in residues]
-    result.update(fragments=groups, hydrogenTracks=pairs, analysisVersion="0.21.0",
+    result.update(fragments=groups, hydrogenTracks=pairs, analysisVersion="0.22.0",
+                  motion=ligand_motion.describe(doc),
                   analysisUnits=dict(rmsf="Å about each atom mean, population convention",
                     fragmentRmsd="Å from input pose after protein Cα fit, no fragment fit",
                     geometry="D–A, H–A, D–H in Å and D–H–A in degrees. Saved hits define occupancy.",
@@ -155,15 +169,8 @@ def analyze(db, doc, system, result):
                               "No PME, solvent, entropy or binding free energy."))
     for i, run in enumerate(runs):
         n = len(run["traces"]["ps"])
-        x = np.empty((n, len(atoms), 3), dtype=np.float32)
-        samples = db.execute("SELECT sample,coords,metrics,hash FROM frames WHERE leg=? ORDER BY sample", (i,))
-        seen = 0
-        for j, buf, text, sha in samples:
-            require(j == seen < n and len(buf) == 12 * len(atoms) and
-                    hashlib.sha256(buf + text.encode()).hexdigest() == sha, "Damaged coordinates.")
-            x[j] = np.frombuffer(buf, "<f4").reshape(-1, 3)
-            seen += 1
-        require(seen == n and np.isfinite(x).all(), "Incomplete coordinate grid.")
+        x = checked_frames(db, atoms, i, n)
+        ligand_motion.append(result["motion"], doc, x)
         centers = x[:,ligand].mean(axis=1,dtype=np.float64)
         run["centroids"] = values(centers)
         run["traces"]["migration"] = values(np.linalg.norm(centers-origin, axis=1))

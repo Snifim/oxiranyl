@@ -19,7 +19,7 @@ from . import solvent_device as device
 from .records import digest, require
 
 VERSION = 'oxiranyl-solvent/1'
-BUILD = "0.21.0"
+BUILD = "0.22.0"
 
 
 def encode(value):
@@ -203,9 +203,9 @@ def restore(db,key):
     text, checkpoint, h = db.execute("SELECT data,checkpoint,hash FROM state WHERE id=1").fetchone()
     require(hashlib.sha256(text.encode()+checkpoint).hexdigest()==h, "Damaged checkpoint.")
     state = json.loads(text)
-    require((state["build"] == BUILD or state["plan"].get("timestepFs") == 1)
+    require((state["build"] in ("0.21.0", BUILD) or state["plan"].get("timestepFs") == 1)
             and state["key"]==key and state["plan"]==plan_for(state["plan"]) and
-            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.20.1", BUILD), "Incompatible checkpoint.")
+            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.20.1", "0.21.0", BUILD), "Incompatible checkpoint.")
     return state, checkpoint
 
 
@@ -525,18 +525,27 @@ def serve(stream, out, testing=False):
             result = prepare(req["study"], req["index"], req["histidines"])
         elif op=="catalog":
             result=dict(studies=catalog(root))
-        elif op == "inspect":
+        elif op in ("inspect", "motion"):
             from .solvent_inspector import inspect
             with study(root, req["key"]) as db:
                 db.execute("BEGIN")
                 state, _ = restore(db, req["key"])
                 require(state["leg"] > 0 and req["viewRevision"] == view_revision(db, state),
-                        "Study changed. Reopen it before inspecting residues.")
+                        "Study changed. Reopen it before analysis.")
                 custom = prepared_study(db, state["plan"])
                 doc, system = custom[:2] if custom else solvent.solute(state["plan"])
                 require(doc["revision"] == state["info"]["soluteSHA"], "Solute identity changed.")
-                result = dict(inspector=inspect(db, doc, system, state, req["residue"]),
-                              viewRevision=req["viewRevision"])
+                result = dict(viewRevision=req["viewRevision"])
+                if op == "inspect":
+                    result["inspector"] = inspect(db, doc, system, state, req["residue"])
+                else:
+                    from . import ligand_motion, solvent_metrics
+                    motion = ligand_motion.describe(doc, req["sample"])
+                    n = state["plan"]["intervals"] + 1
+                    for i in range(state["leg"]):
+                        frames = solvent_metrics.checked_frames(db, doc["topology"]["atoms"], i, n)
+                        ligand_motion.append(motion, doc, frames)
+                    result["motion"] = motion
         elif op=="views":
             result=playback(root,req["key"],req["viewRevision"],req["left"],req["right"],req["focus"])
         elif op=="load":

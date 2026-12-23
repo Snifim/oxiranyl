@@ -20,12 +20,63 @@ class SolventControls(unittest.TestCase):
         }))
         from chemflow.dynamics import solvent_runs
         self.runs = solvent_runs
+        self.thermal = self.enterContext(patch.object(self.runs.device, "thermal", return_value="Nominal"))
+        self.enterContext(patch.object(self.runs.device, "gpu_load", return_value=None))
         self.clock = Mock()
         self.clock.monotonic.return_value = 10
         self.enterContext(patch.object(self.runs, "time", self.clock))
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.plan = dict(model="helix", run=1, rank=1, temperatures=[298], seed=42,
                          replicates=1, salt=150, equil=1000, steps=1000, intervals=2)
+
+    def test_thermal_stop_precedes_work_and_retains_plan(self):
+        self.thermal.return_value = "Serious"
+        key = self.runs.start(self.root, self.plan)
+        with patch.object(self.runs.solvent, "prepare") as prepare:
+            paused = self.runs.execute(self.root, key, lambda _: None)
+        prepare.assert_not_called()
+        self.assertEqual(paused["pauseReason"], "thermal")
+        self.assertEqual(paused["step"], 0)
+        self.assertTrue(self.runs.device.hot("Critical"))
+        self.assertFalse(self.runs.device.hot("Fair"))
+
+    def test_choice_needs_matching_local_evidence_and_freezes_actual_device(self):
+        d = self.runs.device
+        host = dict(chip="Apple test",platforms=["CPU","OpenCL"])
+        cpu = dict(platform="CPU",device="CPU",energyError=0.,forceError=0.,finite=True,
+                   restart=True, rates=[9.,11.,10.], nsDay=10.,passed=True)
+        gpu = dict(cpu,platform="OpenCL",device="Apple test",rates=[24.,25.,26.],nsDay=25.)
+        report = dict(host=host,rows=[cpu,gpu],recommended="OpenCL")
+        checksum = d.digest(report)
+        plan = dict(self.plan,threads=4)
+        with patch.object(d,"hardware",return_value=host):
+            self.assertRaises(ValueError,d.resolve,self.root,plan,"OpenCL",checksum)
+            (self.root/d.CACHE).write_text(json.dumps(dict(report,checksum=checksum)))
+            self.assertRaises(ValueError,d.resolve,self.root,plan,"Auto","outdated")
+            self.assertRaises(ValueError,d.resolve,self.root,plan,"Metal",checksum)
+            self.assertRaises(ValueError,d.resolve,self.root,dict(plan,backend="OpenCL"),"CPU",None)
+            chosen=d.resolve(self.root,plan,"Auto",checksum)
+            saved=self.runs.plan_for(chosen)
+            self.assertEqual((saved["choice"],saved["backend"],saved["device"]),("Auto","OpenCL","Apple test"))
+            self.assertEqual(self.runs.plan_for(saved),saved)
+            host["chip"]="Apple different"
+            self.assertTrue(d.comparison(self.root)["stale"])
+            self.assertRaises(ValueError,d.resolve,self.root,plan,"OpenCL",checksum)
+        for error in (dict(restart=False),dict(energyError=.02),dict(forceError=.02),
+                      dict(finite=False),dict(nsDay=999.),dict(rates=[25.,25.,float("nan")])):
+            self.assertEqual(d.preferred([cpu,dict(gpu,**error)]),"CPU")
+
+    def test_gpu_properties_and_device_mismatch(self):
+        d=self.runs.device
+        self.assertEqual(d.properties("OpenCL",4),{"Precision":"single","UseCpuPme":"false"})
+        self.assertEqual(d.properties("Metal",4)["Precision"],"mixed")
+        self.assertRaises(ValueError,d.properties,"Unknown",4)
+        ctx=Mock()
+        ctx.getPlatform.return_value.getName.return_value="CPU"
+        self.assertRaises(ValueError,d.check_device,ctx,"OpenCL")
+        ctx.getPlatform.return_value.getName.return_value="OpenCL"
+        ctx.getPlatform.return_value.getPropertyValue.side_effect=["single","Apple different"]
+        self.assertRaises(ValueError,d.check_device,ctx,"OpenCL","Apple test")
 
     def test_modes_validate_and_preserve_old_plans(self):
         runs = self.runs

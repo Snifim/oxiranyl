@@ -15,6 +15,7 @@ import time
 import numpy as np
 
 from . import solvent, solvent_analysis as analysis
+from . import solvent_device as device
 from .records import digest, require
 
 VERSION = 'oxiranyl-solvent/1'
@@ -33,6 +34,7 @@ class RunTimer:
         self.minutes = minutes
         self.start = time.monotonic()
         self.integration = None
+        self.monitor = device.Monitor()
 
     def begin_steps(self, done):
         self.integration = time.monotonic(), done
@@ -45,6 +47,11 @@ class RunTimer:
             if previous < done < total and now - start >= 5:
                 eta = math.ceil((now - start) * (total - done) / (done - previous))
         return dict(elapsedSeconds=int(now - self.start), pauseMinutes=self.minutes, etaSeconds=eta)
+
+    def reason(self):
+        if device.hot(self.monitor.read()["thermal"]):
+            return "thermal"
+        return "timer" if self.due() else None
 
     def due(self):
         return self.minutes > 0 and time.monotonic() - self.start >= self.minutes * 60
@@ -75,6 +82,14 @@ def plan_for(p):
     # Preserve the exact shape of older hashed plans on restore.
     if "threads" in p:
         extra["threads"] = solvent.cpu_threads(p)
+    if any(k in p for k in ("backend","choice","device","hardware","comparison")):
+        require(p.get("backend") in ("CPU",*device.GPU)
+                and p.get("choice") in ("Auto",p["backend"])
+                and p.get("threads") == 4 and isinstance(p.get("device"),str)
+                and 0 < len(p["device"]) <= 128 and p["device"].isprintable()
+                and all(re.fullmatch("[0-9a-f]{64}",p.get(k,"")) for k in ("hardware","comparison")),
+                "Invalid saved compute mode.")
+        extra.update({k:p[k] for k in ("backend","choice","device","hardware","comparison")})
     return dict(model=p["model"], run=run, rank=rank, temperatures=[check(t,275,375) for t in temps],
                 seed=check(p["seed"],1,100000000), replicates=check(p["replicates"],1,4),
                 salt=check(p["salt"],0,300), equil=check(p["equil"],25,1000000),
@@ -118,7 +133,7 @@ def start(root, p, package=None, reviewed=None):
     path = root/(key+".sqlite")
     path.touch(mode=0o600,exist_ok=False)
     state = dict(key=key, plan=plan, leg=0, step=0, log=[], info=None,
-                 build="0.19.0", createdUTC=datetime.now(timezone.utc).isoformat())
+                 build="0.20.0", createdUTC=datetime.now(timezone.utc).isoformat())
     with study(root,key,True) as db:
         db.executescript("""
         CREATE TABLE state(id INTEGER PRIMARY KEY, data TEXT, checkpoint BLOB, hash TEXT);
@@ -168,7 +183,7 @@ def restore(db,key):
     require(hashlib.sha256(text.encode()+checkpoint).hexdigest()==h, "Damaged checkpoint.")
     state = json.loads(text)
     require(state["key"]==key and state["plan"]==plan_for(state["plan"]) and
-            state["build"] in ("0.17.0", "0.18.0", "0.19.0"), "Incompatible checkpoint.")
+            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0"), "Incompatible checkpoint.")
     return state, checkpoint
 
 
@@ -255,7 +270,7 @@ def playback(root, key, revision, left, right, focus):
         return dict(viewRevision=revision, views=view_pair(db, s, left, right, focus))
 
 
-def context(system, kelvin, seed, pressure, threads):
+def context(system, kelvin, seed, pressure, threads, backend="CPU", expected=None):
     import openmm as mm
     from openmm import unit
     bar, = [f for f in system.getForces() if isinstance(f, mm.MonteCarloBarostat)]
@@ -264,8 +279,10 @@ def context(system, kelvin, seed, pressure, threads):
     bar.setRandomNumberSeed(seed+200000000)
     integrator = mm.LangevinMiddleIntegrator(kelvin*unit.kelvin,1/unit.picosecond,.001*unit.picosecond)
     integrator.setRandomNumberSeed(seed)
-    ctx = mm.Context(system, integrator, mm.Platform.getPlatformByName("CPU"),
-                     {"Threads":str(threads),"DeterministicForces":"true"})
+    ctx = mm.Context(system, integrator, mm.Platform.getPlatformByName(backend),
+                     device.properties(backend, threads))
+    if backend != "CPU":
+        device.check_device(ctx,backend,expected)
     return ctx, bar
 
 
@@ -292,7 +309,8 @@ def minimize(db,s,system,pos):
                 "Changed initial minimum.")
         return np.frombuffer(row[0],dtype="<f8").reshape(pos.shape)
     require(s["step"]==0 and s["leg"]==0 and "minimumSHA" not in s["info"],"Starting minimum missing.")
-    ctx,_ = context(system,298,7,False,solvent.cpu_threads(s["plan"]))
+    plan = s["plan"]
+    ctx,_ = context(system,298,7,False,solvent.cpu_threads(plan),plan.get("backend","CPU"),plan.get("device"))
     ctx.setPositions(pos)
     ctx.applyConstraints(1e-6)
     unit_e = unit.kilojoule_per_mole
@@ -338,6 +356,9 @@ def execute(root,key,emit,timer=None):
     with active_study(root, key) as (db, s, checkpoint, threads):
         from openmm import unit
         p=s["plan"]
+        if "hardware" in p:
+            require(digest(device.hardware()) == p["hardware"], "Mac or OpenMM changed. Restart blocked.")
+        backend = p.get("backend","CPU")
         jobs=schedule(p)
         require(s["leg"]<len(jobs),"Study already complete.")
         eq = p["equil"]
@@ -345,14 +366,22 @@ def execute(root,key,emit,timer=None):
         def done():
             return s["leg"]*end+s["step"]
         def progress(phase,metrics=None):
+            timing = timer.reading(done(),len(jobs)*end)
+            if timing["etaSeconds"] and timer.integration:
+                elapsed = time.monotonic() - timer.integration[0]
+                timing["nsDay"] = (done()-timer.integration[1]) * .0864 / elapsed
             emit(dict(key=key,leg=s["leg"],step=s["step"],phase=phase,
-                      info=s["info"],plan=p,metrics=metrics,
-                      **timer.reading(done(),len(jobs)*end)))
-        def paused():
+                      info=s["info"],plan=p,metrics=metrics,**timer.monitor.read(),**timing))
+        def paused(reason):
             # Avoid full trajectory analysis after the user asked us to pause.
-            return dict(**summary(s), pausedAfterMinutes=timer.minutes)
+            return dict(**summary(s), pausedAfterMinutes=timer.minutes, pauseReason=reason)
+        if reason := timer.reason():
+            return paused(reason)
         progress("Building water box")
         doc,system,pos,info=solvent.prepare(p, prepared_study(db, p))
+        if backend in device.GPU:
+            info.update(platform=backend, threads=None, device=p["device"],
+                        precision=device.properties(backend, threads)["Precision"])
         if s["info"] is not None:
             require(all(s["info"].get(k)==v for k,v in info.items()),
                     "Runtime, solvent inventory or parameters changed. Restart blocked.")
@@ -360,8 +389,8 @@ def execute(root,key,emit,timer=None):
             s["info"]=info
         progress("Minimizing" if not s["step"] else "Checking restart")
         start = minimize(db,s,system,pos)
-        if timer.due():
-            return paused()
+        if reason := timer.reason():
+            return paused(reason)
         analyzer = analysis.Analyzer(doc)
         n = info["particles"]
         dof = 3*n-system.getNumConstraints()-3
@@ -370,7 +399,8 @@ def execute(root,key,emit,timer=None):
         while s["leg"]<len(jobs):
             job=jobs[s["leg"]]
             temp, seed=job["temperature"], job["seed"]
-            ctx,bar=context(system,temp,seed,s["step"]>=eq,threads)
+            args = (backend,p["device"]) if backend in device.GPU else ()
+            ctx,bar=context(system,temp,seed,s["step"]>=eq,threads,*args)
             if s["step"]:
                 require(checkpoint,"Restart state missing.")
                 ctx.loadCheckpoint(checkpoint)
@@ -416,13 +446,14 @@ def execute(root,key,emit,timer=None):
                     checkpoint=b""
                     commit(db,s)
                     progress("Run complete",metrics)
-                    if s["leg"] < len(jobs) and timer.due():
-                        return paused()
+                    if s["leg"] < len(jobs) and (reason := timer.reason()):
+                        return paused(reason)
                     break
-                if stop in (eq,2*eq) or stop-t==1000 or stop//500>t//500 or stop==target and stop<2*eq:
+                reason = timer.reason()
+                if reason or stop in (eq,2*eq) or stop-t==1000 or stop//500>t//500 or stop==target and stop<2*eq:
                     commit(db,s,ctx.createCheckpoint())
-                    if timer.due():
-                        return paused()
+                    if reason:
+                        return paused(reason)
                 progress(phase,metrics)
             del ctx
     return load(root,key)
@@ -445,7 +476,13 @@ def serve(stream, out, testing=False):
             out.write(raw+b"\n")
             out.flush()
         op=req["op"]
-        if op == "prepare":
+        if op == "devices":
+            result = dict(compute=device.comparison(root))
+        elif op == "benchmark":
+            require(req.get("confirmed") is True, "Authorize the synthetic comparison.")
+            result = dict(compute=device.benchmark(root,lambda phase:reply(dict(preview=dict(
+                benchmark=True,phase=phase,thermal=device.thermal())),True)))
+        elif op == "prepare":
             require(req.get("confirmed") is True, "Review chemistry before local preparation.")
             from .dock_prepare import prepare
             result = prepare(req["study"], req["index"], req["histidines"])
@@ -459,8 +496,10 @@ def serve(stream, out, testing=False):
             require(op in ("start","resume") and req.get("confirmed") is True,
                     "Review and authorize the solvent protocol.")
             timer = RunTimer(req.get("pauseMinutes", 0))
-            require(op != "resume" or not {"threads", "plan"}.intersection(req),
+            require(op != "resume" or not {"threads", "plan","compute","comparison"}.intersection(req),
                     "Resume uses the original CPU mode and protocol.")
+            if op == "start":
+                req["plan"] = device.resolve(root,req["plan"],req.get("compute","CPU"),req.get("comparison"))
             key = (start(root, req["plan"], req.get("package"), req.get("reviewed"))
                    if op == "start" else req["key"])
             result=execute(root,key,lambda p:reply(dict(preview=p),True),timer)

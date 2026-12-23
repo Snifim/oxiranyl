@@ -1,0 +1,22 @@
+{
+  "CPU": {
+    "seconds": 18.08708983300312,
+    "samples": 11,
+    "precision": "CPU",
+    "peakWorkerCPU": 407.1,
+    "peakDeviceGPU": 74,
+    "thermal": [
+      "Nominal"
+    ]
+  },
+  "OpenCL": {
+    "seconds": 5.646462041986524,
+    "samples": 11,
+    "precision": "single",
+    "peakWorkerCPU": 53.2,
+    "peakDeviceGPU": 81,
+    "thermal": [
+      "Nominal"
+    ]
+  }
+}

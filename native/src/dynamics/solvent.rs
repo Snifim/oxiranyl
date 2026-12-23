@@ -70,7 +70,7 @@ fn readouts(ui: &mut Ui, m: &J) {
 }
 #[derive(Clone, PartialEq)]
 struct Plan {
-    quiet: bool,
+    compute: &'static str,
     helix: bool,
     run: usize,
     rank: usize,
@@ -87,7 +87,7 @@ struct Plan {
 impl Default for Plan {
     fn default() -> Self {
         Self {
-            quiet: false,
+            compute: "CPU",
             helix: false,
             run: 1,
             rank: 1,
@@ -116,7 +116,7 @@ impl Plan {
             vec![self.a]
         };
         json!({"model":model,"run":run,"rank":rank,"salt":self.salt,"temperatures":ts,
-            "threads":if self.quiet {2} else {4},
+            "threads":if self.compute == "Quiet" {2} else {4},
             "seed":self.seed,"replicates":self.repeats,"steps":self.steps,"intervals":self.intervals,"equil":self.equil})
     }
     fn valid(&self) -> bool {
@@ -210,6 +210,9 @@ pub(crate) struct Study {
     explore: Explore,
     resume_ok: bool,
     pause_minutes: u32,
+    hardware: J,
+    benchmark_ok: bool,
+    probed: bool,
     diagnostic: usize,
     swapping: bool,
 }
@@ -220,6 +223,7 @@ impl Study {
         }
         self.approved = false;
         self.resume_ok = false;
+        self.benchmark_ok = false;
         self.playback.play = false;
         self.progress = J::Null;
         self.note = "Opening local worker…".to_owned();
@@ -254,6 +258,13 @@ impl Study {
                 self.catalog = data;
                 self.note.clear();
                 self.page = 1;
+            }
+            Ok(mut data) if data["compute"].is_object() => {
+                self.hardware = data["compute"].take();
+                self.note.clear();
+                if !resources::available(self.form.compute, &self.hardware) {
+                    self.form.compute = "CPU";
+                }
             }
             Ok(mut data) => {
                 let views = data["views"].take();
@@ -370,7 +381,7 @@ impl Study {
                     ui.horizontal(|ui|{ui.strong(format!("{k} K"));muted(ui,format!("Seeds   {seeds}"));});
                 }
                 ui.label(format!("{} runs   ·   {:.3} ps sampled per run", total(&p),self.form.steps as f64*0.001));
-                muted(ui,format!("1 fs per step   ·   {} mM NaCl   ·   OpenMM CPU",self.form.salt));
+                muted(ui,format!("1 fs per step   ·   {} mM NaCl   ·   OpenMM",self.form.salt));
                 for (name,details) in [
                     ("1   Prepare and minimize","TIP3P water · Na⁺ / Cl⁻ · periodic PME · 1 nm cutoff".to_owned()),
                     ("2   Equilibrate",format!("{:.3} ps at fixed volume, then {:.3} ps at 1 bar. Each run starts from the same minimum.",self.form.equil as f64*0.001,self.form.equil as f64*0.001)),
@@ -381,10 +392,11 @@ impl Study {
                 ui.label("Exploratory · inspect temperature, pressure and density before interpreting results.");
                 if self.form.equil<50000{muted(ui,"Short preparation. Use for workflow checks only.");}
                 muted(ui,format!("{} integration steps across this batch. Longer studies can take hours or days on CPU.",total(&p)*(self.form.steps+2*self.form.equil) as usize));
-                heading(ui,"Mac CPU");
-                resources::mode(ui, &mut self.form.quiet, &mut self.approved);
+                heading(ui,"Compute on this Mac");
+                resources::mode(ui, &mut self.form.compute, &self.hardware, &mut self.approved);
                 resources::timer(ui, &mut self.pause_minutes, &mut self.approved);
-                let ready=self.transfer.as_ref().is_none_or(|t|t.can_start());
+                let ready=self.transfer.as_ref().is_none_or(|t|t.can_start()) &&
+                    resources::available(self.form.compute, &self.hardware);
                 if !ready { self.approved=false; }
                 ui.add_enabled_ui(ready, |ui|{ui.checkbox(&mut self.approved,"Authorize this batch on this Mac");});
                 if ui.horizontal(|ui|ui.add_enabled(ready&&self.approved&&self.form.valid()&&!jobs.busy(),crate::primary_button(ui,"Start batch"))).inner.clicked(){
@@ -396,15 +408,26 @@ impl Study {
         let p=self.form.as_json();
         if let Some(t)=&self.transfer { t.plan(p) } else { p }
     }
-    fn start_batch(&mut self) {
-        if !self.approved || !self.form.valid() {return;}
+    fn start_request(&self) -> Option<J> {
+        if !self.approved || !self.form.valid() || !resources::available(self.form.compute, &self.hardware) {
+            return None;
+        }
         let mut job=json!({"op":"start","plan":self.batch_plan(),"confirmed":true,
                            "pauseMinutes":self.pause_minutes});
+        if !matches!(self.form.compute, "Quiet" | "CPU") {
+            job["compute"] = self.form.compute.into();
+            job["comparison"] = self.hardware["checksum"].clone();
+        }
         if let Some(t)=&self.transfer {
-            if !t.can_start() {return;}
+            if !t.can_start() {return None;}
             t.attach(&mut job);
         }
-        self.send(job);
+        Some(job)
+    }
+    fn start_batch(&mut self) {
+        if let Some(job) = self.start_request() {
+            self.send(job);
+        }
     }
     pub(super) fn open_local(&mut self) {
         self.send(json!({"op":"catalog"}));
@@ -447,6 +470,19 @@ impl Study {
         let d = &self.progress;
         if !d.is_object() {
             ui.spinner();
+            return;
+        }
+        if d["benchmark"] == true {
+            ui.heading("Mac compute comparison");
+            ui.horizontal_wrapped(|ui| {
+                ui.spinner();
+                ui.label(raw(&d["phase"]));
+                muted(ui, format!("Thermal pressure · {}",raw(&d["thermal"])));
+            });
+            if ui.button("Cancel comparison").clicked() {
+                self.session = None;
+                self.progress = J::Null;
+            }
             return;
         }
         let p = &d["plan"];
@@ -508,6 +544,11 @@ impl Study {
     fn navigation(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
         let previous = self.page;
         ui.selectable_value(&mut self.page, 0, "New batch");
+        if ui.selectable_label(self.page == 6, "Mac compute").clicked() {
+            self.page = 6;
+            self.probed = true;
+            self.send(json!({"op":"devices"}));
+        }
         if ui
             .selectable_label(self.page == 1, "Local studies")
             .clicked()
@@ -532,6 +573,7 @@ impl Study {
             self.playback.play = false;
             self.approved = false;
             self.resume_ok = false;
+            self.benchmark_ok = false;
         }
     }
     pub fn ui(
@@ -563,6 +605,11 @@ impl Study {
             self.playback.play = false;
             return;
         }
+        if !self.probed && self.page == 0 && self.session.is_none() && !self.result.is_object()
+            && !std::env::args_os().any(|s| s == "--check-solvent" || s == "--check-design") {
+            self.probed = true;
+            self.send(json!({"op":"devices"}));
+        }
         if self.session.is_some() {
             if !self.note.is_empty() {
                 ui.label(&self.note);
@@ -592,6 +639,7 @@ impl Study {
                 1 => self.history(ui),
                 2 => self.summary_ui(ui, jobs),
                 5 => self.motion_ui(ui),
+                6 => self.compute_ui(ui, jobs),
                 _ => self.contacts_ui(ui),
             });
     }
@@ -603,8 +651,19 @@ impl Study {
         if std::env::args_os().any(|s|s=="--synthetic-dock-md") {
             return self.custom_check(step,first);
         }
+        let gpu = std::env::args_os().any(|s|s=="--check-apple-gpu");
         if first {
             match step {
+                0 if gpu => {
+                    self.page=6;
+                    self.send(json!({"op":"devices"}));
+                }
+                1 if gpu => {
+                    assert!(resources::available("OpenCL", &self.hardware));
+                    self.form=Plan{compute:"OpenCL",helix:true,equil:25,steps:50,intervals:5,repeats:1,..Default::default()};
+                    self.approved=true;
+                    self.start_batch();
+                }
                 1 => {
                     let p = Plan {
                         equil: 25,
@@ -644,11 +703,18 @@ impl Study {
             assert_eq!(list(&self.result["runs"]).len(), 2);
             assert_eq!(self.result["summary"][1]["pairs"], 1);
             assert_eq!(self.playback.len(), 6);
-            assert_eq!(self.result["names"]["A:318"], "MET");
+            if gpu {
+                assert_eq!(self.result["info"]["platform"], "OpenCL");
+                assert_eq!(self.result["plan"]["model"], "helix");
+            } else {
+                assert_eq!(self.result["names"]["A:318"], "MET");
+            }
         }
         if step == 6 {
             assert_eq!(self.playback.ids, [1, 0]);
-            assert!(self.result["runs"][0]["fragmentRmsd"]["Pyridine"].is_array());
+            if !gpu {
+                assert!(self.result["runs"][0]["fragmentRmsd"]["Pyridine"].is_array());
+            }
         }
         if step == 5 {
             assert!(!list(&self.catalog["studies"]).is_empty())

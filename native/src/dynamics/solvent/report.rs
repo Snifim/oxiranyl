@@ -46,7 +46,11 @@ impl Study {
         if count(&d["leg"]) < total(p) {
             ui.group(|ui| {
                 if let Some(minutes) = d["pausedAfterMinutes"].as_u64() {
-                    ui.strong(format!("Progress saved after the {minutes} min timer"));
+                    if d["pauseReason"] == "thermal" {
+                        ui.strong("Paused for thermal pressure. Let your Mac cool before resuming.");
+                    } else {
+                        ui.strong(format!("Progress saved after the {minutes} min timer"));
+                    }
                     if count(&d["leg"]) > 0 {
                         load_saved = ui.button("View completed runs").clicked();
                     }
@@ -59,7 +63,7 @@ impl Study {
                         p["temperatures"], p["seed"], p["salt"], p["equil"]
                     ),
                 );
-                muted(ui, "Resuming keeps the saved CPU mode. Start a new batch to change it.");
+                muted(ui, "Resuming keeps the saved device. Start a new batch to change it.");
                 resources::timer(ui, &mut self.pause_minutes, &mut self.resume_ok);
                 ui.checkbox(&mut self.resume_ok, "Authorize remaining runs");
                 resume = ui

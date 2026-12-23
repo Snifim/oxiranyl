@@ -26,14 +26,14 @@ Each residue mask combines proximity (bit 1, any heavy pair ≤4 Å), polar prox
 
 Studies reside under macOS Application Support → Oxiranyl → SolventMD. Each SQLite transaction binds the checkpoint to the recorded step and sampled data. Samples and checkpoint bytes are hash checked. Use trusted local files only. Loading an [OpenMM checkpoint](https://docs.openmm.org/latest/api-python/generated/openmm.openmm.Context.html) requires a compatible runtime, hardware and system. The app refuses changed model or solvent hashes. The app retains fitted solute frames and near-ligand solvent sites, plus the active restart state. It does not archive a full solvent trajectory.
 
-## Mac CPU and pause controls (development source)
+## Mac CPU and pause controls
 
-These controls require a build containing the changes. The installed 0.19.0 build 44 predates them.
+Build 45 adds [Apple GPU acceleration and Automatic selection](mac-compute.md) alongside the CPU and timer options below.
 
-1. In **Dynamics → Solvent MD → New batch**, look under **Mac CPU**. **Standard** keeps the original four-thread setting. **Quiet** requests two [OpenMM CPU threads](https://docs.openmm.org/latest/userguide/library/04_platform_specifics.html) for minimization and dynamics. It can increase elapsed time. Other work can also use CPU time, and fan noise depends on the Mac and its surroundings.
+1. In **Dynamics → Solvent MD → New batch**, look under **Compute on this Mac**. **Standard** keeps the original four-thread setting. **Quiet** requests two [OpenMM CPU threads](https://docs.openmm.org/latest/userguide/library/04_platform_specifics.html) for minimization and dynamics. It can increase elapsed time. Other work can also use CPU time, and fan noise depends on the Mac and its surroundings.
 2. Under **Pause after**, select **Off** (default), **5**, **15**, **30** or **60 min**. Each start or resume begins a new timer. Preparation counts toward it. The worker pauses at the next saved checkpoint, so a lengthy preparation or step can run past the selected time. **Stop and keep checkpoint** remains available for an immediate stop.
 3. Progress updates show elapsed session time and, when enabled, time until the pause request. After at least five seconds of integration, the batch estimate uses only steps completed in this session. It excludes future pauses. Setup, changing load and analysis can affect completion time.
-4. At a timed pause, use **View completed runs** if any are available, or adjust the timer and authorize **Resume batch**. For an older study, use **Local studies → Open**. Resuming always keeps the saved CPU mode. Older studies use Standard. To switch modes, start a separate batch.
+4. At a timed pause, use **View completed runs** if any are available, or adjust the timer and authorize **Resume batch**. For an older study, use **Local studies → Open**. Resuming keeps the saved device. Older studies use Standard. To switch modes, start a separate batch.
 
 The timer leaves sampling and equilibration lengths unchanged. Changing thread counts can affect numerical reproducibility. Record the CPU mode when comparing batches. The controls have software tests with simulated timing and a mock worker. A measured speedup, acoustic improvement and physical equivalence remain unverified.
 

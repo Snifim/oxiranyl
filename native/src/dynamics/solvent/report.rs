@@ -183,21 +183,17 @@ impl Study {
                     "Second half − first",
                     format!("{:+.1} K", num(&tail["halfChangeK"])),
                 );
-                metric(
-                    ui,
-                    "Late NPT density",
-                    format!("{:+.2}%", num(&tail["densityChangePct"])),
-                );
-                metric(
-                    ui,
-                    "Late NPT mean",
-                    format!("{:.1} K", num(&tail["tailMeanK"])),
-                );
-                metric(
-                    ui,
-                    "Late NPT pressure",
-                    format!("{:.1} bar", num(&tail["tailMeanBar"])),
-                );
+                if let (Some(change), Some(temp), Some(pressure)) = (
+                    tail["densityChangePct"].as_f64(),
+                    tail["tailMeanK"].as_f64(),
+                    tail["tailMeanBar"].as_f64(),
+                ) {
+                    metric(ui, "Late NPT density", format!("{change:+.2}%"));
+                    metric(ui, "Late NPT mean", format!("{temp:.1} K"));
+                    metric(ui, "Late NPT pressure", format!("{pressure:.1} bar"));
+                } else {
+                    metric(ui, "Late NPT", "Unavailable".into());
+                }
             });
             for reason in list(&tail["flags"]) {
                 ui.colored_label(
@@ -217,6 +213,22 @@ impl Study {
                 ("Sampling", ""),
             ] {
                 ui.strong(phase);
+                if !key.is_empty() {
+                    let mut readings = log.iter().filter(|f| f["phase"] == key);
+                    let Some(first) = readings.next() else {
+                        muted(ui, "No saved readings for this stage.");
+                        continue;
+                    };
+                    if readings.next().is_none() {
+                        let start = if key == "NPT" { num(&p["equil"]) } else { 0. };
+                        muted(ui, format!(
+                            "One reading at {:.3} ps   ·   {:.1} K   ·   {:.1} bar   ·   {:.3} g/mL",
+                            (num(&first["step"]) - start) * 0.001,
+                            num(&first["kelvin"]), num(&first["bar"]), num(&first["density"])
+                        ));
+                        continue;
+                    }
+                }
                 ui.columns(3, |cols| {
                     for (j, (k, name, target)) in [
                         ("kelvin", "Temperature · K", Some(num(&r["temperature"]))),

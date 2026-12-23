@@ -1,6 +1,14 @@
 # Solvent MD on Apple silicon
 
-Oxiranyl 0.20.0 · build 45 · local development build
+Oxiranyl 0.20.1 · build 46 · local development build
+
+## Reopen a batch with missing NPT readings
+
+If an earlier version showed “Missing NPT diagnostic samples”, open **Dynamics → Solvent MD → Local studies** and click **Open** beside the completed batch. Review each run in **Summary**. Opening the batch checks the saved production frames and leaves the database unchanged.
+
+Older workers could record only the last reading of each preparation stage on long runs. A single reading is shown at its recorded time. When fewer than five NPT readings exist, the late density change, mean temperature and mean pressure are unavailable. The report flags that gap and exports those fields as `null`. Sampling averages, contacts and playback remain available for intact trajectories. The missing history cannot be reconstructed from production frames, so equilibration remains unverified.
+
+New batches record ten readings per fixed-volume (NVT) and fixed-pressure (NPT) stage. For the 100 ps preset, these occur every 5 ps during each 50 ps stage. A pause or progress update preserves the next scheduled time.
 
 ## Use the GPU
 

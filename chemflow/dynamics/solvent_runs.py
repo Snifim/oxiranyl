@@ -19,6 +19,7 @@ from . import solvent_device as device
 from .records import digest, require
 
 VERSION = 'oxiranyl-solvent/1'
+BUILD = "0.20.1"
 
 
 def encode(value):
@@ -102,6 +103,13 @@ def schedule(plan):
             for i in range(plan["replicates"])]
 
 
+def next_diagnostic(step, start, length):
+    """Next of ten evenly spaced targets, rounded up to an integration step."""
+    # Anchor times to the stage, even after a 1000-step poll or a restart.
+    index = (step - start) * 10 // length + 1
+    return start + (index * length + 9) // 10
+
+
 def verified_package(plan, package):
     from .dock_amber import rebuild
     require(isinstance(package, dict) and digest(package) == plan["preparation"],
@@ -133,7 +141,7 @@ def start(root, p, package=None, reviewed=None):
     path = root/(key+".sqlite")
     path.touch(mode=0o600,exist_ok=False)
     state = dict(key=key, plan=plan, leg=0, step=0, log=[], info=None,
-                 build="0.20.0", createdUTC=datetime.now(timezone.utc).isoformat())
+                 build=BUILD, createdUTC=datetime.now(timezone.utc).isoformat())
     with study(root,key,True) as db:
         db.executescript("""
         CREATE TABLE state(id INTEGER PRIMARY KEY, data TEXT, checkpoint BLOB, hash TEXT);
@@ -183,7 +191,7 @@ def restore(db,key):
     require(hashlib.sha256(text.encode()+checkpoint).hexdigest()==h, "Damaged checkpoint.")
     state = json.loads(text)
     require(state["key"]==key and state["plan"]==plan_for(state["plan"]) and
-            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0"), "Incompatible checkpoint.")
+            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", BUILD), "Incompatible checkpoint.")
     return state, checkpoint
 
 
@@ -415,10 +423,10 @@ def execute(root,key,emit,timer=None):
                 t=s["step"]
                 if t < eq:
                     phase="NVT"
-                    target=min(eq,t+max(1,eq//10))
+                    target=next_diagnostic(t, 0, eq)
                 elif t<2*eq:
                     phase="NPT"
-                    target=min(2*eq,t+max(1,eq//10))
+                    target=next_diagnostic(t, eq, eq)
                 else:
                     phase="Sampling"
                     target=2*eq+((t-2*eq)//stride+1)*stride

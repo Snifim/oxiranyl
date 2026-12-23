@@ -2,6 +2,7 @@
 from pathlib import Path
 import io
 import json
+from statistics import mean
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -39,6 +40,63 @@ class SolventControls(unittest.TestCase):
         self.assertEqual(paused["step"], 0)
         self.assertTrue(self.runs.device.hot("Critical"))
         self.assertFalse(self.runs.device.hot("Fair"))
+
+    def test_long_stage_logs_survive_progress_polls_and_restart(self):
+        runs = self.runs
+        key = runs.start(self.root, dict(self.plan, equil=50000, steps=100000, intervals=200))
+        system, ctx, bar, analyzer = Mock(), Mock(), Mock(), Mock()
+        system.getNumConstraints.return_value = 0
+        ctx.createCheckpoint.return_value = b"checkpoint"
+        ctx.getStepCount.return_value = 53000
+        analyzer.measure.return_value = ({}, b"sample")
+        timer = runs.RunTimer(0)
+        # Resume between the NPT boundary and its first diagnostic.
+        timer.reason = lambda: "timer" if ctx.getIntegrator.return_value.step.call_count == 53 else None
+        with (patch.object(runs.solvent, "prepare", return_value=({}, system, None, {"particles":0})),
+              patch.object(runs.analysis, "Analyzer", return_value=analyzer),
+              patch.object(runs, "minimize"),
+              patch.object(runs, "measure", return_value=(None, {"volume":1})),
+              patch.object(runs, "context", return_value=(ctx, bar)),
+              patch.object(runs, "load", return_value={})):
+            paused = runs.execute(self.root, key, lambda _: None, timer)
+            self.assertEqual(paused["step"], 53000)
+            runs.execute(self.root, key, lambda _: None)
+        ctx.loadCheckpoint.assert_called_once_with(b"checkpoint")
+        bar.setFrequency.assert_called_once_with(25)
+        with runs.study(self.root, key) as db:
+            state, _ = runs.restore(db, key)
+            frames = db.execute("SELECT sample FROM frames ORDER BY sample").fetchall()
+        self.assertEqual([(r["phase"],r["step"]) for r in state["log"]],
+                         [("NVT" if i <= 10 else "NPT", 5000*i) for i in range(1,21)])
+        self.assertEqual(frames, [(i,) for i in range(201)])
+
+    def test_diagnostic_targets_stay_anchored_for_custom_and_preset_lengths(self):
+        for length in (25, 1000, 10001, 50000, 100000, 1000000):
+            for start in (0, length):
+                step = start
+                for i in range(1,11):
+                    target = self.runs.next_diagnostic(step, start, length)
+                    self.assertTrue(step < target <= start + length)
+                    self.assertAlmostEqual(target-start, length*i/10, delta=0.99)
+                    self.assertEqual(self.runs.next_diagnostic(target-1, start, length), target)
+                    step = target
+                self.assertEqual(step, start+length)
+
+    def test_incomplete_npt_log_preserves_production_and_flags_missing_values(self):
+        from chemflow.dynamics import solvent_metrics
+        run = dict(temperature=298, means={"kelvin":305}, traces={"kelvin":[302,304,306,308]})
+        reading = dict(kelvin=298, bar=1, density=1)
+        with patch.object(solvent_metrics, "np", SimpleNamespace(mean=mean)):
+            for n in range(6):
+                out = solvent_metrics.review(run, [reading]*n, dict(equil=50000))
+                self.assertEqual((out["offsetK"], out["halfChangeK"]), (7,4))
+                self.assertIn("Mean temperature outside ±5 K", out["flags"])
+                self.assertEqual(any("NPT" in flag for flag in out["flags"]), n < 5)
+                self.assertEqual(out["tailSamples"], n)
+                self.assertEqual((out["tailMeanK"], out["tailMeanBar"], out["densityChangePct"]),
+                                 (None,None,None) if n < 5 else (298,1,0))
+            with self.assertRaisesRegex(ValueError, "Invalid NPT density"):
+                solvent_metrics.review(run, [dict(reading, density=0)], dict(equil=50000))
 
     def test_choice_needs_matching_local_evidence_and_freezes_actual_device(self):
         d = self.runs.device

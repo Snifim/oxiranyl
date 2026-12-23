@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.20.1 Mac development candidate · build 46** fixes equilibration logging in long Solvent MD batches. [Reopen saved runs](docs/mac-compute.md#reopen-a-batch-with-missing-npt-readings) with incomplete diagnostics without repeating the simulation. Independent scientific and release review remain pending.
+
 **0.20.0 Mac development candidate · build 45** adds [Apple GPU acceleration and the local CPU comparison](docs/mac-compute.md) to Solvent MD. Compare a synthetic system on your Mac, select a passing device for a new batch and track speed, load and thermal pressure. OpenCL uses single precision. Independent scientific and release review remain pending.
 
 **0.19.0 Mac development candidate · build 44** adds [custom molecular dynamics from docking](docs/custom-dynamics.md). Pick a supported pose in Docking, choose **Send to Dynamics**, review the generated parameters and run a local explicit-solvent batch. Custom preparation requires the optional local AmberTools build. Public or synthetic inputs only. Independent review remains pending.

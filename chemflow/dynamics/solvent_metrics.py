@@ -68,10 +68,15 @@ def geometry_trace(x, ids):
 
 
 def review(run, tail, plan):
-    require(len(tail) == 5, "Missing NPT diagnostic samples.")
-    first, last = tail[0]["density"], tail[-1]["density"]
-    require(first > 0 and last > 0, "Invalid NPT density.")
-    change = 100 * (last - first) / first
+    require(all(r["density"] > 0 for r in tail), "Invalid NPT density.")
+    # Older workers could save only the final NPT reading. Production samples
+    # cannot stand in for missing equilibration data.
+    change = mean_k = mean_bar = None
+    if len(tail) == 5:
+        first, last = tail[0]["density"], tail[-1]["density"]
+        change = 100 * (last - first) / first
+        mean_k = float(np.mean([r["kelvin"] for r in tail]))
+        mean_bar = float(np.mean([r["bar"] for r in tail]))
     offset = run["means"]["kelvin"] - run["temperature"]
     trace = run["traces"]["kelvin"]
     half = len(trace) // 2
@@ -81,10 +86,12 @@ def review(run, tail, plan):
         issues.append("Preparation below 50 ps per stage")
     if abs(offset) > 5:
         issues.append("Mean temperature outside ±5 K")
-    if abs(change) > 2:
+    if change is None:
+        issues.append(f"Late NPT unavailable · {len(tail)} of 5 required readings saved")
+    elif abs(change) > 2:
         issues.append("Late density change above 2%")
-    return dict(tailMeanK=float(np.mean([r["kelvin"] for r in tail])),
-                densityChangePct=change, tailMeanBar=float(np.mean([r["bar"] for r in tail])),
+    return dict(tailMeanK=mean_k, densityChangePct=change, tailMeanBar=mean_bar,
+                tailSamples=len(tail),
                 offsetK=offset, halfChangeK=drift, flags=issues)
 
 
@@ -133,7 +140,7 @@ def analyze(db, doc, system, result):
     params = pair_parameters(system, split)
     residues = set(result["residues"])
     subset = [i for i, a in enumerate(atoms[:split]) if a["id"].rsplit(":", 1)[0] in residues]
-    result.update(fragments=groups, hydrogenTracks=pairs, analysisVersion="0.19.0",
+    result.update(fragments=groups, hydrogenTracks=pairs, analysisVersion="0.20.1",
                   analysisUnits=dict(rmsf="Å about each atom mean, population convention",
                     fragmentRmsd="Å from input pose after protein Cα fit, no fragment fit",
                     geometry="D–A, H–A, D–H in Å and D–H–A in degrees. Saved hits define occupancy.",

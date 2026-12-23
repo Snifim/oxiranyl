@@ -8,6 +8,13 @@ from . import abl
 from .records import digest, require
 
 
+def cpu_threads(plan):
+    # Plans made before CPU selection always used a four-thread context.
+    threads = plan.get("threads", 4)
+    require(type(threads) is int and threads in (2, 4), "Select Quiet or Standard CPU mode.")
+    return threads
+
+
 def solute(plan):
     from .refinement import build, fixture
     if plan["model"] == "helix":
@@ -135,5 +142,5 @@ def prepare(plan, custom=None):
                 waterModel="TIP3P", method="PME", cutoffNm=1., tolerance=.0005, boxNm=side,
                 charge=charge, placementSeed=170017, system=digest(mm.XmlSerializer.serialize(system)),
                 soluteSHA=doc["revision"], positionsSHA=digest(positions.tolist()),
-                openmm=mm.version.full_version, platform="CPU", threads=4)
+                openmm=mm.version.full_version, platform="CPU", threads=cpu_threads(plan))
     return doc, system, positions, info

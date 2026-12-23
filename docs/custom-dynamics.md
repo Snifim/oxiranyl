@@ -12,6 +12,8 @@ Mac 0.19.0, build 44. Use public examples or synthetic inputs. This development 
 6. Inspect **Summary** and the equilibration warnings first. Open **Prepared complex and docking source** for the retained identifiers. Use **Motion** for fragment displacement and atomic fluctuation, **Contacts** for residue and hydrogen geometry, and **Compare in 3D** for linked playback. See [analysis conventions](dynamics-0180.md) and the [solvent protocol](solvent-md.md).
 7. **Stop and keep checkpoint** retains committed progress. In **Local studies**, open the run and authorize remaining work before resuming. A fresh minimization may be necessary if interrupted during setup. Keep the local study and the original docking archive. An exported JSON report contains the analysis and preparation summary. It cannot resume a run.
 
+The development source also offers [Mac CPU and pause controls](solvent-md.md#mac-cpu-and-pause-controls-development-source) for custom and example batches.
+
 **Imatinib · ABL** uses the previously prepared 1IEP model and matching run and pose. **Send to Dynamics** from a custom result uses its selected original docking pose, even when a different reference overlay is visible. Sending a new pose replaces any unsaved preparation choices.
 
 ## Accepted inputs

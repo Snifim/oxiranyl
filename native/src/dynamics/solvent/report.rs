@@ -27,15 +27,17 @@ impl Study {
         let info = &d["info"];
         let runs = list(&d["runs"]);
         let mut resume = false;
+        let mut load_saved = false;
         ui.heading(plan_name(p));
         muted(
             ui,
             format!(
-                "{}   ·   {} of {} complete    ·   {} steps per run",
+                "{}   ·   {} of {} complete    ·   {} sampling steps per run   ·   {}",
                 raw(&d["key"]),
                 d["leg"],
                 total(p),
-                p["steps"]
+                p["steps"],
+                resources::mode_name(p)
             ),
         );
         if d["chemistry"].is_object() {
@@ -43,7 +45,13 @@ impl Study {
         }
         if count(&d["leg"]) < total(p) {
             ui.group(|ui| {
-                ui.label(format!("Paused at step {} of the current run", d["step"]));
+                if let Some(minutes) = d["pausedAfterMinutes"].as_u64() {
+                    ui.strong(format!("Progress saved after the {minutes} min timer"));
+                    if count(&d["leg"]) > 0 {
+                        load_saved = ui.button("View completed runs").clicked();
+                    }
+                }
+                ui.label(format!("Paused at step {} of run {}", d["step"], count(&d["leg"]) + 1));
                 muted(
                     ui,
                     format!(
@@ -51,6 +59,8 @@ impl Study {
                         p["temperatures"], p["seed"], p["salt"], p["equil"]
                     ),
                 );
+                muted(ui, "Resuming keeps the saved CPU mode. Start a new batch to change it.");
+                resources::timer(ui, &mut self.pause_minutes, &mut self.resume_ok);
                 ui.checkbox(&mut self.resume_ok, "Authorize remaining runs");
                 resume = ui
                     .add_enabled(
@@ -251,8 +261,11 @@ impl Study {
             }
             muted(ui,"Exploratory. Samples within each trace are correlated. These readings cannot establish equilibrium or binding affinity.");
         }
-        if resume {
-            self.send(json!({"op":"resume","confirmed":true,"key":d["key"]}));
+        if load_saved {
+            self.send(json!({"op":"load","key":d["key"]}));
+        } else if resume {
+            self.send(json!({"op":"resume","confirmed":true,"key":d["key"],
+                             "pauseMinutes":self.pause_minutes}));
         }
     }
 

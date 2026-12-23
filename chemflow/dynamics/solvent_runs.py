@@ -10,6 +10,7 @@ import re
 import secrets
 import sqlite3
 import sys
+import time
 
 import numpy as np
 
@@ -21,6 +22,32 @@ VERSION = 'oxiranyl-solvent/1'
 
 def encode(value):
     return json.dumps(value, sort_keys=True, separators=(",",":"), allow_nan=False)
+
+
+class RunTimer:
+    """Wall time belongs to this start/resume request, never to the saved protocol."""
+
+    def __init__(self, minutes):
+        require(type(minutes) is int and minutes in (0, 5, 15, 30, 60),
+                "Choose a supported pause interval.")
+        self.minutes = minutes
+        self.start = time.monotonic()
+        self.integration = None
+
+    def begin_steps(self, done):
+        self.integration = time.monotonic(), done
+
+    def reading(self, done, total):
+        now = time.monotonic()
+        eta = None
+        if self.integration is not None:
+            start, previous = self.integration
+            if previous < done < total and now - start >= 5:
+                eta = math.ceil((now - start) * (total - done) / (done - previous))
+        return dict(elapsedSeconds=int(now - self.start), pauseMinutes=self.minutes, etaSeconds=eta)
+
+    def due(self):
+        return self.minutes > 0 and time.monotonic() - self.start >= self.minutes * 60
 
 
 def plan_for(p):
@@ -45,6 +72,9 @@ def plan_for(p):
                 "Choose a saved 1IEP run and rank.")
     else:
         require((run,rank)==(1,1), "Synthetic control has no saved poses.")
+    # Preserve the exact shape of older hashed plans on restore.
+    if "threads" in p:
+        extra["threads"] = solvent.cpu_threads(p)
     return dict(model=p["model"], run=run, rank=rank, temperatures=[check(t,275,375) for t in temps],
                 seed=check(p["seed"],1,100000000), replicates=check(p["replicates"],1,4),
                 salt=check(p["salt"],0,300), equil=check(p["equil"],25,1000000),
@@ -225,7 +255,7 @@ def playback(root, key, revision, left, right, focus):
         return dict(viewRevision=revision, views=view_pair(db, s, left, right, focus))
 
 
-def context(system, kelvin, seed, pressure):
+def context(system, kelvin, seed, pressure, threads):
     import openmm as mm
     from openmm import unit
     bar, = [f for f in system.getForces() if isinstance(f, mm.MonteCarloBarostat)]
@@ -235,7 +265,7 @@ def context(system, kelvin, seed, pressure):
     integrator = mm.LangevinMiddleIntegrator(kelvin*unit.kelvin,1/unit.picosecond,.001*unit.picosecond)
     integrator.setRandomNumberSeed(seed)
     ctx = mm.Context(system, integrator, mm.Platform.getPlatformByName("CPU"),
-                     {"Threads":"4","DeterministicForces":"true"})
+                     {"Threads":str(threads),"DeterministicForces":"true"})
     return ctx, bar
 
 
@@ -262,7 +292,7 @@ def minimize(db,s,system,pos):
                 "Changed initial minimum.")
         return np.frombuffer(row[0],dtype="<f8").reshape(pos.shape)
     require(s["step"]==0 and s["leg"]==0 and "minimumSHA" not in s["info"],"Starting minimum missing.")
-    ctx,_ = context(system,298,7,False)
+    ctx,_ = context(system,298,7,False,solvent.cpu_threads(s["plan"]))
     ctx.setPositions(pos)
     ctx.applyConstraints(1e-6)
     unit_e = unit.kilojoule_per_mole
@@ -281,17 +311,46 @@ def minimize(db,s,system,pos):
     return coords
 
 
-def execute(root,key,emit):
+@contextmanager
+def active_study(root, key):
+    # Each desktop request has a dedicated worker. CPU PME can read its
+    # thread setting separately at first use, before a Context is available.
+    with study(root, key, True) as db:
+        state, checkpoint = restore(db, key)
+        threads = solvent.cpu_threads(state["plan"])
+        previous = os.environ.get("OPENMM_CPU_THREADS")
+        try:
+            if threads == 2:
+                os.environ["OPENMM_CPU_THREADS"] = "2"
+            yield db, state, checkpoint, threads
+        finally:
+            if threads == 2:
+                if previous is None:
+                    os.environ.pop("OPENMM_CPU_THREADS", None)
+                else:
+                    os.environ["OPENMM_CPU_THREADS"] = previous
+
+
+def execute(root,key,emit,timer=None):
     """A checkpoint and its new sample become visible in the same transaction."""
-    from openmm import unit
-    with study(root,key,True) as db:
-        s, checkpoint = restore(db,key)
+    if timer is None:
+        timer = RunTimer(0)
+    with active_study(root, key) as (db, s, checkpoint, threads):
+        from openmm import unit
         p=s["plan"]
         jobs=schedule(p)
         require(s["leg"]<len(jobs),"Study already complete.")
+        eq = p["equil"]
+        end = 2*eq+p["steps"]
+        def done():
+            return s["leg"]*end+s["step"]
         def progress(phase,metrics=None):
             emit(dict(key=key,leg=s["leg"],step=s["step"],phase=phase,
-                      info=s["info"],plan=p,metrics=metrics))
+                      info=s["info"],plan=p,metrics=metrics,
+                      **timer.reading(done(),len(jobs)*end)))
+        def paused():
+            # Avoid full trajectory analysis after the user asked us to pause.
+            return dict(**summary(s), pausedAfterMinutes=timer.minutes)
         progress("Building water box")
         doc,system,pos,info=solvent.prepare(p, prepared_study(db, p))
         if s["info"] is not None:
@@ -301,17 +360,17 @@ def execute(root,key,emit):
             s["info"]=info
         progress("Minimizing" if not s["step"] else "Checking restart")
         start = minimize(db,s,system,pos)
+        if timer.due():
+            return paused()
         analyzer = analysis.Analyzer(doc)
         n = info["particles"]
         dof = 3*n-system.getNumConstraints()-3
         mass = sum(system.getParticleMass(i).value_in_unit(unit.dalton) for i in range(n))
-        eq = p["equil"]
         stride = p["steps"]//p["intervals"]
-        end = 2*eq+p["steps"]
         while s["leg"]<len(jobs):
             job=jobs[s["leg"]]
             temp, seed=job["temperature"], job["seed"]
-            ctx,bar=context(system,temp,seed,s["step"]>=eq)
+            ctx,bar=context(system,temp,seed,s["step"]>=eq,threads)
             if s["step"]:
                 require(checkpoint,"Restart state missing.")
                 ctx.loadCheckpoint(checkpoint)
@@ -320,6 +379,8 @@ def execute(root,key,emit):
                 ctx.setPositions(start)
                 ctx.setVelocitiesToTemperature(temp,seed+100000000)
                 ctx.applyVelocityConstraints(1e-6)
+            if timer.integration is None:
+                timer.begin_steps(done())
             while s["step"] < end:
                 t=s["step"]
                 if t < eq:
@@ -355,9 +416,13 @@ def execute(root,key,emit):
                     checkpoint=b""
                     commit(db,s)
                     progress("Run complete",metrics)
+                    if s["leg"] < len(jobs) and timer.due():
+                        return paused()
                     break
                 if stop in (eq,2*eq) or stop-t==1000 or stop//500>t//500 or stop==target and stop<2*eq:
                     commit(db,s,ctx.createCheckpoint())
+                    if timer.due():
+                        return paused()
                 progress(phase,metrics)
             del ctx
     return load(root,key)
@@ -393,9 +458,12 @@ def serve(stream, out, testing=False):
         else:
             require(op in ("start","resume") and req.get("confirmed") is True,
                     "Review and authorize the solvent protocol.")
+            timer = RunTimer(req.get("pauseMinutes", 0))
+            require(op != "resume" or not {"threads", "plan"}.intersection(req),
+                    "Resume uses the original CPU mode and protocol.")
             key = (start(root, req["plan"], req.get("package"), req.get("reviewed"))
                    if op == "start" else req["key"])
-            result=execute(root,key,lambda p:reply(dict(preview=p),True))
+            result=execute(root,key,lambda p:reply(dict(preview=p),True),timer)
         reply(result)
     except Exception as exc:
         message=str(exc) if isinstance(exc,ValueError) and "/" not in str(exc) else (

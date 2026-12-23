@@ -8,6 +8,7 @@ mod handoff;
 use explore::*;
 mod playback;
 mod report;
+mod resources;
 use playback::Playback;
 
 fn raw(v: &J) -> &str {
@@ -69,6 +70,7 @@ fn readouts(ui: &mut Ui, m: &J) {
 }
 #[derive(Clone, PartialEq)]
 struct Plan {
+    quiet: bool,
     helix: bool,
     run: usize,
     rank: usize,
@@ -85,6 +87,7 @@ struct Plan {
 impl Default for Plan {
     fn default() -> Self {
         Self {
+            quiet: false,
             helix: false,
             run: 1,
             rank: 1,
@@ -113,6 +116,7 @@ impl Plan {
             vec![self.a]
         };
         json!({"model":model,"run":run,"rank":rank,"salt":self.salt,"temperatures":ts,
+            "threads":if self.quiet {2} else {4},
             "seed":self.seed,"replicates":self.repeats,"steps":self.steps,"intervals":self.intervals,"equil":self.equil})
     }
     fn valid(&self) -> bool {
@@ -205,6 +209,7 @@ pub(crate) struct Study {
     playback: Playback,
     explore: Explore,
     resume_ok: bool,
+    pause_minutes: u32,
     diagnostic: usize,
     swapping: bool,
 }
@@ -376,7 +381,9 @@ impl Study {
                 ui.label("Exploratory · inspect temperature, pressure and density before interpreting results.");
                 if self.form.equil<50000{muted(ui,"Short preparation. Use for workflow checks only.");}
                 muted(ui,format!("{} integration steps across this batch. Longer studies can take hours or days on CPU.",total(&p)*(self.form.steps+2*self.form.equil) as usize));
-                muted(ui,"Checkpoints save locally. Stop at any time and resume from the last completed checkpoint.");
+                heading(ui,"Mac CPU");
+                resources::mode(ui, &mut self.form.quiet, &mut self.approved);
+                resources::timer(ui, &mut self.pause_minutes, &mut self.approved);
                 let ready=self.transfer.as_ref().is_none_or(|t|t.can_start());
                 if !ready { self.approved=false; }
                 ui.add_enabled_ui(ready, |ui|{ui.checkbox(&mut self.approved,"Authorize this batch on this Mac");});
@@ -391,7 +398,8 @@ impl Study {
     }
     fn start_batch(&mut self) {
         if !self.approved || !self.form.valid() {return;}
-        let mut job=json!({"op":"start","plan":self.batch_plan(),"confirmed":true});
+        let mut job=json!({"op":"start","plan":self.batch_plan(),"confirmed":true,
+                           "pauseMinutes":self.pause_minutes});
         if let Some(t)=&self.transfer {
             if !t.can_start() {return;}
             t.attach(&mut job);
@@ -421,10 +429,11 @@ impl Study {
                     }
                     ui.strong(plan_name(p));
                     ui.label(format!(
-                        "{} / {} runs complete  ·  {} steps",
+                        "{} / {} runs complete  ·  {} steps  ·  {}",
                         row["leg"],
                         total(p),
-                        p["steps"]
+                        p["steps"],
+                        resources::mode_name(p)
                     ));
                     muted(ui, raw(&row["key"]));
                 });
@@ -465,6 +474,14 @@ impl Study {
         } else {
             ui.add(egui::ProgressBar::new(frac).show_percentage());
         }
+        resources::progress(ui, d);
+        if ui.button("Stop and keep checkpoint").clicked() {
+            self.session = None;
+            self.progress = J::Null;
+            self.swapping = false;
+            self.note = "Stopped. Open Local studies to resume the latest committed step.".into();
+            return;
+        }
         let replica = count(&p["replicates"]).max(1);
         let idx = job.min(runs.saturating_sub(1));
         ui.label(format!(
@@ -487,12 +504,6 @@ impl Study {
             ui,
             "Instantaneous readings. A temperature setting does not guarantee equilibration.",
         );
-        if ui.button("Stop and keep checkpoint").clicked() {
-            self.session = None;
-            self.progress = J::Null;
-            self.swapping = false;
-            self.note = "Stopped. Open Local studies to resume the latest committed step.".into();
-        }
     }
     fn navigation(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
         let previous = self.page;
@@ -519,6 +530,8 @@ impl Study {
 
         if self.page != previous {
             self.playback.play = false;
+            self.approved = false;
+            self.resume_ok = false;
         }
     }
     pub fn ui(

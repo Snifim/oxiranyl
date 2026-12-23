@@ -32,6 +32,26 @@ def nonbonded(system):
     return force
 
 
+def repartition(system, elements, links, target=3.0):
+    """Transfer mass only along verified solute X-H bonds. Rigid water is unchanged."""
+    from openmm import unit
+    masses = [system.getParticleMass(i).value_in_unit(unit.dalton) for i in range(len(elements))]
+    total = sum(masses)
+    hydrogens = {i for i, e in enumerate(elements) if e == "H"}
+    seen = set()
+    for a, b in links:
+        h, heavy = (a,b) if a in hydrogens else (b,a)
+        require(h in hydrogens and h not in seen and heavy not in hydrogens and
+                0.95 < masses[h] < 1.1, "Ambiguous hydrogen mass or connectivity.")
+        seen.add(h)
+        masses[heavy] -= target - masses[h]
+        masses[h] = target
+    require(seen == hydrogens and bool(seen) and min(masses) > 0 and
+            abs(sum(masses)-total) < 1e-6, "Invalid hydrogen mass transfer.")
+    for i, mass in enumerate(masses):
+        system.setParticleMass(i, mass * unit.dalton)
+
+
 def topology(doc):
     from openmm import app
     top = app.Topology()
@@ -116,10 +136,15 @@ def prepare(plan, custom=None):
     # Constrain solute X-H at the force field's equilibrium distance.
     elements = [a["element"] for a in doc["topology"]["atoms"]]
     bonds, = [f for f in system.getForces() if isinstance(f, mm.HarmonicBondForce)]
+    links = []
     for i in range(bonds.getNumBonds()):
         a, b, length, _ = bonds.getBondParameters(i)
         if "H" in (elements[a], elements[b]):
             system.addConstraint(a, b, length)
+            links.append((a,b))
+    if plan.get("timestepFs") == 4:
+        require(plan.get("hmr") is True, "Experimental mass change requires review.")
+        repartition(system, elements, links)
     require(system.getNumConstraints() == 3*waters+elements.count("H"),
             "Unmatched hydrogen constraint.")
     total = system.getNumParticles()

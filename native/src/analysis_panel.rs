@@ -60,7 +60,9 @@ impl Layout {
             crate::small(ui, "Expand the window for analysis.");
             return;
         }
-        let height = self.height.min((h * 0.4).max(84.));
+        // Reserve the time axis below the Solvent MD series controls in compact windows.
+        let min_plot = if id=="solvent" && h>=258. {132.} else {84.};
+        let height = self.height.min((h * 0.4).max(min_plot));
         let fill = appearance::colors(ui);
         egui::TopBottomPanel::bottom(ui.id().with(("analysis", id)))
             .exact_height(height)

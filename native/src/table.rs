@@ -79,7 +79,8 @@ pub fn show(
         }
     }
     let total = widths.iter().sum::<f32>();
-    if total > ui.available_width() + 1. {
+    let overflow = total > ui.available_width() + 1.;
+    if overflow {
         crate::small(ui, "Scroll sideways for more columns");
     }
     egui::ScrollArea::horizontal().id_salt((id,"columns")).auto_shrink([false,true]).show(ui,|ui|{
@@ -134,9 +135,11 @@ pub fn show(
                 if response.clicked(){*current=k;}
                 response.clone().on_hover_cursor(egui::CursorIcon::PointingHand);
             }
-            response.on_hover_ui(|ui|{
-                for (h,s) in headers.iter().zip(row){ui.label(format!("{h}   {s}"));}
-            });
+            if overflow {
+                response.on_hover_ui(|ui|{
+                    for (h,s) in headers.iter().zip(row){ui.label(format!("{h}   {s}"));}
+                });
+            }
             let mut x=rect.left();
             for (i,s) in row.iter().enumerate(){
                 let (ax,align,font)=if i==0{(x+10.,Align2::LEFT_CENTER,normal.clone())}else{(x+widths[i]-10.,Align2::RIGHT_CENTER,number.clone())};

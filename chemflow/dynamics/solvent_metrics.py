@@ -82,7 +82,7 @@ def review(run, tail, plan):
     half = len(trace) // 2
     drift = float(np.mean(trace[-half:]) - np.mean(trace[:half]))
     issues = []
-    if plan["equil"] < 50000:
+    if plan["equil"] * plan.get("timestepFs",1) < 50000:
         issues.append("Preparation below 50 ps per stage")
     if abs(offset) > 5:
         issues.append("Mean temperature outside ±5 K")
@@ -135,12 +135,19 @@ def analyze(db, doc, system, result):
     atoms, split = g["atoms"], g["split"]
     ref = np.asarray(doc["xyz"])
     groups = fragment_map(doc)
+    ligand = sorted(sum(groups.values(), []))
+    origin = ref[ligand].mean(axis=0)
+    center = ref[[i for i,a in enumerate(atoms[:split]) if a["id"].endswith(":CA")]].mean(axis=0)
+    require(np.isfinite(center).all(), "Missing alignment center.")
+    result.update(proteinCenter=values(center), inputLigand=values(ref[split:]),
+                  migrationUnits="Heavy-atom centroid in the fitted image, Å from input centroid. "
+                                 "Periodic image changes can cause jumps. No unwrapped diffusion path.")
     runs = result["runs"]
     pairs = tracks(doc, runs)
     params = pair_parameters(system, split)
     residues = set(result["residues"])
     subset = [i for i, a in enumerate(atoms[:split]) if a["id"].rsplit(":", 1)[0] in residues]
-    result.update(fragments=groups, hydrogenTracks=pairs, analysisVersion="0.20.1",
+    result.update(fragments=groups, hydrogenTracks=pairs, analysisVersion="0.21.0",
                   analysisUnits=dict(rmsf="Å about each atom mean, population convention",
                     fragmentRmsd="Å from input pose after protein Cα fit, no fragment fit",
                     geometry="D–A, H–A, D–H in Å and D–H–A in degrees. Saved hits define occupancy.",
@@ -157,6 +164,10 @@ def analyze(db, doc, system, result):
             x[j] = np.frombuffer(buf, "<f4").reshape(-1, 3)
             seen += 1
         require(seen == n and np.isfinite(x).all(), "Incomplete coordinate grid.")
+        centers = x[:,ligand].mean(axis=1,dtype=np.float64)
+        run["centroids"] = values(centers)
+        run["traces"]["migration"] = values(np.linalg.norm(centers-origin, axis=1))
+        run["fitRadius"] = float(max(np.linalg.norm(frame-center,axis=1).max() for frame in x))
         run["rmsf"] = values(rmsf(x))
         run["fragmentRmsd"] = {k: values(displacement(x, ref, ids)) for k, ids in groups.items()}
         run["geometry"] = {}

@@ -25,6 +25,7 @@ impl Study {
         let d = &self.result;
         let p = &d["plan"];
         let info = &d["info"];
+        let ps = num(&p["timestepFs"])*0.001;
         let runs = list(&d["runs"]);
         let mut resume = false;
         let mut load_saved = false;
@@ -82,12 +83,15 @@ impl Study {
             muted(
                 ui,
                 format!(
-                    "{}  ·  TIP3P  ·  {:.2} nm initial box  ·  1 fs  ·  {:.3} ps sampled per run",
+                    "{}  ·  TIP3P  ·  {:.2} nm initial box  ·  {} fs  ·  {:.3} ps sampled per run",
                     raw(&info["field"]),
                     num(&info["boxNm"]),
-                    num(&p["steps"]) * 0.001
+                    p["timestepFs"], num(&p["steps"]) * ps
                 ),
             );
+        }
+        if p["hmr"] == true {
+            ui.colored_label(crate::chart::ink(ui).threshold, "Experimental · 3 Da solute hydrogens. Kinetics may change.");
         }
         let flagged = runs
             .iter()
@@ -223,7 +227,7 @@ impl Study {
                         let start = if key == "NPT" { num(&p["equil"]) } else { 0. };
                         muted(ui, format!(
                             "One reading at {:.3} ps   ·   {:.1} K   ·   {:.1} bar   ·   {:.3} g/mL",
-                            (num(&first["step"]) - start) * 0.001,
+                            (num(&first["step"]) - start) * ps,
                             num(&first["kelvin"]), num(&first["bar"]), num(&first["density"])
                         ));
                         continue;
@@ -256,7 +260,7 @@ impl Study {
                             let start = if key == "NPT" { num(&p["equil"]) } else { 0. };
                             log.iter()
                                 .filter(|f| f["phase"] == key)
-                                .map(|f| (num(&f["step"]) - start) * 0.001)
+                                .map(|f| (num(&f["step"]) - start) * ps)
                                 .collect::<Vec<_>>()
                         };
                         series(&mut cols[j], name, &v, *target, &time);
@@ -323,7 +327,7 @@ impl Study {
                 }
             });
             let run=&runs[self.diagnostic.min(runs.len()-1)];
-            muted(ui,format!("0 to {:.3} ps from left to right. Hover to inspect a sample. Click a row to select it.",num(&d["plan"]["steps"])*0.001));
+            muted(ui,format!("0 to {:.3} ps from left to right. Hover to inspect a sample. Click a row to select it.",num(&d["plan"]["steps"])*num(&d["plan"]["timestepFs"])*0.001));
             egui::ScrollArea::vertical().id_salt("time-heat").max_height(280.).show(ui,|ui|{
                 for key in keys{
                     let k=raw(key);
@@ -349,8 +353,9 @@ impl Study {
                 }
             });
         });
-        let wide = ui.available_width() > 935.;
-        let grid = |ui: &mut Ui, selected: &mut String, ex: &mut Explore| {
+        let wide = ui.available_width() >= 2. * (150. + 91. * runs.len() as f32);
+        let mut inspect = false;
+        let mut grid = |ui: &mut Ui, selected: &mut String, ex: &mut Explore| {
             heading(ui, "Fraction of samples");
             ui.horizontal_wrapped(|ui| {
                 ui.add(
@@ -359,7 +364,17 @@ impl Study {
                         .desired_width(176.),
                 );
                 ui.checkbox(&mut ex.active_only, "Hide zero rows");
+                ui.checkbox(&mut ex.top_only, "Top five").on_hover_text("Top five nonzero residues in any run, including ties");
             });
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Inspect residue").clicked() { inspect = true; }
+                muted(ui,"Outlined cells lead each run. Click a heading to sort.");
+            });
+            let (mut ranked, maxima, cutoffs) = inspector::ranking(keys,runs,bit);
+            if let Some(col) = ex.rank.filter(|i| *i < runs.len()) {
+                ranked.sort_by_key(|(_,hits)| if ex.ascending { hits[col] } else { n - hits[col] });
+            }
+            if ex.rank.is_some() && ui.small_button("Restore residue order").clicked() {ex.rank=None;}
             let query = ex.residue_filter.trim().to_uppercase();
             let mut matching = 0;
             egui::ScrollArea::both()
@@ -369,17 +384,20 @@ impl Study {
                 .show(ui, |ui| {
                     egui::Grid::new("fp").spacing([6., 3.]).show(ui, |ui| {
                         ui.strong("Residue");
-                        for r in runs {
-                            ui.strong(label(r));
+                        for (i,r) in runs.iter().enumerate() {
+                            let active = ex.rank == Some(i);
+                            let arrow = if !active { "" } else if ex.ascending { " ↑" } else { " ↓" };
+                            let caption = format!("{} K{arrow}\nseed {}",r["temperature"],r["seed"]);
+                            if ui.add_sized([84.,40.],egui::SelectableLabel::new(active,caption)).clicked() {
+                                ex.ascending = active && !ex.ascending;
+                                ex.rank=Some(i);
+                            }
                         }
                         ui.end_row();
-                        for key in keys {
-                            let k = raw(key);
+                        for (k,values) in ranked {
                             if !named(d, k).to_uppercase().contains(&query)
-                                || (ex.active_only
-                                    && !runs
-                                        .iter()
-                                        .any(|r| list(&r["fp"][k]["bins"]).iter().any(on)))
+                                || (ex.active_only && values.iter().all(|h| *h==0))
+                                || (ex.top_only && !values.iter().zip(&cutoffs).any(|(h,c)| *h>0 && h>=c))
                             {
                                 continue;
                             }
@@ -392,10 +410,9 @@ impl Study {
                                 .clicked()
                             {
                                 *selected = k.to_string();
+                                inspect = true;
                             }
-                            for r in runs {
-                                let hits =
-                                    list(&r["fp"][k]["bins"]).iter().filter(|x| on(x)).count();
+                            for (slot,hits) in values.into_iter().enumerate() {
                                 let frac = hits as f32 / n as f32;
                                 let bg = crate::chart::ink(ui)
                                     .second
@@ -406,11 +423,15 @@ impl Study {
                                     format!("{:.1}%", frac * 100.)
                                 })
                                 .fill(bg);
+                                let button = if hits>0 && hits == maxima[slot] {
+                                    button.stroke(egui::Stroke::new(1.3_f32,crate::chart::ink(ui).primary))
+                                } else {button};
                                 let b = ui
-                                    .add_sized([128., 25.], button)
+                                    .add_sized([84., 26.], button)
                                     .on_hover_text(format!("{hits}/{n} recorded samples"));
                                 if b.clicked() {
                                     *selected = k.to_owned();
+                                    self.diagnostic = slot;
                                 }
                             }
                             ui.end_row();
@@ -570,9 +591,10 @@ impl Study {
                 &mut self.playback,
             );
         }
+        if inspect {self.open_inspector();}
     }
 }
-fn choose_run(playback: &mut Playback, slot: usize) {
+pub(super) fn choose_run(playback: &mut Playback, slot: usize) {
     if !playback.ids.contains(&slot) {
         playback.choice[0] = slot;
     }

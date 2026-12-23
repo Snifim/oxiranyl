@@ -199,7 +199,7 @@ impl Study {
                     }
                 }
             }
-            muted(ui,"Median of three warmed integration windows. Timings exclude preparation, checkpoint I/O and analysis. Larger systems can rank differently.");
+            muted(ui,"1 fs reference · Median of three warmed integration windows. Timings exclude preparation, checkpoint I/O and analysis. Larger systems can rank differently.");
             muted(ui,"Same starting coordinates · |ΔE| ≤ 0.01 kJ/mol per particle · relative force error ≤ 1%. These short checks cannot establish equilibration or binding.");
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Use Automatic").clicked() && available("Auto", report) {
@@ -245,7 +245,7 @@ pub(super) fn timer(ui: &mut Ui, minutes: &mut u32, approved: &mut bool) {
     if *minutes == 0 {
         muted(
             ui,
-            "Stop at any time and resume from the last saved checkpoint.",
+            "Stop resumes from the last checkpoint. Up to 5 ps may need repeating.",
         );
     } else {
         muted(ui, "Each start or resume starts a fresh timer. Preparation counts. Work pauses at the next checkpoint, which can take longer.");

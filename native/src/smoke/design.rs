@@ -30,6 +30,8 @@ const PAGES: &[(&str, usize)] = &[
     ("regions", 8),
     ("conditions", 8),
     ("focus", 8),
+    ("inspector", 8),
+    ("overlay", 8),
 ];
 impl App {
     pub(super) fn design_check(&mut self, ctx: &egui::Context) {
@@ -45,7 +47,7 @@ impl App {
             self.tab = tab;
             self.shell.layout.expanded = matches!(
                 name,
-                "compare" | "binding" | "geometry" | "regions" | "conditions" | "focus" | "docking"
+                "compare" | "binding" | "geometry" | "regions" | "conditions" | "focus" | "overlay" | "docking"
             );
             self.shell.layout.compact = flag("--small-window") && name != "docking";
             self.system = if name == "new-study" { 4 } else { 2 };

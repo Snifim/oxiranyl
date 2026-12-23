@@ -8,6 +8,7 @@ pub(super) enum Graph {
     Geometry,
     Fragments,
     Environment,
+    Migration,
 }
 
 pub(super) struct Explore {
@@ -23,6 +24,10 @@ pub(super) struct Explore {
     pub search: String,
     pub residue_filter: String,
     pub active_only: bool,
+    pub rank: Option<usize>,
+    pub ascending: bool,
+    pub top_only: bool,
+    pub inspected: usize,
 }
 impl Default for Explore {
     fn default() -> Self {
@@ -39,6 +44,10 @@ impl Default for Explore {
             search: String::new(),
             residue_filter: String::new(),
             active_only: false,
+            rank: None,
+            ascending: false,
+            top_only: false,
+            inspected: 0,
         }
     }
 }

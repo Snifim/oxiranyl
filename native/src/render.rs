@@ -90,6 +90,18 @@ impl Renderer {
             w::BlendState::ALPHA_BLENDING,
             true,
         );
+        Self::with_camera(d, &state.queue, pipeline, depth_pipeline, volume_pipeline, section_pipeline)
+    }
+
+    // egui prepares every callback before painting. Split panes must never
+    // overwrite each other's camera uniform, even with linked rotations.
+    pub(crate) fn second_view(&self) -> Arc<Self> {
+        Self::with_camera(&self.device, &self.queue, self.pipeline.clone(),
+            self.depth_pipeline.clone(), self.volume_pipeline.clone(), self.section_pipeline.clone())
+    }
+    fn with_camera(d: &w::Device, queue: &w::Queue, pipeline: w::RenderPipeline,
+                   depth_pipeline: w::RenderPipeline, volume_pipeline: w::RenderPipeline,
+                   section_pipeline: w::RenderPipeline) -> Arc<Self> {
         let camera = d.create_buffer(&w::BufferDescriptor {
             label: Some("Camera"),
             size: std::mem::size_of::<CameraUniform>() as u64,
@@ -118,7 +130,7 @@ impl Renderer {
             depth_bindings,
             volume_pipeline,
             section_pipeline,
-            queue: state.queue.clone(),
+            queue: queue.clone(),
             camera,
             bindings,
             device: d.clone(),

@@ -1,5 +1,9 @@
 # Oxiranyl guide
 
+**Mac 0.21.0** · [Inspect residues, compare ligand motion and choose a timestep](dynamics-0210.md)
+
+**Mac 0.20.1** · [Choose a Mac compute device and recover saved results](mac-compute.md)
+
 **Mac 0.19.0** · [Send a custom docking pose to Solvent MD](custom-dynamics.md)
 
 **Mac 0.18.0** · [Compare fragment motion, track hydrogen geometry and inspect equilibration](dynamics-0180.md)

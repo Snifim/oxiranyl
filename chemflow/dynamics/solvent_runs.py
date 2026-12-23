@@ -19,7 +19,7 @@ from . import solvent_device as device
 from .records import digest, require
 
 VERSION = 'oxiranyl-solvent/1'
-BUILD = "0.20.1"
+BUILD = "0.21.0"
 
 
 def encode(value):
@@ -70,11 +70,24 @@ def plan_for(p):
     intervals = check(p["intervals"], 2, 500)
     require(steps % intervals == 0, "Steps must be divisible by sampling intervals.")
     run, rank = check(p["run"],1,100), check(p["rank"],1,100)
+    dt = p.get("timestepFs", 1)
+    require(type(dt) is int and dt in (1, 2, 4), "Unsupported integration step.")
     extra = {}
+    if dt == 4:
+        require(p.get("hmr") is True, "Review experimental hydrogen mass repartitioning first.")
+        require(p.get("hydrogenMassDa", 3) == 3, "Unsupported hydrogen mass.")
+        extra.update(hmr=True, hydrogenMassDa=3)
+    else:
+        require("hmr" not in p and "hydrogenMassDa" not in p, "Unexpected mass change.")
+    require("barostatSteps" not in p or (dt > 1 and p["barostatSteps"] == 24 // dt),
+            "Unexpected pressure move interval.")
+    if dt != 1:
+        extra["barostatSteps"] = 24 // dt
+
     if p["model"] == "docking":
         require(re.fullmatch("[0-9a-f]{64}", p["preparation"]) and
                 re.fullmatch("[A-Za-z0-9+-]{1,80}", p["formula"]), "Invalid docking identity.")
-        extra = dict(preparation=p["preparation"], formula=p["formula"])
+        extra.update(preparation=p["preparation"], formula=p["formula"])
     elif p["model"]=="1IEP":
         require(any((r["run"],r["rank"])==(run,rank) for r in solvent.abl.load()["poses"]),
                 "Choose a saved 1IEP run and rank.")
@@ -94,7 +107,7 @@ def plan_for(p):
     return dict(model=p["model"], run=run, rank=rank, temperatures=[check(t,275,375) for t in temps],
                 seed=check(p["seed"],1,100000000), replicates=check(p["replicates"],1,4),
                 salt=check(p["salt"],0,300), equil=check(p["equil"],25,1000000),
-                steps=steps, intervals=intervals, timestepFs=1, bar=1, friction=1,
+                steps=steps, intervals=intervals, timestepFs=dt, bar=1, friction=1,
                 schema=VERSION, **extra)
 
 
@@ -190,8 +203,9 @@ def restore(db,key):
     text, checkpoint, h = db.execute("SELECT data,checkpoint,hash FROM state WHERE id=1").fetchone()
     require(hashlib.sha256(text.encode()+checkpoint).hexdigest()==h, "Damaged checkpoint.")
     state = json.loads(text)
-    require(state["key"]==key and state["plan"]==plan_for(state["plan"]) and
-            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", BUILD), "Incompatible checkpoint.")
+    require((state["build"] == BUILD or state["plan"].get("timestepFs") == 1)
+            and state["key"]==key and state["plan"]==plan_for(state["plan"]) and
+            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.20.1", BUILD), "Incompatible checkpoint.")
     return state, checkpoint
 
 
@@ -278,14 +292,14 @@ def playback(root, key, revision, left, right, focus):
         return dict(viewRevision=revision, views=view_pair(db, s, left, right, focus))
 
 
-def context(system, kelvin, seed, pressure, threads, backend="CPU", expected=None):
+def context(system, kelvin, seed, pressure, threads, backend="CPU", expected=None, *, dt=1):
     import openmm as mm
     from openmm import unit
     bar, = [f for f in system.getForces() if isinstance(f, mm.MonteCarloBarostat)]
-    bar.setFrequency(25 if pressure else 0)
+    bar.setFrequency((25 if dt == 1 else 24 // dt) if pressure else 0)
     bar.setDefaultTemperature(kelvin*unit.kelvin)
     bar.setRandomNumberSeed(seed+200000000)
-    integrator = mm.LangevinMiddleIntegrator(kelvin*unit.kelvin,1/unit.picosecond,.001*unit.picosecond)
+    integrator = mm.LangevinMiddleIntegrator(kelvin*unit.kelvin,1/unit.picosecond,dt*.001*unit.picosecond)
     integrator.setRandomNumberSeed(seed)
     ctx = mm.Context(system, integrator, mm.Platform.getPlatformByName(backend),
                      device.properties(backend, threads))
@@ -318,7 +332,7 @@ def minimize(db,s,system,pos):
         return np.frombuffer(row[0],dtype="<f8").reshape(pos.shape)
     require(s["step"]==0 and s["leg"]==0 and "minimumSHA" not in s["info"],"Starting minimum missing.")
     plan = s["plan"]
-    ctx,_ = context(system,298,7,False,solvent.cpu_threads(plan),plan.get("backend","CPU"),plan.get("device"))
+    ctx,_ = context(system,298,7,False,solvent.cpu_threads(plan),plan.get("backend","CPU"),plan.get("device"),dt=plan["timestepFs"])
     ctx.setPositions(pos)
     ctx.applyConstraints(1e-6)
     unit_e = unit.kilojoule_per_mole
@@ -370,16 +384,20 @@ def execute(root,key,emit,timer=None):
         jobs=schedule(p)
         require(s["leg"]<len(jobs),"Study already complete.")
         eq = p["equil"]
+        dt = p["timestepFs"]
         end = 2*eq+p["steps"]
+        checkpoint_span = 5000 // dt
+        saved_step = s["step"]
+        metrics = None
         def done():
             return s["leg"]*end+s["step"]
         def progress(phase,metrics=None):
             timing = timer.reading(done(),len(jobs)*end)
             if timing["etaSeconds"] and timer.integration:
                 elapsed = time.monotonic() - timer.integration[0]
-                timing["nsDay"] = (done()-timer.integration[1]) * .0864 / elapsed
+                timing["nsDay"] = (done()-timer.integration[1]) * dt * .0864 / elapsed
             emit(dict(key=key,leg=s["leg"],step=s["step"],phase=phase,
-                      info=s["info"],plan=p,metrics=metrics,**timer.monitor.read(),**timing))
+                      info=s["info"],plan=p,metrics=metrics,savedStep=saved_step,**timer.monitor.read(),**timing))
         def paused(reason):
             # Avoid full trajectory analysis after the user asked us to pause.
             return dict(**summary(s), pausedAfterMinutes=timer.minutes, pauseReason=reason)
@@ -408,7 +426,7 @@ def execute(root,key,emit,timer=None):
             job=jobs[s["leg"]]
             temp, seed=job["temperature"], job["seed"]
             args = (backend,p["device"]) if backend in device.GPU else ()
-            ctx,bar=context(system,temp,seed,s["step"]>=eq,threads,*args)
+            ctx,bar=context(system,temp,seed,s["step"]>=eq,threads,*args,dt=dt)
             if s["step"]:
                 require(checkpoint,"Restart state missing.")
                 ctx.loadCheckpoint(checkpoint)
@@ -430,25 +448,36 @@ def execute(root,key,emit,timer=None):
                 else:
                     phase="Sampling"
                     target=2*eq+((t-2*eq)//stride+1)*stride
-                stop=min(t+1000,target)
+                # Keep the progress poll separate from sampling and restart I/O.
+                stop = min(t + 1000, target, saved_step + checkpoint_span)
                 ctx.getIntegrator().step(stop-t)
                 s["step"]=stop
                 # Change ensemble only at the saved NVT boundary. The rebuilt
                 # context preserves integrator state, positions, box and time.
                 if stop==eq:
-                    bar.setFrequency(25)
+                    bar.setFrequency(p.get("barostatSteps",25))
                     ctx.reinitialize(preserveState=True)
-                xyz,metrics=measure(ctx,bar,dof,mass)
+                reason = timer.reason()
+                save = reason or stop in (eq,2*eq) or stop-saved_step >= checkpoint_span
+                if stop == target:
+                    xyz,metrics=measure(ctx,bar,dof,mass)
+                elif save:
+                    # Validate an intermediate checkpoint without transferring coordinates.
+                    state = ctx.getState(energy=True)
+                    require(all(math.isfinite(e.value_in_unit(unit.kilojoule_per_mole))
+                                for e in (state.getKineticEnergy(), state.getPotentialEnergy())),
+                            "Unstable state. Previous checkpoint retained.")
                 if phase!="Sampling" and stop==target:
                     s["log"].append(dict(leg=s["leg"],phase=phase,step=stop,**metrics))
                 if stop>=2*eq and (stop-2*eq)%stride==0:
                     i=(stop-2*eq)//stride
                     measured,coords=analyzer.measure(xyz,metrics["volume"]**(1/3)*10)
-                    text=encode(dict(**metrics,**measured,sample=i,leg=s["leg"],ps=(stop-2*eq)*.001))
+                    text=encode(dict(**metrics,**measured,sample=i,leg=s["leg"],ps=(stop-2*eq)*dt*.001))
                     db.execute("INSERT INTO frames VALUES(?,?,?,?,?)",
                                (s["leg"],i,text,coords,hashlib.sha256(coords+text.encode()).hexdigest()))
                 # Avoid rewriting a multi-megabyte checkpoint for each small sample.
                 if stop==end:
+                    saved_step = 0
                     s["step"]=0
                     s["leg"]+=1
                     checkpoint=b""
@@ -457,12 +486,12 @@ def execute(root,key,emit,timer=None):
                     if s["leg"] < len(jobs) and (reason := timer.reason()):
                         return paused(reason)
                     break
-                reason = timer.reason()
-                if reason or stop in (eq,2*eq) or stop-t==1000 or stop//500>t//500 or stop==target and stop<2*eq:
+                if save:
                     commit(db,s,ctx.createCheckpoint())
+                    saved_step = stop
                     if reason:
                         return paused(reason)
-                progress(phase,metrics)
+                progress(phase,metrics if stop == target else None)
             del ctx
     return load(root,key)
 
@@ -496,6 +525,18 @@ def serve(stream, out, testing=False):
             result = prepare(req["study"], req["index"], req["histidines"])
         elif op=="catalog":
             result=dict(studies=catalog(root))
+        elif op == "inspect":
+            from .solvent_inspector import inspect
+            with study(root, req["key"]) as db:
+                db.execute("BEGIN")
+                state, _ = restore(db, req["key"])
+                require(state["leg"] > 0 and req["viewRevision"] == view_revision(db, state),
+                        "Study changed. Reopen it before inspecting residues.")
+                custom = prepared_study(db, state["plan"])
+                doc, system = custom[:2] if custom else solvent.solute(state["plan"])
+                require(doc["revision"] == state["info"]["soluteSHA"], "Solute identity changed.")
+                result = dict(inspector=inspect(db, doc, system, state, req["residue"]),
+                              viewRevision=req["viewRevision"])
         elif op=="views":
             result=playback(root,req["key"],req["viewRevision"],req["left"],req["right"],req["focus"])
         elif op=="load":

@@ -8,6 +8,7 @@ mod handoff;
 use explore::*;
 mod playback;
 mod report;
+mod inspector;
 mod resources;
 use playback::Playback;
 
@@ -83,6 +84,8 @@ struct Plan {
     equil: i32,
     steps: i32,
     intervals: i32,
+    dt: i32,
+    hmr: bool,
 }
 impl Default for Plan {
     fn default() -> Self {
@@ -100,6 +103,8 @@ impl Default for Plan {
             equil: 1000,
             steps: 2000,
             intervals: 50,
+            dt: 1,
+            hmr: false,
         }
     }
 }
@@ -115,12 +120,26 @@ impl Plan {
         } else {
             vec![self.a]
         };
-        json!({"model":model,"run":run,"rank":rank,"salt":self.salt,"temperatures":ts,
+        let mut p = json!({"model":model,"timestepFs":self.dt,"run":run,"rank":rank,"salt":self.salt,"temperatures":ts,
             "threads":if self.compute == "Quiet" {2} else {4},
-            "seed":self.seed,"replicates":self.repeats,"steps":self.steps,"intervals":self.intervals,"equil":self.equil})
+            "seed":self.seed,"replicates":self.repeats,"steps":self.steps,"intervals":self.intervals,"equil":self.equil});
+        if self.dt == 4 && self.hmr { p["hmr"] = true.into(); }
+        p
     }
     fn valid(&self) -> bool {
         (!self.dual || self.a != self.b) && self.steps % self.intervals == 0
+            && (self.dt == 1 || self.dt == 2 || (self.dt == 4 && self.hmr))
+    }
+    fn change_step(&mut self, dt: i32) -> bool {
+        let (e, s) = (self.equil*self.dt, self.steps*self.dt);
+        if !matches!(dt,1|2|4) || e%dt != 0 || s%dt != 0 ||
+            !(25..=1000000).contains(&(e/dt)) || !(20..=10000000).contains(&(s/dt)) ||
+            (s/dt)%self.intervals != 0 { return false; }
+        self.equil = e/dt;
+        self.steps = s/dt;
+        self.dt = dt;
+        self.hmr = false;
+        true
     }
     fn form(&mut self, ui: &mut Ui, custom: bool) {
         if !custom {
@@ -147,21 +166,38 @@ impl Plan {
         heading(ui, "Run design");
         ui.horizontal_wrapped(|ui| {
             if ui.button("Quick check").clicked() {
-                self.equil = 1000;
-                self.steps = 2000;
+                self.equil = 1000 / self.dt;
+                self.steps = 2000 / self.dt;
                 self.intervals = 50;
             }
             if ui.button("100 ps").clicked() {
-                self.equil = 50000;
-                self.steps = 100000;
+                self.equil = 50000 / self.dt;
+                self.steps = 100000 / self.dt;
                 self.intervals = 200;
             }
             if ui.button("1 ns").clicked() {
-                self.equil = 100000;
-                self.steps = 1000000;
+                self.equil = 100000 / self.dt;
+                self.steps = 1000000 / self.dt;
                 self.intervals = 500;
             }
         });
+        heading(ui, "Integration step");
+        ui.horizontal_wrapped(|ui| {
+            for (step,name) in [(1,"1 fs · Reference"),(2,"2 fs"),(4,"4 fs · Experimental")] {
+                let mut next = self.clone();
+                let enabled = next.change_step(step);
+                if ui.add_enabled(enabled, egui::SelectableLabel::new(self.dt==step, name))
+                    .on_disabled_hover_text("Choose a duration preset to preserve sample times at this step.")
+                    .clicked() && self.dt!=step { *self = next; }
+            }
+        });
+        if self.dt == 4 {
+            muted(ui,"3 Da solute hydrogens with mass transferred from bonded atoms. Kinetics may change.");
+            ui.checkbox(&mut self.hmr,"Use experimental hydrogen mass repartitioning");
+        }
+        if self.dt > 1 {
+            muted(ui,"Preserves duration and sample times. Pressure moves every 24 fs. Check stability against 1 fs.");
+        }
         ui.checkbox(&mut self.dual, "Pair two temperatures by seed");
         egui::Grid::new("protocol")
             .num_columns(2)
@@ -185,7 +221,7 @@ impl Plan {
                     ui.end_row();
                 }
             });
-        if !self.valid() {
+        if (self.dual && self.a == self.b) || self.steps % self.intervals != 0 {
             ui.colored_label(
                 ui.visuals().error_fg_color,
                 "Use distinct temperatures and a step count divisible by intervals.",
@@ -266,6 +302,17 @@ impl Study {
                     self.form.compute = "CPU";
                 }
             }
+            Ok(mut data) if data["inspector"].is_object() => {
+                if data["viewRevision"] == self.result["viewRevision"]
+                    && raw(&data["inspector"]["key"]) == self.selected
+                    && list(&data["inspector"]["rows"]).len() == list(&self.result["runs"]).len() {
+                    self.result["inspector"] = data["inspector"].take();
+                    self.note.clear();
+                    self.page = 7;
+                } else {
+                    self.note = "Study or selection changed. Open the residue again.".into();
+                }
+            }
             Ok(mut data) => {
                 let views = data["views"].take();
                 let from = if self.swapping { &self.result } else { &data };
@@ -279,6 +326,12 @@ impl Study {
                     Ok(mut playback) => {
                         if self.swapping {
                             playback.cam = self.playback.cam.clone();
+                            playback.other_cam = self.playback.other_cam.clone();
+                            playback.separate = self.playback.separate;
+                            playback.framing = self.playback.framing;
+                            playback.overlay = self.playback.overlay;
+                            playback.reference = self.playback.reference;
+                            playback.trail = self.playback.trail;
                             playback.water = self.playback.water;
                             playback.full = self.playback.full;
                             playback.focus = self.playback.focus;
@@ -380,17 +433,17 @@ impl Study {
                 for k in list(&p["temperatures"]){
                     ui.horizontal(|ui|{ui.strong(format!("{k} K"));muted(ui,format!("Seeds   {seeds}"));});
                 }
-                ui.label(format!("{} runs   ·   {:.3} ps sampled per run", total(&p),self.form.steps as f64*0.001));
-                muted(ui,format!("1 fs per step   ·   {} mM NaCl   ·   OpenMM",self.form.salt));
+                ui.label(format!("{} runs   ·   {:.3} ps sampled per run", total(&p),(self.form.steps*self.form.dt) as f64*0.001));
+                muted(ui,format!("{} fs per step   ·   {} mM NaCl   ·   OpenMM",self.form.dt,self.form.salt));
                 for (name,details) in [
                     ("1   Prepare and minimize","TIP3P water · Na⁺ / Cl⁻ · periodic PME · 1 nm cutoff".to_owned()),
-                    ("2   Equilibrate",format!("{:.3} ps at fixed volume, then {:.3} ps at 1 bar. Each run starts from the same minimum.",self.form.equil as f64*0.001,self.form.equil as f64*0.001)),
+                    ("2   Equilibrate",format!("{:.3} ps at fixed volume, then {:.3} ps at 1 bar. Each run starts from the same minimum.",(self.form.equil*self.form.dt) as f64*0.001,(self.form.equil*self.form.dt) as f64*0.001)),
                     ("3   Sample at 1 bar",format!("{} frames per run · Langevin dynamics · flexible solute",self.form.intervals+1))]{
                     heading(ui,name);muted(ui,details);
                 }
                 ui.separator();
                 ui.label("Exploratory · inspect temperature, pressure and density before interpreting results.");
-                if self.form.equil<50000{muted(ui,"Short preparation. Use for workflow checks only.");}
+                if self.form.equil*self.form.dt<50000{muted(ui,"Short preparation. Use for workflow checks only.");}
                 muted(ui,format!("{} integration steps across this batch. Longer studies can take hours or days on CPU.",total(&p)*(self.form.steps+2*self.form.equil) as usize));
                 heading(ui,"Compute on this Mac");
                 resources::mode(ui, &mut self.form.compute, &self.hardware, &mut self.approved);
@@ -452,10 +505,10 @@ impl Study {
                     }
                     ui.strong(plan_name(p));
                     ui.label(format!(
-                        "{} / {} runs complete  ·  {} steps  ·  {}",
+                        "{} / {} runs complete  ·  {} steps × {} fs  ·  {}",
                         row["leg"],
                         total(p),
-                        p["steps"],
+                        p["steps"], p["timestepFs"],
                         resources::mode_name(p)
                     ));
                     muted(ui, raw(&row["key"]));
@@ -511,6 +564,12 @@ impl Study {
             ui.add(egui::ProgressBar::new(frac).show_percentage());
         }
         resources::progress(ui, d);
+        if d["savedStep"].is_number() {
+            let ps = num(&p["timestepFs"]) * 0.001;
+            muted(ui,format!("{} fs step   ·   {:.3} ps into run   ·   {:.3} ps since last checkpoint",
+                p["timestepFs"], num(&d["step"])*ps,
+                (num(&d["step"])-num(&d["savedStep"])).max(0.)*ps));
+        }
         if ui.button("Stop and keep checkpoint").clicked() {
             self.session = None;
             self.progress = J::Null;
@@ -535,7 +594,8 @@ impl Study {
             ));
         }
         ui.add_space(10.);
-        readouts(ui, &d["metrics"]);
+        if d["metrics"].is_object() { readouts(ui, &d["metrics"]); }
+        else { muted(ui, "Next readings at the scheduled sample."); }
         muted(
             ui,
             "Instantaneous readings. A temperature setting does not guarantee equilibration.",
@@ -559,6 +619,9 @@ impl Study {
             ui.selectable_value(&mut self.page, 2, "Summary");
             if !list(&self.result["runs"]).is_empty() {
                 ui.selectable_value(&mut self.page, 3, "Contacts");
+                if !self.selected.is_empty() && ui.selectable_label(self.page == 7,"Inspector").clicked() {
+                    self.open_inspector();
+                }
                 ui.selectable_value(&mut self.page, 5, "Motion");
                 ui.selectable_value(&mut self.page, 4, "Compare in 3D");
                 if ui.button("Export report…").clicked() {
@@ -640,6 +703,7 @@ impl Study {
                 2 => self.summary_ui(ui, jobs),
                 5 => self.motion_ui(ui),
                 6 => self.compute_ui(ui, jobs),
+                7 => self.inspector_ui(ui),
                 _ => self.contacts_ui(ui),
             });
     }
@@ -760,6 +824,30 @@ impl Study {
             return false;
         }
         self.page = (page + 2).min(5);
+        if page == 8 {
+            if first && !self.selected.is_empty() {
+                if self.result["names"]["A:12"].is_string() {self.selected = "A:12".into();}
+                self.diagnostic = 3.min(list(&self.result["runs"]).len()-1);
+                self.open_inspector();
+                return false;
+            }
+            if !self.selected.is_empty() {
+                assert_eq!(self.result["inspector"]["key"],self.selected);
+                self.page=7;
+            }
+        }
+        if page == 9 {
+            self.playback.focus=None;
+            self.playback.full=true;
+            self.playback.reference=true;
+            self.playback.overlay=true;
+            self.playback.trail=true;
+            self.playback.separate=true;
+            self.playback.other_cam.zoom=1.3;
+            self.playback.frame=self.playback.len()/2;
+            self.page=4;
+            self.explore.graph=Graph::Migration;
+        }
         if page == 7 {
             self.page = 4;
             self.explore.graph = Graph::Geometry;
@@ -784,5 +872,25 @@ impl Study {
             self.bit = 8;
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod timestep_tests {
+    use super::*;
+    #[test]
+    fn duration_conserved_and_hmr_explicit() {
+        let mut p = Plan {steps:100000,equil:50000,intervals:200,..Default::default()};
+        for dt in [2,4,1] {
+            assert!(p.change_step(dt));
+            assert_eq!((p.steps*dt,p.equil*dt,p.intervals),(100000,50000,200));
+            assert_eq!(p.valid(),dt!=4);
+            assert_eq!(p.as_json()["timestepFs"],dt);
+            if dt==4 {p.hmr=true;assert!(p.valid());assert_eq!(p.as_json()["hmr"],true);}
+            else {assert!(p.as_json()["hmr"].is_null());}
+        }
+        p.equil=27;
+        assert!(!p.change_step(2));
+        assert_eq!(p.equil,27);
     }
 }

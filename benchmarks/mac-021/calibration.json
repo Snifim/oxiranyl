@@ -1,0 +1,71 @@
+{
+  "host": {
+    "chip": "Apple M5",
+    "os": "27.0.1",
+    "arch": "arm64",
+    "openmm": "8.6.1.dev-b399af4",
+    "platforms": [
+      "Reference",
+      "CPU",
+      "OpenCL"
+    ],
+    "protocol": "mac-solvent/1"
+  },
+  "rows": [
+    {
+      "platform": "CPU",
+      "passed": true,
+      "device": "CPU",
+      "restart": true,
+      "finite": true,
+      "precision": "CPU",
+      "rates": [
+        13.196023666996206,
+        13.277391900865048,
+        13.14936148928794
+      ],
+      "potential": -244443.9249929685,
+      "energyError": 0.0,
+      "forceError": 0.0,
+      "setupSeconds": 0.6707242499978747,
+      "nsDay": 13.196023666996206,
+      "endK": 242.77487843674373
+    },
+    {
+      "platform": "OpenCL",
+      "passed": true,
+      "device": "Apple M5",
+      "restart": true,
+      "finite": true,
+      "precision": "single",
+      "rates": [
+        103.36659249076111,
+        102.72430443342466,
+        97.98693497239512
+      ],
+      "potential": -244443.80512184533,
+      "energyError": 7.946378731853794e-06,
+      "forceError": 1.3480204120473131e-05,
+      "setupSeconds": 0.7290632499934873,
+      "nsDay": 102.72430443342466,
+      "endK": 243.56257231253673
+    }
+  ],
+  "recommended": "OpenCL",
+  "createdUTC": "2026-12-23T20:59:15.705568+00:00",
+  "system": "d6aaba70e50588cd1bb9fb3bcc29c272fa6ef3d060e42f70d54203e57948743d",
+  "input": "6c048ea5aab13ae3b0bdac43ba82efa5a82d4f5670dcfe96271b206d99756c49",
+  "positions": "2716e001d8715350a048a63930b552c8bd84b9f7e2dbd1b95b65c5e384f700f7",
+  "minimum": "5d8844f5c22b1f2a1327ed0e019e9162e340263651fa78225d42df785bd2ff7b",
+  "particles": 15085,
+  "seed": 42,
+  "kelvin": 298,
+  "timestepFs": 1,
+  "warmup": 100,
+  "stepsPerWindow": 200,
+  "windows": 3,
+  "cpuThreads": 4,
+  "energyLimit": 0.01,
+  "forceLimit": 0.01,
+  "checksum": "8a1e3966d1d3c320bd95b263c7eab91bec80184901f1973a47c0340a85df6ef8"
+}

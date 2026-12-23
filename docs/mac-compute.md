@@ -1,6 +1,8 @@
 # Solvent MD on Apple silicon
 
-Oxiranyl 0.20.1 · build 46 · local development build
+Oxiranyl 0.21.0 · build 47 · local development build
+
+See [integration controls and the M5 timestep comparison](dynamics-0210.md#choose-an-integration-step) for 1, 2 and experimental 4 fs options.
 
 ## Reopen a batch with missing NPT readings
 

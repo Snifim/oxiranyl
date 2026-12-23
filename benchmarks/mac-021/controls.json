@@ -1,0 +1,203 @@
+{
+  "host": {
+    "chip": "Apple M5",
+    "os": "27.0.1",
+    "arch": "arm64",
+    "openmm": "8.6.1.dev-b399af4",
+    "platforms": [
+      "Reference",
+      "CPU",
+      "OpenCL"
+    ],
+    "protocol": "mac-solvent/1"
+  },
+  "controls": [
+    {
+      "backend": "CPU",
+      "timestepFs": 1,
+      "particles": 15085,
+      "massDa": 91570.41532,
+      "system": "d6aaba70e50588cd1bb9fb3bcc29c272fa6ef3d060e42f70d54203e57948743d",
+      "positions": "2716e001d8715350a048a63930b552c8bd84b9f7e2dbd1b95b65c5e384f700f7",
+      "restart": true,
+      "maxConstraintRelativeError": 9.659428566788364e-06,
+      "energyRangePerParticle": 0.00046544150942295914,
+      "nsDay": 12.500251775079636,
+      "rates": [
+        12.55538325644038,
+        12.500251775079636,
+        12.32914353997552
+      ],
+      "sampling": [
+        {
+          "kelvin": 256.60418133316443,
+          "density": 0.9898649185456967,
+          "rmsd": 2.9191697418029134,
+          "contacts": 0.0
+        },
+        {
+          "kelvin": 294.48868005036053,
+          "density": 0.9790971722939649,
+          "rmsd": 2.3961064848523863,
+          "contacts": 0.0
+        }
+      ]
+    },
+    {
+      "backend": "OpenCL",
+      "timestepFs": 1,
+      "particles": 15085,
+      "massDa": 91570.41532,
+      "system": "d6aaba70e50588cd1bb9fb3bcc29c272fa6ef3d060e42f70d54203e57948743d",
+      "positions": "2716e001d8715350a048a63930b552c8bd84b9f7e2dbd1b95b65c5e384f700f7",
+      "restart": true,
+      "maxConstraintRelativeError": 5.62490130429083e-06,
+      "energyRangePerParticle": 0.00068517981438454,
+      "nsDay": 101.9064895156582,
+      "rates": [
+        102.30728550071632,
+        101.9064895156582,
+        100.29881413804648
+      ],
+      "sampling": [
+        {
+          "kelvin": 260.5477804170162,
+          "density": 0.9916294737499743,
+          "rmsd": 2.176203459279066,
+          "contacts": 0.45454545454545453
+        },
+        {
+          "kelvin": 295.96871237904446,
+          "density": 0.9737581773425443,
+          "rmsd": 2.5296578157647045,
+          "contacts": 0.2727272727272727
+        }
+      ]
+    },
+    {
+      "backend": "CPU",
+      "timestepFs": 2,
+      "particles": 15085,
+      "massDa": 91570.41532,
+      "system": "d6aaba70e50588cd1bb9fb3bcc29c272fa6ef3d060e42f70d54203e57948743d",
+      "positions": "2716e001d8715350a048a63930b552c8bd84b9f7e2dbd1b95b65c5e384f700f7",
+      "restart": true,
+      "maxConstraintRelativeError": 4.296763689293215e-07,
+      "energyRangePerParticle": 0.0007174083408347798,
+      "nsDay": 22.59327109054004,
+      "rates": [
+        22.59327109054004,
+        22.4417852274739,
+        23.078536023969903
+      ],
+      "sampling": [
+        {
+          "kelvin": 257.981571096076,
+          "density": 0.9840196991873387,
+          "rmsd": 2.3160935415997557,
+          "contacts": 0.0
+        },
+        {
+          "kelvin": 293.1174983948749,
+          "density": 0.9722098233408978,
+          "rmsd": 1.8459441900645017,
+          "contacts": 0.0
+        }
+      ]
+    },
+    {
+      "backend": "OpenCL",
+      "timestepFs": 2,
+      "particles": 15085,
+      "massDa": 91570.41532,
+      "system": "d6aaba70e50588cd1bb9fb3bcc29c272fa6ef3d060e42f70d54203e57948743d",
+      "positions": "2716e001d8715350a048a63930b552c8bd84b9f7e2dbd1b95b65c5e384f700f7",
+      "restart": true,
+      "maxConstraintRelativeError": 7.792925089455949e-06,
+      "energyRangePerParticle": 0.0012033373384152668,
+      "nsDay": 191.72173720515968,
+      "rates": [
+        191.95281160553256,
+        190.90198217909466,
+        191.72173720515968
+      ],
+      "sampling": [
+        {
+          "kelvin": 260.99972779889555,
+          "density": 0.9946502823692349,
+          "rmsd": 2.2935939023238294,
+          "contacts": 0.0
+        },
+        {
+          "kelvin": 297.4509648352847,
+          "density": 0.9709645534077758,
+          "rmsd": 2.276853660608858,
+          "contacts": 0.6363636363636364
+        }
+      ]
+    },
+    {
+      "backend": "CPU",
+      "timestepFs": 4,
+      "particles": 15085,
+      "massDa": 91570.41532,
+      "system": "e4ed471db4512af2f4b388b0e9dedf7786c33426e669355b46b6d27bdd7eb7b1",
+      "positions": "2716e001d8715350a048a63930b552c8bd84b9f7e2dbd1b95b65c5e384f700f7",
+      "restart": true,
+      "maxConstraintRelativeError": 1.322169801643014e-06,
+      "energyRangePerParticle": 0.0022590500434684913,
+      "nsDay": 38.540064593607596,
+      "rates": [
+        33.62383331316674,
+        38.540064593607596,
+        42.40407984711184
+      ],
+      "sampling": [
+        {
+          "kelvin": 258.5968558200571,
+          "density": 0.9954752379064336,
+          "rmsd": 2.8164432016611447,
+          "contacts": 0.36363636363636365
+        },
+        {
+          "kelvin": 293.9004781869181,
+          "density": 0.9781660687288816,
+          "rmsd": 1.9327928295082188,
+          "contacts": 0.18181818181818182
+        }
+      ]
+    },
+    {
+      "backend": "OpenCL",
+      "timestepFs": 4,
+      "particles": 15085,
+      "massDa": 91570.41532,
+      "system": "e4ed471db4512af2f4b388b0e9dedf7786c33426e669355b46b6d27bdd7eb7b1",
+      "positions": "2716e001d8715350a048a63930b552c8bd84b9f7e2dbd1b95b65c5e384f700f7",
+      "restart": true,
+      "maxConstraintRelativeError": 6.73486909319454e-06,
+      "energyRangePerParticle": 0.0022476798143848953,
+      "nsDay": 350.8417956981924,
+      "rates": [
+        353.95163572893307,
+        349.3406382340335,
+        350.8417956981924
+      ],
+      "sampling": [
+        {
+          "kelvin": 262.2307339366267,
+          "density": 0.9868180191491652,
+          "rmsd": 1.2634922882383357,
+          "contacts": 0.7272727272727273
+        },
+        {
+          "kelvin": 297.50794670725696,
+          "density": 0.9722783390693039,
+          "rmsd": 1.7961154782592283,
+          "contacts": 1.0
+        }
+      ]
+    }
+  ],
+  "calibration": "8a1e3966d1d3c320bd95b263c7eab91bec80184901f1973a47c0340a85df6ef8"
+}

@@ -14,7 +14,7 @@ class SolventControls(unittest.TestCase):
     def setUp(self):
         # No scientific dependencies, calculations, saved studies or app launches.
         self.mm = Mock()
-        self.mm.unit = SimpleNamespace(kelvin=1, picosecond=1, dalton=1)
+        self.mm.unit = SimpleNamespace(kelvin=1, picosecond=1, dalton=1, kilojoule_per_mole=1)
         self.enterContext(patch.dict(sys.modules, {
             "numpy": SimpleNamespace(), "scipy.spatial": SimpleNamespace(cKDTree=None),
             "openmm": self.mm,
@@ -29,6 +29,30 @@ class SolventControls(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.plan = dict(model="helix", run=1, rank=1, temperatures=[298], seed=42,
                          replicates=1, salt=150, equil=1000, steps=1000, intervals=2)
+
+    def test_timestep_contract_including_docking_metadata(self):
+        plan_for = self.runs.plan_for
+        for value in (False, True, 1., 0, 3, -2, 5, "4", None, 4):
+            self.assertRaises(ValueError, plan_for, dict(self.plan, timestepFs=value))
+        for extra in (dict(timestepFs=4, hmr=1), dict(timestepFs=2, hmr=True),
+                      dict(timestepFs=4, hmr=True, hydrogenMassDa=2),
+                      dict(timestepFs=2, barostatSteps=25)):
+            self.assertRaises(ValueError, plan_for, dict(self.plan, **extra))
+        for source in (self.plan, dict(self.plan, model="docking", preparation="a"*64, formula="C2H6O")):
+            for step in (1, 2, 4):
+                plan = plan_for(dict(source, timestepFs=step, **({"hmr":True} if step==4 else {})))
+                self.assertEqual(plan_for(plan), plan)
+                self.assertEqual(plan.get("hydrogenMassDa"), 3 if step==4 else None)
+                self.assertEqual(plan.get("barostatSteps", 25)*step, 25 if step==1 else 24)
+                self.assertEqual(plan.get("preparation"),source.get("preparation"))
+
+    def test_episode_endpoints_include_isolated_samples_and_recording_edges(self):
+        from chemflow.dynamics.solvent_inspector import episodes
+        spans = episodes([1, 1, 0, 1, 0, 1], [0, .5, 1, 1.5, 2, 2.5])
+        self.assertEqual([(e["first"], e["last"], e["spanPs"]) for e in spans],
+                         [(0,1,.5), (3,3,0), (5,5,0)])
+        self.assertTrue(spans[0]["leftCensored"] and spans[-1]["rightCensored"])
+        self.assertEqual(episodes([0,0], [0,1]), [])
 
     def test_thermal_stop_precedes_work_and_retains_plan(self):
         self.thermal.return_value = "Serious"
@@ -48,6 +72,8 @@ class SolventControls(unittest.TestCase):
         system.getNumConstraints.return_value = 0
         ctx.createCheckpoint.return_value = b"checkpoint"
         ctx.getStepCount.return_value = 53000
+        ctx.getState.return_value.getKineticEnergy.return_value.value_in_unit.return_value = 1.
+        ctx.getState.return_value.getPotentialEnergy.return_value.value_in_unit.return_value = 1.
         analyzer.measure.return_value = ({}, b"sample")
         timer = runs.RunTimer(0)
         # Resume between the NPT boundary and its first diagnostic.
@@ -55,7 +81,7 @@ class SolventControls(unittest.TestCase):
         with (patch.object(runs.solvent, "prepare", return_value=({}, system, None, {"particles":0})),
               patch.object(runs.analysis, "Analyzer", return_value=analyzer),
               patch.object(runs, "minimize"),
-              patch.object(runs, "measure", return_value=(None, {"volume":1})),
+              patch.object(runs, "measure", return_value=(None, {"volume":1})) as measured,
               patch.object(runs, "context", return_value=(ctx, bar)),
               patch.object(runs, "load", return_value={})):
             paused = runs.execute(self.root, key, lambda _: None, timer)
@@ -63,6 +89,9 @@ class SolventControls(unittest.TestCase):
             runs.execute(self.root, key, lambda _: None)
         ctx.loadCheckpoint.assert_called_once_with(b"checkpoint")
         bar.setFrequency.assert_called_once_with(25)
+        self.assertEqual(measured.call_count, 220)
+        self.assertLess(ctx.createCheckpoint.call_count, 50)
+        self.assertGreaterEqual(ctx.createCheckpoint.call_count, 39)
         with runs.study(self.root, key) as db:
             state, _ = runs.restore(db, key)
             frames = db.execute("SELECT sample FROM frames ORDER BY sample").fetchall()

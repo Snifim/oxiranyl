@@ -2,9 +2,27 @@ use super::*;
 use base64::Engine;
 use std::collections::HashSet;
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Framing {
+    #[default]
+    Protein,
+    Input,
+    Follow,
+}
+
 #[derive(Default)]
 pub(super) struct Playback {
     pub cam: render::Camera,
+    pub(super) other_cam: render::Camera,
+    pub(super) separate: bool,
+    pub(super) framing: Framing,
+    pub(super) overlay: bool,
+    pub(super) trail: bool,
+    pub(super) reference: bool,
+    peer: Option<Arc<render::Renderer>>,
+    origin: Vec3,
+    input: Vec<Vec3>,
+    shown: [Vec<usize>; 2],
     pub frame: usize,
     pub play: bool,
     pub(super) rate: f64,
@@ -26,6 +44,7 @@ pub(super) struct Playback {
         bool,
         Option<[usize; 2]>,
         String,
+        [bool; 3],
     )>,
     nearest: [Option<[usize; 2]>; 2],
     pub water: bool,
@@ -55,10 +74,12 @@ fn coords(x: &J, n: usize) -> Result<Vec<Vec3>, String> {
 impl Playback {
     pub(super) fn focus_on(&mut self, a: usize, b: usize) {
         self.full = false;
+        self.framing = Framing::Protein;
         let x = &self.views[0][self.frame];
         self.focus = Some((x[a] + x[b]) * 0.5);
         self.cam.pan = egui::Vec2::ZERO;
         self.cam.zoom = 1.;
+        self.other_cam = self.cam.clone();
     }
     pub(super) fn cancel_swap(&mut self) {
         self.choice = self.ids;
@@ -73,6 +94,7 @@ impl Playback {
     pub fn new(data: &J, views: &J) -> Result<Self, String> {
         let mut out = Self {
             rate: 8.,
+            full: true,
             ..Default::default()
         };
         if list(&data["runs"]).is_empty() {
@@ -114,13 +136,20 @@ impl Playback {
             );
             out.views.push(frames);
         }
-        let x = &out.views[0][0];
-        out.center = x[split..].iter().copied().sum::<Vec3>() / (n - split) as f32;
-        out.extent = x[split..]
+        out.input = list(&data["inputLigand"]).iter().map(vec3).collect();
+        if out.input.len() != n - split || !data["proteinCenter"].is_array() {
+            return Err("Reopen the study with the matching solvent worker.".into());
+        }
+        out.center = vec3(&data["proteinCenter"]);
+        out.origin = out.input.iter().copied().sum::<Vec3>() / out.input.len() as f32;
+        // Use all saved frames in both trajectories, including those not buffered for playback.
+        out.extent = out
+            .ids
             .iter()
-            .map(|p| p.distance(out.center))
+            .map(|i| num(&data["runs"][*i]["fitRadius"]) as f32)
+            .chain(out.input.iter().map(|x| x.distance(out.center)))
             .fold(5., f32::max)
-            * 1.53;
+            * 1.12;
         Ok(out)
     }
     fn draw(&mut self, renderer: &Arc<render::Renderer>, doc: &J, selected: &str, ex: &Explore) {
@@ -139,6 +168,7 @@ impl Playback {
             ex.show_bond,
             ex.pin,
             highlight.to_owned(),
+            [self.overlay, self.trail, self.reference],
         );
         if self.drawn.as_ref() == Some(&cache) {
             return;
@@ -163,6 +193,9 @@ impl Playback {
             }
             let visible =
                 |i: usize| raw(&atoms[i][0]) != "H" && (i >= split || pocket.contains(residue(i)));
+            self.shown[slot] = (0..split)
+                .filter(|&i| visible(i) && doc["names"][residue(i)].is_string())
+                .collect();
             let color = |i: usize| {
                 mesh::element(
                     raw(&atoms[i][0]),
@@ -262,6 +295,43 @@ impl Playback {
                     mesh.ball(pos, radius, color, 8, 12);
                 }
             }
+            // Overlays use the same Cα frame. Never align one ligand to another.
+            for (enabled, xyz, tint) in [
+                (
+                    self.overlay,
+                    &self.views[1 - slot][self.frame][split..],
+                    mesh::TEAL,
+                ),
+                (self.reference, self.input.as_slice(), mesh::VIOLET),
+            ] {
+                if !enabled {
+                    continue;
+                }
+                for b in list(&doc["bonds"]) {
+                    let (i, j) = (count(&b[0]), count(&b[1]));
+                    if i < split
+                        || j < split
+                        || i >= x.len()
+                        || j >= x.len()
+                        || !visible(i)
+                        || !visible(j)
+                    {
+                        continue;
+                    }
+                    let (a, b) = (xyz[i - split], xyz[j - split]);
+                    let mid = (a + b) * 0.5;
+                    for (index, pos) in [(i, a), (j, b)] {
+                        mesh.cylinder(pos, mid, 0.061, mesh::element(raw(&atoms[index][0]), tint));
+                    }
+                }
+            }
+            if self.trail {
+                let trail = list(&run["centroids"]);
+                for (j, v) in trail.iter().take(sample + 1).enumerate() {
+                    let shade = 0.4 + 0.6 * (j + 1) as f32 / (sample + 1) as f32;
+                    mesh.ball(vec3(v), 0.094, mesh::GOLD * shade, 6, 8);
+                }
+            }
             renderer.update_dynamic(&mut self.draws[slot], &mesh);
         }
         self.drawn = Some(cache);
@@ -359,6 +429,7 @@ fn plot_panel(ui: &mut Ui, d: &J, p: &Playback, ex: &mut Explore) -> Option<usiz
             (Graph::Geometry, "H geometry"),
             (Graph::Fragments, "Fragments"),
             (Graph::Environment, "Conditions"),
+            (Graph::Migration, "Migration"),
         ] {
             if mode == Graph::Geometry && ex.triple.is_empty() {
                 continue;
@@ -384,6 +455,10 @@ fn plot_panel(ui: &mut Ui, d: &J, p: &Playback, ex: &mut Explore) -> Option<usiz
             ("Temperature · K", "kelvin", None),
             ("Density · g/mL", "density", None),
             ("Pressure · bar", "bar", Some(1.)),
+        ],
+        Graph::Migration => vec![
+            ("Centroid from input · Å", "migration", None),
+            ("Ligand RMSD · Å", "rmsd", None),
         ],
         Graph::Overview => vec![
             ("Ligand RMSD · Å", "rmsd", None),
@@ -527,7 +602,9 @@ impl Study {
             }
             if ui.button("Reset view").clicked() {
                 p.focus = None;
+                p.framing = Framing::Protein;
                 p.cam.reset_view();
+                p.other_cam = p.cam.clone();
             }
         };
         ui.horizontal_wrapped(|ui| {
@@ -547,6 +624,24 @@ impl Study {
                 layer_controls(ui, p);
             }
             layout.toggle(ui);
+        });
+        ui.horizontal_wrapped(|ui| {
+            for (mode,title) in [(Framing::Protein,"Fit both"),(Framing::Input,"Docking site"),(Framing::Follow,"Follow ligand")] {
+                if ui.selectable_label(p.focus.is_none() && p.framing==mode,title).clicked() {
+                    p.framing=mode;
+                    p.focus=None;
+                    for cam in [&mut p.cam,&mut p.other_cam] {cam.zoom=1.;cam.pan=egui::Vec2::ZERO;}
+                    if mode==Framing::Protein {p.full=true;}
+                    if mode==Framing::Input {p.reference=true;}
+                }
+            }
+            ui.separator();
+            if ui.toggle_value(&mut p.separate,"Independent cameras").changed() {
+                p.other_cam=p.cam.clone();
+            }
+            ui.toggle_value(&mut p.overlay,"Overlay A/B").on_hover_text("Other ligand in teal in the same protein frame");
+            ui.toggle_value(&mut p.reference,"Input pose").on_hover_text("Violet carbons mark the original docking pose");
+            ui.toggle_value(&mut p.trail,"Centroid trail").on_hover_text("One dot per saved ligand center through the current sample. Periodic wrapping can cause jumps.");
         });
         if p.ids != p.choice {
             self.swapping = true;
@@ -605,7 +700,7 @@ impl Study {
             }
         });
         if p.len() != count(&d["plan"]["intervals"]) + 1 {
-            muted(ui,format!("{} playback frames. Click a trace or enter a sample to open its exact coordinates.",p.len()));
+            muted(ui,format!("{} playback frames. Enter a sample for exact coordinates. Click a contact residue to inspect.",p.len()));
         }
         layout.show(ui, "solvent", |ui| {
             if let Some(s) = plot_panel(ui, d, p, ex) {
@@ -616,22 +711,8 @@ impl Study {
         });
         p.draw(renderer, d, &self.selected, ex);
         let s = p.sample[p.frame];
-        let center = if p.full {
-            p.center
-        } else {
-            p.focus.unwrap_or(p.center)
-        };
-        let extent = if p.full {
-            p.views[0][0]
-                .iter()
-                .map(|x| x.distance(p.center))
-                .fold(p.extent, f32::max)
-                * 1.28
-        } else if p.focus.is_some() {
-            5.5
-        } else {
-            p.extent * 0.64
-        };
+        let mut picked = None;
+        let peer = p.peer.get_or_insert_with(|| renderer.second_view()).clone();
         let scene = ui.available_rect_before_wrap();
         let pal = appearance::colors(ui);
         ui.painter().rect_filled(scene, 8., pal.viewport);
@@ -656,12 +737,33 @@ impl Study {
                         ui.strong(if i == 0 { "A" } else { "B" });
                         ui.monospace(format!("RMSD {:.3} Å", num(&r["traces"]["rmsd"][s])));
                         if !self.selected.is_empty() {
-                            muted(ui, format!("{}  ·  {status}", self.selected));
+                            muted(ui, format!("{}  ·  {status}", named(d, &self.selected)));
                         }
                     });
-                    let (rect, _) = p.cam.interactive(
+                    let (center, extent) = if let Some(c) = p.focus {
+                        (c, 5.5)
+                    } else {
+                        match p.framing {
+                            Framing::Protein => (p.center, p.extent),
+                            Framing::Input => (p.origin, 10.),
+                            Framing::Follow => {
+                                let c = vec3(&r["centroids"][s]);
+                                let span = p.views[i][p.frame][count(&d["split"])..]
+                                    .iter()
+                                    .map(|x| x.distance(c))
+                                    .fold(4., f32::max);
+                                (c, span + 4.)
+                            }
+                        }
+                    };
+                    let camera = if i == 1 && p.separate {
+                        &mut p.other_cam
+                    } else {
+                        &mut p.cam
+                    };
+                    let (rect, clicked) = camera.interactive(
                         col,
-                        renderer,
+                        if i == 0 { renderer } else { &peer },
                         p.draws[i].iter().cloned().collect(),
                         None,
                         None,
@@ -675,6 +777,55 @@ impl Study {
                         true,
                     );
                     let x = &p.views[i][p.frame];
+                    if let Some(point) = col
+                        .input(|input| input.pointer.hover_pos())
+                        .filter(|p| rect.contains(*p))
+                    {
+                        if col.rect_contains_pointer(rect) {
+                            let scale =
+                                camera.zoom * rect.width().min(rect.height()) / (2. * extent);
+                            let mut best = 10.;
+                            let mut hover = None;
+                            for &idx in &p.shown[i] {
+                                let v = camera.rot * (x[idx] - center);
+                                let distance =
+                                    (rect.center() + camera.pan + egui::vec2(v.x, -v.y) * scale)
+                                        .distance(point);
+                                if distance < best {
+                                    best = distance;
+                                    hover = Some(idx);
+                                }
+                            }
+                            if let Some(idx) = hover {
+                                let (key, atom) =
+                                    raw(&d["atoms"][idx][1]).rsplit_once(':').unwrap();
+                                col.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                let hint = format!("{} · {atom}   Click to inspect", named(d, key));
+                                let painter = col.painter_at(rect);
+                                let galley = painter.layout_no_wrap(
+                                    hint,
+                                    egui::FontId::proportional(12.),
+                                    pal.ink,
+                                );
+                                let size = galley.size() + egui::vec2(14., 8.);
+                                if size.x < rect.width() && size.y < rect.height() {
+                                    let xy = egui::pos2(
+                                        (point.x + 10.).min(rect.right() - size.x),
+                                        (point.y + 15.).min(rect.bottom() - size.y),
+                                    );
+                                    painter.rect_filled(
+                                        egui::Rect::from_min_size(xy, size),
+                                        6.,
+                                        pal.raised,
+                                    );
+                                    painter.galley(xy + egui::vec2(7., 4.), galley, pal.ink);
+                                }
+                                if clicked {
+                                    picked = Some((key.to_owned(), p.ids[i]));
+                                }
+                            }
+                        }
+                    }
                     if !ex.labels {
                         continue;
                     }
@@ -694,7 +845,7 @@ impl Study {
                             annotate(
                                 col,
                                 rect,
-                                &p.cam,
+                                camera,
                                 (x[a] + x[b]) * 0.5,
                                 center,
                                 extent,
@@ -708,7 +859,7 @@ impl Study {
                         annotate(
                             col,
                             rect,
-                            &p.cam,
+                            camera,
                             (x[a] + x[b]) * 0.5,
                             center,
                             extent,
@@ -724,6 +875,11 @@ impl Study {
                 }
             });
         });
+        if let Some((key, run)) = picked {
+            self.diagnostic = run;
+            self.selected = key;
+            self.open_inspector();
+        }
     }
 }
 

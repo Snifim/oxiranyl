@@ -1,5 +1,7 @@
 # Oxiranyl guide
 
+**Mac 0.23.0** · [Inspect torsions, residue motion, hydrogen geometry, interaction events and displacement vectors](dynamics-0230.md)
+
 **Mac 0.22.0** · [Separate ligand translation, rotation and internal deformation](dynamics-0220.md)
 
 **Mac 0.21.0** · [Inspect residues, compare ligand motion and choose a timestep](dynamics-0210.md)

@@ -30,23 +30,24 @@ class SolventControls(unittest.TestCase):
         self.plan = dict(model="helix", run=1, rank=1, temperatures=[298], seed=42,
                          replicates=1, salt=150, equil=1000, steps=1000, intervals=2)
 
-    def test_motion_upgrade_preserves_021_timestep_and_checkpoint(self):
+    def test_atom_inspector_upgrade_preserves_timestep_and_checkpoint(self):
         runs = self.runs
-        for step in (1, 2, 4):
-            plan = dict(self.plan, timestepFs=step)
-            if step == 4:
-                plan["hmr"] = True
-            with patch.object(runs, "BUILD", "0.21.0"):
-                key = runs.start(self.root, plan)
-            with runs.study(self.root, key, True) as db:
-                state, _ = runs.restore(db, key)
-                self.assertEqual(state["build"], "0.21.0")
-                self.assertEqual(state["plan"], runs.plan_for(plan))
-                runs.commit(db, state, b"synthetic checkpoint")
-                self.assertEqual(runs.restore(db, key), (state, b"synthetic checkpoint"))
-                runs.commit(db, dict(state, build="unknown"))
-                with self.assertRaisesRegex(ValueError, "Incompatible checkpoint"):
-                    runs.restore(db, key)
+        for version in ("0.21.0", "0.22.0"):
+            for step in (1, 2, 4):
+                plan = dict(self.plan, timestepFs=step)
+                if step == 4:
+                    plan["hmr"] = True
+                with patch.object(runs, "BUILD", version):
+                    key = runs.start(self.root, plan)
+                with runs.study(self.root, key, True) as db:
+                    state, _ = runs.restore(db, key)
+                    self.assertEqual(state["build"], version)
+                    self.assertEqual(state["plan"], runs.plan_for(plan))
+                    runs.commit(db, state, b"synthetic checkpoint")
+                    self.assertEqual(runs.restore(db, key), (state, b"synthetic checkpoint"))
+                    runs.commit(db, dict(state, build="unknown"))
+                    with self.assertRaisesRegex(ValueError, "Incompatible checkpoint"):
+                        runs.restore(db, key)
 
     def test_timestep_contract_including_docking_metadata(self):
         plan_for = self.runs.plan_for

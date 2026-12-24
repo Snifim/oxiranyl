@@ -1,5 +1,6 @@
 """Read-only analysis of validated frames already in the original receptor Cα frame."""
 import hashlib
+import json
 from collections import defaultdict
 
 import numpy as np
@@ -130,13 +131,18 @@ def pair_parameters(system, split):
                      for q, s, e in (nb.getParticleParameters(i) for i in range(nb.getNumParticles()))]).T
 
 
-def checked_frames(db, atoms, i, n):
+def checked_frames(db, atoms, i, n, records=None):
     x = np.empty((n, len(atoms), 3), dtype=np.float32)
     samples = db.execute("SELECT sample,coords,metrics,hash FROM frames WHERE leg=? ORDER BY sample", (i,))
     seen = 0
     for j, buf, text, sha in samples:
         require(j == seen < n and len(buf) == 12 * len(atoms) and
                 hashlib.sha256(buf + text.encode()).hexdigest() == sha, "Damaged coordinates.")
+        if records is not None:
+            record = json.loads(text)
+            require(record["leg"] == i and record["sample"] == j and record["volume"] > 0,
+                    "Frame order or box changed.")
+            records.append(record)
         x[j] = np.frombuffer(buf, "<f4").reshape(-1, 3)
         seen += 1
     require(seen == n and np.isfinite(x).all(), "Incomplete coordinate grid.")
@@ -160,7 +166,7 @@ def analyze(db, doc, system, result):
     params = pair_parameters(system, split)
     residues = set(result["residues"])
     subset = [i for i, a in enumerate(atoms[:split]) if a["id"].rsplit(":", 1)[0] in residues]
-    result.update(fragments=groups, hydrogenTracks=pairs, analysisVersion="0.22.0",
+    result.update(fragments=groups, hydrogenTracks=pairs, analysisVersion="0.23.0",
                   motion=ligand_motion.describe(doc),
                   analysisUnits=dict(rmsf="Å about each atom mean, population convention",
                     fragmentRmsd="Å from input pose after protein Cα fit, no fragment fit",

@@ -10,10 +10,12 @@ pub(super) enum Graph {
     Environment,
     Migration,
     Breakdown,
+    Atoms,
 }
 
 pub(super) struct Explore {
     pub graph: Graph,
+    pub tools: probe::Tools,
     pub fit: Fit,
     pub atom_shift: bool,
     pub motion_sample: usize,
@@ -38,6 +40,7 @@ impl Default for Explore {
     fn default() -> Self {
         Self {
             graph: Graph::Overview,
+            tools: probe::Tools::default(),
             fit: Fit::default(),
             atom_shift: true,
             motion_sample: 0,
@@ -109,6 +112,10 @@ impl Explore {
             } else {
                 keys(&d["fragments"]).first().cloned().unwrap_or_default()
             };
+        }
+        if self.graph == Graph::Atoms && !probe::same(d,key,&self.triple) {
+            self.graph=Graph::Overview;
+            self.tools.picking=false;
         }
         if self.triple.is_empty() && self.graph == Graph::Geometry {
             self.graph = Graph::Overview;

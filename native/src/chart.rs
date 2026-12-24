@@ -51,6 +51,27 @@ fn axis(v: f64, span: f64) -> String {
         format!("{v:.3}")
     }
 }
+// Split a signed angular trace wherever drawing a line would cross the branch cut.
+fn degree_segments(values: &[f64]) -> impl Iterator<Item = std::ops::Range<usize>> + '_ {
+    let cuts = values
+        .windows(2)
+        .enumerate()
+        .filter_map(|(i, pair)| ((pair[1] - pair[0]).abs() > 180.).then_some(i + 1));
+    cuts.chain(std::iter::once(values.len()))
+        .scan(0, |start, end| {
+            let segment = *start..end;
+            *start = end;
+            Some(segment)
+        })
+}
+#[test]
+fn signed_degrees_keep_wrap_boundaries_disconnected() {
+    let v = [178., 179., -179., 179., 170.];
+    assert_eq!(
+        degree_segments(&v).collect::<Vec<_>>(),
+        vec![0..2, 2..3, 3..5]
+    );
+}
 pub struct Trace<'a> {
     pub label: &'a str,
     pub x: &'a str,
@@ -61,6 +82,7 @@ pub struct Trace<'a> {
     pub target: Option<f64>,
     pub focus: Option<usize>,
     pub dots: bool,
+    pub wrapped_degrees: bool,
     pub interactive: bool,
     pub height: f32,
 }
@@ -76,6 +98,7 @@ impl<'a> Trace<'a> {
             target: None,
             focus: None,
             dots: false,
+            wrapped_degrees: false,
             interactive: false,
             height: 96.,
         }
@@ -254,6 +277,18 @@ impl<'a> Trace<'a> {
                         paint.rect_filled(egui::Rect::from_center_size(q, vec2(5., 5.)), 0, color);
                     } else {
                         paint.circle_filled(q, 3.5, color);
+                    }
+                }
+            } else if self.wrapped_degrees {
+                let style = Stroke::new(1.6_f32, color);
+                for range in degree_segments(values) {
+                    let line = &points[range];
+                    if line.len() == 1 {
+                        paint.circle_filled(line[0], 1.8, color);
+                    } else if second {
+                        paint.extend(Shape::dashed_line(line, style, 6., 3.));
+                    } else {
+                        paint.add(Shape::line(line.to_vec(), style));
                     }
                 }
             } else if second {

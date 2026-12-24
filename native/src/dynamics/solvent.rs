@@ -4,6 +4,8 @@ use super::{session::Session, *};
 use egui::RichText;
 use std::time::Duration;
 mod breakdown;
+mod probe;
+mod vectors;
 use breakdown::Fit;
 mod explore;
 mod handoff;
@@ -315,11 +317,16 @@ impl Study {
                     self.note = "Study or selection changed. Open the residue again.".into();
                 }
             }
+            Ok(data) if data["probe"].is_object() && data["runs"].is_null() => {
+                self.accept_probe(data);
+            }
             Ok(mut data) if data["motion"].is_object() && data["runs"].is_null() => {
                 if data["viewRevision"] == self.result["viewRevision"]
                     && list(&data["motion"]["rows"]).len() == list(&self.result["runs"]).len()
                 {
                     self.result["motion"] = data["motion"].take();
+                    self.result["probe"] = J::Null;
+                    self.playback.invalidate_probe();
                     self.note.clear();
                 } else {
                     self.note = "Study changed. Reopen it before changing the reference.".into();
@@ -635,6 +642,9 @@ impl Study {
                     self.open_inspector();
                 }
                 ui.selectable_value(&mut self.page, 5, "Motion");
+                if ui.selectable_label(self.page == 8,"Atom analysis").clicked() {
+                    self.open_probe();
+                }
                 ui.selectable_value(&mut self.page, 4, "Compare in 3D");
                 if ui.button("Export report…").clicked() {
                     if let Ok(bytes) = serde_json::to_vec_pretty(&self.result) {
@@ -645,6 +655,8 @@ impl Study {
         }
 
         if self.page != previous {
+            if previous==8 && self.page==4 { self.probe_3d(); }
+            if previous==8 && self.page==5 { self.explore.motion_sample=self.explore.tools.sample; }
             if self.page == 5 && previous == 4 {
                 self.explore.motion_sample = self.playback.sample[self.playback.frame];
             }
@@ -703,7 +715,7 @@ impl Study {
         }
         if self.page == 4 {
             if self.explore.cursor.is_some()
-                && matches!(self.explore.graph, Graph::Fragments | Graph::Geometry | Graph::Breakdown)
+                && matches!(self.explore.graph, Graph::Fragments | Graph::Geometry | Graph::Breakdown | Graph::Atoms)
             {
                 layout.expanded = true;
             }
@@ -719,6 +731,7 @@ impl Study {
                 5 => self.motion_ui(ui),
                 6 => self.compute_ui(ui, jobs),
                 7 => self.inspector_ui(ui),
+                8 => self.probe_ui(ui),
                 _ => self.contacts_ui(ui),
             });
     }
@@ -864,6 +877,32 @@ impl Study {
             }
             assert_eq!(self.playback.sample[self.playback.frame], self.explore.motion_sample);
             self.playback.check_overlay(&self.result,self.explore.fit);
+        }
+        if (15..=17).contains(&page) {
+            if first && page==15 {
+                self.explore.tools.sample=self.explore.motion_sample;
+                self.open_probe();
+                return false;
+            }
+            self.page=8;
+            self.explore.tools.tab=page-15;
+            assert!(probe::same(&self.result,&self.selected,&self.explore.triple));
+        }
+        if (18..=20).contains(&page) {
+            if first && page==18 {
+                self.explore.tools.tab=0;
+                self.probe_3d();
+            }
+            self.page=4;
+            if page==19 {
+                self.explore.tools.show_h=false;
+            }
+            if page==20 {
+                self.explore.tools.show_h=true;
+                self.explore.tools.vectors=2;
+            }
+            if first || self.explore.cursor.is_some(){return false;}
+            self.playback.check_probe(&self.result,&self.explore);
         }
         if page == 14 {
             self.explore.show_fragments = true;

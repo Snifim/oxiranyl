@@ -19,7 +19,7 @@ from . import solvent_device as device
 from .records import digest, require
 
 VERSION = 'oxiranyl-solvent/1'
-BUILD = "0.22.0"
+BUILD = "0.23.0"
 
 
 def encode(value):
@@ -203,9 +203,9 @@ def restore(db,key):
     text, checkpoint, h = db.execute("SELECT data,checkpoint,hash FROM state WHERE id=1").fetchone()
     require(hashlib.sha256(text.encode()+checkpoint).hexdigest()==h, "Damaged checkpoint.")
     state = json.loads(text)
-    require((state["build"] in ("0.21.0", BUILD) or state["plan"].get("timestepFs") == 1)
+    require((state["build"] in ("0.21.0", "0.22.0", BUILD) or state["plan"].get("timestepFs") == 1)
             and state["key"]==key and state["plan"]==plan_for(state["plan"]) and
-            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.20.1", "0.21.0", BUILD), "Incompatible checkpoint.")
+            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.20.1", "0.21.0", "0.22.0", BUILD), "Incompatible checkpoint.")
     return state, checkpoint
 
 
@@ -525,7 +525,7 @@ def serve(stream, out, testing=False):
             result = prepare(req["study"], req["index"], req["histidines"])
         elif op=="catalog":
             result=dict(studies=catalog(root))
-        elif op in ("inspect", "motion"):
+        elif op in ("inspect", "motion", "probe"):
             from .solvent_inspector import inspect
             with study(root, req["key"]) as db:
                 db.execute("BEGIN")
@@ -542,8 +542,15 @@ def serve(stream, out, testing=False):
                     from . import ligand_motion, solvent_metrics
                     motion = ligand_motion.describe(doc, req["sample"])
                     n = state["plan"]["intervals"] + 1
+                    if op == "probe":
+                        from . import solvent_probe
+                        result["probe"] = solvent_probe.selection(doc["topology"], req["residue"],
+                                                                  req["path"], req["triple"], req["sample"])
                     for i in range(state["leg"]):
-                        frames = solvent_metrics.checked_frames(db, doc["topology"]["atoms"], i, n)
+                        records = [] if op == "probe" else None
+                        frames = solvent_metrics.checked_frames(db, doc["topology"]["atoms"], i, n, records)
+                        if records is not None:
+                            solvent_probe.measure(result["probe"], doc, frames, records)
                         ligand_motion.append(motion, doc, frames)
                     result["motion"] = motion
         elif op=="views":

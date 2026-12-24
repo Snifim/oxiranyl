@@ -8,6 +8,7 @@ pub(super) enum Framing {
     Protein,
     Input,
     Follow,
+    Atoms,
 }
 
 #[derive(Default)]
@@ -48,6 +49,7 @@ pub(super) struct Playback {
         String,
         [bool; 3],
         (Option<Fit>, Option<u64>),
+        (bool,bool,Option<usize>,bool,usize),
     )>,
     nearest: [Option<[usize; 2]>; 2],
     pub water: bool,
@@ -75,6 +77,24 @@ fn coords(x: &J, n: usize) -> Result<Vec<Vec3>, String> {
         .collect()
 }
 impl Playback {
+    pub(super) fn check_probe(&self,d:&J,ex:&Explore){
+        let q=&d["probe"];
+        let s=self.sample[self.frame];
+        assert_eq!(s,ex.tools.sample);
+        for (slot,leg) in self.ids.iter().enumerate(){
+            let row=&q["rows"][*leg];
+            for h in probe::ids(&q["polar"]){
+                assert_eq!(self.shown[slot].contains(&h),ex.tools.show_h);
+            }
+            for i in vectors::group(d,&ex.tools){
+                let delta=self.views[slot][self.frame][i]-vectors::reference(d,*leg,i).unwrap();
+                if let Some(r)=row["shifts"][i.to_string()][s].as_f64(){
+                    assert!((delta.length() as f64-r).abs()<1e-4);
+                }
+            }
+        }
+    }
+    pub(super) fn invalidate_probe(&mut self) { self.drawn=None; }
     // The display harness checks the actual draw cache against the worker's
     // independent, double precision RMSD for each successive reference layer.
     pub(super) fn check_overlay(&self, d: &J, fit: Fit) {
@@ -183,6 +203,8 @@ impl Playback {
         } else {
             ""
         };
+        let probing=ex.graph==Graph::Atoms && probe::same(doc,selected,&ex.triple);
+        let t=&ex.tools;
         let cache = (
             self.frame,
             selected.to_owned(),
@@ -195,12 +217,16 @@ impl Playback {
             highlight.to_owned(),
             [self.overlay, self.trail, self.reference],
             (fit, doc["motion"]["sample"].as_u64()),
+            (probing,t.show_h,t.hydrogen,t.picking,t.vectors),
         );
         if self.drawn.as_ref() == Some(&cache) {
             return;
         }
         let atoms = list(&doc["atoms"]);
         let split = count(&doc["split"]);
+        let q=&doc["probe"];
+        let polar=probe::ids(&q["polar"]);
+        let path=probe::ids(&q["ids"]);
         let residue = |i: usize| raw(&atoms[i][1]).rsplit_once(':').map_or("", |x| x.0);
         for slot in 0..2 {
             let x = &self.views[slot][self.frame];
@@ -217,10 +243,17 @@ impl Playback {
                     pocket.insert(residue(i));
                 }
             }
-            let visible =
-                |i: usize| raw(&atoms[i][0]) != "H" && (i >= split || pocket.contains(residue(i)));
-            self.shown[slot] = (0..split)
-                .filter(|&i| visible(i) && doc["names"][residue(i)].is_string())
+            if probing {
+                for &idx in &path {
+                    if idx<split {pocket.insert(residue(idx));}
+                }
+            }
+            let is_h=|i:usize| raw(&atoms[i][0])=="H";
+            let visible = |i:usize| (i>=split || pocket.contains(residue(i))) &&
+                (!is_h(i) || (probing && t.show_h && (polar.contains(&i) || path.contains(&i))));
+            self.shown[slot] = (0..x.len())
+                .filter(|&i| visible(i) && ((probing && (t.picking || polar.contains(&i))) ||
+                    (i<split && !is_h(i) && doc["names"][residue(i)].is_string())))
                 .collect();
             let color = |i: usize| {
                 mesh::element(
@@ -240,13 +273,15 @@ impl Playback {
                 if !visible(i) {
                     continue;
                 }
-                if i >= split {
+                if is_h(i) {
+                    mesh.ball(*point,if t.hydrogen==Some(i){0.205}else{0.139},color(i),12,16);
+                } else if i >= split {
                     mesh.ball(*point, 0.25, color(i), 14, 20);
                 } else if residue(i) == selected {
                     mesh.ball(*point, 0.14, color(i), 8, 10);
                     for j in split..x.len() {
                         let d = point.distance(x[j]);
-                        if visible(j) && d <= best {
+                        if visible(j) && !is_h(j) && d <= best {
                             best = d;
                             nearest = Some((i, j));
                         }
@@ -259,7 +294,7 @@ impl Playback {
                     continue;
                 }
                 let center = (x[i] + x[j]) * 0.5;
-                let rad = if i >= split {
+                let rad = if is_h(i)||is_h(j) {0.047} else if i >= split {
                     0.116
                 } else if residue(i) == selected {
                     0.09
@@ -283,9 +318,11 @@ impl Playback {
             let mut drawn = None;
             if ex.show_bond && hit(run, ex, sample) {
                 if let Some([d, h, a]) = track_ids(doc, ex) {
-                    mesh.cylinder(x[d], x[h], 0.043, Vec3::splat(0.84));
-                    mesh.ball(x[h], 0.095, Vec3::splat(0.92), 9, 12);
-                    mesh.dash_tint(x[h], x[a], mesh::TEAL);
+                    if !probing {
+                        mesh.cylinder(x[d], x[h], 0.043, Vec3::splat(0.84));
+                        mesh.ball(x[h], 0.095, Vec3::splat(0.92), 9, 12);
+                    }
+                    mesh.dash_tint(if probing && !t.show_h {x[d]} else {x[h]}, x[a], mesh::TEAL);
                     drawn = Some([d.min(a), d.max(a)]);
                 }
             }
@@ -348,6 +385,7 @@ impl Playback {
                         || j < split
                         || i >= x.len()
                         || j >= x.len()
+                        || is_h(i) || is_h(j)
                         || !visible(i)
                         || !visible(j)
                     {
@@ -448,12 +486,13 @@ fn plot(
     t.focus = Some(sample);
     t.interactive = true;
     t.target = threshold;
+    t.wrapped_degrees = title == "Torsion · °";
     ui.strong(title);
     t.height = (ui.available_height() - 4.).max(64.);
     t.show(ui)
 }
 
-fn plot_panel(ui: &mut Ui, d: &J, p: &Playback, ex: &mut Explore) -> Option<usize> {
+fn plot_panel(ui: &mut Ui, d: &J, p: &Playback, ex: &mut Explore, selected: &str) -> Option<usize> {
     let [a, b] = p.ids.map(|i| &d["runs"][i]);
     let times = samples(&a["traces"]["ps"]);
     let s = p.sample[p.frame];
@@ -467,7 +506,11 @@ fn plot_panel(ui: &mut Ui, d: &J, p: &Playback, ex: &mut Explore) -> Option<usiz
             (Graph::Environment, "Conditions"),
             (Graph::Migration, "Migration"),
             (Graph::Breakdown, "Motion"),
+            (Graph::Atoms,"Atoms"),
         ] {
+            if mode == Graph::Atoms && !probe::same(d, selected, &ex.triple) {
+                continue;
+            }
             if mode == Graph::Geometry && ex.triple.is_empty() {
                 continue;
             }
@@ -479,6 +522,11 @@ fn plot_panel(ui: &mut Ui, d: &J, p: &Playback, ex: &mut Explore) -> Option<usiz
         muted(ui, "A solid   ·   B dashed");
     });
     let charts = match ex.graph {
+        Graph::Atoms => vec![
+            ("Torsion · °","torsion",None),
+            ("Backbone · Å","backbone",None),
+            ("Local polar H · Å","polarLocal",None),
+        ],
         Graph::Geometry => vec![
             ("Donor–acceptor · Å", "da", Some(3.5)),
             ("H–acceptor · Å", "ha", Some(2.5)),
@@ -511,7 +559,9 @@ fn plot_panel(ui: &mut Ui, d: &J, p: &Playback, ex: &mut Explore) -> Option<usiz
     for group in charts.chunks(cols) {
         ui.columns(group.len(), |uis| {
             for (col, (title, key, target)) in uis.iter_mut().zip(group) {
-                let v = if ex.graph == Graph::Breakdown {
+                let v = if ex.graph == Graph::Atoms {
+                    p.ids.map(|i| &d["probe"]["rows"][i][*key])
+                } else if ex.graph == Graph::Breakdown {
                     p.ids.map(|i| &d["motion"]["rows"][i][*key])
                 } else { [a, b].map(|r| match *key {
                     "fragment" => &r["fragmentRmsd"][&ex.fragment],
@@ -605,11 +655,13 @@ impl Study {
             }
         }
         let motion = ex.graph == Graph::Breakdown;
+        let probing = ex.graph==Graph::Atoms;
+        if !probing && p.framing==Framing::Atoms {p.framing=Framing::Follow;}
         let end_sample = count(&d["plan"]["intervals"]);
         let step = |p: &mut Playback, ex: &mut Explore, next: bool| {
             p.play = false;
             let advance = |at:usize, last:usize| if next {(at+1).min(last)} else {at.saturating_sub(1)};
-            if motion {
+            if motion || probing {
                 ex.cursor = Some(advance(p.sample[p.frame],end_sample));
             } else {
                 p.frame = advance(p.frame, p.len()-1);
@@ -632,6 +684,30 @@ impl Study {
             ui.ctx().request_repaint_after(Duration::from_millis(20));
         }
         let compact = ui.available_width() < 935.;
+        let cameras = |ui: &mut Ui, p: &mut Playback| {
+            if probing && ui.selectable_label(p.focus.is_none() && p.framing==Framing::Atoms,"Fit atoms").clicked() {
+                p.focus=None;p.framing=Framing::Atoms;
+                for cam in [&mut p.cam,&mut p.other_cam] {cam.zoom=1.;cam.pan=egui::Vec2::ZERO;}
+            }
+            for (mode,title) in [(Framing::Protein,"Fit both"),(Framing::Input,"Docking site"),(Framing::Follow,"Follow ligand")] {
+                if ui.selectable_label(p.focus.is_none() && p.framing==mode,title).clicked() {
+                    p.framing=mode;
+                    p.focus=None;
+                    for cam in [&mut p.cam,&mut p.other_cam] {cam.zoom=1.;cam.pan=egui::Vec2::ZERO;}
+                    if mode==Framing::Protein {p.full=true;}
+                    if mode==Framing::Input && !motion && !probing {p.reference=true;}
+                }
+            }
+            ui.separator();
+            if ui.toggle_value(&mut p.separate,"Independent cameras").changed() {
+                p.other_cam=p.cam.clone();
+            }
+            ui.toggle_value(&mut p.overlay,"Overlay A/B").on_hover_text("Other ligand in teal in the same protein frame");
+            if !motion && !probing {
+                ui.toggle_value(&mut p.reference,"Input pose").on_hover_text("Violet carbons mark the original docking pose");
+            }
+            ui.toggle_value(&mut p.trail,"Centroid trail").on_hover_text("One dot per saved ligand center through the current sample. Periodic wrapping can cause jumps.");
+        };
         let layer_controls = |ui: &mut Ui, p: &mut Playback| {
             ui.toggle_value(&mut p.full, "Whole solute");
             ui.toggle_value(&mut p.water, "Nearby solvent")
@@ -666,32 +742,18 @@ impl Study {
                     });
             }
             if compact {
-                ui.menu_button("View", |ui| layer_controls(ui, p));
+                ui.menu_button("View", |ui| {
+                    layer_controls(ui, p);
+                    if probing { cameras(ui, p); }
+                });
             } else {
                 layer_controls(ui, p);
             }
             layout.toggle(ui);
         });
-        ui.horizontal_wrapped(|ui| {
-            for (mode,title) in [(Framing::Protein,"Fit both"),(Framing::Input,"Docking site"),(Framing::Follow,"Follow ligand")] {
-                if ui.selectable_label(p.focus.is_none() && p.framing==mode,title).clicked() {
-                    p.framing=mode;
-                    p.focus=None;
-                    for cam in [&mut p.cam,&mut p.other_cam] {cam.zoom=1.;cam.pan=egui::Vec2::ZERO;}
-                    if mode==Framing::Protein {p.full=true;}
-                    if mode==Framing::Input && !motion {p.reference=true;}
-                }
-            }
-            ui.separator();
-            if ui.toggle_value(&mut p.separate,"Independent cameras").changed() {
-                p.other_cam=p.cam.clone();
-            }
-            ui.toggle_value(&mut p.overlay,"Overlay A/B").on_hover_text("Other ligand in teal in the same protein frame");
-            if !motion {
-                ui.toggle_value(&mut p.reference,"Input pose").on_hover_text("Violet carbons mark the original docking pose");
-            }
-            ui.toggle_value(&mut p.trail,"Centroid trail").on_hover_text("One dot per saved ligand center through the current sample. Periodic wrapping can cause jumps.");
-        });
+        if !compact || !probing {
+            ui.horizontal_wrapped(|ui| cameras(ui, p));
+        }
         if p.ids != p.choice {
             self.swapping = true;
             let job = json!({"op":"views","key":d["key"],"viewRevision":d["viewRevision"],"left":p.choice[0],"right":p.choice[1],"focus":p.sample[p.frame]});
@@ -742,13 +804,25 @@ impl Study {
                     .range(1.0..=30.)
                     .suffix(" fps"),
             );
-            if !self.selected.is_empty() {
+            if !self.selected.is_empty() && !probing {
                 ui.menu_button(format!("Pairs · {}", named(d, &self.selected)), |ui| {
                     pick_pair(ui, ex, d, &self.selected, p)
                 });
             }
         });
-        if motion {
+        if probing {
+            if vectors::controls(ui,d,&mut ex.tools) {
+                ex.tools.sample=p.sample[p.frame];
+                if ex.tools.picking {
+                    ex.tools.picking = false;
+                    ex.tools.path = probe::ids(&d["probe"]["ids"]);
+                }
+                self.page = 8;
+                p.play = false;
+                return;
+            }
+            if ex.tools.picking {p.play=false;}
+        } else if motion {
             ui.horizontal_wrapped(|ui| {
                 muted(ui,format!("Violet reference   ·   {}",breakdown::baseline(&d["motion"])));
                 for (fit, title) in [(Fit::Off,"Hide"),(Fit::Original,"Original"),
@@ -790,12 +864,21 @@ impl Study {
             muted(ui,format!("{} playback frames. Enter a sample for exact coordinates. Click a contact residue to inspect.",p.len()));
         }
         layout.show(ui, "solvent", |ui| {
-            if let Some(s) = plot_panel(ui, d, p, ex) {
+            if let Some(s) = plot_panel(ui, d, p, ex, &self.selected) {
                 ex.cursor = Some(s);
                 p.play = false;
                 ui.ctx().request_repaint();
             }
         });
+        if probing && ex.graph != Graph::Atoms && ex.tools.picking {
+            ex.tools.picking = false;
+            ex.tools.path = probe::ids(&d["probe"]["ids"]);
+        }
+        if !probing && ex.graph == Graph::Atoms {
+            p.focus = None;
+            p.framing = Framing::Atoms;
+            p.reference = false;
+        }
         let fit = (ex.graph == Graph::Breakdown).then_some(ex.fit);
         p.draw(renderer, d, &self.selected, ex, fit);
         let s = p.sample[p.frame];
@@ -803,6 +886,9 @@ impl Study {
             let c = vec3(&runs[p.ids[slot]]["centroids"][s]);
             breakdown::bounds(d, &p.views[slot][p.frame], p.ghosts[slot].as_deref().unwrap_or(&[]), c, mode)
         }));
+        let inspecting = ex.graph==Graph::Atoms;
+        let bounds=inspecting.then(||[0,1].map(|i|vectors::bounds(d,&ex.tools,p.ids[i],&p.views[i][p.frame],s)));
+        let mut picked_atom=None;
         let mut picked = None;
         let peer = p.peer.get_or_insert_with(|| renderer.second_view()).clone();
         let scene = ui.available_rect_before_wrap();
@@ -827,7 +913,9 @@ impl Study {
                     col.horizontal_wrapped(|ui| {
                         ui.add_space(6.);
                         ui.strong(if i == 0 { "A" } else { "B" });
-                        if fit.is_some() {
+                        if inspecting {
+                            vectors::header(ui,d,&ex.tools,p.ids[i],s,&p.views[i][p.frame]);
+                        } else if fit.is_some() {
                             ui.monospace(breakdown::readout(&d["motion"]["rows"][p.ids[i]],s));
                         } else {
                             ui.monospace(format!("RMSD {:.3} Å", num(&r["traces"]["rmsd"][s])));
@@ -840,6 +928,7 @@ impl Study {
                         (c, 5.5)
                     } else {
                         match p.framing {
+                            Framing::Atoms => bounds.map(|b|(b[i].0,b[0].1.max(b[1].1))).unwrap_or((p.center,p.extent)),
                             Framing::Protein => (p.center, p.extent),
                             Framing::Input => (p.origin, 10.),
                             Framing::Follow if follow.is_some() => {
@@ -877,6 +966,15 @@ impl Study {
                         true,
                     );
                     let x = &p.views[i][p.frame];
+                    if inspecting {
+                        vectors::arrows(col,rect,camera,center,extent,d,&ex.tools,p.ids[i],s,x);
+                        if ex.tools.show_h && ex.tools.vectors!=4 {
+                            if let Some(h)=ex.tools.hydrogen {
+                                annotate(col,rect,camera,x[h],center,extent,
+                                    format!("{}   ·   H",probe::atom(d,h)),1);
+                            }
+                        }
+                    }
                     if let Some(point) = col
                         .input(|input| input.pointer.hover_pos())
                         .filter(|p| rect.contains(*p))
@@ -900,7 +998,9 @@ impl Study {
                                 let (key, atom) =
                                     raw(&d["atoms"][idx][1]).rsplit_once(':').unwrap();
                                 col.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                                let hint = format!("{} · {atom}   Click to inspect", named(d, key));
+                                let custom=inspecting && (ex.tools.picking || d["atoms"][idx][0]=="H");
+                                let hint = if custom {format!("{}   ·   Select atom",probe::atom(d,idx))}
+                                    else {format!("{} · {atom}   Click to inspect", named(d, key))};
                                 let painter = col.painter_at(rect);
                                 let galley = painter.layout_no_wrap(
                                     hint,
@@ -921,7 +1021,7 @@ impl Study {
                                     painter.galley(xy + egui::vec2(7., 4.), galley, pal.ink);
                                 }
                                 if clicked {
-                                    picked = Some((key.to_owned(), p.ids[i]));
+                                    if custom {picked_atom=Some(idx);} else {picked=Some((key.to_owned(), p.ids[i]));}
                                 }
                             }
                         }
@@ -982,6 +1082,29 @@ impl Study {
                 }
             });
         });
+        if let Some(i)=picked_atom {
+            p.play=false;
+            if ex.tools.picking {
+                if !probe::neighbors(d,&ex.tools.path).contains(&i) {
+                    self.note="Choose a distinct atom bonded to the last pick.".into();
+                } else {
+                    self.note.clear();
+                    ex.tools.path.push(i);
+                    if ex.tools.path.len()==4 {
+                        let path=ex.tools.path.clone();
+                        ex.tools.tab=1;
+                        ex.tools.sample=s;
+                        ex.tools.picking=false;
+                        let anchor=d["motion"]["sample"].as_u64().map(|v|v as usize);
+                        self.request_probe(path,anchor);
+                        return;
+                    }
+                }
+            } else {
+                ex.tools.hydrogen=Some(i);
+                ex.tools.vectors=5;
+            }
+        }
         if let Some((key, run)) = picked {
             self.diagnostic = run;
             self.selected = key;

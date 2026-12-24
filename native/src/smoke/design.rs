@@ -37,6 +37,12 @@ const PAGES: &[(&str, usize)] = &[
     ("motion-centered", 8),
     ("motion-fit", 8),
     ("motion-fragments", 8),
+    ("atom-events", 8),
+    ("atom-torsion", 8),
+    ("atom-residue", 8),
+    ("atom-vectors", 8),
+    ("atom-hidden", 8),
+    ("atom-axis", 8),
 ];
 impl App {
     pub(super) fn design_check(&mut self, ctx: &egui::Context) {
@@ -52,7 +58,7 @@ impl App {
             self.tab = tab;
             self.shell.layout.expanded = matches!(
                 name,
-                "compare" | "binding" | "geometry" | "regions" | "conditions" | "focus" | "overlay" | "motion-original" | "motion-centered" | "motion-fit" | "docking"
+                "compare" | "binding" | "geometry" | "regions" | "conditions" | "focus" | "overlay" | "motion-original" | "motion-centered" | "motion-fit" | "atom-vectors" | "atom-axis" | "docking"
             );
             self.shell.layout.compact = flag("--small-window") && name != "docking";
             self.system = if name == "new-study" { 4 } else { 2 };

@@ -90,7 +90,7 @@ impl Capture {
         let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091"||s=="--check-092"||s=="--check-093"||s=="--check-viewer");
         let motion = std::env::args_os().any(|s|s=="--check-solvent"||s=="--check-refinement"||s=="--check-complex"||s=="--check-abl" || s=="--check-motion" || s=="--check-water");
         let typing = std::env::args_os().any(|s| s == "--check-086");
-        let worksheet=std::env::args_os().any(|s|s=="--check-084");
+        let worksheet=std::env::args_os().any(|s|s=="--check-084"||s=="--check-bbb");
         let interface=std::env::args_os().any(|s|s=="--check-083");
         let properties = std::env::args_os().any(|s| s == "--check-properties");
         let workspace = properties || std::env::args_os().any(|s| s == "--check-workspace");
@@ -727,7 +727,7 @@ impl App {
 impl App {
     fn worksheet_check(&mut self, ctx: &egui::Context) {
         use std::io::Write;
-        let names = ["import", "worksheet", "measured", "bbb", "withheld"];
+        let names = ["import", "worksheet", "measured", "bbb", "withheld","candidate","neighbors","comparison"];
         let state = self.capture.as_mut().unwrap();
         let step = state.step;
         ctx.request_repaint();
@@ -754,8 +754,12 @@ impl App {
             );
         }
         if step == 3 {
-            assert_eq!(self.bbb["schema"], "oxiranyl-bbb/3", "{}", self.jobs.status);
+            assert_eq!(self.bbb["schema"], "oxiranyl-bbb/4", "{}", self.jobs.status);
             assert!(self.bbb["score"].is_number());
+        }
+        if step >= 5 {
+            assert_eq!(self.bbb["panel"]["status"], "Exploratory");
+            assert_eq!(self.bbb_images.iter().flatten().count(), 3);
         }
         if step == 4 {
             assert_eq!(self.bbb["status"], "Withheld");
@@ -815,6 +819,12 @@ impl App {
                 self.record = 0;
                 self.predict_bbb();
             }
+            4 if std::env::args_os().any(|s|s=="--check-bbb") => {
+                self.load("Benzoic-acid.mol".into(),include_str!("../../chemflow/web/Benzoic-acid.mol").into());
+                self.predict_bbb();
+            }
+            5 => self.bbb_section=1,
+            6 => self.bbb_section=2,
             _ => {
                 self.capture = None;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);

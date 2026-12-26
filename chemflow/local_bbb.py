@@ -115,7 +115,7 @@ def predict(job):
     values, _, _ = _describe(None, None, mol)
     mol = Chem.RemoveHs(checked_ligand(mol))
     smiles = Chem.MolToSmiles(mol)
-    result = dict(schema="oxiranyl-bbb/3", record=job.get("record", 0) + 1,
+    result = dict(schema="oxiranyl-bbb/4", record=job.get("record", 0) + 1,
                   sha256=hashlib.sha256(job["ligand"].encode()).hexdigest(), smiles=smiles,
                   values=values, model="Martins random forest · 300 trees", modelSHA256=SHA256,
                   rdkit=rdBase.rdkitVersion, baselineThreshold=THRESHOLD, comparison=archived_errors(),
@@ -147,6 +147,10 @@ def predict(job):
     result["policy"].update(domain="Exploratory Tanimoto screen", domainThreshold=rule["similarity"],
                             uncertaintyBand=[rule["negative"],rule["positive"]], sha256=POLICY_SHA,
                             reportSHA256=CHECK_SHA)
-    return dict(result, status="Exploratory", score=s, label=category, reason=reason,
+    from .bbb_panel import panel, drawings
+    candidate = panel(smiles)
+    if job.get("drawReferences") is True and "neighbors" in candidate:
+        result["drawings"] = drawings(candidate["neighbors"])
+    return dict(result, panel=candidate, status="Exploratory", score=s, label=category, reason=reason,
                 baselineLabel="BBB+" if s >= THRESHOLD else "BBB−", policyComparison=comparison,
                 trainingParent=seen, benchmark=model["benchmark"])

@@ -1,8 +1,18 @@
-# Active handoff · 17 December 2026
+# Active handoff · 26 December 2026
 
 Check the branch, revision, working changes and [map](MAP.md) before resuming.
 
-## Pocket tools candidate
+## BBB development candidate 0.25.0
+
+**Observed.** Branch `codex/bbb-evidence-0250` started at `7e3e07e`. Routine native delegation is enabled at `81c64cf`. Chemistry, evidence and interface specialists provided read-only findings. The parent wrote the changes. Glass retains automatic independent review. No controller or approval is claimed.
+
+**Executed.** The approved public data work used the [frozen plan](../docs/bbb-025-plan.md), [input hashes](../benchmarks/bbb-sources.json) and [report](../benchmarks/mac-bbb-025.json). Local evidence lives under `build/v025`. Initial access failures, malformed rows, RDKit warnings and two non-identical calibrator hashes were retained. A fixed reduction order produced identical fit3 and fit4 outputs. Synthetic packaging checks and Apple M5 render checks covered the three BBB views. The first sandboxed software run could not bind loopback. The permitted loopback run passed. No private studies, receptor downloads, docking or dynamics.
+
+**Predictions and limits.** Read the [user guide](../docs/bbb-025.md). The calibrated candidate made five fewer false-positive calls on a previously examined cohort. A prospective advantage is unproven. Further work requires verified negative data, external evaluation and additional scientific approval. The 0.24 predictor remains the primary call.
+
+**Pending.** Retain a frozen verification report on the exact published revision. Return it to the authorized controller when available. Keep scientific promotion and distribution INCOMPLETE until the independent gates pass.
+
+## Historical pocket tools candidate
 
 **Integration.** The development branch `codex/pocket-tools` joins native workflow revision `9d3d86f00413bd3168e3c78a27e29d9b5c71f6f7` and viewer revision `d507d28c166c611a1ac887c1b4ba898c6939c175`. See [methods, controls and usage](../docs/pocket-tools.md). No new Glass assignments or independent reviewer available. INCOMPLETE for release and scientific promotion.
 

@@ -1,0 +1,57 @@
+{
+  "B3DB.tsv": {
+    "url": "https://raw.githubusercontent.com/theochem/B3DB/75dab1cc607bb7a03f3de5c576cffd223e767844/B3DB/B3DB_classification.tsv",
+    "terms": "CC0",
+    "sha256": "47a160aea1551423ead2aab70b301fb1646aea03cf151fd614eb37c78fa55b82"
+  },
+  "bbb_martins.tab": {
+    "url": "https://dataverse.harvard.edu/api/access/datafile/4259566",
+    "terms": "Existing public pilot, training only",
+    "sha256": "eb32676c7bf6e2bcd98b7625186bbb2ba4e4644c1d1468dfa18b6be665bd5e98"
+  },
+  "regression.tsv": {
+    "url": "https://raw.githubusercontent.com/theochem/B3DB/75dab1cc607bb7a03f3de5c576cffd223e767844/B3DB/B3DB_regression.tsv",
+    "terms": "CC0",
+    "sha256": "1be4e33ab1fa1d99897541b6e0a9a00cd6061cf970a36dc838e640407735eba1"
+  },
+  "external.tsv": {
+    "url": "https://raw.githubusercontent.com/theochem/B3DB/75dab1cc607bb7a03f3de5c576cffd223e767844/B3DB/B3DB_classification_external.tsv",
+    "terms": "CC0",
+    "sha256": "84940d866f7cb53b361c38e787143c20b65641b57040006e020609f9d6f242cf"
+  },
+  "PETBD.csv": {
+    "url": "https://raw.githubusercontent.com/GDUT-Computer-Medical-Science-Team/PETBD-QSAR/d535a469976444e3bd3cb7439b9a0681cb00f5b1/data/PTBD_v20240912.csv",
+    "terms": "Reserved, check dataset terms",
+    "sha256": "3d8a8ecffe98942692d063c60b2476cb0a3357fda81e442dd1646c00fddd6c41"
+  },
+  "S.csv": {
+    "url": "https://raw.githubusercontent.com/tongxiaochu/BBB_uncertainty_project/5486ab6ab1c14cf5948f2807d3ef7c6529ea60f2/dataset/Sdata-process-flow-step5-testdata.csv",
+    "terms": "Reserved, verify source labels",
+    "sha256": "277b01d8eb47d2ec6f1018d8ef3fac9c1d39ecfa112b23a0c8c158e301fbe721"
+  },
+  "abc.xlsx": {
+    "url": "https://doi.org/10.1021/acs.molpharmaceut.5c01065.s002",
+    "terms": "CC BY-NC 4.0 • Daood et al. • research use",
+    "sha256": "06ae53b432186a89dfd4c5a0be34f23de101780380a1a24f8023040c77cc2b03"
+  },
+  "unbound.pdf": {
+    "url": "https://doi.org/10.3389/fddsv.2024.1360732.s002",
+    "terms": "CC BY 4.0 • Morales et al.",
+    "sha256": "f28cd2a4ee69365775ed3372fa56ae059f8a6f5f3429ade25d2f79e080d7722c"
+  },
+  "kp.txt": {
+    "url": "PDFKit extraction of unbound.pdf",
+    "terms": "CC BY 4.0 • Morales et al.",
+    "sha256": "1ff00a75914166957501f2b320b3c9250ed1e6aa5c94b656af9aee52d26b3a4a"
+  },
+  "rat.docx": {
+    "url": "https://doi.org/10.1007/s11095-025-03828-0",
+    "terms": "CC BY 4.0 • Reserved, names only",
+    "sha256": "6c316e0694222eb2bef0077ef3af2eee44a7b7b631e89fe355f1ff9625382ea3"
+  },
+  "PAMPA.csv": {
+    "url": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/assay/aid/1508612/CSV",
+    "terms": "NCATS PubChem AID 1508612, model only",
+    "sha256": "d5f4dad829f4a2972aa9a08a8cfbb74618d4ad7e9d5600b0e5c1f2df6fd381e6"
+  }
+}

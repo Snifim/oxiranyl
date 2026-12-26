@@ -1,0 +1,10 @@
+# Oxiranyl BBB data acknowledgements
+
+The 0.25 research panel is for noncommercial use. Retain these credits with copies. No endorsement is implied. The [source manifest](../benchmarks/bbb-sources.json) pins the exact downloads used on 26 December 2026. The application uses locally generated model parameters and fingerprints. Only the B3DB reference subset includes named structures and measurements.
+
+* Historical classification and total logBB use [Meng et al., B3DB](https://doi.org/10.1038/s41597-021-01069-5), [CC0](https://github.com/theochem/B3DB/blob/75dab1cc607bb7a03f3de5c576cffd223e767844/LICENSE). The classifier also uses the [Martins BBB table](https://dataverse.harvard.edu/api/access/datafile/4259566) from the existing public pilot.
+* Artificial membrane permeability uses [NIH NCATS, PubChem BioAssay 1508612](https://pubchem.ncbi.nlm.nih.gov/bioassay/1508612). We encoded high permeability as 1 and low or moderate as 0.
+* Substrate activity and a subset of unbound rat measurements use [Daood et al., Machine Learning Modeling for ABC Transporter Efflux and Inhibition, supplement 2](https://doi.org/10.1021/acs.molpharmaceut.5c01065.s002), Tables S2 and S5. The [supplement record](https://api.figshare.com/v2/articles/30402037) specifies [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Noncommercial research only. No DrugBank validation sheet, inhibitor or predicted substrate values were used as targets.
+* Additional unbound measurements use [Morales, Ruiz, Stratford and Talevi, Application of machine learning to predict unbound drug bioavailability in the brain, supplementary sheet 2](https://doi.org/10.3389/fddsv.2024.1360732.s002), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Changes include selecting endpoints and eligible rows, resolving exact duplicates by exclusion or retaining a single agreed value, calculating features and training models. Rat ratios were converted to base-10 logarithms for fitting. None of the transformed data should be attributed to the original authors as their own analysis.

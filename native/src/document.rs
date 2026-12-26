@@ -99,6 +99,7 @@ impl App {
             self.source = text;
             self.records = records;
             self.editor.loaded();
+            self.bbb_images.clear();
             self.bbb = J::Null;
             self.bbb_error = None;
             self.record = index;

@@ -6,6 +6,7 @@ mod cp17;
 mod validation;
 mod overlays;
 mod bbb;
+mod bbb_panel;
 mod strain;
 mod variant;
 mod document;
@@ -147,6 +148,8 @@ struct App {
     strain: strain::Panel,
     bbb_pending: Option<(String,usize)>,
     bbb: J,
+    bbb_section: usize,
+    bbb_images: Vec<Option<egui::TextureHandle>>,
     bbb_error: Option<String>,
     document: document::Document,
     inspector: bool,
@@ -222,6 +225,8 @@ impl App {
             strain: Default::default(),
             bbb_pending: None,
             bbb: J::Null,
+            bbb_section: 0,
+            bbb_images: Vec::new(),
             bbb_error: None,
             document: Default::default(),
             sidebar,
@@ -287,6 +292,7 @@ impl App {
             Ok(records) => {
                 self.document = Default::default();
                 self.editor=Default::default();
+                self.bbb_images.clear();
                 self.bbb = J::Null;
                 self.bbb_error = None;
                 self.records = records;
@@ -374,6 +380,9 @@ impl App {
                     self.record = old;
                     self.request_file(self.file.clone(), self.source.clone(), selected);
                 } else if self.record != old {
+                    self.bbb = J::Null;
+                    self.bbb_images.clear();
+                    self.bbb_error = None;
                     self.selected = None;
                     self.shell.reset_workspace()
                 }
@@ -1486,8 +1495,7 @@ impl eframe::App for App {
                 if job=="study_dock" && self.ensemble.running(){self.ensemble.finish(&mut self.jobs,result);}
                 else if job=="study_strain" {self.strain.accept(result); self.v.revision+=1;} else if job=="study_motion" {self.motion.ready(result, &self.jobs.status);} else if job=="study_panel" {self.dashboard.ready(result,&self.jobs.status);} else if job=="study_edit" {self.editor.ready(result,&self.jobs.status);self.v.revision+=1;} else if job == "study_bbb" {
                     if self.bbb_pending.take().is_some_and(|(source,i)| source==self.source && i==self.record) {
-                        self.bbb_error = result.is_null().then(||self.jobs.status.clone());
-                        self.bbb=result;
+                        self.accept_bbb(ctx, result);
                     } else {self.jobs.status="Molecule changed. Predict again for this record.".into();}
                 } else if job=="study_conformer" {self.conformer_ready(result);}
                 else {
@@ -1567,7 +1575,7 @@ impl eframe::App for App {
             ui.label("For the practice worksheet in Reconcile, enter 1.5 mmol for #1 and 1200 µmol for #2. Review the equation. In #3, enter 85 in Isolated mg and 100 in Assay % to see 80.40% yield. This example assumes 100% assay. Leave unknown assay values blank in other worksheets.");
             ui.label("Expand Source and annotations to review linked arrow text. Verify every suggestion. Save worksheet keeps inputs and history. Export CSV gives a report of every step.");
             ui.heading("Blood–brain barrier");
-            ui.label("In BBB, open a public or synthetic molecule, select the record and click Predict BBB. Likely BBB+, Uncertain and Likely BBB− are exploratory. Compare errors and coverage shows results for eligible B3DB molecules. Withheld means no score was assigned. The score cannot measure brain exposure.");
+            ui.label("In BBB, open a public or synthetic molecule, select the record and click Predict BBB. Compare the archived call with the 0.25 candidate, then inspect transporter scores, exposure estimates and measured neighbors. Training overlap limits interpretation. Scores are exploratory. Withheld means no call.");
             ui.heading("Inspect a binding pocket");
             ui.label("Drag to rotate, right-drag to pan and pinch to zoom. Assembly shows the complete model. Reset view returns to the pocket and keeps both opacities.");
             ui.label("Layers opens in the right inspector. Scroll over the model to zoom in Whole, move the front plane in Cutaway or change width in Slice. Shift-scroll moves the slice. Option-scroll zooms in any mode. A shaded cut face shows where the front plane meets the protein envelope.");

@@ -13,15 +13,15 @@ impl App {
             }
         }
         ui.separator();
-        ui.strong("About this model");
-        ui.label("A random forest of 300 trees trained on 1,928 public Martins structures. Its fingerprint describes connectivity and ignores stereochemistry.");
+        ui.strong("Two BBB models");
+        ui.label("0.24 uses connectivity. The 0.25 candidate uses stereochemistry, molecular properties and one generated 3D conformer.");
         small(
             ui,
             "Runs on this Mac. Use public or synthetic molecules only.",
         );
         small(
             ui,
-            "The archived error counts stay the same when you change molecules.",
+            "Each endpoint has its own training set. Matching parents ignores stereochemistry.",
         );
         if !jobs::extended_reader() {
             self.bbb_legacy(ui);
@@ -30,7 +30,7 @@ impl App {
 
     pub fn bbb_page(&mut self, ui: &mut Ui) {
         title(ui, "Blood–brain barrier");
-        ui.label("Compare your molecule with historical BBB class labels. Brain exposure and transport require separate evidence.");
+        ui.label("Explore historical labels, transport and brain exposure. Use public or synthetic structures only.");
         ui.add_space(8.);
         if jobs::extended_reader() {
             ui.horizontal_wrapped(|ui| {
@@ -88,12 +88,30 @@ impl App {
             let r = &self.bbb;
             if !r.is_null() && r["record"] == self.record + 1 {
                 ui.separator();
-                result_panel(ui, r);
+                if r["status"] == "Withheld" {
+                    result_panel(ui, r);
+                } else {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.selectable_value(&mut self.bbb_section, 0, "Predictions");
+                        if r["panel"]["neighbors"].is_array() {
+                            ui.selectable_value(&mut self.bbb_section, 1, "Measured neighbors");
+                        }
+                        ui.selectable_value(&mut self.bbb_section, 2, "Performance");
+                    });
+                    ui.add_space(6.);
+                    match self.bbb_section {
+                        1 => bbb_panel::references(ui, r, &self.bbb_images),
+                        2 => bbb_panel::review(ui),
+                        _ => bbb_panel::results(ui, r),
+                    }
+                    ui.add_space(6.);
+                    ui.collapsing("0.24 result and archived errors", |ui| result_panel(ui, r));
+                }
                 ui.add_space(6.);
                 ui.heading("Molecule profile");
                 small(
                     ui,
-                    "Descriptors give context. Only the connectivity fingerprint enters the model.",
+                    "The candidate also uses stereochemical fingerprints and 3D shape. See the JSON report for descriptors and model details.",
                 );
                 let rows = [
                     ("Formula", "formula"),
@@ -129,13 +147,16 @@ impl App {
         }
         if self.bbb.is_null() {
             static POLICY: std::sync::OnceLock<J> = std::sync::OnceLock::new();
-            policy_panel(
-                ui,
-                POLICY.get_or_init(|| {
-                    serde_json::from_str(include_str!("../../benchmarks/mac-bbb-024.json"))
-                        .expect("BBB evidence")
-                }),
-            );
+            bbb_panel::review(ui);
+            ui.collapsing("Earlier 0.24 decision policy", |ui| {
+                policy_panel(
+                    ui,
+                    POLICY.get_or_init(|| {
+                        serde_json::from_str(include_str!("../../benchmarks/mac-bbb-024.json"))
+                            .expect("BBB evidence")
+                    }),
+                )
+            });
         }
         ui.separator();
         ui.collapsing(
@@ -146,11 +167,13 @@ impl App {
         );
     }
     pub fn predict_bbb(&mut self) {
+        self.bbb_section = 0;
+        self.bbb_images.clear();
         self.bbb = J::Null;
         self.bbb_error = None;
         self.bbb_pending = Some((self.source.clone(), self.record));
         self.jobs.submit(
-            serde_json::json!({"action":"study_bbb","ligand":self.source,
+            serde_json::json!({"action":"study_bbb","drawReferences":true,"ligand":self.source,
             "record":self.record,"suffix":crate::study::suffix(&self.file)}),
         );
     }

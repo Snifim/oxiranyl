@@ -1,6 +1,6 @@
 # Native Codex migration and verification
 
-**Status on 17 December 2026** · The parent can edit and test offline without Glass. Independent review stays with Glass until the researcher authorizes a demonstrated replacement. This branch changes development tooling. It grants no permission to run science.
+**Status on 26 December 2026** · The parent writes and may directly assign up to three read-only Codex specialists. Glass assignments are unnecessary for routine work. Independent review stays with Glass until the researcher authorizes a demonstrated replacement. This branch changes development tooling. It grants no permission to run science.
 
 ## Routine development
 
@@ -62,7 +62,7 @@ On 17 December GitHub reported main unprotected with no required checks. Reposit
 
 ## Cutover and rollback
 
-Demonstrate a native fresh-context reviewer in an isolated host, protected identity separation, automatic post-controller assignment, independent reruns, rejected negative controls, signed evidence and revocation on a nonproduction revision. Obtain explicit researcher authorization before changing Glass routing. Preserve previous review records. Until then keep all current assignments and holds.
+Demonstrate a native fresh-context reviewer in an isolated host, protected identity separation, automatic post-controller assignment, independent reruns, rejected negative controls, signed evidence and revocation on a nonproduction revision. Obtain explicit researcher authorization before changing independent review routing. Preserve previous review records and holds.
 
 To roll back before merge, switch to the original branch with a clean index. After merge revert the migration commit through a reviewed branch, preserve evidence directories and administrator protections, and restore the former Glass handoff. Keep distribution on hold until the original controller and independent checks succeed. Rerun the two-fixture command and compare with the baseline. No application data or profile outside the repository requires rollback.
 

@@ -1,7 +1,7 @@
 # Oxiranyl operating contract
 
 - Read [README](README.md), [map](agents/MAP.md), [handoff](agents/HANDOFF.md), applicable nested instructions and relevant source. Verify the current revision. Preserve unrelated edits.
-- The lead owns integration and writes. Follow [team rules](agents/README.md) and [validation gates](docs/validation.md). Use only existing Glass assignments during transition. Never dispatch the reviewer manually or approve your own work.
+- The lead owns integration and writes. Follow [team rules](agents/README.md) and [validation gates](docs/validation.md). The lead may assign up to three native Codex specialists concurrently for read-only work without Glass. Only the parent writes. Glass retains automatic independent review. Never dispatch the reviewer manually or approve your own work.
 - Keep this development tree public or synthetic and runtime offline. Never inspect, link, mount or log confidential research, private paths or credentials. Never submit structures to external services. Ignore rules and prompts cannot enforce isolation.
 - Require fresh explicit approval for environment changes, coordinate downloads, docking, dynamics, model installation or evaluation, benchmarks and other scientific workloads. Prior Windows RDKit approval covers synthetic descriptors only. Stop on ambiguity, unavailable evidence, access failures or unsupported scope.
 - From the root run `python tests/verify_phase1.py`. Keep evidence and failures. Report actual commands separately from plans, data from assumptions, predictions from measurements. Software checks cannot validate science. Docking scores cannot establish affinity.

@@ -33,6 +33,13 @@ class WorkflowTests(unittest.TestCase):
             shutil.copy(f".codex/agents/{name}.toml", copy / "agents")
         shutil.copy(".codex/config.toml", copy)
         self.assertEqual(set(checks.profiles(copy)), checks.ROLES)
+        specialist = copy / "agents/chemistry.toml"
+        original = specialist.read_text()
+        for term in ("No delegation", "Read-only", "native Codex lead", "No independent approval"):
+            specialist.write_text(original.replace(term, "missing"))
+            with self.assertRaises(ValueError):
+                checks.profiles(copy)
+        specialist.write_text(original)
         path = copy / "agents/reviewer.toml"
         path.write_text(path.read_text().replace("automatic Glass", "manual"))
         with self.assertRaises(ValueError):

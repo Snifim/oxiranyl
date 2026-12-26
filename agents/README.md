@@ -1,8 +1,8 @@
 # Native Codex team
 
-Start with the lead in the parent session. Routine edits and software tests need no delegation. During transition only existing Glass assignments can authorize specialist participation. A new profile is a brief for the matching assignee. If that person or capability is unavailable, record the gap. Keep the release gate closed. Never manufacture an assignment.
+Start with the lead in the parent session. Routine edits and software tests need no delegation. The parent may directly assign up to three concurrent read-only native Codex specialists without Glass. Apply the corresponding profile to each assignment. The lead integrates findings. No specialist can authorize scientific work or approve a release. If that person or capability is unavailable, record the gap. Keep the release gate closed. Never manufacture an assignment.
 
-| Profile | Existing assignment | Deliverable |
+| Profile | Area | Deliverable |
 |---|---|---|
 | [lead](../.codex/agents/lead.toml) | Lead | Own the plan, write changes, resolve conflicts and collect evidence. A spawned lead is advisory. |
 | [chemistry](../.codex/agents/chemistry.toml) | Chemistry | Identity and physical assumptions, atom mapping, method limits and controls |
@@ -12,7 +12,7 @@ Start with the lead in the parent session. Routine edits and software tests need
 | [ux](../.codex/agents/ux.toml) | Lead | Reproduction steps, readability, accessibility and interpretation risks |
 | [reviewer](../.codex/agents/reviewer.toml) | Automatic Glass reviewer only | Independent blocking decision on the frozen revision |
 
-Use the smallest relevant set. Give each read-only investigator one nonoverlapping question, paths, input hashes, approved actions, time budget, acceptance criteria, expected result and stopping conditions. Parallelize independent questions only within assigned capacity. No recursive delegation. Use [handoff.json](handoff.json) and omit empty optional fields in messages. Report conflicts with evidence to the lead and researcher. Keep unsuccessful runs.
+Use the smallest relevant set. Give each read-only investigator one nonoverlapping question, paths, input hashes, approved actions, time budget, acceptance criteria, expected result and stopping conditions. Parallelize independent questions within the three-specialist limit. No recursive delegation. Use [handoff.json](handoff.json) and omit empty optional fields in messages. Report conflicts with evidence to the lead and researcher. Keep unsuccessful runs.
 
 The profiles inherit the parent model. Medium effort suits focused evidence extraction and interaction checks. Higher effort suits chemistry, structural uncertainty, numerical reasoning and review. Use a supported model and effort on the host. The project requests at most three concurrent children. No client feature toggles are required to run the routine command.
 

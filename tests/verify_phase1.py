@@ -59,8 +59,12 @@ def profiles(base):
         require(data.get("model_reasoning_effort", "medium") in ("medium", "high"), "Invalid effort")
         text = data["developer_instructions"]
         if file.stem != "lead":
-            require("Read-only" in text and "No delegation" in text and "Glass" in text,
+            require("Read-only" in text and "No delegation" in text,
                     "Missing specialist boundary")
+        if file.stem not in {"lead", "reviewer"}:
+            require("direct assignment from the native Codex lead" in text
+                    and "No independent approval" in text and "Glass" not in text,
+                    "Invalid native specialist routing")
         if file.stem == "reviewer":
             require(all(word in text for word in ("automatic Glass", "fresh context", "INCOMPLETE", "BLOCK",
                                                     "Never edit", "controller job ID")), "Review rule missing")

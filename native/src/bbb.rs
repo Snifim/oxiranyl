@@ -127,6 +127,16 @@ impl App {
         } else {
             ui.label("The offline predictor requires the packaged Apple Silicon app. Other builds can use the optional classification tools in the inspector.");
         }
+        if self.bbb.is_null() {
+            static POLICY: std::sync::OnceLock<J> = std::sync::OnceLock::new();
+            policy_panel(
+                ui,
+                POLICY.get_or_init(|| {
+                    serde_json::from_str(include_str!("../../benchmarks/mac-bbb-024.json"))
+                        .expect("BBB evidence")
+                }),
+            );
+        }
         ui.separator();
         ui.collapsing(
             "Earlier model comparison   ·   separate from this result",
@@ -138,6 +148,7 @@ impl App {
     pub fn predict_bbb(&mut self) {
         self.bbb = J::Null;
         self.bbb_error = None;
+        self.bbb_pending = Some((self.source.clone(), self.record));
         self.jobs.submit(
             serde_json::json!({"action":"study_bbb","ligand":self.source,
             "record":self.record,"suffix":crate::study::suffix(&self.file)}),
@@ -159,6 +170,47 @@ impl App {
     }
 }
 
+fn policy_panel(ui: &mut Ui, d: &J) {
+    ui.heading("Decision review");
+    let (a, b) = (&d["old"], &d["exploratory"]);
+    ui.label(format!(
+        "B3DB   ·   {} eligible records   ·   {} excluded   ·   same forest",
+        b["n"], d["excluded"]
+    ));
+    ui.horizontal_wrapped(|ui| {
+        for (label, value) in [
+            ("Precision", "precision"),
+            ("Recall", "positiveRecall"),
+            ("Coverage", "coverage"),
+        ] {
+            ui.group(|ui| {
+                ui.vertical(|ui| {
+                    small(ui, label);
+                    ui.strong(format!(
+                        "{:.1}% → {:.1}%",
+                        100. * num(&a[value]),
+                        100. * num(&b[value])
+                    ));
+                });
+            });
+        }
+    });
+    small(ui,"0.50 cutoff → three categories. The new rule defers 189 molecules, including 80 labeled positive.");
+    small(ui,"The positive precision target of 85% on development data did not hold on B3DB. Use these categories for exploration only.");
+    ui.collapsing("Compare errors and coverage", |ui| {
+        let mut rows = Vec::new();
+        for (title,key) in [("False positives","fp"),("True positives","tp"),("False negatives","fn"),("True negatives","tn"),("Uncertain","uncertain"),("Positive labels deferred","uncertainPositive"),("Coverage","coverage"),("Precision","precision"),("False positive rate","falsePositiveRate"),("Positive recall","positiveRecall"),("Negative predictive value","npv")] {
+            let show=|r:&J| if r[key].is_u64() {r[key].to_string()} else {r[key].as_f64().map_or("—".into(),|x|format!("{:.1}%",100.*x))};
+            rows.push(vec![title.to_string(),show(a),show(b)]);
+        }
+        table::show(ui,"policy_counts",&["Measure","0.50","Three categories"],&rows,None);
+        let all=num(&d["retained"]);
+        small(ui,&format!("Across all {} records, the new rule makes {} calls ({:.1}%). The {} excluded records are outside this comparison.",d["retained"],num(&b["n"])-num(&b["uncertain"]),100.*(num(&b["n"])-num(&b["uncertain"]))/all,d["excluded"]));
+        small(ui,"Coverage counts definitive calls. Recall and false positive rate use all eligible positives and negatives respectively. Precision uses positive calls only. Uncertain results count as neither correct nor incorrect.");
+        small(ui,"Thresholds chosen on five scaffold-separated Martins folds. B3DB is a previously examined comparison set. The JSON report includes scaffold bootstrap intervals and calibration bins.");
+    });
+}
+
 fn result_panel(ui: &mut Ui, r: &J) {
     if r["status"] == "Withheld" {
         ui.heading("Withheld");
@@ -169,43 +221,82 @@ fn result_panel(ui: &mut Ui, r: &J) {
         );
         return;
     }
-    let (Some(score), Some(cut), Some(label)) = (
+    let (Some(score), Some(label), Some(sim)) = (
         r["score"].as_f64(),
-        r["threshold"].as_f64(),
         r["label"].as_str(),
+        r["overlap"]["nearestSimilarity"].as_f64(),
     ) else {
-        ui.label("Classification unavailable. Review the result file.");
+        ui.label("Incomplete result. Run Predict BBB again.");
         return;
     };
-    ui.heading(format!("Exploratory BBB class   ·   {label}"));
+    ui.heading(format!("{label}   ·   exploratory"));
+    ui.label(r["reason"].as_str().unwrap_or_default());
     ui.strong(format!(
-        "Raw score   {score:.4}      ·      Positive at ≥ {cut:.2}"
+        "Raw score   {score:.4}     ·     Nearest training similarity   {sim:.3}"
     ));
-    ui.label("This uncalibrated score describes a historical binary class. It cannot give the probability of brain entry.");
-    match r["overlap"]["sourceParent"].as_bool() {
-        Some(true) => {
-            ui.strong(
-                "Parent found in the Martins source table. Inclusion in model fitting is unknown.",
-            );
-        }
-        Some(false) => {
-            ui.label("No parent match in the Martins table. Close analogues may still occur.");
-        }
-        None => {
-            ui.label("Source overlap unknown.");
-        }
+    let policy = &r["policy"];
+    let band = &policy["uncertaintyBand"];
+    let (bounds, _) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width().min(520.), 23.),
+        egui::Sense::hover(),
+    );
+    let bar = bounds.shrink2(egui::vec2(3., 7.));
+    let pos = |s: f64| bar.left() + bar.width() * s as f32;
+    for (l, h, ink) in [
+        (
+            0.,
+            num(&band[0]),
+            crate::chart::series_color(1, ui.visuals().dark_mode),
+        ),
+        (num(&band[0]), num(&band[1]), ui.visuals().weak_text_color()),
+        (
+            num(&band[1]),
+            1.,
+            crate::chart::series_color(2, ui.visuals().dark_mode),
+        ),
+    ] {
+        ui.painter().rect_filled(
+            egui::Rect::from_x_y_ranges(pos(l)..=pos(h), bar.y_range()),
+            2.,
+            ink,
+        );
     }
+    ui.painter().vline(
+        pos(score),
+        bounds.y_range(),
+        (3., ui.visuals().text_color()),
+    );
     small(
         ui,
-        "Applicability to this molecule is unassessed. No validated uncertainty band is available.",
+        &format!(
+            "Original 0.50 cutoff   ·   {}    /    score scale 0 to 1",
+            r["baselineLabel"].as_str().unwrap_or("—")
+        ),
     );
+    ui.label(format!(
+        "Likely BBB−  ≤ {:.2}     ·     Uncertain between     ·     Likely BBB+  ≥ {:.2}",
+        num(&policy["uncertaintyBand"][0]),
+        num(&policy["uncertaintyBand"][1])
+    ));
+    small(ui, &format!("Below {:.4} Morgan Tanimoto similarity the result stays uncertain. The score is uncalibrated. It cannot predict a brain concentration.",num(&policy["domainThreshold"])));
+    ui.label(if r["overlap"]["usedForFit"] == true {
+        "Same normalized parent in the fitting data. Interpret this result as training overlap."
+    } else if r["overlap"]["sourceParent"] == true {
+        "Parent in the source table, excluded from fitting."
+    } else {
+        "No exact training parent match. Related structures may still occur."
+    });
+    small(ui, "Matching ignores stereochemistry. Docking, dynamics and receptor contacts do not enter this model.");
+    ui.separator();
+    policy_panel(ui, &r["policyComparison"]);
+    ui.separator();
     let data = &r["comparison"];
     let Some(summary) = errors(&data["all"]) else {
         ui.label("Archived error counts unavailable.");
         return;
     };
     ui.separator();
-    ui.strong("Archived B3DB results   ·   false positives are common");
+    ui.strong("Original 0.50 cutoff   ·   broader B3DB cohort");
     ui.label(summary);
     ui.collapsing("Compare cohorts and calibration", |ui| {
         let a=&data["all"];

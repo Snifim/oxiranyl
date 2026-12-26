@@ -61,6 +61,7 @@ install -m 755 "$cache/vina-1.2.7-arm64" "$bundle/Contents/MacOS/vina"
 test "$(lipo -archs "$bundle/Contents/MacOS/vina")" = arm64
 codesign --verify --strict "$bundle/Contents/MacOS/vina"
 cp "$cache/vina-license" "$props/Vina-LICENSE.txt"
+cp benchmarks/mac-bbb-024.json chemflow/{imatinib-graph.json,bbb-policy.json.gz,ligand_review.py} "$props/chemflow/"
 cp benchmarks/mac-bbb.json "$props/chemflow/"
 cp chemflow/{custom.py,mac_study.py,study_plan.py,study_record.py,pose_families.py,local_bbb.py,atom_preview.py,bbb-forest.json.gz,studies.py,sar.py,public-inputs.json} "$props/chemflow/"
 

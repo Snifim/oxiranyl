@@ -20,12 +20,60 @@ fn series(ui: &mut Ui, title: &str, v: &[f64], target: Option<f64>, times: &[f64
     ui.strong(title);
     t.show(ui);
 }
+// Only an already restored, exact archive can be a return target. No implicit file access.
+fn matching_pose(src: &J, chem: &J, archive: &J) -> Option<usize> {
+    for key in [
+        "archive",
+        "preparation",
+        "ligand",
+        "model",
+        "output",
+        "receptor",
+    ] {
+        if raw(&src[key]).len() != 64 || !raw(&src[key]).bytes().all(|b|b.is_ascii_hexdigit()) || src[key] != chem[key] {
+            return None;
+        }
+    }
+    for key in [
+        "smiles",
+        "charge",
+        "graphToPose",
+        "pose",
+        "run",
+        "rank",
+        "score",
+    ] {
+        if src[key].is_null() || src[key] != chem[key] {
+            return None;
+        }
+    }
+    let r = &archive["review"];
+    if src["archive"] != archive["archiveSHA256"]
+        || src["output"] != archive["outputSHA256"]
+        || src["ligand"] != r["ligandSHA256"]
+        || src["receptor"] != r["receptorSHA256"]
+        || src["model"] != r["modelSHA256"]
+        || src["charge"] != r["charge"]
+        || !src["smiles"].is_string()
+        || src["smiles"] != r["smiles"]
+        || !src["graphToPose"].is_array()
+        || src["graphToPose"] != r["topology"]["graphToPose"]
+    {
+        return None;
+    }
+    list(&archive["poses"]).iter().position(|p| {
+        p["id"] == src["pose"]
+            && p["rank"] == src["rank"]
+            && p["run"] == src["run"]
+            && p["score"] == src["score"]
+    })
+}
 impl Study {
     pub(super) fn summary_ui(&mut self, ui: &mut Ui, jobs: &Jobs) {
         let d = &self.result;
         let p = &d["plan"];
         let info = &d["info"];
-        let ps = num(&p["timestepFs"])*0.001;
+        let ps = num(&p["timestepFs"]) * 0.001;
         let runs = list(&d["runs"]);
         let mut resume = false;
         let mut load_saved = false;
@@ -42,13 +90,66 @@ impl Study {
             ),
         );
         if d["chemistry"].is_object() {
-            ui.collapsing("Prepared complex and docking source", |ui| handoff::chemistry(ui,&d["chemistry"]));
+            ui.collapsing("Prepared complex and docking source", |ui| {
+                handoff::chemistry(ui, &d["chemistry"])
+            });
+        }
+        if d["ablStart"].is_object() {
+            let src = &d["ablStart"];
+            let (run, rank) = (count(&src["run"]), count(&src["rank"]));
+            if run > 0
+                && rank > 0
+                && ui
+                    .add_enabled(
+                        self.session.is_none() && !jobs.busy(),
+                        egui::Button::new(format!(
+                            "Show 1IEP starting pose · run {run}, rank {rank}"
+                        )),
+                    )
+                    .clicked()
+            {
+                self.return_abl = Some((run - 1, rank - 1));
+            }
+        }
+        if d["startingPose"].is_object() {
+            let src = &d["startingPose"];
+            let archive = &jobs.custom;
+            if let Some(i) = matching_pose(src, &d["chemistry"], archive) {
+                let seed = list(&archive["runs"])
+                    .iter()
+                    .find(|r| r["run"] == src["run"])
+                    .map(|r| r["seed"].to_string())
+                    .unwrap_or_else(|| "—".to_owned());
+                let a = &archive["analysis"];
+                ui.horizontal_wrapped(|ui| {
+                    if ui
+                        .add_enabled(
+                            !jobs.busy() && self.session.is_none(),
+                            egui::Button::new("Show starting pose in Docking"),
+                        )
+                        .clicked()
+                    {
+                        self.return_pose = Some(i);
+                    }
+                    muted(
+                        ui,
+                        format!(
+                            "Docking seed {seed}   ·   rank {}   ·   original family F{} at {} Å",
+                            src["rank"], a["rows"][i]["family"], a["cutoff"]
+                        ),
+                    );
+                });
+            } else {
+                muted(ui,"To return to the starting pose, reopen the original docking archive. The loaded archive or its chemistry does not match this preparation.");
+            }
         }
         if count(&d["leg"]) < total(p) {
             ui.group(|ui| {
                 if let Some(minutes) = d["pausedAfterMinutes"].as_u64() {
                     if d["pauseReason"] == "thermal" {
-                        ui.strong("Paused for thermal pressure. Let your Mac cool before resuming.");
+                        ui.strong(
+                            "Paused for thermal pressure. Let your Mac cool before resuming.",
+                        );
                     } else {
                         ui.strong(format!("Progress saved after the {minutes} min timer"));
                     }
@@ -56,7 +157,11 @@ impl Study {
                         load_saved = ui.button("View completed runs").clicked();
                     }
                 }
-                ui.label(format!("Paused at step {} of run {}", d["step"], count(&d["leg"]) + 1));
+                ui.label(format!(
+                    "Paused at step {} of run {}",
+                    d["step"],
+                    count(&d["leg"]) + 1
+                ));
                 muted(
                     ui,
                     format!(
@@ -64,7 +169,10 @@ impl Study {
                         p["temperatures"], p["seed"], p["salt"], p["equil"]
                     ),
                 );
-                muted(ui, "Resuming keeps the saved device. Start a new batch to change it.");
+                muted(
+                    ui,
+                    "Resuming keeps the saved device. Start a new batch to change it.",
+                );
                 resources::timer(ui, &mut self.pause_minutes, &mut self.resume_ok);
                 ui.checkbox(&mut self.resume_ok, "Authorize remaining runs");
                 resume = ui
@@ -86,12 +194,16 @@ impl Study {
                     "{}  ·  TIP3P  ·  {:.2} nm initial box  ·  {} fs  ·  {:.3} ps sampled per run",
                     raw(&info["field"]),
                     num(&info["boxNm"]),
-                    p["timestepFs"], num(&p["steps"]) * ps
+                    p["timestepFs"],
+                    num(&p["steps"]) * ps
                 ),
             );
         }
         if p["hmr"] == true {
-            ui.colored_label(crate::chart::ink(ui).threshold, "Experimental · 3 Da solute hydrogens. Kinetics may change.");
+            ui.colored_label(
+                crate::chart::ink(ui).threshold,
+                "Experimental · 3 Da solute hydrogens. Kinetics may change.",
+            );
         }
         let flagged = runs
             .iter()
@@ -364,17 +476,28 @@ impl Study {
                         .desired_width(176.),
                 );
                 ui.checkbox(&mut ex.active_only, "Hide zero rows");
-                ui.checkbox(&mut ex.top_only, "Top five").on_hover_text("Top five nonzero residues in any run, including ties");
+                ui.checkbox(&mut ex.top_only, "Top five")
+                    .on_hover_text("Top five nonzero residues in any run, including ties");
             });
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Inspect residue").clicked() { inspect = true; }
-                muted(ui,"Outlined cells lead each run. Click a heading to sort.");
+                if ui.button("Inspect residue").clicked() {
+                    inspect = true;
+                }
+                muted(ui, "Outlined cells lead each run. Click a heading to sort.");
             });
-            let (mut ranked, maxima, cutoffs) = inspector::ranking(keys,runs,bit);
+            let (mut ranked, maxima, cutoffs) = inspector::ranking(keys, runs, bit);
             if let Some(col) = ex.rank.filter(|i| *i < runs.len()) {
-                ranked.sort_by_key(|(_,hits)| if ex.ascending { hits[col] } else { n - hits[col] });
+                ranked.sort_by_key(|(_, hits)| {
+                    if ex.ascending {
+                        hits[col]
+                    } else {
+                        n - hits[col]
+                    }
+                });
             }
-            if ex.rank.is_some() && ui.small_button("Restore residue order").clicked() {ex.rank=None;}
+            if ex.rank.is_some() && ui.small_button("Restore residue order").clicked() {
+                ex.rank = None;
+            }
             let query = ex.residue_filter.trim().to_uppercase();
             let mut matching = 0;
             egui::ScrollArea::both()
@@ -384,20 +507,31 @@ impl Study {
                 .show(ui, |ui| {
                     egui::Grid::new("fp").spacing([6., 3.]).show(ui, |ui| {
                         ui.strong("Residue");
-                        for (i,r) in runs.iter().enumerate() {
+                        for (i, r) in runs.iter().enumerate() {
                             let active = ex.rank == Some(i);
-                            let arrow = if !active { "" } else if ex.ascending { " ↑" } else { " ↓" };
-                            let caption = format!("{} K{arrow}\nseed {}",r["temperature"],r["seed"]);
-                            if ui.add_sized([84.,40.],egui::SelectableLabel::new(active,caption)).clicked() {
+                            let arrow = if !active {
+                                ""
+                            } else if ex.ascending {
+                                " ↑"
+                            } else {
+                                " ↓"
+                            };
+                            let caption =
+                                format!("{} K{arrow}\nseed {}", r["temperature"], r["seed"]);
+                            if ui
+                                .add_sized([84., 40.], egui::SelectableLabel::new(active, caption))
+                                .clicked()
+                            {
                                 ex.ascending = active && !ex.ascending;
-                                ex.rank=Some(i);
+                                ex.rank = Some(i);
                             }
                         }
                         ui.end_row();
-                        for (k,values) in ranked {
+                        for (k, values) in ranked {
                             if !named(d, k).to_uppercase().contains(&query)
-                                || (ex.active_only && values.iter().all(|h| *h==0))
-                                || (ex.top_only && !values.iter().zip(&cutoffs).any(|(h,c)| *h>0 && h>=c))
+                                || (ex.active_only && values.iter().all(|h| *h == 0))
+                                || (ex.top_only
+                                    && !values.iter().zip(&cutoffs).any(|(h, c)| *h > 0 && h >= c))
                             {
                                 continue;
                             }
@@ -412,7 +546,7 @@ impl Study {
                                 *selected = k.to_string();
                                 inspect = true;
                             }
-                            for (slot,hits) in values.into_iter().enumerate() {
+                            for (slot, hits) in values.into_iter().enumerate() {
                                 let frac = hits as f32 / n as f32;
                                 let bg = crate::chart::ink(ui)
                                     .second
@@ -423,9 +557,14 @@ impl Study {
                                     format!("{:.1}%", frac * 100.)
                                 })
                                 .fill(bg);
-                                let button = if hits>0 && hits == maxima[slot] {
-                                    button.stroke(egui::Stroke::new(1.3_f32,crate::chart::ink(ui).primary))
-                                } else {button};
+                                let button = if hits > 0 && hits == maxima[slot] {
+                                    button.stroke(egui::Stroke::new(
+                                        1.3_f32,
+                                        crate::chart::ink(ui).primary,
+                                    ))
+                                } else {
+                                    button
+                                };
                                 let b = ui
                                     .add_sized([84., 26.], button)
                                     .on_hover_text(format!("{hits}/{n} recorded samples"));
@@ -591,11 +730,40 @@ impl Study {
                 &mut self.playback,
             );
         }
-        if inspect {self.open_inspector();}
+        if inspect {
+            self.open_inspector();
+        }
     }
 }
 pub(super) fn choose_run(playback: &mut Playback, slot: usize) {
     if !playback.ids.contains(&slot) {
         playback.choice[0] = slot;
     }
+}
+
+#[test]
+fn return_to_docking_checks_provenance_chemistry_and_pose() {
+    let digest = "e".repeat(64);
+    let src = json!({"archive":digest,"model":digest,"output":digest,"receptor":digest,"preparation":digest,
+        "ligand":digest,"smiles":"CO","charge":0,"graphToPose":[0,1],"run":2,"rank":1,"pose":"2.1","score":-1.1});
+    let mut a = json!({"archiveSHA256":digest,"outputSHA256":digest,"review":{"modelSHA256":digest,
+        "receptorSHA256":digest,"ligandSHA256":digest,"smiles":"CO","charge":0,"topology":{"graphToPose":[0,1]}},
+        "poses":[{},{"id":"2.1","run":2,"rank":1,"score":-1.1}]});
+    assert_eq!(matching_pose(&src, &src, &a), Some(1));
+    for field in [
+        "preparation",
+        "pose",
+        "receptor",
+        "ligand",
+        "run",
+        "score",
+        "charge",
+        "graphToPose",
+    ] {
+        let mut changed = src.clone();
+        changed[field] = J::Null;
+        assert_eq!(matching_pose(&src, &changed, &a), None);
+    }
+    a["review"]["topology"]["graphToPose"] = json!([1, 0]);
+    assert_eq!(matching_pose(&src, &src, &a), None);
 }

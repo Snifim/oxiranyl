@@ -6,6 +6,7 @@ mod cp17;
 mod validation;
 mod overlays;
 mod bbb;
+mod strain;
 mod variant;
 mod document;
 mod dialogs;
@@ -143,6 +144,8 @@ struct App {
     recovery:recovery::Recovery,
     dashboard: validation::Dashboard,
     editor: variant::Editor,
+    strain: strain::Panel,
+    bbb_pending: Option<(String,usize)>,
     bbb: J,
     bbb_error: Option<String>,
     document: document::Document,
@@ -216,6 +219,8 @@ impl App {
             recovery,shell,
             dashboard: Default::default(),
             editor: Default::default(),
+            strain: Default::default(),
+            bbb_pending: None,
             bbb: J::Null,
             bbb_error: None,
             document: Default::default(),
@@ -499,7 +504,7 @@ impl App {
                 });
             }
         }
-        if self.system<4 {
+        if self.system<4 && self.system!=2 {
             small(ui,"Saved example · ligand connectivity only. Bond orders and hybridization unavailable.");
         }
         self.v.stack.inspector(ui,&mut self.jobs.status);
@@ -700,6 +705,19 @@ impl App {
                     "Contact recall   {:.1}%",
                     num(&poses[self.pose]["recall"]) * 100.
                 ));
+                if !self.heatmap {
+                    ui.collapsing("Ranked vs best sampled",|ui|{
+                        small(ui,"Heavy-atom RMSD to crystal in Å. Best sampled uses the reference after docking. Seeds here belong to docking.");
+                        let rows=runs.iter().enumerate().map(|(k,run)|vec![(k+1).to_string(),run["seed"].to_string(),format!("{:.2}",num(&run["poses"][0]["rmsd"])), format!("{:.2}",num(&run["best_rmsd"]))]).collect::<Vec<_>>();
+                        table::show(ui,"recovery",&["Run","Seed","Rank 1","Best"],&rows,None);
+                    });
+                    let mol=Molecule::from(abl,&poses[self.pose]["xyz"]);
+                    mol.inspect_topology(ui);
+                    let key=format!("1iep/{}/{}",self.trial,self.pose);
+                    if let Some(mut job)=self.strain.controls(ui,&key,self.pose,&mut self.jobs,&mut self.v.revision){
+                        job["trial"]=self.trial.into();self.jobs.submit(job);
+                    }
+                }
                 if self.v.style == 2 {
                     small(ui, "Switch to Surface or Ribbons to inspect steric overlaps.");
                 } else if self.heatmap && self.density && !self.show_selected {
@@ -977,6 +995,7 @@ impl App {
                     }
                     if let Some((_,values))=&self.stretch_values {ligand.stretch.clone_from(values);}
                 }
+                if !self.heatmap {self.strain.paint(&format!("1iep/{}/{}",self.trial,self.pose),&mut ligand,!self.stretch);}
                 ligand
             }
             _ => {
@@ -1005,7 +1024,12 @@ impl App {
                     center = vec3(&self.jobs.custom["center"]);
                     radius = num(&self.jobs.custom["size"]) as f32 * 0.7;
                     overlay=self.reference.as_ref().and_then(|r|r.overlay(&self.jobs.custom)).cloned();
-                    Molecule::pose(&self.jobs.custom, self.pose)
+                    let mut mol=Molecule::pose(&self.jobs.custom,self.pose);
+                    if !self.study.preview.active(){
+                        let key=format!("{}/{}",self.jobs.custom["archiveSHA256"].as_str().unwrap_or_default(),self.pose);
+                        self.strain.paint(&key,&mut mol,true);
+                    }
+                    mol
                 }
             }
         };
@@ -1460,9 +1484,11 @@ impl eframe::App for App {
             if job.starts_with("study_") {
                 let result=self.jobs.study.take();
                 if job=="study_dock" && self.ensemble.running(){self.ensemble.finish(&mut self.jobs,result);}
-                else if job=="study_motion" {self.motion.ready(result, &self.jobs.status);} else if job=="study_panel" {self.dashboard.ready(result,&self.jobs.status);} else if job=="study_edit" {self.editor.ready(result,&self.jobs.status);self.v.revision+=1;} else if job == "study_bbb" {
-                    self.bbb_error = result.is_null().then(||self.jobs.status.clone());
-                    self.bbb=result;
+                else if job=="study_strain" {self.strain.accept(result); self.v.revision+=1;} else if job=="study_motion" {self.motion.ready(result, &self.jobs.status);} else if job=="study_panel" {self.dashboard.ready(result,&self.jobs.status);} else if job=="study_edit" {self.editor.ready(result,&self.jobs.status);self.v.revision+=1;} else if job == "study_bbb" {
+                    if self.bbb_pending.take().is_some_and(|(source,i)| source==self.source && i==self.record) {
+                        self.bbb_error = result.is_null().then(||self.jobs.status.clone());
+                        self.bbb=result;
+                    } else {self.jobs.status="Molecule changed. Predict again for this record.".into();}
                 } else if job=="study_conformer" {self.conformer_ready(result);}
                 else {
                     let success=!result.is_null();
@@ -1513,6 +1539,8 @@ impl eframe::App for App {
             ui.label("View vectors in 3D draws arrows from the pinned reference to the displayed frame. Toggle Polar H or select a hydrogen. Pick torsion accepts four bonded atoms in order. All views use the saved solute coordinates.");
             ui.label("Solvent MD → Motion → Ligand motion separates heavy-atom centroid translation, net best-fit rotation and residual deformation. Pick two runs. Enter a sample and choose Pin current sample, then step forward. Each run uses its own reference.");
             ui.label("Choose View sample in 3D. Original, Centered and Best fit move the violet reference only. The recorded pose stays in the protein frame. Follow ligand moves the camera. Use Fit both to judge displacement in context.");
+            ui.label("Docking → Ligand strain and torsions measures an isolated ligand. Pick an axis to scan, then drag across the plot. Compare contacts has Cation–π and Mixed filters. Solvent MD → Summary links back to a matching loaded archive.");
+            ui.label("Atom analysis → Pin sample, advance one frame, then Freeze partners. The two middle rows move one partner while holding the other at the reference. They are coordinate substitutions only.");
             ui.label("Solvent MD → Local studies reopens a saved batch. Select a Summary row for temperature and density checks. A short run cannot establish equilibrium. Motion → Fragments & RMSF shows fragment RMSD from the input pose and atomic fluctuations about each atom’s mean.");
             ui.label("New batch uses 1 fs by default. Switching to 2 fs keeps preset durations and sample times. The experimental 4 fs option changes solute hydrogen masses and requires separate consent. Compare against 1 fs before interpreting changes.");
             ui.label("Contacts outlines the highest occupancy in each run. Sort by temperature and seed, then click a residue name to inspect it across runs. Select a sample on the strip or plots. View sample in 3D opens that exact snapshot. Focus contact zooms into the nearest recorded pair.");
@@ -1539,7 +1567,7 @@ impl eframe::App for App {
             ui.label("For the practice worksheet in Reconcile, enter 1.5 mmol for #1 and 1200 µmol for #2. Review the equation. In #3, enter 85 in Isolated mg and 100 in Assay % to see 80.40% yield. This example assumes 100% assay. Leave unknown assay values blank in other worksheets.");
             ui.label("Expand Source and annotations to review linked arrow text. Verify every suggestion. Save worksheet keeps inputs and history. Export CSV gives a report of every step.");
             ui.heading("Blood–brain barrier");
-            ui.label("In BBB, open a public or synthetic molecule, select the record and click Predict BBB. The raw score compares historical class labels. It cannot measure brain exposure. Compare cohorts and calibration shows archived errors. Withheld means no class was assigned.");
+            ui.label("In BBB, open a public or synthetic molecule, select the record and click Predict BBB. Likely BBB+, Uncertain and Likely BBB− are exploratory. Compare errors and coverage shows results for eligible B3DB molecules. Withheld means no score was assigned. The score cannot measure brain exposure.");
             ui.heading("Inspect a binding pocket");
             ui.label("Drag to rotate, right-drag to pan and pinch to zoom. Assembly shows the complete model. Reset view returns to the pocket and keeps both opacities.");
             ui.label("Layers opens in the right inspector. Scroll over the model to zoom in Whole, move the front plane in Cutaway or change width in Slice. Shift-scroll moves the slice. Option-scroll zooms in any mode. A shaded cut face shows where the front plane meets the protein envelope.");
@@ -1591,6 +1619,17 @@ impl eframe::App for App {
                     ui.set_min_size(ui.available_size());
                     if self.tab == 8 {
                         self.motion.ui(ui, &mut self.jobs, &self.v.renderer,&mut self.shell.layout);
+                        if let Some((trial,i))=self.motion.solvent.return_abl.take() {
+                            if self.d.abl["results"]["runs"][trial]["poses"][i].is_object(){
+                                self.tab=0;self.system=2;self.trial=trial;self.pose=i;
+                                self.inspector=true;self.heatmap=false;self.show_field=false;self.v.reset();self.v.revision+=1;
+                            }
+                        }
+                        if let Some(i)=self.motion.solvent.return_pose.take() {
+                            self.tab=0;self.system=4;self.study.page=4;self.pose=i;
+                            self.study.preview.clear();self.study.edit_visible=false;
+                            self.inspector=true;self.heatmap=false;self.v.reset();self.v.revision+=1;
+                        }
                         if std::mem::take(&mut self.motion.refine.back){self.tab=0;}
                         return;
                     }

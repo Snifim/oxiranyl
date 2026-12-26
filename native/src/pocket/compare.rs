@@ -53,6 +53,10 @@ impl Evidence {
         Self {
             label,
             identity,
+            roles: if system==2 {
+                static GRAPH:std::sync::OnceLock<J>=std::sync::OnceLock::new();
+                GRAPH.get_or_init(||serde_json::from_str(include_str!("../../../chemflow/imatinib-graph.json")).unwrap())["roles"].clone()
+            } else { J::Null },
             ..Default::default()
         }
     }
@@ -250,6 +254,27 @@ fn collect(c: &Catalog, m: &Molecule, e: &Evidence, first: bool, rows: &mut Rows
                 }
             }
         }
+        if !r.extra {
+            for a in &r.atoms {
+                if matches!((res,a.name.as_str()),("LYS","NZ")|("ARG","NH1"|"NH2"|"NE")) {
+                    for (ids,pt,n) in &lig_rings {
+                        if let Some(p)=cation(a.xyz,*pt,*n,a.name.clone(),ids.iter().map(|i|i+1).collect(),true) {
+                            if !add(screens::LABELS[7],p){return false;}
+                        }
+                    }
+                }
+            }
+            if let Some((names,center,n))=ring(r){
+                for (j,l) in m.xyz.iter().enumerate(){
+                    if e.roles["charges"][j].as_i64().unwrap_or(0)>0 {
+                        if let Some(mut p)=cation(*l,center,n,names.join(" "),vec![j+1],false){
+                            p.ligand_element=m.symbols[j].clone();
+                            if !add(screens::LABELS[7],p){return false;}
+                        }
+                    }
+                }
+            }
+        }
         if !lig_rings.is_empty() {
             if let Some((names, center, n)) = ring(r) {
                 for (ids, pt, n2) in &lig_rings {
@@ -278,6 +303,17 @@ fn collect(c: &Catalog, m: &Molecule, e: &Evidence, first: bool, rows: &mut Rows
         }
     }
     true
+}
+
+fn cation(charge:Vec3,center:Vec3,n:Vec3,protein_atoms:String,ligand_atoms:Vec<usize>,protein_charge:bool)->Option<Pair>{
+    let delta=charge-center;
+    let (distance,z)=(delta.length(),delta.dot(n));
+    let offset=(delta-z*n).length();
+    if distance>6. || z.abs()<2.5 || offset>2. {return None;}
+    let (protein,ligand)=if protein_charge {(charge,center)}else{(center,charge)};
+    Some(Pair{protein_atoms,ligand_atoms,protein,ligand,distance,
+        ligand_element:"Ring".into(),hydrogen_bond:None,angle:None,
+        screen:screens::Screen{label:screens::LABELS[7],offset:Some(offset),..Default::default()}})
 }
 
 fn build(
@@ -316,7 +352,7 @@ fn build(
 }
 
 const RULES:&str="Each row compares all atom pairs for one residue and class. Conserved means identical pairs. Shifted includes partial changes. Gained and Lost refer to B. Unassessed means atom correspondence or chemistry is insufficient. Distances show the nearest pair on each side.";
-const GEOMETRY:&str="Heavy pairs ≤4 Å. Short <2 Å. Polar N/O ≤3.5 Å. H geometry passes at D–A ≤3.5 Å, H···A ≤2.5 Å and D–H···A ≥120°. Modeled H uses a planar amide bisector at 1.01 Å. Ionic candidates assume conventional Asp/Glu and Lys/Arg charges. Ring centers ≤5.5 Å. Parallel candidates require ≤30°, offset ≤2 Å and separation ≥3 Å. Hydrophobic candidates use nonpolar C pairs ≤4 Å. Clash risk is a heavy-atom radius overlap >0.4 Å with polar exceptions. See docs/pocket-tools.md. Geometry alone cannot prove a bond.";
+const GEOMETRY:&str="Heavy pairs ≤4 Å. Mixed C···N/O marks proximity only. Cation–π uses a positive site within 6 Å of a ring center, height ≥2.5 Å and lateral offset ≤2 Å. Short <2 Å. Polar N/O ≤3.5 Å. H geometry passes at D–A ≤3.5 Å, H···A ≤2.5 Å and D–H···A ≥120°. Modeled H uses a planar amide bisector at 1.01 Å. Ionic candidates assume conventional Asp/Glu and Lys/Arg charges. Ring centers ≤5.5 Å. Parallel candidates require ≤30°, offset ≤2 Å and separation ≥3 Å. Hydrophobic candidates use nonpolar C pairs ≤4 Å. Clash risk is a heavy-atom radius overlap >0.4 Å with polar exceptions. See docs/pocket-tools.md. Geometry alone cannot prove a bond.";
 fn has_geometry(row: &Row) -> bool {
     row.a
         .iter()
@@ -581,7 +617,7 @@ impl Panel {
     }
     fn export(&self) -> J {
         let id = |e: &Evidence| json!({"label":e.label,"atomIdentity":e.identity,"origin":e.origin,"chemicalRoles":e.roles,"donorHydrogens":e.donors});
-        json!({"schema":"oxiranyl-contact-difference/2","screenVersion":1,"exportedBy":crate::provenance::record(),"frame":self.frame,"rules":RULES,"geometryRules":GEOMETRY,
+        json!({"schema":"oxiranyl-contact-difference/2","screenVersion":2,"exportedBy":crate::provenance::record(),"frame":self.frame,"rules":RULES,"geometryRules":GEOMETRY,
             "interpretation":"All pairs in the receptor frame, grouped by residue and contact class. Nearby pairs may be correlated. Counts are not bond counts or energies. Distances in angstroms. Angles in degrees. Ligand slots from 1.",
             "A":id(&self.a),"B":id(&self.b),"rows":self.rows})
     }
@@ -660,6 +696,10 @@ impl Panel {
         if self.filter == 3 {
             small(ui,"Deposited sites · may be excluded from docking. These are proximity measurements only.");
         }
+        ui.collapsing("How are contacts classified?",|ui| {
+            small(ui,GEOMETRY);
+            small(ui,"Several lines to one residue can describe the same interaction. Count residues separately from atom pairs. Mixed contacts alone cannot identify C–H···O geometry.");
+        });
         let mut selected_filter = self.filter;
         let title = self
             .filter
@@ -1275,4 +1315,16 @@ fn selected_pair_labels_fit_and_do_not_modify_the_comparison() {
             assert_eq!(panel.selected_residue(), Some("A ASP 1"));
         }
     }
+}
+
+#[test]
+fn mixed_contact_and_cation_projection_keep_independent_limits(){
+    assert_eq!(pair_type("CD","NA",4.,false),screens::LABELS[6]);
+    assert_eq!(pair_type("OG","C",3.6,false),screens::LABELS[6]);
+    assert_ne!(pair_type("OG","C",4.01,false),screens::LABELS[6]);
+    let test=|p|cation(p,Vec3::ZERO,Vec3::Z,"NZ".into(),vec![1,2,3],true);
+    assert!(test(Vec3::new(0.,0.,4.)).is_some());
+    assert!(test(Vec3::new(0.,0.,2.4)).is_none());
+    assert!(test(Vec3::new(2.1,0.,4.)).is_none());
+    assert!(test(Vec3::new(0.,0.,6.1)).is_none());
 }

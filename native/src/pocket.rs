@@ -121,6 +121,9 @@ fn pair_type(protein:&str, ligand:&str, distance:f32, extra:bool)->&'static str 
         "Polar pair"
     } else if distance <= 4. && protein.starts_with('C') && matches!(ligand,"C"|"A") {
         "Carbon contact"
+    } else if distance <= 4. && ((protein.starts_with('C') && matches!(ligand,"N"|"O"|"NA"|"OA"|"NS"|"OS"))
+        || (protein.starts_with(['N','O']) && matches!(ligand,"C"|"A"))) {
+        "Mixed C···N/O"
     } else if distance <= 4. { "Close contact" } else { "Nearby" }
 }
 

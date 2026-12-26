@@ -288,7 +288,12 @@ impl Playback {
                     }
                 }
             }
-            for b in list(&doc["bonds"]) {
+            let edges:Vec<_>=list(&doc["bonds"]).iter().filter_map(|b|{
+                let (i,j)=(count(&b[0]),count(&b[1]));
+                (i>=split && j>=split && i<x.len() && j<x.len()).then_some([i,j])
+            }).collect();
+            let adjacent=crate::chemistry::adjacency(x.len(),&edges);
+            for (edge,b) in list(&doc["bonds"]).iter().enumerate() {
                 let (i, j) = (count(&b[0]), count(&b[1]));
                 if i >= x.len() || j >= x.len() || !visible(i) || !visible(j) {
                     continue;
@@ -301,15 +306,13 @@ impl Playback {
                 } else {
                     0.055
                 };
-                for k in [i, j] {
-                    if i >= split && b[2] == 2 {
-                        let off = (x[j] - x[i]).normalize_or_zero().any_orthonormal_vector() * 0.08;
-                        for shift in [-off, off] {
-                            mesh.cylinder(x[k] + shift, center + shift, 0.046, color(k));
-                        }
-                    } else {
-                        mesh.cylinder(x[k], center, rad, color(k));
-                    }
+                if i>=split && j>=split {
+                    let v=&doc["displayOrders"][edge];
+                    let order=crate::chemistry::Order::value(if v.is_number(){v}else{&b[2]});
+                    let off=crate::chemistry::perpendicular(&x,[i,j],&adjacent);
+                    crate::chemistry::bond(&mut mesh,[x[i],x[j]],[color(i),color(j)],rad,order,off,12);
+                } else {
+                    for k in [i,j]{mesh.cylinder(x[k], center, rad, color(k));}
                 }
             }
             self.nearest[slot] = nearest.map(|(i, j)| [i, j]);

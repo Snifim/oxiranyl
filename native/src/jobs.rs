@@ -156,7 +156,7 @@ fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> Result<J, St
     let started = std::time::Instant::now();
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|_|"Worker interrupted")? {break status}
-        if job["action"] == "study_motion" &&
+        if (job["action"] == "study_motion" || job["action"] == "study_strain") &&
             (cancel.load(std::sync::atomic::Ordering::Relaxed) || started.elapsed().as_secs() >= 180) {
             let _ = child.kill();
             let _ = child.wait();

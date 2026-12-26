@@ -1,0 +1,783 @@
+{
+ "atoms": [
+  "C",
+  "C",
+  "C",
+  "C",
+  "C",
+  "N",
+  "C",
+  "O",
+  "C",
+  "C",
+  "C",
+  "C",
+  "C",
+  "N",
+  "C",
+  "C",
+  "N",
+  "C",
+  "C",
+  "C",
+  "C",
+  "C",
+  "C",
+  "C",
+  "N",
+  "C",
+  "N",
+  "C",
+  "C",
+  "C",
+  "C",
+  "C",
+  "C",
+  "C",
+  "N",
+  "C",
+  "N"
+ ],
+ "labels": [
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP3",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP3",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP3",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP3",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP3",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 1,
+   "isotope": 0,
+   "hybridization": "SP3",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP3",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP3",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP3",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": false,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  },
+  {
+   "charge": 0,
+   "isotope": 0,
+   "hybridization": "SP2",
+   "aromatic": true,
+   "stereo": "CHI_UNSPECIFIED"
+  }
+ ],
+ "bonds": [
+  [
+   0,
+   1,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   1,
+   2,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   2,
+   3,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   3,
+   4,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   4,
+   5,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   5,
+   6,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   6,
+   7,
+   2.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   6,
+   8,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   8,
+   9,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   9,
+   10,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   10,
+   11,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   11,
+   12,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   12,
+   13,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   13,
+   14,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   14,
+   15,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   15,
+   16,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   16,
+   17,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   16,
+   18,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   18,
+   19,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   11,
+   20,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   20,
+   21,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   4,
+   22,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   22,
+   23,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   23,
+   24,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   24,
+   25,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   25,
+   26,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   26,
+   27,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   27,
+   28,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   28,
+   29,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   29,
+   30,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   30,
+   31,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   31,
+   32,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   32,
+   33,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   33,
+   34,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   34,
+   35,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   29,
+   36,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   23,
+   1,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   36,
+   25,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   21,
+   8,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   35,
+   30,
+   1.5,
+   "STEREONONE",
+   "NONE"
+  ],
+  [
+   19,
+   13,
+   1.0,
+   "STEREONONE",
+   "NONE"
+  ]
+ ],
+ "names": [
+  "C20",
+  "C19",
+  "C18",
+  "C17",
+  "C16",
+  "N21",
+  "C22",
+  "O29",
+  "C23",
+  "C25",
+  "C26",
+  "C27",
+  "C46",
+  "N48",
+  "C53",
+  "C52",
+  "N51",
+  "C54",
+  "C50",
+  "C49",
+  "C28",
+  "C29",
+  "C15",
+  "C14",
+  "N13",
+  "C9",
+  "N10",
+  "C11",
+  "C12",
+  "C7",
+  "C5",
+  "C6",
+  "C1",
+  "C2",
+  "N3",
+  "C4",
+  "N8"
+ ],
+ "roles": {
+  "charges": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "rings": [
+   [
+    32,
+    31,
+    30,
+    35,
+    34,
+    33
+   ],
+   [
+    29,
+    28,
+    27,
+    26,
+    25,
+    36
+   ],
+   [
+    23,
+    1,
+    2,
+    3,
+    4,
+    22
+   ],
+   [
+    8,
+    9,
+    10,
+    11,
+    20,
+    21
+   ]
+  ],
+  "donorSlots": {}
+ },
+ "smiles": "Cc1ccc(NC(=O)c2ccc(CN3CC[NH+](C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1",
+ "graphToPose": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25,
+  26,
+  27,
+  28,
+  29,
+  30,
+  31,
+  32,
+  33,
+  34,
+  35,
+  36
+ ],
+ "rotors": [
+  [
+   4,
+   5
+  ],
+  [
+   5,
+   6
+  ],
+  [
+   6,
+   8
+  ],
+  [
+   11,
+   12
+  ],
+  [
+   12,
+   13
+  ],
+  [
+   23,
+   24
+  ],
+  [
+   24,
+   25
+  ],
+  [
+   29,
+   30
+  ]
+ ],
+ "sourceSHA": "051b8742c32adc05c07fb486a4e7c9327f84e131cee33ac4e6a568d07553eb38",
+ "archive": "13b1e0cb81bfef2143c313d03650c3ad5a8e2f8b616d67ee8359016a660728eb",
+ "rdkit": "2026.09.3"
+}

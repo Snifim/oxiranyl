@@ -129,6 +129,7 @@ pub(super) fn header(ui: &mut Ui, d: &J, t: &Tools, leg: usize, s: usize, x: &[V
         muted(ui, "Check periodic image · arrows hidden");
         return;
     }
+    if t.vectors!=0 {muted(ui,"Short projection   ⊙ toward you   ⊗ away");}
     let q = &d["probe"];
     let row = &q["rows"][leg];
     if let Some(angle) = row["torsion"][s].as_f64() {
@@ -179,9 +180,7 @@ pub(super) fn arrows(
         let a = project(cam, rect, center, extent, start);
         let b = project(cam, rect, center, extent, x[i]);
         let v = b - a;
-        if v.length() < 1.0 {
-            continue;
-        }
+
         let color = crate::chart::series_color(
             if d["atoms"][i][0] == "H" {
                 3
@@ -192,6 +191,15 @@ pub(super) fn arrows(
             },
             dark,
         );
+        if v.length()<4. {
+            let delta=cam.rot*(x[i]-start);
+            if delta.length()<1e-4 {continue;}
+            paint.circle_filled(b,5.5,appearance::colors(ui).viewport);
+            paint.circle_stroke(b,5.,(1.5,color));
+            if delta.z>=0. {paint.circle_filled(b,2.,color);}
+            else {for sign in [-1.,1.] {let arm=egui::vec2(2.4,sign*2.4);paint.line_segment([b-arm,b+arm],(1.5,color));}}
+            continue;
+        }
         let head = v.normalized() * v.length().min(9.) * 0.75;
         let side = egui::vec2(-head.y, head.x) * 0.52;
         for (width, ink) in [(4., appearance::colors(ui).viewport), (1.8, color)] {

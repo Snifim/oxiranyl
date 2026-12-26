@@ -235,6 +235,8 @@ impl Plan {
 }
 #[derive(Default)]
 pub(crate) struct Study {
+    pub(crate) return_pose: Option<usize>,
+    pub(crate) return_abl: Option<(usize,usize)>,
     form: Plan,
     transfer: Option<handoff::Transfer>,
     session: Option<Session>,
@@ -903,6 +905,15 @@ impl Study {
             }
             if first || self.explore.cursor.is_some(){return false;}
             self.playback.check_probe(&self.result,&self.explore);
+        }
+        if page == 21 {
+            self.page=8;
+            self.explore.tools.tab=3;
+            self.explore.tools.sample=self.explore.motion_sample;
+            if self.result["names"]["A:12"].is_string(){
+                assert_eq!(self.result["probe"]["residue"],"A:12");
+                assert_eq!(list(&self.result["probe"]["rows"][self.playback.ids[0]]["frozen"][self.explore.tools.sample]).len(),4);
+            }
         }
         if page == 14 {
             self.explore.show_fragments = true;

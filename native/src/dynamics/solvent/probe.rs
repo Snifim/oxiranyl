@@ -132,7 +132,12 @@ fn editor(ui: &mut Ui, d: &J, t: &mut Tools) -> Option<Vec<usize>> {
                     };
                     let mut shown = 0;
                     for i in neighbors(d, &t.path[..k]) {
-                        let label = format!("{}   {}", atom(d, i), raw(&d["atoms"][i][2]));
+                        let label = format!(
+                            "{}   {}   {}",
+                            atom(d, i),
+                            raw(&d["atoms"][i][2]),
+                            raw(&d["ligandLabels"][i.to_string()]["hybridization"])
+                        );
                         if !label.to_uppercase().contains(&filter) {
                             continue;
                         }
@@ -152,14 +157,22 @@ fn editor(ui: &mut Ui, d: &J, t: &mut Tools) -> Option<Vec<usize>> {
     apply
 }
 
-const CLASSES: [(&str, &str); 5] = [
+const CLASSES: [(&str, &str); 10] = [
     ("pair", "Selected D–H–A"),
     ("8", "Any H geometry"),
     ("1", "Contact"),
     ("2", "Polar"),
     ("4", "Packing"),
+    ("mixed", "Mixed C···N/O"),
+    ("cho", "C–H···O geometry"),
+    ("ionic", "Ionic candidate"),
+    ("pi", "Parallel rings"),
+    ("cation", "Cation–π"),
 ];
 fn present(row: &J, class: usize, j: usize) -> bool {
+    if class >= 5 {
+        return row["screens"][CLASSES[class].0][j] == true;
+    }
     if class == 0 {
         list(&row["hits"]).iter().any(|v| count(v) == j)
     } else {
@@ -185,10 +198,16 @@ fn transitions(ui: &mut Ui, d: &J, t: &mut Tools, legs: [usize; 2]) -> Option<us
             }
         }
     });
+    ui.collapsing("How are events classified?", |ui|{
+        muted(ui,"One residue can meet several screens. Contact ≤4 Å. Packing means C/S against C/S, polar means N/O against N/O ≤3.5 Å. Mixed means C against N/O ≤4 Å. None establishes attraction.");
+        muted(ui,"Explicit H only. D–A 2–3.5 Å, H–A ≤2.5 Å, angle ≥120°. The separate C–H···O screen uses 2–3.8 Å, ≤2.7 Å and ≥120°. It does not assign oxygen acceptor strength.");
+        muted(ui,"Formal ligand charge vs conventional Asp/Glu or Lys/Arg sites ≤4 Å. Parallel ring centers ≤5.5 Å, tilt ≤30°, separation ≥3 Å. Cation–π ≤6 Å, height ≥2.5 Å. Both use lateral offset ≤2 Å. Missing chemistry is unavailable.");
+    });
     let k = CLASSES[t.class].0;
+    let source = if t.class >= 5 { "changes" } else { "events" };
     ui.horizontal_wrapped(|ui| {
         for (i, id) in legs.iter().enumerate() {
-            let n = list(&q["rows"][*id]["events"][k]).len();
+            let n = list(&q["rows"][*id][source][k]).len();
             ui.selectable_value(
                 &mut t.lane,
                 i,
@@ -202,7 +221,15 @@ fn transitions(ui: &mut Ui, d: &J, t: &mut Tools, legs: [usize; 2]) -> Option<us
     });
     let id = legs[t.lane];
     let row = &q["rows"][id];
-    let events = ids(&row["events"][k]);
+    let events = ids(&row[source][k]);
+    if t.class >= 5
+        && (!row["screens"][k].is_array() || list(&row["screens"][k]).iter().any(J::is_null))
+    {
+        muted(ui,"Incomplete screen · missing chemistry or ambiguous periodic image. Only consecutive measured samples can switch.");
+        if events.is_empty() {
+            return pin;
+        }
+    }
     if events.is_empty() {
         muted(
             ui,
@@ -255,11 +282,34 @@ fn comparison(ui: &mut Ui, d: &J, t: &Tools, legs: [usize; 2]) {
             ui.colored_label(crate::chart::ink(ui).threshold,format!("{leg} · Check periodic images. Cross-image motion and vectors are unavailable."));
         }
         match t.tab {
+            3 => {
+                for (k, name) in ["Reference", "Residue moves", "Ligand moves", "Both move"]
+                    .iter()
+                    .enumerate()
+                {
+                    let v = &row["frozen"][s][k];
+                    let state = match v[3].as_bool() {
+                        Some(true) => "Pass",
+                        Some(false) => "Miss",
+                        None => "—",
+                    };
+                    rows.push(vec![
+                        leg.into(),
+                        name.to_string(),
+                        value(&v[0], ""),
+                        value(&v[1], ""),
+                        value(&v[2], "°"),
+                        state.into(),
+                    ]);
+                }
+            }
             0 => {
                 for j in [reference, Some(s)].into_iter().flatten() {
                     rows.push(vec![
                         format!("{leg}   Sample {}", j + 1),
-                        if present(row, t.class, j) {
+                        if t.class >= 5 && row["screens"][CLASSES[t.class].0][j].is_null() {
+                            "—".into()
+                        } else if present(row, t.class, j) {
                             "Present".into()
                         } else {
                             "Absent".into()
@@ -290,6 +340,14 @@ fn comparison(ui: &mut Ui, d: &J, t: &Tools, legs: [usize; 2]) {
         }
     }
     let headings = match t.tab {
+        3 => [
+            "Run",
+            "Coordinates",
+            "D–A · Å",
+            "H–A · Å",
+            "D–H–A",
+            "Geometry",
+        ],
         0 => [
             "Sample",
             "Event class",
@@ -309,7 +367,10 @@ fn comparison(ui: &mut Ui, d: &J, t: &Tools, legs: [usize; 2]) {
         ],
     };
     crate::table::show(ui, "atom-analysis", &headings, &rows, None);
-    if t.tab == 0 {
+    if t.tab == 3 {
+        muted(ui,"Middle rows hold the other partner at the reference in the protein frame. No relaxation. These hypothetical coordinates can overlap and cannot assign causality.");
+        muted(ui,"Pass requires D–H 0.7–1.25 Å, D–A 2–3.5 Å, H–A ≤2.5 Å and D–H–A ≥120°. A dash means unavailable.");
+    } else if t.tab == 0 {
         muted(ui,"Geometry columns follow the named D–H–A only. The event class may include other pairs. A dash means unavailable.");
         if reference.is_none() {
             muted(
@@ -328,30 +389,42 @@ fn comparison(ui: &mut Ui, d: &J, t: &Tools, legs: [usize; 2]) {
         ids(&q["trio"])
     };
     if !atoms.is_empty() {
-        ui.horizontal_wrapped(|ui| {
-            ui.strong("Atom shifts");
-            for i in atoms {
-                let [a, b] = legs.map(|id| {
-                    let row = &q["rows"][id];
-                    if flagged(row, reference, s) {
-                        "—".to_owned()
-                    } else {
-                        value(&row["shifts"][i.to_string()][s], "")
-                    }
-                });
-                ui.monospace(format!("{}   {a} / {b} Å", tag(d, i)));
-            }
-        });
-        muted(
+        ui.strong("Atom shifts");
+        let mut shifts = Vec::new();
+        for i in atoms {
+            let [a, b] = legs.map(|id| {
+                let row = &q["rows"][id];
+                if flagged(row, reference, s) {
+                    "—".into()
+                } else {
+                    value(&row["shifts"][i.to_string()][s], "")
+                }
+            });
+            shifts.push(vec![
+                if i < count(&d["split"]) {
+                    "Residue".into()
+                } else {
+                    "Ligand".into()
+                },
+                atom(d, i).into(),
+                a,
+                b,
+            ]);
+        }
+        crate::table::show(
             ui,
-            "A / B   ·   Distances from the reference in the protein frame.",
+            "probe-shifts",
+            &["Partner", "Atom", "A · Å", "B · Å"],
+            &shifts,
+            None,
         );
+        muted(ui,"Each distance follows one atom from its own reference in the protein frame. It includes translation, rotation and deformation.");
     }
 }
 fn plots(ui: &mut Ui, d: &J, t: &mut Tools, legs: [usize; 2]) {
     let q = &d["probe"];
     let times = samples(&d["runs"][legs[0]]["traces"]["ps"]);
-    let geometry = t.tab == 0 && !list(&q["trio"]).is_empty();
+    let geometry = matches!(t.tab, 0 | 3) && !list(&q["trio"]).is_empty();
     let charts = if geometry {
         [("D–A · Å", "da"), ("H–A · Å", "ha"), ("D–H–A · °", "angle")]
     } else if t.tab == 2 {
@@ -420,6 +493,19 @@ impl Study {
             self.selected = first_key(&self.result);
         }
         let t = &mut self.explore.tools;
+        if self.page == 7 {
+            if let Some(i) = self
+                .playback
+                .ids
+                .iter()
+                .position(|&id| id == self.diagnostic)
+            {
+                t.lane = i;
+            } else {
+                t.lane = 0;
+                self.playback.choice[0] = self.diagnostic;
+            }
+        }
         t.sample = match self.page {
             5 => self.explore.motion_sample,
             7 => self.explore.inspected,
@@ -610,15 +696,37 @@ impl Study {
             }
             view = ui.button("View vectors in 3D").clicked();
         });
+        ui.collapsing("Ligand chemistry",|ui|{
+            muted(ui,"Double and triple bonds use two and three lanes. Dashed plus solid indicates aromaticity. Stereo tags use source-graph order.");
+            let mut rows=Vec::new();
+            for i in count(&d["split"])..list(&d["atoms"]).len(){
+                let a=&d["ligandLabels"][i.to_string()];
+                if a.is_object(){rows.push(vec![atom(d,i).to_string(),raw(&a["hybridization"]).into(),a["charge"].to_string(),raw(&a["stereo"]).into()]);}
+            }
+            if rows.is_empty(){muted(ui,"No mapped ligand labels available.");}
+            else {crate::table::show(ui,"probe-atom-labels",&["Atom","Hybridization","Charge","Stereo"],&rows,None);}
+        });
         ui.separator();
         ui.horizontal_wrapped(|ui| {
-            for (i, title) in ["Interaction events", "Dihedrals", "Residue motion"]
-                .iter()
-                .enumerate()
+            for (i, title) in [
+                "Interaction events",
+                "Dihedrals",
+                "Residue motion",
+                "Freeze partners",
+            ]
+            .iter()
+            .enumerate()
             {
                 ui.selectable_value(&mut t.tab, i, *title);
             }
         });
+        if t.tab == 3 && list(&q["trio"]).is_empty() {
+            muted(
+                ui,
+                "Choose a residue with a named donor, hydrogen and acceptor to compare partners.",
+            );
+            return;
+        }
         let mut path = ids(&q["ids"]);
         if t.tab == 0 {
             if let Some(before) = transitions(ui, d, t, legs) {
@@ -634,7 +742,7 @@ impl Study {
             self.request_probe(path, r);
             return;
         }
-        if !path.is_empty() && t.tab != 2 {
+        if !path.is_empty() && t.tab < 2 {
             muted(ui, format!("Plotted torsion    {}", track_name(d, q)));
         }
         comparison(ui, d, t, legs);

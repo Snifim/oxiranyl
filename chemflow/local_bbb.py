@@ -1,11 +1,12 @@
 """Offline, single-record BBB classification. Model files contain data only."""
+import base64
 import gzip
 import hashlib
 import json
 import math
 from pathlib import Path
 
-from rdkit import Chem, rdBase
+from rdkit import Chem, rdBase, DataStructs
 from rdkit.Chem import rdFingerprintGenerator
 from rdkit.Chem.MolStandardize import rdMolStandardize
 
@@ -75,6 +76,38 @@ def archived_errors():
     return result
 
 
+POLICY_SHA = "9376a6fc930ddd264347b307c82cf0a9e7eaac706abb148a959af79bf4bd3f44"
+CHECK_SHA = "fb11ba95d356d317af8a1ff754cac9fd48b67b1fbc47b7d258f19e61f6bf7c70"
+
+
+def load_policy(model):
+    raw = MODEL.with_name("bbb-policy.json.gz").read_bytes()
+    path = MODEL.with_name("mac-bbb-024.json")
+    report = (path if path.exists() else MODEL.parents[1]/"benchmarks"/path.name).read_bytes()
+    check(hashlib.sha256(raw).hexdigest() == POLICY_SHA and hashlib.sha256(report).hexdigest() == CHECK_SHA,
+          "BBB decision evidence changed.")
+    index, evidence = json.loads(gzip.decompress(raw)), json.loads(report)
+    check(index["forest"] == evidence["forest"] == SHA256 and index["rdkit"] == rdBase.rdkitVersion
+          and evidence["policySHA256"] == POLICY_SHA and index["rule"] == evidence["rule"]
+          and index["sources"] == evidence["inputs"] == model["sources"]
+          and len(index["parents"]) == len(index["fingerprints"]) == model["train"],
+          "BBB decision evidence incompatible.")
+    return index, evidence
+
+
+def decision(score, similarity, rule):
+    check(all(math.isfinite(x) and 0 <= x <= 1 for x in (score, similarity)) and
+          0 <= rule["negative"] < rule["positive"] <= 1 and 0 <= rule["similarity"] <= 1,
+          "Invalid BBB decision.")
+    if similarity < rule["similarity"]:
+        return "Uncertain", "Low similarity to the fitting cohort. The score alone cannot support a call."
+    if score >= rule["positive"]:
+        return "Likely BBB+", "Above or at the exploratory positive cutoff."
+    if score <= rule["negative"]:
+        return "Likely BBB−", "Below or at the exploratory negative cutoff."
+    return "Uncertain", "Between the two score cutoffs."
+
+
 def predict(job):
     from .mac_study import graph
     from .properties import _describe
@@ -82,13 +115,13 @@ def predict(job):
     values, _, _ = _describe(None, None, mol)
     mol = Chem.RemoveHs(checked_ligand(mol))
     smiles = Chem.MolToSmiles(mol)
-    result = dict(schema="oxiranyl-bbb/2", record=job.get("record", 0) + 1,
+    result = dict(schema="oxiranyl-bbb/3", record=job.get("record", 0) + 1,
                   sha256=hashlib.sha256(job["ligand"].encode()).hexdigest(), smiles=smiles,
                   values=values, model="Martins random forest · 300 trees", modelSHA256=SHA256,
-                  rdkit=rdBase.rdkitVersion, threshold=THRESHOLD, comparison=archived_errors(),
+                  rdkit=rdBase.rdkitVersion, baselineThreshold=THRESHOLD, comparison=archived_errors(),
                   endpoint="Historical binary BBB class", calibrated=False,
                   fingerprint=dict(type="Morgan", radius=2, bits=2048, chirality=False),
-                  policy=dict(version=1, domain="Unassessed", domainThreshold=None,
+                  policy=dict(version=2, domain="Unassessed", domainThreshold=None,
                               uncertaintyBand=None, peptideProxy="Withhold at two or more backbone matches"),
                   overlap=dict(sourceParent=None, usedForFit=None, nearestSimilarity=None),
                   profile="Descriptive context only. The forest uses the fingerprint alone.",
@@ -100,9 +133,20 @@ def predict(job):
     model = load_model()
     parent = rdMolStandardize.Uncharger().uncharge(Chem.Mol(mol))
     seen = parent_id(Chem.MolToSmiles(parent, isomericSmiles=False)) in model["parents"]
-    s = score(model["trees"], FP.GetFingerprint(mol))
-    result["overlap"]["sourceParent"] = seen
-    result["overlap"]["parentSHA256"] = parent_id(Chem.MolToSmiles(parent, isomericSmiles=False))
-    return dict(result, status="Exploratory", score=s, label="BBB+" if s >= THRESHOLD else "BBB−",
-                reason="Score meets the fixed cutoff." if s >= THRESHOLD else "Score below the fixed cutoff.",
+    index, comparison = load_policy(model)
+    query = FP.GetFingerprint(mol)
+    bank = [DataStructs.CreateFromBinaryText(base64.b64decode(a, validate=True))
+            for a in index["fingerprints"]]
+    sim = max(DataStructs.BulkTanimotoSimilarity(query, bank))
+    rule = index["rule"]
+    s = score(model["trees"], query)
+    category, reason = decision(s, sim, rule)
+    key = parent_id(Chem.MolToSmiles(parent, isomericSmiles=False))
+    result["overlap"].update(sourceParent=seen, parentSHA256=key, usedForFit=key in index["parents"],
+                              nearestSimilarity=sim)
+    result["policy"].update(domain="Exploratory Tanimoto screen", domainThreshold=rule["similarity"],
+                            uncertaintyBand=[rule["negative"],rule["positive"]], sha256=POLICY_SHA,
+                            reportSHA256=CHECK_SHA)
+    return dict(result, status="Exploratory", score=s, label=category, reason=reason,
+                baselineLabel="BBB+" if s >= THRESHOLD else "BBB−", policyComparison=comparison,
                 trainingParent=seen, benchmark=model["benchmark"])

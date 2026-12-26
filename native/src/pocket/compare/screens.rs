@@ -1,13 +1,15 @@
 //! Geometry screens annotate the complete, unfiltered pair records.
 use super::*;
 
-pub(super) const LABELS: [&str; 6] = [
+pub(super) const LABELS: [&str; 8] = [
     "H-bond candidate",
     "Hydrophobic",
     "Electrostatic",
     "Parallel rings",
     "Clash risk",
     "Proximity",
+    "Mixed C···N/O",
+    "Cation–π",
 ];
 
 #[derive(Clone, Default, serde::Serialize)]
@@ -82,6 +84,8 @@ pub(super) fn atom(
         LABELS[2]
     } else if overlap.is_some_and(|v| v > 0.4 + 1e-6) && (!polar || distance < 2.) {
         LABELS[4]
+    } else if kind==LABELS[6] {
+        LABELS[6]
     } else if hydrophobic && distance <= 4. {
         LABELS[1]
     } else {
@@ -126,7 +130,7 @@ pub(super) fn filter(rows: &[Row], mode: usize) -> Option<Vec<Row>> {
         rows.iter()
             .filter_map(|row| {
                 // A polar geometry match does not cancel a formal charge pair.
-                if mode == 8 && row.kind == ION {
+                if (mode == 8 && row.kind == ION) || (mode == 12 && row.kind==LABELS[6]) {
                     return Some(row.clone());
                 }
                 let mut view = Row {

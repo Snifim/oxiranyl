@@ -130,6 +130,9 @@ def process(job):
     if action == "study_edit":
         from .atom_preview import preview
         return preview(job)
+    if action == "study_strain":
+        from .ligand_review import review
+        return review(job)
     if action == "study_bbb":
         from .local_bbb import predict
         return predict(job)

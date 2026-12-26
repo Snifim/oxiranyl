@@ -754,7 +754,7 @@ impl App {
             );
         }
         if step == 3 {
-            assert_eq!(self.bbb["schema"], "oxiranyl-bbb/2", "{}", self.jobs.status);
+            assert_eq!(self.bbb["schema"], "oxiranyl-bbb/3", "{}", self.jobs.status);
             assert!(self.bbb["score"].is_number());
         }
         if step == 4 {

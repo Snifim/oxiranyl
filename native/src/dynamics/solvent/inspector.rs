@@ -71,7 +71,12 @@ impl Study {
         }
         self.playback.play = false;
         self.explore.sync(&self.result, &self.selected);
-        if self.page != 7 {
+        if self.page == 8 {
+            self.diagnostic=self.playback.ids[self.explore.tools.lane];
+            self.explore.inspected=self.explore.tools.sample;
+        } else if self.page==5 {
+            self.explore.inspected=self.explore.motion_sample;
+        } else if self.page != 7 {
             self.explore.inspected = self.playback.sample[self.playback.frame];
         }
         if raw(&self.result["inspector"]["key"]) == self.selected {

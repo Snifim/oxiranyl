@@ -23,7 +23,8 @@ impl Data {
         let tv = json(include_str!("../../chemflow/web/tv20s.json"));
         let cp = json(include_str!("../../chemflow/web/tv-results.json"));
         let cf = json(include_str!(concat!(env!("OUT_DIR"), "/cfz.json")));
-        let abl = json(include_str!("../data/docking.json"));
+        let mut abl = json(include_str!("../data/docking.json"));
+        abl["results"]["ligandDisplay"] = json(include_str!("../../chemflow/imatinib-graph.json"));
         let bbb = json(include_str!("../data/bbb.json"));
         let sar = json(
             include_str!("../../chemflow/web/sar-data.js")
@@ -96,6 +97,8 @@ pub struct Molecule {
     pub guides: Vec<(V, V)>,
     pub highlights: Vec<[usize; 2]>,
     pub stretch: Vec<f32>,
+    pub axes: Vec<Option<V>>,
+    pub modeled: Vec<(usize,V)>,
     pub marker: Option<(V, V)>,
 }
 fn bonds(obj: &J) -> Vec<[usize; 2]> {
@@ -122,7 +125,7 @@ impl Molecule {
         };
         // Only a labelled document has ordered bonds. The 1IEP legacy
         // four-column table contains [i,j,k,r0] rather than orders.
-        mol.topology = crate::chemistry::Topology::read(obj, &mol.symbols, &mol.bonds);
+        mol.topology = crate::chemistry::Topology::read(if obj["ligandDisplay"].is_object() {&obj["ligandDisplay"]} else {obj}, &mol.symbols, &mol.bonds);
         mol
     }
     pub fn pose(obj: &J, i: usize) -> Self {

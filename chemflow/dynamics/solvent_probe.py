@@ -158,4 +158,7 @@ def measure(probe, doc, frames, records):
     row["hits"] = [j for j, hit in enumerate(hits) if hit]
     row["events"] = {str(bit): events([v & bit for v in masks]) for bit in (1, 2, 4, 8)}
     row["events"]["pair"] = events(hits)
+    from . import contact_detail
+    row["frozen"] = contact_detail.freeze(trio, split, ref, frames, row, s)
+    contact_detail.screens(probe, doc["topology"], frames, row)
     probe["rows"].append(row)

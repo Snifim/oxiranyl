@@ -747,6 +747,13 @@ impl App {
             small(ui, "Legacy study · Vina scores in kcal/mol · repeatability unrecorded");
             pose_rows(ui, list(&r["poses"]), &mut self.pose, None);
         }
+        if r["schema"]=="oxiranyl-mac-study/3" && r["archiveSHA256"].is_string() {
+            let key=format!("{}/{}",r["archiveSHA256"].as_str().unwrap(),self.pose);
+            if let Some(mut job)=self.strain.controls(ui,&key,self.pose,&mut self.jobs,&mut self.v.revision){
+                job["saved"]=self.jobs.custom.clone();self.jobs.submit(job);return;
+            }
+        }
+        let r=&self.jobs.custom;
         let mut request=None;
         let edit=ui.collapsing("Preview an atom change",|ui|{
             small(ui,"Choose an atom by number or switch to Ligand only and click it. For a reopened study, open the original file in Workspace first.");

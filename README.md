@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.24.0 Mac development candidate · build 50** adds [ligand strain, Freeze partners and three BBB categories](docs/interaction-0240.md). The guide includes the benchmark trade-offs, architecture review and remaining validation work. Independent review remains pending.
+
 **0.23.0 Mac development candidate · build 49** adds [atom analysis for saved Solvent MD runs](docs/dynamics-0230.md). Jump to a contact change, compare dihedrals and residue motion, and follow explicit hydrogens and displacement arrows in 3D. Independent review remains pending. See the [docking and BBB proposal](docs/docking-bbb-next.md).
 
 **0.22.0 Mac development candidate · build 48** adds [ligand translation, rotation and internal deformation](docs/dynamics-0220.md) to saved Solvent MD studies. Pin a reference sample, compare seeds and inspect the residual atom shifts in 3D. Independent review remains pending.

@@ -219,6 +219,13 @@ impl Molecule {
         tint: Option<V>,
         stretch: bool,
     ) {
+        if stretch {
+            for &(i,h) in &self.modeled {
+                let color=V::splat(0.92);
+                m.cylinder(xyz[i],h,0.065,color);
+                m.sphere(h,0.13,color);
+            }
+        }
         let neighbors = if self.topology.orders.is_empty() {
             vec![]
         } else {
@@ -233,6 +240,7 @@ impl Molecule {
                 .filter(|p| stretch && p.is_finite());
             let ink = penalty
                 .map(stretch_color)
+                .or_else(|| self.axes.get(id).copied().flatten().filter(|_|stretch))
                 .or(tint)
                 .map(|c| [c, c])
                 .unwrap_or_else(|| [colors[i], colors[j]]);

@@ -1,4 +1,5 @@
 """Explicit offline packaging checks. Never executes a docking search."""
+import os
 import hashlib
 import json
 from pathlib import Path
@@ -150,6 +151,23 @@ class Packaging(unittest.TestCase):
         self.assertIn("@", worker(app, stereo)["smiles"])
         self.assertIn("error", worker(app, dict(stereo, ligand="FC(Cl)(Br)CC")))
 
+    @unittest.skipUnless(os.environ.get("OXIRANYL_CHECK_1IEP_STRAIN") == "1",
+                         "Requires separate approval for saved 1IEP ligand calculations")
+    def test_saved_imatinib_scan(self):
+        # Approved public example only. This opt-in check runs ligand minimizations.
+        result = worker(app, dict(action="study_strain", trial=5, index=0,
+                                  key="1iep/5/0", confirmed=True, scan=4))
+        self.assertEqual(result["source"]["archive"],
+                         hashlib.sha256(Path("native/data/docking.json").read_bytes()).hexdigest())
+        self.assertEqual(result["rotors"][4]["name"], "C27–C46–N48–C53")
+        self.assertAlmostEqual(result["strain"],result["energy"]-result["minimum"],places=7)
+        self.assertGreaterEqual(result["strain"],0.)
+        curve=result["curve"]
+        self.assertEqual([row["target"] for row in curve],list(range(-180,180,15)))
+        self.assertEqual(min(row["relative"] for row in curve),0.)
+        for point in curve:
+            self.assertLess(abs((point["actual"]-point["target"]+180)%360-180),.5)
+
     def test_offline_bbb(self):
         data=Path("benchmarks/mac-bbb.json")
         digest=json.loads(data.read_text())["sha256"]
@@ -163,13 +181,15 @@ class Packaging(unittest.TestCase):
             self.assertEqual(r["sha256"],hashlib.sha256(pair.encode()).hexdigest())
             self.assertEqual(r["modelSHA256"],digest)
             self.assertTrue(0<=r["score"]<=1)
-            self.assertEqual(r["label"], "BBB+" if r["score"]>=.5 else "BBB−")
+            self.assertEqual(r["baselineLabel"], "BBB+" if r["score"]>=.5 else "BBB−")
             self.assertEqual(r["benchmark"]["n"],1424)
-            self.assertEqual(r["schema"], "oxiranyl-bbb/2")
+            self.assertEqual(r["schema"], "oxiranyl-bbb/3")
             self.assertFalse(r["calibrated"])
             self.assertEqual(r["overlap"]["sourceParent"], r["trainingParent"])
-            self.assertIsNone(r["overlap"]["usedForFit"])
-            self.assertIsNone(r["policy"]["uncertaintyBand"])
+            self.assertIsInstance(r["overlap"]["usedForFit"], bool)
+            self.assertEqual(r["policy"]["uncertaintyBand"], [.45, .70])
+            self.assertIn(r["label"], ("Uncertain", "Likely BBB+", "Likely BBB−"))
+            self.assertGreaterEqual(r["overlap"]["nearestSimilarity"], 0)
             self.assertEqual(r["comparison"]["sha256"], hashlib.sha256(data.read_bytes()).hexdigest())
             self.assertAlmostEqual(r["comparison"]["all"]["falsePositiveRate"], 574/747)
             self.assertAlmostEqual(r["comparison"]["all"]["precision"], 653/1227)

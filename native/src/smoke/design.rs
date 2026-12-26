@@ -43,6 +43,7 @@ const PAGES: &[(&str, usize)] = &[
     ("atom-vectors", 8),
     ("atom-hidden", 8),
     ("atom-axis", 8),
+    ("atom-freeze", 8),
 ];
 impl App {
     pub(super) fn design_check(&mut self, ctx: &egui::Context) {

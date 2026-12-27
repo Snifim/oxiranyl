@@ -815,10 +815,7 @@ impl App {
             }
             3 => {
                 ctx.set_theme(egui::Theme::Dark);
-                self.file = "Synthetic.smi".into();
-                self.source = "NCC(=O)NCC(=O)O".into();
-                self.record = 0;
-                self.predict_bbb();
+                self.withheld_fixture();
             }
             4 if std::env::args_os().any(|s|s=="--check-bbb") => {
                 self.load("Benzoic-acid.mol".into(),include_str!("../../chemflow/web/Benzoic-acid.mol").into());
@@ -1330,6 +1327,38 @@ impl App {
 }
 
 impl App {
+    // Keep the source, displayed record count and atom table in sync between
+    // the two-record SDF and this single synthetic peptide proxy.
+    fn withheld_fixture(&mut self){
+        let fixture = "Synthetic
+  Oxiranyl
+
+  9  8  0  0  0  0            999 V2000
+    0.0000    0.0000    0.0000 N   0  0  0  0  0  0  0  0  0  0  0  0
+    1.2000    0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    2.4000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    2.4000   -1.2000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+    3.6000    0.7000    0.0000 N   0  0  0  0  0  0  0  0  0  0  0  0
+    4.8000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    6.0000    0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    6.0000    1.9000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+    7.2000    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0  0  0  0
+  2  3  1  0  0  0  0
+  3  4  2  0  0  0  0
+  3  5  1  0  0  0  0
+  5  6  1  0  0  0  0
+  6  7  1  0  0  0  0
+  7  8  2  0  0  0  0
+  7  9  1  0  0  0  0
+M  END
+";
+        self.load("Synthetic.mol".into(), fixture.into());
+        assert_eq!(self.source,fixture);
+        assert_eq!((self.record,self.records.len(),self.records[0].xyz.len()),(0,1,9));
+        self.predict_bbb();
+    }
+
     fn integrity_check(&mut self, ctx: &egui::Context) {
         use std::io::Write;
         ctx.request_repaint();
@@ -1429,10 +1458,7 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(920., 720.)));
             }
             6 => {
-                self.file = "Synthetic.smi".into();
-                self.source = "NCC(=O)NCC(=O)O".into();
-                self.record = 0;
-                self.predict_bbb();
+                self.withheld_fixture();
             }
             7 => {
                 assert_eq!(self.bbb["status"], "Withheld");

@@ -9,6 +9,8 @@ mod vectors;
 use breakdown::Fit;
 mod explore;
 mod handoff;
+mod links;
+mod evidence;
 use explore::*;
 mod playback;
 mod report;
@@ -165,7 +167,7 @@ impl Plan {
             } else {
                 muted(ui, "Synthetic 24-residue helix and GCG peptide · ff14SB.")
             }
-            muted(ui,"For your own pose, use Docking → Send to Dynamics.");
+
         }
         heading(ui, "Run design");
         ui.horizontal_wrapped(|ui| {
@@ -239,6 +241,7 @@ pub(crate) struct Study {
     pub(crate) return_abl: Option<(usize,usize)>,
     form: Plan,
     transfer: Option<handoff::Transfer>,
+    link: links::Link,
     session: Option<Session>,
     progress: J,
     result: J,
@@ -423,6 +426,7 @@ impl Study {
             "Start from a saved pose. Your open refinement stays separate."
         });
         ui.add_space(9.);
+        if self.transfer.is_none() { self.source_picker(ui); }
         if !self.prepare_ui(ui, jobs, renderer) { return; }
         if ui.available_width() < 735. {
             self.form.form(ui,self.transfer.is_some());
@@ -503,17 +507,12 @@ impl Study {
             self.send(job);
         }
     }
-    pub(super) fn open_local(&mut self) {
-        self.send(json!({"op":"catalog"}));
-    }
     fn history(&mut self, ui: &mut Ui) {
         ui.heading("Local studies");
         muted(ui,"Saved automatically in Application Support → Oxiranyl → SolventMD. Reopening does not run dynamics.");
-        if list(&self.catalog["studies"]).is_empty() {
-            ui.label("No saved batches yet.");
-        }
         let mut load = None;
-        for row in list(&self.catalog["studies"]) {
+        for i in self.filtered_catalog(ui) {
+            let row=&self.catalog["studies"][i];
             ui.group(|ui| {
                 if row["damaged"] == true {
                     ui.label("Unreadable local study · retained for recovery");
@@ -532,6 +531,9 @@ impl Study {
                         p["steps"], p["timestepFs"],
                         resources::mode_name(p)
                     ));
+                    if let Some(hash)=raw(&row["source"]["archive"]).get(..10) {
+                        muted(ui, format!("Archive {hash}  ·  Pose {}",raw(&row["source"]["pose"])));
+                    }
                     muted(ui, raw(&row["key"]));
                 });
             });
@@ -634,10 +636,11 @@ impl Study {
             .selectable_label(self.page == 1, "Local studies")
             .clicked()
         {
-            self.send(json!({"op":"catalog"}));
+            self.open_local();
         }
         if self.result.is_object() {
             ui.selectable_value(&mut self.page, 2, "Summary");
+            ui.selectable_value(&mut self.page, 9, "Evidence");
             if !list(&self.result["runs"]).is_empty() {
                 ui.selectable_value(&mut self.page, 3, "Contacts");
                 if !self.selected.is_empty() && ui.selectable_label(self.page == 7,"Inspector").clicked() {
@@ -734,6 +737,7 @@ impl Study {
                 6 => self.compute_ui(ui, jobs),
                 7 => self.inspector_ui(ui),
                 8 => self.probe_ui(ui),
+                9 => evidence::show(ui, jobs, &self.result),
                 _ => self.contacts_ui(ui),
             });
     }

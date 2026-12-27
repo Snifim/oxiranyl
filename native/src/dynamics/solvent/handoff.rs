@@ -78,20 +78,22 @@ impl Transfer {
                "histidines":self.histidines,"confirmed":true})
     }
     pub(super) fn accept(&mut self, mut reply: J) -> Result<(), String> {
+        self.ready = J::Null;
+        self.confirmed = false;
         let r = &reply["review"];
-        if !reply["package"].is_object()
-            || !r["archive"].is_string()
-            || r["archive"] != self.archive["archiveSHA256"]
-            || r["pose"] != self.pose()["id"]
-            || r["histidines"] != json!(self.histidines)
-            || raw(&r["preparation"]).len() != 64
+        let mut src = reply["package"]["source"].clone();
+        if src.is_object() {
+            // The package digest is computed over the package including its source.
+            src["preparation"] = r["preparation"].clone();
+        }
+        if r["histidines"] != json!(self.histidines)
+            || report::matching_pose(&src, r, &self.archive) != Some(self.index)
         {
             return Err(
                 "Prepared pose differs from the selected study. Send the pose again.".into(),
             );
         }
         self.ready = json!({"review":reply["review"].take(),"package":reply["package"].take()});
-        self.confirmed = false;
         Ok(())
     }
     pub(super) fn plan(&self, mut p: J) -> J {
@@ -271,13 +273,31 @@ impl Study {
 #[test]
 fn selected_pose_and_approval_do_not_leak_between_transfers() {
     let mut s = Study::default();
-    let archive = json!({"archiveSHA256":"archive","poses":[{"id":"1.1"},{"id":"2.1"}]});
+    let hash="1".repeat(64);
+    let archive = json!({"schema":"oxiranyl-mac-study/3","action":"dock",
+        "archiveSHA256":hash,"outputSHA256":hash,"review":{"receptorSHA256":hash,"modelSHA256":hash,
+        "ligandSHA256":hash,"charge":0,"formula":"CH4O","smiles":"CO","excluded":[],
+        "heavyAtoms":2,"topology":{"graphToPose":[1,0]}},
+        "poses":[{"id":"1.1"},{"id":"2.1","run":2,"rank":1,"score":-0.5}]});
     s.from_docking(Some(&archive), 0, 1);
     let t = s.transfer.as_mut().unwrap();
-    let mut r = json!({"package":{},"review":{"pose":"1.1","run":2,"rank":1,"archive":"archive",
-        "preparation":"a".repeat(64),"histidines":{}}});
-    assert!(t.accept(r.clone()).is_err());
-    r["review"]["pose"] = "2.1".into();
+    let source=json!({"archive":hash,"output":hash,"model":hash,"ligand":hash,"receptor":hash,
+        "charge":0,"formula":"CH4O","smiles":"CO","graphToPose":[1,0],"histidines":{},"excluded":[],
+        "run":2,"rank":1,"pose":"2.1","score":-0.5});
+    let mut r=json!({"package":{"source":source},"review":source});
+    r["review"]["preparation"]="a".repeat(64).into();
+    for key in ["pose","graphToPose","score","receptor","excluded","charge"] {
+        t.accept(r.clone()).unwrap();
+        t.confirmed=true;
+        let mut changed=r.clone();
+        changed["package"]["source"][key]=J::Null;
+        assert!(t.accept(changed).is_err());
+        assert!(!t.can_start());
+    }
+    let mut swapped=r.clone();
+    swapped["review"]["graphToPose"]=json!([0,1]);
+    swapped["package"]["source"]["graphToPose"]=json!([0,1]);
+    assert!(t.accept(swapped).is_err());
     t.accept(r).unwrap();
     assert!(!t.can_start());
     t.confirmed = true;

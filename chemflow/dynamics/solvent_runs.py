@@ -19,7 +19,7 @@ from . import solvent_device as device
 from .records import digest, require
 
 VERSION = 'oxiranyl-solvent/1'
-BUILD = "0.26.0"
+BUILD = "0.27.0"
 
 
 def encode(value):
@@ -133,11 +133,29 @@ def verified_package(plan, package):
     return doc, system, review
 
 
+def preparation_record(db):
+    row = db.execute("SELECT data FROM preparation WHERE id=1 AND length(data)<=14000000").fetchone()
+    require(row and isinstance(row[0], str), "Missing or oversized parameter record.")
+    return json.loads(row[0])
+
+
+def catalog_source(db, plan):
+    """Index a saved pose without constructing a system or reading trajectory frames."""
+    package = preparation_record(db)
+    require(isinstance(package, dict) and digest(package) == plan["preparation"],
+            "Preparation record changed.")
+    src = package["source"]
+    require(isinstance(src, dict) and all(src[k] == plan[k] for k in ("run", "rank", "formula"))
+            and re.fullmatch("[a-f0-9]{64}", src["archive"])
+            and isinstance(src["pose"], str) and 0 < len(src["pose"]) <= 128,
+            "Invalid docking link.")
+    # The catalog is a locator. Loading still verifies the whole system and atom map.
+    return {"archive": src["archive"], "pose": src["pose"]}
+
+
 def prepared_study(db, plan):
     if plan["model"] == "docking":
-        row = db.execute("SELECT data FROM preparation WHERE id=1").fetchone()
-        require(row and len(row[0]) <= 14000000, "Missing or oversized parameter record.")
-        return verified_package(plan, json.loads(row[0]))
+        return verified_package(plan, preparation_record(db))
     return None
 
 
@@ -203,9 +221,9 @@ def restore(db,key):
     text, checkpoint, h = db.execute("SELECT data,checkpoint,hash FROM state WHERE id=1").fetchone()
     require(hashlib.sha256(text.encode()+checkpoint).hexdigest()==h, "Damaged checkpoint.")
     state = json.loads(text)
-    require((state["build"] in ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", BUILD) or state["plan"].get("timestepFs") == 1)
+    require((state["build"] in ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", BUILD) or state["plan"].get("timestepFs") == 1)
             and state["key"]==key and state["plan"]==plan_for(state["plan"]) and
-            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.20.1", "0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", BUILD), "Incompatible checkpoint.")
+            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.20.1", "0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", BUILD), "Incompatible checkpoint.")
     return state, checkpoint
 
 
@@ -218,9 +236,13 @@ def catalog(root):
     for path in sorted(root.glob("*.sqlite"),reverse=True):
         try:
             with study(root,path.stem) as db:
+                db.execute("BEGIN")
                 state,_ = restore(db,path.stem)
-            out.append({k:state[k] for k in ("key","plan","leg","step")})
-        except (ValueError,OSError,sqlite3.Error,TypeError,KeyError):
+                row = {k:state[k] for k in ("key","plan","leg","step")}
+                if state["plan"]["model"] == "docking":
+                    row["source"] = catalog_source(db, state["plan"])
+            out.append(row)
+        except (ValueError,OSError,sqlite3.Error,TypeError,KeyError,RecursionError,OverflowError):
             out.append(dict(key=path.stem,damaged=True))
     return out
 

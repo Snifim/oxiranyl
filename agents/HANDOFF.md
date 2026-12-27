@@ -2,6 +2,16 @@
 
 Check the branch, revision, working changes and [map](MAP.md) before resuming.
 
+## 0.27.0 build 53 · Mac development candidate
+
+**Scope and assumptions.** Based on b9f1614b985c38c9561f363bc2b1cf545fd6552a. The [protocol](../docs/scientific-validation.md), revision 1, SHA-256 da70d53ca005a598e5f7fcdf358ae4f289ca06aa34206e20f70e699d410cf2bc, precedes the implementation. See the [guide and next decisions](../docs/study-evidence-027.md). The existing custom noncovalent handoff is the supported scope. There is no new physics, model or chemistry coverage.
+
+**Observed.** The archived search attempts carry the docking seeds. Return navigation had looked in the wrong collection. The batch list now checks stored package identity before displaying the source. Preparation acceptance and return check the atom correspondence. The evidence export distinguishes missing, partial, flagged and recorded runs. The parent implemented changes after read-only navigation and QA input.
+
+**Completed software checks.** macOS 27.0.1 arm64, Rust 1.100.1, Python 3.14.10. In ignored build/v027, controls.log records 16 mock controls via python -B -m unittest discover -s tests -p test_solvent_controls.py -v. The first compile found a private filter access. Moving filter reset into the owning module resolved it. native4.log records 158 passed, three ignored with cargo test --offline --locked --release --manifest-path native/Cargo.toml --target-dir build/macos-target --target aarch64-apple-darwin --jobs 2. The GPU controls and separate inspector environment remained skipped. The dependency block 0.1.6 carries a future compatibility warning.
+
+**Pending and unassessed.** Run python tests/verify_phase1.py on each frozen revision and retain its evidence file with the matching revision. No private data, new docking, MD, model evaluation or installation in this scope. The benefit of using MD in pose selection is a hypothesis. No new experimental or predictive claim. Glass controller checks and automatic independent review remain required before release. Scientific promotion also requires researcher approval.
+
 ## 0.26.0 build 52 · Mac development candidate
 
 **Scope.** The unchanged base is `fcf308892f9a140f4cd844932605b4c0d155198d`, tree `f61f751ddc5c72a2db0f52348ec0570a7883283f` on `codex/bbb-evidence-0250`. See the [guide](../docs/integrity-026.md) and [external assessment protocol](../docs/bbb-026-protocol.md), SHA-256 `019302511af864a032454432de4ba8180629711c773e6b3dbe5a92f9bedf350c`. The roadmap describes the pre-change baseline. The primary and candidate model artifacts, archived results and source inventory did not change.

@@ -30,9 +30,36 @@ class SolventControls(unittest.TestCase):
         self.plan = dict(model="helix", run=1, rank=1, temperatures=[298], seed=42,
                          replicates=1, salt=150, equil=1000, steps=1000, intervals=2)
 
+    def test_catalog_links_exact_source_without_starting_or_restoring_a_system(self):
+        runs = self.runs
+        src = dict(run=2, rank=1, pose="2.1", archive="a"*64, formula="CH4O")
+        package = dict(source=src, private_payload="mock parameter data")
+        digest = runs.digest(package)
+        plan = dict(self.plan, model="docking", run=2, formula="CH4O", preparation=digest)
+        with patch.object(runs, "verified_package") as verify:
+            key = runs.start(self.root, plan, package, digest)
+            verify.reset_mock()
+            before = (self.root / (key+".sqlite")).read_bytes()
+            entry, = runs.catalog(self.root)
+            self.assertEqual(entry["source"], {"archive":"a"*64, "pose":"2.1"})
+            self.assertNotIn("mock parameter data", json.dumps(entry))
+            self.assertEqual((self.root / (key+".sqlite")).read_bytes(), before)
+            verify.assert_not_called()
+            with runs.study(self.root, key, True) as db:
+                package["source"]["rank"] = 2
+                db.execute("UPDATE preparation SET data=?", (runs.encode(package),))
+                db.commit()
+                with self.assertRaisesRegex(ValueError, "Invalid docking link"):
+                    runs.catalog_source(db, dict(plan, preparation=runs.digest(package)))
+            other = runs.start(self.root, self.plan)
+            rows = {r["key"]:r for r in runs.catalog(self.root)}
+            self.assertEqual(rows[key], dict(key=key, damaged=True))
+            self.assertNotIn("source", rows[other])
+            verify.assert_not_called()
+
     def test_atom_inspector_upgrade_preserves_timestep_and_checkpoint(self):
         runs = self.runs
-        for version in ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0"):
+        for version in ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0"):
             for step in (1, 2, 4):
                 plan = dict(self.plan, timestepFs=step)
                 if step == 4:

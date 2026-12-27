@@ -21,7 +21,7 @@ fn series(ui: &mut Ui, title: &str, v: &[f64], target: Option<f64>, times: &[f64
     t.show(ui);
 }
 // Only an already restored, exact archive can be a return target. No implicit file access.
-fn matching_pose(src: &J, chem: &J, archive: &J) -> Option<usize> {
+pub(super) fn matching_pose(src: &J, chem: &J, archive: &J) -> Option<usize> {
     for key in [
         "archive",
         "preparation",
@@ -30,12 +30,15 @@ fn matching_pose(src: &J, chem: &J, archive: &J) -> Option<usize> {
         "output",
         "receptor",
     ] {
-        if raw(&src[key]).len() != 64 || !raw(&src[key]).bytes().all(|b|b.is_ascii_hexdigit()) || src[key] != chem[key] {
+        if !links::digest(&src[key]) || src[key] != chem[key] {
             return None;
         }
     }
     for key in [
+        "formula",
         "smiles",
+        "histidines",
+        "excluded",
         "charge",
         "graphToPose",
         "pose",
@@ -48,25 +51,57 @@ fn matching_pose(src: &J, chem: &J, archive: &J) -> Option<usize> {
         }
     }
     let r = &archive["review"];
-    if src["archive"] != archive["archiveSHA256"]
+    let n = count(&r["heavyAtoms"]);
+    if !(2..=80).contains(&n) || list(&src["graphToPose"]).len()!=n { return None; }
+    let mut map = list(&src["graphToPose"]).iter().map(J::as_u64).collect::<Option<Vec<_>>>()?;
+    map.sort_unstable();
+    if !map.into_iter().eq(0..n as u64)
+        || archive["schema"] != "oxiranyl-mac-study/3" || archive["action"] != "dock"
+        || !src["charge"].is_i64() || raw(&src["smiles"]).is_empty()
+        || raw(&src["formula"]).is_empty() || src["formula"] != r["formula"]
+        || src["archive"] != archive["archiveSHA256"]
         || src["output"] != archive["outputSHA256"]
         || src["ligand"] != r["ligandSHA256"]
         || src["receptor"] != r["receptorSHA256"]
         || src["model"] != r["modelSHA256"]
         || src["charge"] != r["charge"]
-        || !src["smiles"].is_string()
+        || !src["histidines"].is_object() || src["excluded"] != r["excluded"]
         || src["smiles"] != r["smiles"]
-        || !src["graphToPose"].is_array()
         || src["graphToPose"] != r["topology"]["graphToPose"]
     {
         return None;
     }
-    list(&archive["poses"]).iter().position(|p| {
+    let i = list(&archive["poses"]).iter().position(|p| {
         p["id"] == src["pose"]
             && p["rank"] == src["rank"]
             && p["run"] == src["run"]
             && p["score"] == src["score"]
-    })
+    })?;
+    links::unique_pose(archive,&archive["poses"][i]).then_some(i)
+}
+
+pub(super) fn checked_pose(d: &J, archive: &J) -> Result<(usize,u64), &'static str> {
+    let p=&d["plan"];
+    let src=&d["startingPose"];
+    if p["model"]!="docking" || !src.is_object() {
+        return Err("Starting pose unavailable. A completed run is needed.");
+    }
+    if ["run","rank","formula","preparation"].iter().any(|&k| p[k].is_null() || p[k]!=src[k]) {
+        return Err("Batch plan disagrees with its starting pose or preparation.");
+    }
+    if !links::digest(&src["archive"]) || src["archive"]!=archive["archiveSHA256"] {
+        return Err("Reopen the original docking archive to check this link.");
+    }
+    let i=matching_pose(src,&d["chemistry"],archive)
+        .ok_or("Pose, source hashes, chemical state or atom map could not be matched uniquely.")?;
+    let mut attempts=list(&archive["attempts"]).iter().filter(|a|a["run"]==src["run"]);
+    let error="No unique completed docking attempt and seed for this pose.";
+    let attempt=attempts.next().ok_or(error)?;
+    let seed=attempt["seed"].as_u64().ok_or(error)?;
+    if attempts.next().is_some() || attempt["status"]!="complete" || seed==0 {
+        return Err(error);
+    }
+    Ok((i,seed))
 }
 impl Study {
     pub(super) fn summary_ui(&mut self, ui: &mut Ui, jobs: &Jobs) {
@@ -114,17 +149,13 @@ impl Study {
         if d["startingPose"].is_object() {
             let src = &d["startingPose"];
             let archive = &jobs.custom;
-            if let Some(i) = matching_pose(src, &d["chemistry"], archive) {
-                let seed = list(&archive["runs"])
-                    .iter()
-                    .find(|r| r["run"] == src["run"])
-                    .map(|r| r["seed"].to_string())
-                    .unwrap_or_else(|| "—".to_owned());
+            let check = checked_pose(d, archive);
+            if let Ok((i,seed)) = check {
                 let a = &archive["analysis"];
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .add_enabled(
-                            !jobs.busy() && self.session.is_none(),
+                            !self.link.return_blocked && !jobs.busy() && self.session.is_none(),
                             egui::Button::new("Show starting pose in Docking"),
                         )
                         .clicked()
@@ -139,8 +170,8 @@ impl Study {
                         ),
                     );
                 });
-            } else {
-                muted(ui,"To return to the starting pose, reopen the original docking archive. The loaded archive or its chemistry does not match this preparation.");
+            } else if let Err(reason) = check {
+                muted(ui,reason);
             }
         }
         if count(&d["leg"]) < total(p) {
@@ -207,7 +238,7 @@ impl Study {
         }
         let flagged = runs
             .iter()
-            .filter(|r| !list(&r["diagnostics"]["flags"]).is_empty())
+            .filter(|r| !evidence::diagnosed(&r["diagnostics"]) || !list(&r["diagnostics"]["flags"]).is_empty())
             .count();
         if !runs.is_empty() {
             ui.add_space(6.);
@@ -745,9 +776,9 @@ pub(super) fn choose_run(playback: &mut Playback, slot: usize) {
 fn return_to_docking_checks_provenance_chemistry_and_pose() {
     let digest = "e".repeat(64);
     let src = json!({"archive":digest,"model":digest,"output":digest,"receptor":digest,"preparation":digest,
-        "ligand":digest,"smiles":"CO","charge":0,"graphToPose":[0,1],"run":2,"rank":1,"pose":"2.1","score":-1.1});
-    let mut a = json!({"archiveSHA256":digest,"outputSHA256":digest,"review":{"modelSHA256":digest,
-        "receptorSHA256":digest,"ligandSHA256":digest,"smiles":"CO","charge":0,"topology":{"graphToPose":[0,1]}},
+        "ligand":digest,"excluded":[],"histidines":{},"formula":"CH4O","smiles":"CO","charge":0,"graphToPose":[0,1],"run":2,"rank":1,"pose":"2.1","score":-1.1});
+    let mut a = json!({"action":"dock","schema":"oxiranyl-mac-study/3","archiveSHA256":digest,"outputSHA256":digest,"review":{"modelSHA256":digest,
+        "receptorSHA256":digest,"ligandSHA256":digest,"excluded":[],"formula":"CH4O","heavyAtoms":2,"smiles":"CO","charge":0,"topology":{"graphToPose":[0,1]}},
         "poses":[{},{"id":"2.1","run":2,"rank":1,"score":-1.1}]});
     assert_eq!(matching_pose(&src, &src, &a), Some(1));
     for field in [
@@ -763,6 +794,36 @@ fn return_to_docking_checks_provenance_chemistry_and_pose() {
         let mut changed = src.clone();
         changed[field] = J::Null;
         assert_eq!(matching_pose(&src, &changed, &a), None);
+    }
+    let mut d = json!({"startingPose":src,"chemistry":src,"plan":{"model":"docking","run":2,"rank":1,"formula":"CH4O","preparation":digest}});
+    a["attempts"]=json!([{"run":1,"status":"failed"},{"run":2,"status":"complete","seed":1702}]);
+    assert_eq!(checked_pose(&d,&a),Ok((1,1702)));
+    let evidence=evidence::index(&d,&a);
+    assert_eq!(evidence["source"]["dockingSeed"],1702);
+    assert_eq!(evidence["source"]["matched"],true);
+    assert_eq!(evidence["source"]["preparationRecord"]["archive"],digest);
+    assert_eq!(evidence::index(&d,&J::Null)["source"]["matched"],false);
+    for key in ["run","rank","formula","preparation"] {
+        let mut wrong=d.clone();
+        wrong["plan"][key]=J::Null;
+        assert!(checked_pose(&wrong,&a).is_err());
+    }
+    let mut duplicate=a.clone();
+    duplicate["poses"][0]=json!({"id":"2.1","rank":2,"run":2});
+    assert!(checked_pose(&d,&duplicate).is_err());
+    duplicate["poses"][0]=json!({"id":"other","rank":1,"run":2});
+    assert!(checked_pose(&d,&duplicate).is_err());
+    for attempts in [json!([]),json!([{"run":2,"status":"failed","seed":1702}]),
+        json!([{"run":2,"status":"complete","seed":1702},{"run":2}])] {
+        let mut invalid=a.clone();
+        invalid["attempts"]=attempts;
+        assert!(checked_pose(&d,&invalid).is_err());
+    }
+    for invalid in [json!([0,0]),json!([1,2]),json!([0]),json!([0,1.5])] {
+        a["review"]["topology"]["graphToPose"]=invalid.clone();
+        d["startingPose"]["graphToPose"]=invalid.clone();
+        d["chemistry"]["graphToPose"]=invalid;
+        assert!(checked_pose(&d,&a).is_err());
     }
     a["review"]["topology"]["graphToPose"] = json!([1, 0]);
     assert_eq!(matching_pose(&src, &src, &a), None);

@@ -446,6 +446,7 @@ impl App {
     }
     fn header(&mut self, ctx: &egui::Context) {
         self.navigation(ctx);
+        self.study_links(ctx);
         if self.tab != 0 {
             return;
         }
@@ -1067,14 +1068,7 @@ impl App {
                 if !preview && matches!(self.system,2|4) && jobs::extended_reader() {
                     if self.system==2 || self.jobs.custom["poses"][self.pose]["rank"].is_number() {
                         let ready=!self.jobs.busy() && self.motion.solvent.available() && !self.motion.refine.in_progress();
-                        if ui.add_enabled(ready,egui::Button::new("Send to Dynamics"))
-                            .on_hover_text("Copy this original pose into Solvent MD. Review chemistry before starting a batch.")
-                            .on_disabled_hover_text("Wait for the active worker to finish.").clicked(){
-                            self.jobs.status.clear();
-                            self.motion.solvent.from_docking((self.system==4).then_some(&self.jobs.custom),self.trial,self.pose);
-                            self.motion.page=5;
-                            self.tab=8;
-                        }
+                        self.motion.solvent.dock_buttons(ui,ready,self.system,self.trial,self.pose,&self.jobs.custom);
                     }
                     let cat=if self.system==2 {Some(&self.d.catalogs[1])}else{self.study.catalog.as_ref()};
                     if let Some(cat)=cat {
@@ -1526,6 +1520,8 @@ impl eframe::App for App {
             ui.label("Review → Add reviewed state to ensemble stages up to four separately reviewed receptors. Verify the common frame, then Dock ensemble. Save each study independently. No score is transferred to a moved pose.");
             ui.label("Validation → CP-17 → Inspect the X5C discrepancy explains the chemistry hold. External panel compares top and lower ranks on the same returned poses.");
             ui.heading("Dynamics on Mac");
+            ui.label("Solvent MD → New batch → Choose saved study… opens Saved Studies. Open a mapped Mac study JSON and select an original pose. Linked batches filters Local studies to that exact archive and pose.");
+            ui.label("Solvent MD → Evidence shows the docking source, planned temperature and seed pairs, partial runs and warnings. Keep the study files with the exported index. Validation includes the review protocol.");
             ui.label("Docking → Send to Dynamics copies the selected pose. Use a complete single chain and one noncovalent ligand. Review the drawn protonation and each histidine, then Prepare complex. Check the atom types, charges and any warnings before authorizing a batch. The original pose stays unchanged.");
             ui.label("Solvent MD → Mac compute compares the CPU and available GPU on a synthetic helix. Choose Use Automatic to select the fastest passing device for a new batch. Set Pause after to limit a session. Resuming keeps the original device.");
             ui.label("Solvent MD → Atom analysis compares one residue across two runs. Pick a gain or loss to pin the preceding sample. Dihedrals follows four bonded atoms. Residue motion uses the local N–CA–C frame to follow side chains and polar hydrogens.");

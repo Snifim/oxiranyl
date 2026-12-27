@@ -1,6 +1,7 @@
 //! Display the pinned, reproducible audit. A geometric pass never unlocks chemistry.
 use super::*;
 use std::sync::OnceLock;
+pub(crate) const PROTOCOL: &str = include_str!("../../docs/scientific-validation.md");
 const AUDIT: &str = include_str!("../../benchmarks/pose-audit.json");
 
 #[derive(Default)]
@@ -53,6 +54,18 @@ fn plot(ui: &mut Ui, errors: &[J]) {
 impl Dashboard {
     pub fn show(&mut self, ui: &mut Ui, status: &mut String) -> Option<(usize, usize)> {
         title(ui, "Scientific validation");
+        ui.collapsing("Validation protocol  ·  Revision 1", |ui| {
+            if ui.button("Save protocol…").clicked() {
+                *status = save("scientific-validation.md", PROTOCOL.as_bytes());
+            }
+            for line in PROTOCOL.lines().skip(1).take_while(|l| !l.starts_with("## References")) {
+                if let Some(heading) = line.strip_prefix("## ") {
+                    ui.strong(heading);
+                } else if !line.is_empty() {
+                    ui.label(line);
+                }
+            }
+        });
         small(ui,"Saved public studies   /   2 retrospective cases   /   0 independent held-out complexes");
         ui.add_space(3.);
         ui.horizontal_wrapped(|ui| {

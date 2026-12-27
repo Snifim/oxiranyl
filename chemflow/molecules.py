@@ -1,5 +1,6 @@
 """Local Mac document reader. Keep the source separate from all display copies."""
 import base64
+import hashlib
 import json
 import math
 import re
@@ -104,7 +105,32 @@ def read(raw, suffix):
     return records, graphs
 
 
-def preview(records, graphs, index=None):
+def stereo_labels(mol):
+    Chem.AssignCIPLabels(mol)
+    labels = []
+    for atom in mol.GetAtoms():
+        if atom.HasProp("_CIPCode"):
+            labels.append([atom.GetIdx(), atom.GetIdx(), atom.GetProp("_CIPCode")])
+    for bond in mol.GetBonds():
+        if bond.HasProp("_CIPCode"):
+            labels.append([bond.GetBeginAtomIdx(), bond.GetEndAtomIdx(), bond.GetProp("_CIPCode")])
+    return labels
+
+
+def identity(raw, suffix, index, mol):
+    """Hash the ordered source graph, never a canonicalized atom permutation."""
+    atoms = [(a.GetAtomicNum(), a.GetIsotope(), a.GetFormalCharge(), a.GetNumExplicitHs(),
+              a.GetNoImplicit(), a.GetAtomMapNum(), a.GetIsAromatic(), str(a.GetChiralTag()),
+              a.GetNumRadicalElectrons()) for a in mol.GetAtoms()]
+    edges = [(b.GetBeginAtomIdx(), b.GetEndAtomIdx(), b.GetBondTypeAsDouble(),
+              str(b.GetStereo()), str(b.GetBondDir()), list(b.GetStereoAtoms()))
+             for b in mol.GetBonds()]
+    encoded = json.dumps(["ordered/1", atoms, edges], separators=(",", ":")).encode()
+    return dict(sourceSHA256=hashlib.sha256(raw).hexdigest(), record=index, suffix=suffix.lower(),
+                graphSHA256=hashlib.sha256(encoded).hexdigest())
+
+
+def preview(records, graphs, index=None, raw=None, suffix=None):
     output = []
     for record, mol in zip(records, graphs, strict=True):
         conf = mol.GetConformer()
@@ -118,6 +144,10 @@ def preview(records, graphs, index=None):
     result = dict(records=output)
     if index is not None:
         from rdkit.Chem import Draw, rdDepictor
+        if type(index) is not int or not 0 <= index < len(graphs):
+            raise ValueError("Select a valid record.")
+        if raw is not None:
+            result["identity"] = identity(raw, suffix, index, graphs[index])
         copy = Chem.Mol(graphs[index])
         try:
             if copy.GetNumAtoms() > 500 or Chem.SanitizeMol(copy, catchErrors=True):
@@ -133,7 +163,8 @@ def preview(records, graphs, index=None):
                 for label, atom in zip(output[index]["labels"], copy.GetAtoms(), strict=True):
                     label["hybridization"] = str(atom.GetHybridization())
                     label["aromatic"] = atom.GetIsAromatic()
-            Chem.AssignStereochemistry(copy, cleanIt=False, force=True)
+            Chem.AssignStereochemistry(copy, cleanIt=True, force=True)
+            result["expectedStereo"] = stereo_labels(Chem.Mol(copy))
             if copy.GetConformer().Is3D():
                 rdDepictor.Compute2DCoords(copy)
             img = Draw.MolToImage(copy, size=(850, 650)).convert("RGB")

@@ -126,7 +126,7 @@ impl App {
                     ui.horizontal_wrapped(|ui|{
                         if ui.button("Open").clicked(){view=Some(i)}
                         if ui.button("Save…").clicked(){
-                            self.jobs.status=jobs::save(&format!("state-{}.json",i+1),&serde_json::to_vec(&s.result).unwrap());
+                            self.jobs.status=super::save_archive(&format!("state-{}.json",i+1),&s.result);
                         }
                         if let Some(score)=s.result["poses"][0]["score"].as_f64(){ui.label(format!("First pose   {score:.3} kcal/mol"));}
                     });

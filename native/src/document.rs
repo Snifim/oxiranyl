@@ -1,5 +1,8 @@
 use super::*;
+mod checks;
 use base64::{engine::general_purpose::STANDARD, Engine};
+#[cfg(target_os = "macos")]
+pub(crate) use checks::source_hash;
 
 #[derive(Default)]
 pub struct Document {
@@ -10,11 +13,17 @@ pub struct Document {
     generated: Option<Vec<glam::Vec3>>,
     use_generated: bool,
     show_stereo: bool,
-    stereo: J,
+    stereo: Vec<(usize, usize, String)>,
+    conformer: Option<checks::Pending>,
+    generate_after_preview: bool,
     notice: String,
 }
 
 impl Document {
+    pub fn reveal_original(&mut self) {
+        self.use_generated = false;
+        self.mode = 0;
+    }
     pub fn reveal_coordinates(&mut self) {
         if self.mode == 1 {
             self.mode = 0;
@@ -41,41 +50,22 @@ extern "C" fn ox_document(path: *const std::ffi::c_char) {
     }
 }
 
-impl App {
-    pub fn document_is_legacy(&self) -> bool {
-        self.document.info.is_null()
-    }
-    pub fn request_file(&mut self, name: String, text: String, index: usize) {
-        if self.jobs.preview_file(&name, &text, index) {
-            self.document.pending = Some((name, text, index));
-            self.file_error = None;
-            self.jobs.status = "Reading structure…".into();
-        } else {
-            self.load(name, text)
-        }
-    }
-    pub fn finish_document(&mut self, ctx: &egui::Context) {
-        if self.jobs.busy() {
-            return;
-        }
-        if let Some((name, text, index)) = self.document.pending.take() {
-            let mut info = self.jobs.preview.take();
-            if info.is_null() {
-                self.open_error(self.jobs.status.clone());
-                return;
-            }
-            let records: Vec<_> = list(&info["records"])
-                .iter()
-                .map(|r| {
-                    let mut m = Molecule::from(r, &r["xyz"]);
-                    m.name = r["name"].as_str().unwrap_or_default().into();
-                    m
-                })
-                .collect();
-            if records.get(index).is_none_or(|r| r.xyz.is_empty()) {
-                self.open_error("Empty structure.".into());
-                return;
-            }
+pub(crate) struct Prepared {
+    records: Vec<Molecule>,
+    info: J,
+    drawing: Option<egui::TextureHandle>,
+}
+impl Prepared {
+    pub fn parse(
+        name: &str,
+        text: &str,
+        index: usize,
+        atom: Option<usize>,
+        extended: Option<(&egui::Context, J)>,
+    ) -> Result<Self, String> {
+        let (records, info, drawing) = if let Some((ctx, mut info)) = extended {
+            let records = checks::preview(name, text, index, &info)
+                .ok_or("Invalid or mismatched structure preview.")?;
             let drawing = info["drawing"]
                 .take()
                 .as_str()
@@ -88,30 +78,96 @@ impl App {
                         egui::TextureOptions::LINEAR,
                     )
                 });
-            let same = name == self.file && text == self.source;
-            if !same {
-                self.jobs.props = J::Null;
-                self.jobs.report = J::Null;
-                self.jobs.property_error = None;
-                self.document.mode = 0;
+            (records, info, drawing)
+        } else {
+            (read_mols(text)?, J::Null, None)
+        };
+        let mol = records.get(index).ok_or("Invalid record number.")?;
+        if mol.xyz.is_empty() || atom.is_some_and(|i| i >= mol.xyz.len()) {
+            return Err("Invalid structure or selected atom.".into());
+        }
+        Ok(Self {
+            records,
+            info,
+            drawing,
+        })
+    }
+}
+impl App {
+    pub fn document_is_legacy(&self) -> bool {
+        self.document.info.is_null()
+    }
+    pub fn install_document(
+        &mut self,
+        name: String,
+        text: String,
+        index: usize,
+        prepared: Prepared,
+    ) {
+        let same = name == self.file && text == self.source;
+        if !same {
+            self.jobs.props = J::Null;
+            self.jobs.report = J::Null;
+            self.jobs.property_error = None;
+        }
+        self.document = Document {
+            info: prepared.info,
+            drawing: prepared.drawing,
+            mode: if same { self.document.mode } else { 0 },
+            ..Default::default()
+        };
+        self.file = name;
+        self.source = text;
+        self.records = prepared.records;
+        self.editor.loaded();
+        self.bbb_images.clear();
+        self.bbb_pending = None;
+        self.bbb = J::Null;
+        self.bbb_error = None;
+        self.file_error = None;
+        self.record = index;
+        self.selected = None;
+        self.v.revision += 1;
+        self.shell.reset_workspace();
+        self.jobs.status = format!("Opened {}", self.file);
+    }
+    pub fn request_file(&mut self, name: String, text: String, index: usize) {
+        if self.jobs.busy() {
+            self.jobs.status = "Finish the current operation first.".into();
+            return;
+        }
+        if self.jobs.preview_file(&name, &text, index) {
+            self.document.pending = Some((name, text, index));
+            self.jobs.status = "Reading structure…".into();
+        } else {
+            self.load_record(name, text, index)
+        }
+    }
+    pub fn finish_document(&mut self, ctx: &egui::Context) {
+        if self.jobs.busy() {
+            return;
+        }
+        if self.finish_recovery_preview(ctx) {
+            return;
+        }
+        if let Some((name, text, index)) = self.document.pending.take() {
+            let info = self.jobs.preview.take();
+            let generate = std::mem::take(&mut self.document.generate_after_preview);
+            if info.is_null() {
+                self.open_error(self.jobs.status.clone());
+                return;
             }
-            self.file = name;
-            self.source = text;
-            self.records = records;
-            self.editor.loaded();
-            self.bbb_images.clear();
-            self.bbb = J::Null;
-            self.bbb_error = None;
-            self.record = index;
-            self.selected = None;
-            self.document.drawing = drawing;
-            self.document.generated = None;
-            self.document.use_generated = false;
-            self.document.notice.clear();
-            self.document.info = info;
-            self.v.revision += 1;
-            self.shell.reset_workspace();
-            self.jobs.status = format!("Opened {}", self.file);
+            match Prepared::parse(&name, &text, index, None, Some((ctx, info))) {
+                Err(e) => {
+                    self.open_error(e);
+                    return;
+                }
+                Ok(doc) => self.install_document(name, text, index, doc),
+            }
+            if generate {
+                self.generate_conformer();
+                return;
+            }
             #[cfg(debug_assertions)]
             if std::env::args_os().any(|s| s == "--verify-finder")
                 && self.source == include_str!("../../examples/synthetic-v3000.mol")
@@ -159,20 +215,52 @@ impl App {
         }
         self.records[self.record].inspect_topology(ui);
     }
-    pub fn conformer_ready(&mut self, result: J) {
-        let doc = &mut self.document;
-        if list(&result["xyz"]).len() != self.records[self.record].xyz.len() {
-            doc.notice = self.jobs.status.clone();
+    pub fn generate_conformer(&mut self) {
+        if self.jobs.busy() {
             return;
         }
-        doc.generated = Some(list(&result["xyz"]).iter().map(vec3).collect());
+        if self.document_is_legacy() {
+            if jobs::extended_reader() {
+                self.request_file(self.file.clone(), self.source.clone(), self.record);
+                self.document.generate_after_preview = self.document.pending.is_some();
+            }
+            return;
+        }
+        let doc = &mut self.document;
+        let pending = checks::Pending::new(&self.source, &doc.info["identity"]);
+        self.jobs.submit(serde_json::json!({"action":"study_conformer","ligand":self.source,
+            "record":self.record,"suffix":study::suffix(&self.file),"request":pending.request,"identity":pending.identity}));
+        doc.conformer = Some(pending);
+        doc.notice.clear();
+    }
+    pub fn conformer_ready(&mut self, result: J) {
+        let doc = &mut self.document;
+        let Some(pending) = doc.conformer.take() else {
+            return;
+        };
+        let Some((coords, stereo)) = pending.accept(
+            &result,
+            &self.source,
+            self.record,
+            &doc.info,
+            self.records[self.record].xyz.len(),
+        ) else {
+            doc.notice = if result.is_null() {
+                self.jobs.status.clone()
+            } else {
+                "3D result did not match this structure. Original coordinates retained.".into()
+            };
+            self.jobs.status = doc.notice.clone();
+            return;
+        };
+        doc.generated = Some(coords);
+        doc.stereo = stereo;
         doc.use_generated = true;
         doc.show_stereo = true;
-        doc.stereo = result["labels"].clone();
         doc.mode = 0;
         doc.notice = format!(
             "ETKDGv3   ·   Stereo features checked   {}   ·   Original unchanged",
-            result["checked"]
+            doc.stereo.len()
         );
         self.shell.reset_workspace();
         self.v.revision += 1;
@@ -201,6 +289,7 @@ impl App {
         }
 
         let doc = &mut self.document;
+        let mut generate = false;
         let wide = ui.available_width() >= 510.;
         ui.horizontal_wrapped(|ui| {
             if doc.drawing.is_some() {
@@ -211,7 +300,7 @@ impl App {
             if jobs::extended_reader() {
                 if doc.generated.is_some() && doc.mode != 1 {
                     ui.toggle_value(&mut doc.use_generated, "Generated 3D");
-                    if doc.use_generated && !list(&doc.stereo).is_empty() {
+                    if doc.use_generated && !doc.stereo.is_empty() {
                         ui.checkbox(&mut doc.show_stereo, "Stereo labels");
                     }
                 } else if doc.generated.is_none()
@@ -225,11 +314,7 @@ impl App {
                         )
                         .clicked()
                 {
-                    doc.notice.clear();
-                    self.jobs.submit(
-                        serde_json::json!({"action":"study_conformer","ligand":self.source,
-                        "record":self.record,"suffix":crate::study::suffix(&self.file)}),
-                    );
+                    generate = true;
                 }
             }
             if ui.button("Reset view").clicked() {
@@ -237,6 +322,10 @@ impl App {
                 self.v.camera.rot = glam::Quat::IDENTITY;
             }
         });
+        if generate {
+            self.generate_conformer();
+            return;
+        }
         if !doc.notice.is_empty() && (doc.use_generated || doc.generated.is_none()) {
             small(ui, &doc.notice);
         }
@@ -244,13 +333,10 @@ impl App {
         let descriptor = if doc.use_generated {
             m.xyz = doc.generated.as_ref().unwrap().clone();
             if doc.show_stereo {
-                for label in list(&doc.stereo) {
-                    let a = label[0].as_u64().unwrap() as usize;
-                    let b = label[1].as_u64().unwrap() as usize;
-                    self.v.stereo.push((
-                        (m.xyz[a] + m.xyz[b]) * 0.5,
-                        label[2].as_str().unwrap().into(),
-                    ));
+                for (a, b, code) in &doc.stereo {
+                    if let (Some(p), Some(q)) = (m.xyz.get(*a), m.xyz.get(*b)) {
+                        self.v.stereo.push(((*p + *q) * 0.5, code.clone()));
+                    }
                 }
             }
             "Generated 3D   ·   Drag to rotate"
@@ -261,7 +347,10 @@ impl App {
         };
         if let Some(i) = self.selected {
             m.guides.push((m.xyz[i], m.xyz[i]));
-            self.v.stereo.push((m.xyz[i],format!("{} {} · {}",i+1,m.symbols[i],m.topology.atom(i))));
+            self.v.stereo.push((
+                m.xyz[i],
+                format!("{} {} · {}", i + 1, m.symbols[i], m.topology.atom(i)),
+            ));
         }
         let mut coords = |ui: &mut Ui| {
             ui.vertical_centered(|ui| small(ui, descriptor));
@@ -314,4 +403,28 @@ impl App {
             ui.ctx().request_repaint();
         }
     }
+}
+
+#[test]
+fn stage_selected_record_and_atom_for_both_readers() {
+    use serde_json::json;
+    let text = include_str!("../../examples/pair.sdf");
+    let legacy = |i, atom| Prepared::parse("pair.sdf", text, i, Some(atom), None);
+    assert_eq!(legacy(1, 1).unwrap().records.len(), 2);
+    assert!(legacy(2, 0).is_err() && legacy(0, 2).is_err());
+    let ctx = egui::Context::default();
+    let label = json!({"charge":0,"isotope":0,"stereo":"CHI_UNSPECIFIED"});
+    let row = json!({"name":"one","atoms":["C","O"],"labels":[label,label],"xyz":[[0,0,0],[1,0,0]],"bonds":[[0,1,1,"STEREONONE","NONE"]]});
+    #[cfg(target_os = "macos")]
+    let hash = source_hash(text);
+    #[cfg(not(target_os = "macos"))]
+    let hash = "1".repeat(64);
+    let mut info = json!({"identity":{"suffix":".sdf","record":1,"sourceSHA256":hash,"graphSHA256":"b".repeat(64)},"records":[row,row]});
+    info["records"][1]["name"] = json!("two");
+    let parse = |v, i, a| Prepared::parse("pair.sdf", text, i, Some(a), Some((&ctx, v)));
+    assert_eq!(parse(info.clone(), 1, 1).unwrap().records[1].name, "two");
+    assert!(parse(info.clone(), 0, 0).is_err() && parse(info.clone(), 1, 3).is_err());
+    assert!(parse(J::Null, 1, 0).is_err());
+    info["records"][0]["bonds"][0][0] = json!(5);
+    assert!(parse(info, 1, 0).is_err());
 }

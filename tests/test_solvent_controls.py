@@ -32,7 +32,7 @@ class SolventControls(unittest.TestCase):
 
     def test_atom_inspector_upgrade_preserves_timestep_and_checkpoint(self):
         runs = self.runs
-        for version in ("0.21.0", "0.22.0", "0.23.0", "0.24.0"):
+        for version in ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0"):
             for step in (1, 2, 4):
                 plan = dict(self.plan, timestepFs=step)
                 if step == 4:

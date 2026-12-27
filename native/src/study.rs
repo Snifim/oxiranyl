@@ -7,6 +7,32 @@ pub(crate) mod ensemble;
 mod box_tools;
 pub(crate) use protocol::dashboard;
 
+// Inclusive on-disk UTF-8 limit shared with chemflow.study_plan.ARCHIVE_BYTES.
+pub const ARCHIVE_BYTES: usize = 64_000_000;
+pub fn encode_archive(value: &J) -> std::io::Result<Vec<u8>> {
+    struct Bounded(Vec<u8>);
+    impl std::io::Write for Bounded {
+        fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+            if data.len() > ARCHIVE_BYTES - self.0.len() {
+                return Err(std::io::Error::other("Study exceeds 64,000,000 bytes."));
+            }
+            self.0.extend_from_slice(data);
+            Ok(data.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut out = Bounded(Vec::new());
+    serde_json::to_writer(&mut out, value)?;
+    Ok(out.0)
+}
+pub fn save_archive(name: &str, value: &J) -> String {
+    match encode_archive(value) {
+        Ok(bytes) => crate::dialogs::save_owned(name, bytes),
+        Err(_) => "Could not encode study within 64,000,000 bytes. No file was changed.".into(),
+    }
+}
 pub fn suffix(name: &str) -> String {
     format!(
         ".{}",
@@ -100,6 +126,23 @@ impl Wizard {
         t.cpu=s["cpu"].as_u64().unwrap_or(2) as u32;
         t.cutoff=data_cutoff(r);
         self.box_tools.resume(t);
+    }
+    pub fn export_subject(&self, data: &J) -> String {
+        let mut items = vec!["Custom study".to_owned()];
+        for name in [&self.filename, &self.ligand_file] {
+            if !name.is_empty() {
+                items.push(name.clone());
+            }
+        }
+        if let Some(index) = data["review"]["record"]
+            .as_u64()
+            .and_then(|v| v.checked_add(1))
+        {
+            items.push(format!("ligand record {index}"));
+        } else if !self.ligand_file.is_empty() {
+            items.push(format!("ligand record {}", self.record + 1));
+        }
+        items.join(" · ")
     }
     pub fn restore_request(&self)->Option<J>{
         let p=&self.protocol;
@@ -324,7 +367,7 @@ impl App {
     }
 
     pub fn reopen_study(&mut self) {
-        pick(&["json"], 64_000_000, |app, choice| match choice {
+        pick(&["json"], ARCHIVE_BYTES as u64, |app, choice| match choice {
             Ok((_, text)) => app
                 .jobs
                 .submit(json!({"action":"study_restore","saved":text})),
@@ -873,7 +916,7 @@ impl App {
         }
         ui.horizontal_wrapped(|ui| {
             if !multi && ui.button("Save JSON").clicked() {
-                self.jobs.status = save("study.json", &serde_json::to_vec_pretty(r).unwrap());
+                self.jobs.status = save_archive("study.json",r);
             }
             if ui.button(if multi {"Save all raw poses…"}else{"Save poses"}).clicked() {
                 self.jobs.status = save("poses.pdbqt", r["pdbqt"].as_str().unwrap().as_bytes());
@@ -1172,4 +1215,34 @@ fn portable_inputs_never_restore_authorization_or_archived_commands() {
     assert_eq!(payload["settings"],result["review"]["settings"]);
     assert!(payload.get("args").is_none() && payload.get("prepared").is_none());
     assert!(payload["review"].is_null());
+}
+
+#[test]
+fn compact_archive_enforces_exact_utf8_limit_before_replacement() {
+    let path = std::env::temp_dir().join(format!("oxiranyl-archive-{}", std::process::id()));
+    std::fs::create_dir(&path).unwrap();
+    let dest = path.join("test.json");
+    let mut value = json!({"pose":{"rank":7},"archiveSHA256":"unchanged","text":"µ\n\""});
+    let n = ARCHIVE_BYTES - encode_archive(&value).unwrap().len();
+    value["text"] = json!(format!("µ\n\"{}", "x".repeat(n - 1)));
+    assert_eq!(encode_archive(&value).unwrap().len(), ARCHIVE_BYTES - 1);
+    for size in [ARCHIVE_BYTES, ARCHIVE_BYTES + 1] {
+        value["text"] = json!(format!("{}x", value["text"].as_str().unwrap()));
+        let encoded = encode_archive(&value);
+        if size == ARCHIVE_BYTES {
+            assert_eq!(encoded.as_ref().unwrap().len(), size);
+            super::recovery::atomic(&dest, &encoded.unwrap()).unwrap();
+        } else {
+            assert!(encoded.is_err());
+        }
+    }
+    let (_, raw) = jobs::read_text_file(&dest, ARCHIVE_BYTES as u64).unwrap();
+    let parsed: J = serde_json::from_str(&raw).unwrap();
+    assert_eq!(parsed["pose"]["rank"], 7);
+    assert_eq!(parsed["archiveSHA256"], "unchanged");
+    assert_eq!(raw.len(), ARCHIVE_BYTES);
+    assert!(jobs::read_text_file(&dest, (ARCHIVE_BYTES - 1) as u64).is_err());
+    assert!(super::recovery::atomic(&path, b"collision").is_err());
+    std::fs::remove_file(dest).unwrap();
+    std::fs::remove_dir(path).unwrap();
 }

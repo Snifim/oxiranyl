@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.26.0 Mac development candidate · build 52** checks the active structure before displaying 3D results, stages recovery before switching sessions and previews the export source. The [guide](docs/integrity-026.md) explains the new BBB calibration view, coverage and deferrals. Model weights and thresholds are unchanged. Independent review remains pending.
+
 **0.25.0 Mac development candidate · build 51** adds a [stereochemistry-aware BBB candidate, five auxiliary estimates and measured neighbors](docs/bbb-025.md). Compare both models from **BBB → Predict BBB → Performance**. The current call stays on 0.24. The candidate missed its precision target. See [noncommercial data terms](docs/bbb-025-credits.md). Independent review remains pending.
 
 **0.24.0 Mac development candidate · build 50** adds [ligand strain, Freeze partners and three BBB categories](docs/interaction-0240.md). The guide includes the benchmark trade-offs, architecture review and remaining validation work. Independent review remains pending.
@@ -170,7 +172,7 @@ Keep environments separate across platforms. For the optional console command in
 
 ## Development checks
 
-The [native Codex team](agents/README.md) uses one parent writer and up to three concurrent read-only specialists. See the [0.25 assessment and proposed 0.26–0.30 roadmap](docs/roadmap-025.md) for the next decisions. The app remains at 0.25.0 build 51.
+The [native Codex team](agents/README.md) uses one parent writer and up to three concurrent read-only specialists. See the [0.25 assessment and proposed 0.26–0.30 roadmap](docs/roadmap-025.md) for the next decisions. The [0.26.0 status](agents/HANDOFF.md) records implementation and outstanding verification.
 
 Run `python tests/verify_phase1.py` from a trusted Git checkout using base Python 3.11 or newer. This runs the offline software suite and checks both synthetic fixtures twice in unused directories. Add `--native` for existing, cached Rust tools. See [workflow and approval boundaries](docs/workflow.md), [repository map](agents/MAP.md) and [current handoff](agents/HANDOFF.md). Independent review remains mandatory.
 

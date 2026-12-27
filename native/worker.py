@@ -26,7 +26,7 @@ def dispatch(job):
                 from chemflow.dynamics import process
             else:
                 from chemflow.mac_study import process
-            return json.dumps(process(job), allow_nan=False).encode()
+            return json.dumps(process(job), allow_nan=False, ensure_ascii=False, separators=(",", ":")).encode()
     if BUNDLED and action not in ("report", "bundle", "properties", "preview", "scheme"):
         raise ValueError("Unsupported bundled file operation")
     if not BUNDLED and action in custom.TOOLS:
@@ -59,7 +59,7 @@ def dispatch(job):
         from chemflow.molecules import read, preview
         records, graphs = read(raw, path.suffix.lower())
         if action == "preview":
-            return preview(records, graphs, job.get("index"))
+            return preview(records, graphs, job.get("index"), raw, path.suffix)
     else:
         records = records_from_bytes(raw, path.suffix.lower())
     if action == "properties":

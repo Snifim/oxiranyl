@@ -488,6 +488,7 @@ pub struct Sheet {
     target: Option<u32>,
 }
 impl Sheet {
+    pub fn export_csv(&self)->String { self.book.csv() }
     pub fn valid(&self) -> bool {
         self.book.valid()
     }

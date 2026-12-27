@@ -90,7 +90,7 @@ impl Capture {
         let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091"||s=="--check-092"||s=="--check-093"||s=="--check-viewer");
         let motion = std::env::args_os().any(|s|s=="--check-solvent"||s=="--check-refinement"||s=="--check-complex"||s=="--check-abl" || s=="--check-motion" || s=="--check-water");
         let typing = std::env::args_os().any(|s| s == "--check-086");
-        let worksheet=std::env::args_os().any(|s|s=="--check-084"||s=="--check-bbb");
+        let worksheet=std::env::args_os().any(|s|s=="--check-084"||s=="--check-bbb"||s=="--check-026");
         let interface=std::env::args_os().any(|s|s=="--check-083");
         let properties = std::env::args_os().any(|s| s == "--check-properties");
         let workspace = properties || std::env::args_os().any(|s| s == "--check-workspace");
@@ -154,6 +154,7 @@ impl App {
             return;
         }
         if self.capture.as_ref().is_some_and(|s|s.worksheet){
+            if std::env::args_os().any(|s|s=="--check-026"){return self.integrity_check(ctx);}
             self.worksheet_check(ctx);
             return;
         }
@@ -1325,5 +1326,140 @@ impl App {
             c.frames=0;
             if c.step==if custom{8}else if solvent{7}else if abl{9}else if combined{16}else{10}{self.capture=None;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
         }else{assert!(c.frames<250);}
+    }
+}
+
+impl App {
+    fn integrity_check(&mut self, ctx: &egui::Context) {
+        use std::io::Write;
+        ctx.request_repaint();
+        if self.jobs.busy() {
+            return;
+        }
+        let state = self.capture.as_mut().unwrap();
+        let step = state.step;
+        if (2..=7).contains(&step) {
+            state.frames += 1;
+            if state.frames < 12 {
+                return;
+            }
+            if !state.pending {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+                state.pending = true;
+                return;
+            }
+            let Some(image) = ctx.input(|i| {
+                i.events.iter().find_map(|e| {
+                    if let egui::Event::Screenshot { image, .. } = e {
+                        Some(image.clone())
+                    } else {
+                        None
+                    }
+                })
+            }) else {
+                return;
+            };
+            let name = [
+                "structure",
+                "prediction",
+                "performance",
+                "export",
+                "light",
+                "withheld",
+            ][step - 2];
+            let bytes =
+                super::picture::encode(&image, ctx.screen_rect(), ctx.pixels_per_point()).unwrap();
+            std::fs::File::create_new(format!("{name}.png"))
+                .unwrap()
+                .write_all(&bytes)
+                .unwrap();
+            println!(
+                "{} · {name} · {} × {}",
+                self.adapter,
+                image.width(),
+                image.height()
+            );
+        }
+        state.frames = 0;
+        state.pending = false;
+        state.step += 1;
+        match step {
+            0 => {
+                ctx.set_theme(egui::Theme::Dark);
+                self.system = 4;
+                self.destination(9);
+                assert_eq!(self.system, 4);
+                self.destination(11);
+                assert!(self.export_preview.is_none());
+                self.system = 0;
+                self.tab = 8;
+                self.destination(11);
+                assert!(self.export_preview.is_none());
+                self.exercise_snapshot();
+            }
+            1 => {
+                self.check_snapshot();
+                self.generate_conformer();
+            }
+            2 => {
+                assert!(self.document.has_3d(), "{}", self.jobs.status);
+                self.tab = 3;
+                self.destination(11);
+                assert!(self.export_preview.take().is_some());
+                self.tab = 5;
+                self.inspector = false;
+                self.predict_bbb();
+            }
+            3 => {
+                assert_eq!(self.bbb["record"], 2, "{:?}", self.bbb_error);
+                assert_eq!(self.bbb["reporting"]["eligible"], 867);
+                assert!(self.bbb["reporting"]["candidateRange"].is_object());
+                assert!(self.bbb["reporting"]["transitions"].is_null());
+                self.bbb_section = 2;
+            }
+            4 => {
+                self.destination(11);
+                assert!(self.export_preview.is_some());
+            }
+            5 => {
+                self.export_preview = None;
+                assert_eq!(self.selected, Some(1));
+                assert_eq!(self.record, 1);
+                ctx.set_theme(egui::Theme::Light);
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(920., 720.)));
+            }
+            6 => {
+                self.file = "Synthetic.smi".into();
+                self.source = "NCC(=O)NCC(=O)O".into();
+                self.record = 0;
+                self.predict_bbb();
+            }
+            7 => {
+                assert_eq!(self.bbb["status"], "Withheld");
+                assert!(self.bbb["reporting"]["candidateRange"].is_null());
+                let source: super::J = serde_json::from_str(include_str!(
+                    "../../examples/tutorial/07-repeated-study.json"
+                ))
+                .unwrap();
+                self.system = 4;
+                self.tab = 0;
+                self.jobs.submit(serde_json::json!({"action":"study_restore","saved":String::from_utf8(super::study::encode_archive(&source).unwrap()).unwrap()}));
+            }
+            _ => {
+                let source: super::J = serde_json::from_str(include_str!(
+                    "../../examples/tutorial/07-repeated-study.json"
+                ))
+                .unwrap();
+                for k in ["archiveSHA256", "viewSHA256", "outputSHA256", "poses"] {
+                    assert_eq!(self.jobs.custom[k], source[k], "{}", self.jobs.status);
+                }
+                self.destination(11);
+                assert!(self.export_preview.take().is_some());
+                println!("Saved synthetic study round-trip preserved digests and original ranks");
+                println!("Synthetic 0.26 checks complete");
+                self.capture = None;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
     }
 }

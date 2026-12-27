@@ -73,7 +73,7 @@ impl App {
                     self.predict_bbb();
                 }
                 if self.bbb["record"] == self.record + 1 {
-                    export(ui, &self.bbb, "bbb-result.json", &mut self.jobs.status);
+                    if ui.button("Export JSON…").clicked(){self.begin_export();}
                 }
             });
             if self.jobs.busy() && self.jobs.action == "study_bbb" {
@@ -101,7 +101,7 @@ impl App {
                     ui.add_space(6.);
                     match self.bbb_section {
                         1 => bbb_panel::references(ui, r, &self.bbb_images),
-                        2 => bbb_panel::review(ui),
+                        2 => bbb_panel::review(ui,r),
                         _ => bbb_panel::results(ui, r),
                     }
                     ui.add_space(6.);
@@ -147,7 +147,7 @@ impl App {
         }
         if self.bbb.is_null() {
             static POLICY: std::sync::OnceLock<J> = std::sync::OnceLock::new();
-            bbb_panel::review(ui);
+            bbb_panel::review(ui,&J::Null);
             ui.collapsing("Earlier 0.24 decision policy", |ui| {
                 policy_panel(
                     ui,
@@ -255,7 +255,9 @@ fn result_panel(ui: &mut Ui, r: &J) {
     ui.heading(format!("{label}   ·   exploratory"));
     ui.label(r["reason"].as_str().unwrap_or_default());
     ui.strong(format!(
-        "Raw score   {score:.4}     ·     Nearest training similarity   {sim:.3}"
+        "Raw score   {}     ·     Nearest training similarity   {}",
+        bbb_reporting::shown(score,&[0.45,0.5,0.70]),
+        bbb_reporting::shown(sim,&[num(&r["policy"]["domainThreshold"])])
     ));
     let policy = &r["policy"];
     let band = &policy["uncertaintyBand"];

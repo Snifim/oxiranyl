@@ -1,17 +1,15 @@
 """Public study readers. Never fetch inputs or execute spreadsheet formulas."""
 from collections import Counter, defaultdict
-import csv
 from hashlib import sha256
 import json
 from pathlib import Path
 import re
-from xml.etree import ElementTree as ET
-from zipfile import ZipFile
 
 from rdkit import Chem
 from chemflow import benchmark_bbb as legacy, bbb_features as f
 from chemflow.custom import checked_ligand, check
 from benchmarks.bbb_policy import eligible
+from benchmarks.bbb_reporting import Ledger, binary, pampa_reasons, spreadsheet, table
 
 
 def verify(folder):
@@ -21,20 +19,6 @@ def verify(folder):
             continue
         check(sha256((folder / key).read_bytes()).hexdigest() == meta["sha256"], "Source mismatch: " + key)
     return sources
-
-
-def spreadsheet(path, sheet):
-    with ZipFile(path) as book:
-        strings = ["".join(s.itertext()) for s in ET.fromstring(book.read("xl/sharedStrings.xml"))]
-        tree = ET.fromstring(book.read(f"xl/worksheets/sheet{sheet}.xml"))
-        for row in tree.findall(".//{*}row"):
-            cells = {}
-            for c in row.findall("{*}c"):
-                v = c.find("{*}v")
-                if v is not None and c.find("{*}f") is None:
-                    cells[c.get("r").rstrip("0123456789")] = (strings[int(v.text)]
-                        if c.get("t") == "s" else v.text)
-            yield row.get("r"), cells
 
 
 def accepted(smiles):
@@ -47,26 +31,34 @@ def accepted(smiles):
 def read(folder):
     sources = verify(folder)
     training, _ = legacy.read_table(folder/"bbb_martins.tab", True)
-    table, _ = legacy.read_table(folder/"B3DB.tsv", False)
-    locked = legacy.filtered(table, Counter(), set(training), {r[0][3] for r in training.values()})
+    comparison_table, _ = legacy.read_table(folder/"B3DB.tsv", False)
+    locked = legacy.filtered(comparison_table, Counter(), set(training), {r[0][3] for r in training.values()})
     locked_groups = {r[3] for r in locked}
     external = [(accepted(r[1]),r[2],r[1]) for r in locked if eligible(r)]
     check(len(locked) == 1424 and len(external) == 867, "Changed archived cohort")
+    ledger = Ledger(sources)
+    # Logical row ordinals match the frozen legacy reader. The source digest
+    # disambiguates ordinals across different source revisions.
+    roster = {r[0] for r in locked if eligible(r)}
+    comparison_ids = {}
     pool = defaultdict(lambda: defaultdict(list))
     audit = defaultdict(Counter)
     refs = []
 
-    def add(task, raw, y, source, row, name=""):
+    def add(entry, raw, y, source, row, name=""):
+        task = entry["endpoint"]
         out = audit[task]
         out["candidateRows"] += 1
         try:
             s = accepted(raw)
         except (ValueError, RuntimeError):
+            ledger.exclude(entry, "unsupportedOrUnresolved")
             out["unsupportedOrUnresolved"] += 1
             return
         mol = Chem.MolFromSmiles(s)
         parent, group = f.identity(mol)
         if task == "bbb" and group in locked_groups:
+            ledger.exclude(entry, "comparisonScaffold")
             out["comparisonScaffold"] += 1
             return
         if task == "kpuu":
@@ -74,81 +66,132 @@ def read(folder):
             enumerator = rdMolStandardize.TautomerEnumerator()
             variants = enumerator.Enumerate(mol)
             if variants.status != rdMolStandardize.TautomerEnumeratorStatus.Completed:
+                ledger.exclude(entry, "incompleteTautomers")
                 out["incompleteTautomers"] += 1
                 return
             _, group = f.identity(enumerator.PickCanonical(variants))
+        if not ledger.candidate(entry, s, y, parent, group):
+            out["invalidMeasurement"] += 1
+            return
         pool[task][s].append((y, source, str(row), parent, group))
         if task == "logBB":
             refs.append([s, name, y, str(row)])
-    for rows in training.values():
-        for index, smi, label, _, _ in rows:
-            if index in (1193,1194,1492):
-                audit["bbb"]["identityDispute"] += 1
-                continue
-            add("bbb", smi, label, "Martins", index)
-    with (folder/"B3DB.tsv").open(encoding="utf-8-sig",newline="") as stream:
-        for row in csv.DictReader(stream, delimiter="\t"):
-            smi = row["SMILES"]
-            label = int(row["BBB+/BBB-"] == "BBB+")
-            if row["NO."] in {"1412","3976","1895"}:
-                audit["bbb"]["identityDispute"] += 1
-                continue
-            if row["group"] == "D" or row["comments"].endswith("?"):
-                audit["bbb"]["excludedSource"] += 1
-            else:
-                add("bbb", smi, label, "B3DB", row["NO."])
-    check(len(external) == 867, "Invalid comparison mapping")
-    with (folder/"regression.tsv").open(encoding="utf-8-sig",newline="") as stream:
-        measurements = list(csv.DictReader(stream, delimiter="\t"))
-        formulas = defaultdict(set)
-        for row in measurements:
-            formulas[row["compound_name"].strip().casefold()].add(row["Inchi"].split("/")[1])
-        for row in measurements:
-            name = row["compound_name"].strip().casefold()
-            if not name or len(formulas[name]) != 1 or "?" in row["comments"]:
-                audit["logBB"]["identityDispute"] += 1
-                continue
-            try:
-                value = float(row["logBB"])
-            except (ValueError, TypeError):
-                audit["logBB"]["nonNumeric"] += 1
-                continue
-            add("logBB", row["SMILES"], value, "B3DB", row["NO."], row["compound_name"])
-    with (folder/"PAMPA.csv").open(newline="") as stream:
-        for r in csv.DictReader(stream):
-            if not r["PUBCHEM_RESULT_TAG"].isdigit():
-                continue
-            if r["Phenotype"] not in ("Low","Moderate","High") or r["Compound QC"] != "QC'ed NCATS":
-                audit["pampa"]["noFitOrQC"] += 1
-                continue
-            add("pampa", r["PUBCHEM_EXT_DATASOURCE_SMILES"], int(r["Phenotype"] == "High"),
-                "NCATS", r["PUBCHEM_SID"])
+    def records(name, columns, delimiter="\t"):
+        with (folder/name).open(encoding="utf-8-sig", newline="") as stream:
+            yield from table(stream, delimiter, columns)
+
+    def observe(name, i, task, row, definition, units, **extra):
+        return ledger.observe(name, "data", i, task, row, identifier=row.get("NO.") or
+                              row.get("Drug_ID") or row.get("PUBCHEM_SID"),
+                              study=row.get("study_id") or row.get("reference"),
+                              uncertainty=row.get("uncertainty") or row.get("SD"),
+                              method=extra.pop("method", row.get("method") or row.get("Method")),
+                              species=extra.pop("species", row.get("species") or row.get("Species")),
+                              definition=definition, units=units, **extra)
+
+    usable = {r[0] for rows in training.values() for r in rows}
+    for i, row in records("bbb_martins.tab", ["Drug", "Y"]):
+        e = observe("bbb_martins.tab", i, "bbb", row, "Martins Y = 1", "binary")
+        label = binary(row["Y"])
+        if i not in usable:
+            ledger.exclude(e, "legacyInvalid")
+        elif i in (1193, 1194, 1492):
+            audit["bbb"]["identityDispute"] += 1
+            ledger.exclude(e, "identityDispute")
+        else:
+            add(e, row["Drug"], label, "Martins", i)
+
+    for i, row in records("B3DB.tsv", ["SMILES", "NO.", "BBB+/BBB-", "group", "comments"]):
+        e = observe("B3DB.tsv", i, "bbb", row, "B3DB BBB+ = 1", "binary")
+        label = binary(row["BBB+/BBB-"], ("BBB-", "BBB+"))
+        if i in roster:
+            comparison_ids[i] = e["id"]
+            e["comparison"] = True
+        if row["NO."] in {"1412","3976","1895"}:
+            audit["bbb"]["identityDispute"] += 1
+            ledger.exclude(e, "identityDispute")
+        elif row["group"] == "D" or row["comments"].endswith("?"):
+            audit["bbb"]["excludedSource"] += 1
+            ledger.exclude(e, "excludedSource")
+        else:
+            add(e, row["SMILES"], label, "B3DB", row["NO."])
+    check(len(comparison_ids) == len(external), "Invalid comparison mapping")
+
+    measurements = list(records("regression.tsv", ["compound_name","Inchi","comments","SMILES","NO.","logBB"]))
+    formulas = defaultdict(set)
+    for _, row in measurements:
+        formula = row["Inchi"].split("/")[1:2]
+        formulas[row["compound_name"].strip().casefold()].add(formula[0] if formula else None)
+    for i, row in measurements:
+        e = observe("regression.tsv", i, "logBB", row, "Total brain to blood", "log10 ratio")
+        name = row["compound_name"].strip().casefold()
+        if not name or None in formulas[name] or "" in formulas[name] or len(formulas[name]) != 1 or "?" in row["comments"]:
+            audit["logBB"]["identityDispute"] += 1
+            ledger.exclude(e, "identityDispute")
+            continue
+        try:
+            value = float(row["logBB"])
+        except (ValueError, TypeError):
+            audit["logBB"]["nonNumeric"] += 1
+            ledger.exclude(e, "nonNumeric")
+            continue
+        add(e, row["SMILES"], value, "B3DB", row["NO."], row["compound_name"])
+
+    fields = ["PUBCHEM_RESULT_TAG", "Phenotype", "Compound QC", "PUBCHEM_SID", "PUBCHEM_EXT_DATASOURCE_SMILES"]
+    for i, row in records("PAMPA.csv", fields, ","):
+        e = observe("PAMPA.csv", i, "pampa", row, "High vs moderate or low", "binary",
+                    method="PAMPA pH 7.4", species="artificial membrane")
+        if not row["PUBCHEM_RESULT_TAG"].isdigit():
+            ledger.exclude(e, "nonResult")
+            continue
+        reasons = pampa_reasons(row["Phenotype"], row["Compound QC"])
+        if reasons:
+            ledger.exclude(e, *reasons)
+            audit["pampa"]["noFitOrQC"] += 1
+            audit["pampa"]["+".join(reasons)] += 1
+            continue
+        add(e, row["PUBCHEM_EXT_DATASOURCE_SMILES"], int(row["Phenotype"] == "High"),
+            "NCATS", row["PUBCHEM_SID"])
+
     for i, row in spreadsheet(folder/"abc.xlsx", 2):
         if i == "3":
             check([row[k] for k in "DEF"] == ["SMILES","Pgp_substrate","BCRP_substrate"], "Column change")
         if int(i) < 4:
             continue
         for key, task in (("E","pgp"), ("F","bcrp")):
+            e = ledger.observe("abc.xlsx", "S2", i, task, row, definition="Substrate = 1", units="binary")
             if row.get(key) in ("0","1"):
-                add(task,row["D"],int(row[key]),"Daood S2",i)
-    # Only complete lines from the pinned PDFKit extraction. Do not infer missing stereo,
-    # join broken lines, translate names to structures or impute missing measurements.
-    for i, text in enumerate((folder/"kp.txt").read_text().splitlines(), 1):
-        text = re.sub(r"^(?:\[\d+\] )+", "", text)
+                add(e, row["D"], binary(row[key]), "Daood S2", i)
+            else:
+                ledger.exclude(e, "unknownLabel" if row.get(key) else "missingLabel")
+
+    for i, raw in enumerate((folder/"kp.txt").read_text().splitlines(), 1):
+        text = re.sub(r"^(?:\[\d+\] )+", "", raw)
         m = re.fullmatch(r"(\S+) (\S+) (MD|Slice|Homog) (\d+(?:,\d+)?) Rat (YES|NO)", text)
+        e = ledger.observe("kp.txt", "PDFKit", i, "kpuu", raw,
+                           identifier=m[1] if m else None, method=m[3] if m else None,
+                           species="rat" if m else None, definition="Kp,uu,brain", units="ratio")
         if i == 145:
+            ledger.exclude(e, "identityDispute")
             audit["kpuu"]["identityDispute"] += 1
-            continue
-        if m:
-            add("kpuu",m[2],float(m[4].replace(",", ".")),m[3],i)
-        elif text.endswith((" YES"," NO")):
-            audit["kpuu"]["otherSpeciesOrLayout"] += 1
-    # Appendix S5 is a separate rat measurement source. Never use its prediction columns.
+        elif m:
+            add(e, m[2], float(m[4].replace(",", ".")), m[3], i)
+        else:
+            ledger.exclude(e, "otherSpeciesOrLayout")
+            if text.endswith((" YES"," NO")):
+                audit["kpuu"]["otherSpeciesOrLayout"] += 1
     for i, row in spreadsheet(folder/"abc.xlsx", 5):
         if i == "3":
             check(row["C"] == "SMILES" and row["H"] == "Kp,uu,brain", "Invalid S5")
-        if int(i) > 3 and row.get("H") and re.fullmatch(r"[0-9.eE+-]+", row["H"]):
-            add("kpuu",row["C"],float(row["H"]),"Daood S5",i)
+        if int(i) <= 3:
+            continue
+        e = ledger.observe("abc.xlsx", "S5", i, "kpuu", row, definition="Kp,uu,brain",
+                           species="rat", units="ratio")
+        if row.get("H") and re.fullmatch(r"[0-9.eE+-]+", row["H"]):
+            add(e, row["C"], float(row["H"]), "Daood S5", i)
+        else:
+            ledger.exclude(e, "nonNumeric" if row.get("H") else "missingMeasurement")
+    accounting = ledger.resolve()
     curated = defaultdict(list)
     for task, grouped in pool.items():
         for s, values in sorted(grouped.items()):
@@ -165,4 +208,7 @@ def read(folder):
           groups.isdisjoint(r[3] for r in curated["bbb"]), "Archived comparison overlap")
     check(len(groups) == 674 and sum(r[1] for r in external)==478, "Comparison identity mismatch")
     refs = [r for r in refs if len(pool["logBB"][r[0]]) == 1]
-    return dict(tasks=curated, audit=audit, references=refs, comparison=external, sources=sources)
+    check(accounting["totals"].get("included", 0) == sum(map(len, curated.values())),
+          "Ledger does not reconcile to model input")
+    return dict(tasks=curated, audit=audit, references=refs, comparison=external, sources=sources,
+                comparisonIds=[comparison_ids[r[0]] for r in locked if r[0] in roster], ledger=accounting)

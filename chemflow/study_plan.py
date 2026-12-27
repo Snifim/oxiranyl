@@ -16,6 +16,7 @@ from .pose_families import families, REFERENCE_ANGSTROMS
 from . import study_record
 from .sar import check
 
+ARCHIVE_BYTES = 64_000_000
 SCHEMA = "oxiranyl-mac-study/2"
 DEFAULTS = dict(runs=1, seed=1701, effort=4, modes=5, cpu=2, cutoff=2.0)
 LIMITS = dict(runs=(1,8), seed=(1,2_000_000_000), effort=(1,32), modes=(1,20),
@@ -328,7 +329,7 @@ def archive(plan, model, batch, attempts, raw, inputs=None):
             data["inputs"] = inputs
     data["viewSHA256"] = view_digest(data)
     data["archiveSHA256"] = digest(data)
-    check(len(json.dumps(data,ensure_ascii=False).encode())<=64_000_000,
+    check(len(json.dumps(data,ensure_ascii=False,separators=(",", ":")).encode())<=ARCHIVE_BYTES,
           "Study exceeds the 64 MB archive limit.")
     return data
 

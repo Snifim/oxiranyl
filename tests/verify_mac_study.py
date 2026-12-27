@@ -87,6 +87,47 @@ class Packaging(unittest.TestCase):
             response = worker(app, dict(source,action="study_review",**bad))
             self.assertIn("error",response, bad.keys())
 
+    def test_archive_sizes(self):
+        # Already saved, wholly synthetic fixtures. Exercise the parser only.
+        for name in ("04-saved-study.json", "07-repeated-study.json"):
+            data = json.loads(Path("examples/tutorial", name).read_bytes())
+            raw = json.dumps(data, ensure_ascii=False, indent=2)
+            restored = worker(app, dict(action="study_restore", saved=raw))
+            self.assertEqual(restored["poses"], data["poses"])
+            self.assertEqual(restored["viewSHA256"], data["viewSHA256"])
+            self.assertEqual(restored.get("archiveSHA256"), data.get("archiveSHA256"))
+        # Pad the legacy record outside its view digest with a multibyte field.
+        data = json.loads(Path("examples/tutorial/04-saved-study.json").read_bytes())
+        data["testNotes"] = "µ"
+        raw = json.dumps(data, ensure_ascii=False, indent=2)
+        for delta in (-1, 0, 1):
+            padded = raw + " " * (64_000_000 + delta - len(raw.encode()))
+            response = worker(app, dict(action="study_restore", saved=padded))
+            if delta <= 0:
+                self.assertEqual(response, data)
+            else:
+                self.assertIn("64 MB", response["error"])
+
+    def test_bound_conformer(self):
+        import base64
+        source = fixture()["ligand"]
+        pair = source + "$$$$\n" + source.replace("  1  2  1  0", "  1  2  2  0") + "$$$$\n"
+        inputs = dict(action="preview", name="pair.sdf", bytes=base64.b64encode(pair.encode()).decode())
+        first, second = [worker(app, dict(inputs, index=i)) for i in (0, 1)]
+        binding = second["identity"]
+        self.assertEqual(binding["sourceSHA256"], hashlib.sha256(pair.encode()).hexdigest())
+        self.assertNotEqual(first["identity"]["graphSHA256"], binding["graphSHA256"])
+        job = dict(action="study_conformer", request=123, identity=binding,
+                   ligand=pair, suffix=".sdf", record=1)
+        response = worker(app, job)
+        self.assertEqual((response["identity"], response["request"]), (binding, 123))
+        self.assertEqual(response["labels"], second["expectedStereo"])
+        for change in (dict(record=0), dict(record=True), dict(request=0), dict(ligand=pair+"\n"),
+                       dict(identity=first["identity"])):
+            self.assertIn("error", worker(app, dict(job, **change)))
+        for index in (True, -1, 2):
+            self.assertIn("error", worker(app, dict(inputs, index=index)))
+
     def test_conformer_stereo(self):
         from math import dist
         def coords(s):

@@ -44,16 +44,24 @@ def library(job, root):
     return dict(entries=entries)
 
 
-def graph(job):
+def graph(job, binding=None):
     from rdkit import Chem
     from .molecules import read
     raw = job["ligand"]
     suffix = job["suffix"].lower()
-    if suffix == ".smi":
-        return custom.molecule(raw, source_order=True)
-    _, graphs = read(raw.encode(), suffix)
     index = job.get("record", 0)
-    check(isinstance(index, int) and 0 <= index < len(graphs), "Select a valid Workspace record.")
+    check(type(index) is int and index >= 0, "Select a valid Workspace record.")
+    if suffix == ".smi":
+        check(index == 0, "SMILES has only one record.")
+        graphs = [custom.molecule(raw, source_order=True)]
+    else:
+        _, graphs = read(raw.encode(), suffix)
+    check(index < len(graphs), "Select a valid Workspace record.")
+    if binding is not None:
+        from .molecules import identity
+        binding.update(identity(raw.encode(), suffix, index, graphs[index]))
+    if suffix == ".smi":
+        return graphs[0]
     mol = Chem.Mol(graphs[index])
     check(not Chem.SanitizeMol(mol, catchErrors=True), "Check valence and charges before continuing.")
     Chem.AssignStereochemistry(mol, cleanIt=True, force=True)
@@ -71,7 +79,12 @@ def conformer(mol):
           "Unassigned stereochemistry. Specify the center or double bond in the drawing first.")
     check(all(t.type in (Chem.StereoType.Atom_Tetrahedral, Chem.StereoType.Bond_Double) for t in stereo),
           "Unsupported stereochemistry. Original coordinates retained.")
-    work = Chem.AddHs(mol)
+    tagged = Chem.Mol(mol)
+    for atom in tagged.GetAtoms():
+        atom.SetIntProp("_sourceIndex", atom.GetIdx())
+    work = Chem.AddHs(tagged)
+    check(all(work.GetAtomWithIdx(i).GetIntProp("_sourceIndex") == i
+              for i in range(mol.GetNumAtoms())), "Atom order changed during preparation.")
     work.RemoveAllConformers()
     params = AllChem.ETKDGv3()
     params.randomSeed = 1700
@@ -87,14 +100,9 @@ def conformer(mol):
     check(Chem.MolToSmiles(verify) == Chem.MolToSmiles(work),
           "Generated coordinates disagree with source stereochemistry. Preview withheld.")
     xyz = work.GetConformer().GetPositions().tolist()[:mol.GetNumAtoms()]
-    Chem.AssignCIPLabels(mol)
-    labels = []
-    for atom in mol.GetAtoms():
-        if atom.HasProp("_CIPCode"):
-            labels.append([atom.GetIdx(), atom.GetIdx(), atom.GetProp("_CIPCode")])
-    for bond in mol.GetBonds():
-        if bond.HasProp("_CIPCode"):
-            labels.append([bond.GetBeginAtomIdx(), bond.GetEndAtomIdx(), bond.GetProp("_CIPCode")])
+    from .molecules import stereo_labels
+    labels = stereo_labels(mol)
+    check(len(labels) == len(stereo), "Incomplete stereochemical assignment.")
     return dict(xyz=xyz, checked=len(stereo), labels=labels, method="ETKDGv3", rdkit=version("rdkit"))
 
 
@@ -137,7 +145,12 @@ def process(job):
         from .local_bbb import predict
         return predict(job)
     if action == "study_conformer":
-        return conformer(graph(job))
+        binding = {}
+        molecule = graph(job, binding)
+        if "request" in job or "identity" in job:
+            check(type(job.get("request")) is int and job["request"] > 0 and
+                  job.get("identity") == binding, "Structure changed. Reopen the selected record.")
+        return dict(conformer(molecule), identity=binding, request=job.get("request"))
     check(action in ("study_structure", "study_review", "study_dock"), "Unsupported study operation.")
     model, lookup = model_for(job)
     if action == "study_structure":
@@ -154,7 +167,7 @@ def restore(raw):
     """Limit saved studies to the view data shape. Never execute saved commands."""
     import math
 
-    check(len(raw.encode())<=64_000_000, "Saved study exceeds 64 MB.")
+    check(len(raw.encode())<=study_plan.ARCHIVE_BYTES, "Saved study exceeds 64 MB.")
     def unique(pairs):
         record = dict(pairs)
         check(len(record)==len(pairs), "Duplicate archive field.")

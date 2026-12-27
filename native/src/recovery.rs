@@ -17,7 +17,7 @@ const SCHEMA: &str = "oxiranyl-recovery/1";
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone, Copy)]
 struct Preferences {
     #[serde(default)]
-    layout:crate::analysis_panel::Layout,
+    layout: crate::analysis_panel::Layout,
     sidebar: bool,
     inspector: bool,
     width: f32,
@@ -122,10 +122,7 @@ fn now() -> u128 {
         .as_nanos()
 }
 
-fn atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    if bytes.len() as u64 > MAX_BYTES {
-        return Err(io::Error::other("Recovery size limit"));
-    }
+pub(crate) fn atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let dir = path
         .parent()
         .ok_or_else(|| io::Error::other("Missing directory"))?;
@@ -191,6 +188,31 @@ fn recent(dir: &Path) -> Vec<Recent> {
     files
 }
 
+enum Pending {
+    Preview(Box<Snapshot>, Option<J>, bool),
+    Study(Box<Snapshot>, Option<document::Prepared>, bool),
+}
+
+#[derive(Debug, PartialEq)]
+enum Checkpoint {
+    Saved,
+    SavedCleanupPending,
+    Skipped,
+}
+
+fn message(outcome: io::Result<Checkpoint>) -> &'static str {
+    match outcome {
+        Ok(Checkpoint::Saved) => "Saved local recovery copy.",
+        Ok(Checkpoint::SavedCleanupPending) => {
+            "Saved recovery copy. Some older copies could not be removed."
+        }
+        Ok(Checkpoint::Skipped) => {
+            "Copy skipped. Enable autosave and finish loading or close any preview."
+        }
+        Err(_) => "Could not write recovery copy. Check available storage and permissions.",
+    }
+}
+
 #[derive(Default)]
 pub struct Recovery {
     dir: Option<PathBuf>,
@@ -200,8 +222,8 @@ pub struct Recovery {
     current: Option<(usize, PathBuf)>,
     last: Option<u64>,
     next: f64,
-    pending: Option<Snapshot>,
-    document: Option<(render::Camera, Option<usize>)>,
+    pending: Option<Pending>,
+    cancel_requested: bool,
     pub annotations: Option<pocket::Pocket>,
     confirm: Option<usize>,
     pub resume: bool,
@@ -226,12 +248,12 @@ impl Recovery {
             ..Self::default()
         }
     }
-    pub fn restore_display(&self, v:&mut View) {
-        self.prefs.map(|p|p.display).unwrap_or_default().apply(v);
+    pub fn restore_display(&self, v: &mut View) {
+        self.prefs.map(|p| p.display).unwrap_or_default().apply(v);
     }
     pub fn layout(&self, shell: &mut shell::Shell) -> (bool, bool) {
         if let Some(p) = self.prefs {
-            shell.layout=p.layout.bounded();
+            shell.layout = p.layout.bounded();
             shell.width = p.width.clamp(270., 540.);
             return (p.sidebar, p.inspector);
         }
@@ -241,21 +263,33 @@ impl Recovery {
         self.current = None;
         self.last = None;
     }
-    fn write(&mut self, kind: usize, bytes: &[u8]) -> io::Result<()> {
-        let Some(dir) = &self.dir else { return Ok(()) };
+    fn write(&mut self, kind: usize, bytes: &[u8], manual: bool) -> io::Result<Checkpoint> {
+        let Some(dir) = &self.dir else {
+            return Ok(Checkpoint::Skipped);
+        };
+        if bytes.len() as u64 > MAX_BYTES {
+            return Err(io::Error::other("Recovery size limit"));
+        }
         let target = match &self.current {
-            Some((k, p)) if *k == kind => p.clone(),
+            Some((k, p)) if !manual && *k == kind => p.clone(),
             _ => dir.join(format!("session-{}-{kind}.json", now())),
         };
         atomic(&target, bytes)?;
-        self.current = Some((kind, target));
+        self.current = (!manual).then(|| (kind, target.clone()));
         self.confirm = None;
         self.files = recent(dir);
+        // Preserve the new copy even on coarse timestamps or after a clock change.
+        self.files.sort_by_key(|f| f.path != target);
+        let mut cleanup = false;
         for file in self.files.iter().skip(KEEP) {
-            fs::remove_file(&file.path)?;
+            cleanup |= fs::remove_file(&file.path).is_err();
+        }
+        if cleanup {
+            self.files = recent(dir);
+            return Ok(Checkpoint::SavedCleanupPending);
         }
         self.files.truncate(KEEP);
-        Ok(())
+        Ok(Checkpoint::Saved)
     }
 }
 
@@ -272,7 +306,7 @@ impl App {
             camera: self.v.camera.clone(),
             workspace: self.shell.workspace.clone(),
             style: self.v.style,
-            wire_overlay:self.v.wire_overlay,
+            wire_overlay: self.v.wire_overlay,
             full: self.v.full,
             focus: self.v.focus,
             fit: self.v.fit_ligand,
@@ -297,17 +331,17 @@ impl App {
             atom: self.selected,
         }
     }
-    fn checkpoint(&mut self, force: bool) -> io::Result<()> {
+    fn checkpoint(&mut self, force: bool) -> io::Result<Checkpoint> {
         let Some(dir) = &self.recovery.dir else {
-            return Ok(());
+            return Ok(Checkpoint::Skipped);
         };
         let prefs = Preferences {
-            layout:self.shell.layout,
+            layout: self.shell.layout,
             sidebar: self.sidebar,
             inspector: self.inspector,
             width: self.shell.width,
             enabled: self.recovery.enabled,
-            display:self.v.preferred,
+            display: self.v.preferred,
         };
         if self.recovery.prefs != Some(prefs) {
             atomic(&dir.join("layout.json"), &serde_json::to_vec(&prefs)?)?;
@@ -316,14 +350,22 @@ impl App {
         if !prefs.enabled
             || (self.system == 4 && self.study.page == 4 && self.jobs.custom["action"] != "dock")
             || self.recovery.pending.is_some()
-            || self.recovery.document.is_some()
             || self.study.preview.active()
+            || self.editor.active()
             || (self.system == 4 && self.custom.is_none())
         {
-            return Ok(());
+            return Ok(Checkpoint::Skipped);
         }
         let s = self.view_state();
-        if !s.valid(&self.d) || !self.sheet.valid() {
+        if !s.valid(&self.d)
+            || !self.sheet.valid()
+            || self
+                .records
+                .get(s.record)
+                .is_none_or(|m| m.xyz.is_empty() || s.atom.is_some_and(|i| i >= m.xyz.len()))
+            || self.source.len() > 8 * 1024 * 1024
+            || self.jobs.reaction.len() > 8 * 1024 * 1024
+        {
             return Err(io::Error::other("Invalid session"));
         }
         let kind = if self.system == 4 && self.study.page == 4 {
@@ -344,7 +386,7 @@ impl App {
         }
         let fingerprint = h.finish();
         if !force && self.recovery.last == Some(fingerprint) {
-            return Ok(());
+            return Ok(Checkpoint::Skipped);
         }
         // Do not evict a real recovery copy just because the app was launched.
         if self.recovery.last.is_none()
@@ -355,21 +397,23 @@ impl App {
             && self.source == SAMPLE
         {
             self.recovery.last = Some(fingerprint);
-            return Ok(());
+            return Ok(Checkpoint::Skipped);
         }
         let saved = if kind == 5 {
-            Some(serde_json::to_string(&self.jobs.custom)?)
+            Some(
+                String::from_utf8(study::encode_archive(&self.jobs.custom)?)
+                    .map_err(io::Error::other)?,
+            )
         } else {
             None
         };
         let body = serde_json::json!({"state":s,"pocket":annotations,"sheet":self.sheet,"source":self.source,
             "reaction":self.jobs.reaction,"draft":(kind==4).then_some(&self.study),"saved":saved});
-        self.recovery.write(kind, &serde_json::to_vec(&body)?)?;
-        if force {
-            self.recovery.current = None;
-        }
+        let outcome = self
+            .recovery
+            .write(kind, &serde_json::to_vec(&body)?, force)?;
         self.recovery.last = Some(fingerprint);
-        Ok(())
+        Ok(outcome)
     }
     pub fn autosave(&mut self, ctx: &egui::Context) {
         if self.recovery.dir.is_none() {
@@ -395,6 +439,9 @@ impl App {
         }
     }
     fn load_snapshot(&mut self, index: usize) -> Option<()> {
+        if self.jobs.busy() || self.recovery.pending.is_some() {
+            return None;
+        }
         let file = self.recovery.files.get(index)?;
         let snap: Snapshot = read(&file.path, MAX_BYTES)?;
         let s = &snap.state;
@@ -407,7 +454,7 @@ impl App {
             return None;
         }
         let request = match (&snap.saved, &snap.draft, file.kind) {
-            (Some(saved), None, 5) if saved.len() <= 64_000_000 => {
+            (Some(saved), None, 5) if saved.len() <= study::ARCHIVE_BYTES => {
                 Some(serde_json::json!({"action":"study_restore","saved":saved}))
             }
             (None, Some(w), 4) if (8.0..=32.).contains(&s.size) => Some(w.restore_request()?),
@@ -417,24 +464,146 @@ impl App {
         if request.is_some() && !jobs::extended_reader() {
             return None;
         }
-        self.checkpoint(false).ok()?;
-        self.recovery.rotate();
-        self.studies_open = false;
-        self.recovery.resume = false;
+        let approved = self.jobs.confirmed;
+        if self.file == s.file && self.source == snap.source && self.record == s.record {
+            let m = self.records.get(s.record)?;
+            if m.xyz.is_empty() || s.atom.is_some_and(|i| i >= m.xyz.len()) {
+                return None;
+            }
+            self.stage_recovery(snap, None, request, approved)
+        } else if self.jobs.preview_file(&s.file, &snap.source, s.record) {
+            self.recovery.pending = Some(Pending::Preview(Box::new(snap), request, approved));
+            self.jobs.status = "Checking recovery document…".into();
+            Some(())
+        } else {
+            let doc =
+                document::Prepared::parse(&s.file, &snap.source, s.record, s.atom, None).ok()?;
+            self.stage_recovery(snap, Some(doc), request, approved)
+        }
+    }
+    pub fn recovery_progress(&mut self, ctx: &egui::Context) {
+        if self.recovery.pending.is_none() {
+            return;
+        }
+        let mut cancel = false;
+        let dialog = egui::Modal::new(egui::Id::new("recovery-progress")).show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(if self.recovery.cancel_requested {
+                    "Discarding recovery…"
+                } else {
+                    "Checking recovery copy…"
+                });
+            });
+            if !self.recovery.cancel_requested {
+                cancel = ui.button("Cancel").clicked();
+            }
+        });
+        self.recovery.cancel_requested |= cancel || dialog.should_close();
+    }
+    fn discard_recovery(&mut self, approved: bool) -> bool {
+        if !std::mem::take(&mut self.recovery.cancel_requested) {
+            return false;
+        }
+        self.jobs.confirmed = approved;
+        self.jobs.status = "Recovery canceled. Your session is unchanged.".into();
+        true
+    }
+    fn recovery_error(&mut self, approved: bool) {
+        self.jobs.confirmed = approved;
+        self.jobs.status =
+            "Recovery failed. The current view, molecule and worksheet are unchanged.".into();
+    }
+    pub fn finish_recovery_preview(&mut self, ctx: &egui::Context) -> bool {
+        if !matches!(self.recovery.pending, Some(Pending::Preview(..))) {
+            return false;
+        }
+        let Some(Pending::Preview(snap, request, approved)) = self.recovery.pending.take() else {
+            return false;
+        };
+        let s = &snap.state;
+        let info = self.jobs.preview.take();
+        if self.discard_recovery(approved) {
+            return true;
+        }
+        let doc =
+            document::Prepared::parse(&s.file, &snap.source, s.record, s.atom, Some((ctx, info)));
+        if doc
+            .ok()
+            .and_then(|d| self.stage_recovery(*snap, Some(d), request, approved))
+            .is_none()
+        {
+            self.recovery_error(approved);
+        }
+        true
+    }
+    fn stage_recovery(
+        &mut self,
+        snap: Snapshot,
+        doc: Option<document::Prepared>,
+        request: Option<J>,
+        approved: bool,
+    ) -> Option<()> {
         if let Some(job) = request {
-            self.recovery.pending = Some(snap);
+            self.recovery.pending = Some(Pending::Study(Box::new(snap), doc, approved));
             self.jobs.submit(job);
         } else {
-            self.apply_snapshot(snap);
+            self.checkpoint(false).ok()?;
+            self.commit_snapshot(snap, doc);
         }
         Some(())
     }
-    pub fn recovery_reply(&mut self, success: bool) {
-        let Some(mut snap) = self.recovery.pending.take() else {
+    pub fn recovery_waits_for_study(&self) -> bool {
+        matches!(self.recovery.pending, Some(Pending::Study(..)))
+    }
+    pub fn recovery_reply(&mut self, action: &str, data: J) {
+        let Some(Pending::Study(snap, doc, approved)) = self.recovery.pending.take() else {
             return;
         };
-        if !success {
+        if self.discard_recovery(approved) {
             return;
+        }
+        let valid = if snap.saved.is_some() {
+            action == "study_restore"
+                && data["action"] == "dock"
+                && data["poses"].is_array()
+                && snap.state.pose < list(&data["poses"]).len().max(1)
+                && !list(&data["model"]["rows"]).is_empty()
+                && snap
+                    .saved
+                    .as_deref()
+                    .and_then(|s| serde_json::from_str::<J>(s).ok())
+                    .is_some_and(|saved| {
+                        saved["outputSHA256"] == data["outputSHA256"]
+                            && saved["archiveSHA256"] == data["archiveSHA256"]
+                    })
+        } else {
+            action == "study_structure"
+                && data["action"] == "structure"
+                && !list(&data["rows"]).is_empty()
+                && snap.state.pose == 0
+        };
+        if !valid || self.checkpoint(false).is_err() {
+            self.recovery_error(approved);
+            return;
+        }
+        self.study_reply(action, data);
+        self.commit_snapshot(*snap, doc);
+    }
+    fn commit_snapshot(&mut self, mut snap: Snapshot, doc: Option<document::Prepared>) {
+        self.recovery.rotate();
+        self.studies_open = false;
+        self.recovery.resume = false;
+        if let Some(doc) = doc {
+            self.install_document(
+                std::mem::take(&mut snap.state.file),
+                std::mem::take(&mut snap.source),
+                snap.state.record,
+                doc,
+            );
+        } else {
+            self.editor = Default::default();
+            self.document.reveal_original();
         }
         if let Some(mut w) = snap.draft.take() {
             w.resume_draft(&self.jobs.custom);
@@ -463,7 +632,7 @@ impl App {
         self.reference = None;
         self.v.reset();
         self.v.style = s.style;
-        self.v.wire_overlay=s.wire_overlay;
+        self.v.wire_overlay = s.wire_overlay;
         self.v.full = s.full;
         self.v.focus = s.focus;
         self.v.fit_ligand = s.fit;
@@ -495,21 +664,8 @@ impl App {
         self.jobs.status =
             "Recovered local copy. Review inputs again before running a study.".into();
         self.file_error = None;
-        if self.file != s.file || self.source != snap.source || self.record != s.record {
-            self.request_file(s.file, snap.source, s.record);
-        }
-        self.recovery.document = Some((s.workspace, s.atom));
-        self.restore_document_view();
-    }
-    pub fn restore_document_view(&mut self) {
-        if !self.jobs.busy() {
-            if let Some((camera, atom)) = self.recovery.document.take() {
-                if self.file_error.is_none() {
-                    self.shell.workspace = camera;
-                    self.selected = atom.filter(|&i| i < self.records[self.record].xyz.len());
-                }
-            }
-        }
+        self.shell.workspace = s.workspace;
+        self.selected = s.atom;
     }
     pub fn recovery_panel(&mut self, ui: &mut Ui) {
         ui.heading("Local recovery");
@@ -532,14 +688,7 @@ impl App {
                 .clicked()
             {
                 self.recovery.confirm = None;
-                self.recovery.rotate();
-                self.jobs.status =
-                    if self.checkpoint(true).is_ok() && self.recovery.current.is_some() {
-                        "Saved local recovery copy."
-                    } else {
-                        "Could not save this view. Finish loading or close any active preview."
-                    }
-                    .into();
+                self.jobs.status = message(self.checkpoint(true)).into();
             }
             if !self.recovery.files.is_empty() && ui.button("Clear copies…").clicked() {
                 self.recovery.clear = true;
@@ -646,7 +795,7 @@ impl App {
             dir: Some(dir.clone()),
             ..Default::default()
         };
-        self.checkpoint(true).unwrap();
+        assert_eq!(message(self.checkpoint(true)), "Saved local recovery copy.");
         let files = recent(&dir);
         assert_eq!(files.len(), 1);
         self.recovery = Recovery {
@@ -691,7 +840,7 @@ fn local_copies_are_private_bounded_and_read_with_limits() {
     };
     for i in 0..KEEP + 2 {
         r.rotate();
-        r.write(i % 4, b"123").unwrap();
+        r.write(i % 4, b"123", true).unwrap();
     }
     assert_eq!(recent(&dir).len(), KEEP);
     let path = &r.files[0].path;
@@ -730,5 +879,119 @@ fn layout_preserves_only_explicit_layer_choices_and_accepts_older_files() {
         assert!(!serde_json::from_value::<view::Display>(bad)
             .unwrap()
             .valid());
+    }
+}
+
+#[test]
+fn manual_copies_do_not_consume_autosave_or_rotate_on_failure() {
+    let dir = std::env::temp_dir().join(format!("manual-{}-{}", std::process::id(), now()));
+    fs::create_dir(&dir).unwrap();
+    let mut r = Recovery {
+        dir: Some(dir.clone()),
+        ..Default::default()
+    };
+    for _ in 0..KEEP {
+        assert_eq!(
+            message(r.write(0, b"copy", true)),
+            "Saved local recovery copy."
+        );
+    }
+    assert!(r.current.is_none());
+    r.write(0, b"active", false).unwrap();
+    let target = r.current.clone().unwrap();
+    assert_eq!(recent(&dir).len(), KEEP);
+    let bad = dir.join("unwritable");
+    fs::write(&bad, b"regular file").unwrap();
+    r.dir = Some(bad.clone());
+    assert!(message(r.write(0, b"fail", true)).starts_with("Could not write"));
+    r.dir = None;
+    assert!(message(r.write(0, b"skip", true)).starts_with("Copy skipped"));
+    assert_eq!(r.current, Some(target.clone()));
+    r.dir = Some(dir.clone());
+    r.write(0, b"updated", false).unwrap();
+    assert_eq!(fs::read(target.1).unwrap(), b"updated");
+    assert_eq!(recent(&dir).len(), KEEP);
+    for f in recent(&dir) {
+        fs::remove_file(f.path).unwrap();
+    }
+    fs::remove_file(bad).unwrap();
+    fs::remove_dir(dir).unwrap();
+}
+
+impl App {
+    pub fn exercise_snapshot(&mut self) {
+        assert!(self.capture.is_some() && self.recovery.dir.is_none());
+        let dir = PathBuf::from("synthetic-recovery");
+        fs::create_dir(&dir).unwrap();
+        self.recovery = Recovery {
+            dir: Some(dir.clone()),
+            enabled: true,
+            ..Default::default()
+        };
+        self.tab = 1;
+        self.load_record(
+            "pair.sdf".into(),
+            include_str!("../../examples/pair.sdf").into(),
+            1,
+        );
+        self.selected = Some(1);
+        self.shell.workspace.zoom = 1.75;
+        self.sheet.practice(&mut self.jobs);
+        assert_eq!(self.checkpoint(true).unwrap(), Checkpoint::Saved);
+        let path = self.recovery.files[0].path.clone();
+        let snap: Snapshot = read(&path, MAX_BYTES).unwrap();
+        self.load(
+            "Synthetic.mol".into(),
+            include_str!("../../examples/synthetic.mol").into(),
+        );
+        self.sheet = Default::default();
+        self.shell.workspace.zoom = 2.5;
+        self.selected = Some(0);
+        self.tab = 3;
+        let previous =
+            serde_json::to_value((self.view_state(), &self.sheet, &self.source)).unwrap();
+        self.recovery.pending = Some(Pending::Preview(Box::new(snap), None, false));
+        self.jobs.preview = J::Null;
+        assert!(self.finish_recovery_preview(&egui::Context::default()));
+        assert_eq!(
+            previous,
+            serde_json::to_value((self.view_state(), &self.sheet, &self.source)).unwrap()
+        );
+        assert!(self.recovery.pending.is_none());
+        let mut snap: Snapshot = read(&path, MAX_BYTES).unwrap();
+        let doc =
+            document::Prepared::parse(&snap.state.file, &snap.source, 1, Some(1), None).unwrap();
+        snap.saved = Some("{}".into());
+        self.recovery.pending = Some(Pending::Study(Box::new(snap), Some(doc), true));
+        self.recovery_reply("study_restore", J::Null);
+        assert_eq!(
+            previous,
+            serde_json::to_value((self.view_state(), &self.sheet, &self.source)).unwrap()
+        );
+        assert!(self.jobs.confirmed);
+        let snap: Snapshot = read(&path, MAX_BYTES).unwrap();
+        self.recovery.pending = Some(Pending::Preview(Box::new(snap), None, false));
+        self.recovery.cancel_requested = true;
+        assert!(self.finish_recovery_preview(&egui::Context::default()));
+        assert!(self.jobs.status.contains("canceled"));
+        assert_eq!(
+            previous,
+            serde_json::to_value((self.view_state(), &self.sheet, &self.source)).unwrap()
+        );
+        self.load_snapshot(0).unwrap();
+    }
+    pub fn check_snapshot(&mut self) {
+        assert_eq!(self.record, 1, "{}", self.jobs.status);
+        assert_eq!(self.selected, Some(1));
+        assert_eq!(self.shell.workspace.zoom, 1.75);
+        assert_eq!(self.file, "pair.sdf");
+        assert_eq!(self.tab, 1);
+        assert_eq!(
+            serde_json::to_value(&self.sheet).unwrap(),
+            serde_json::from_str::<J>(include_str!("../../examples/worksheet/practice.json"))
+                .unwrap()
+        );
+        self.recovery = Recovery::default();
+        println!("Recovery preserved the prior session on failure and restored record 2, atom 2, camera and worksheet on success");
     }
 }

@@ -26,7 +26,7 @@ def read_table(path, training):
         for index, row in enumerate(csv.DictReader(stream, delimiter="\t"), 1):
             counts["source"] += 1
             smi = row["Drug" if training else "SMILES"]
-            label = int(row["Y"]) if training else {"BBB+": 1, "BBB-": 0}[row["BBB+/BBB-"]]
+            label = {"0": 0, "1": 1}[row["Y"]] if training else {"BBB+": 1, "BBB-": 0}[row["BBB+/BBB-"]]
             counts["source_positive"] += label
             mol = Chem.MolFromSmiles(smi)
             if mol is None or not mol.GetNumAtoms():

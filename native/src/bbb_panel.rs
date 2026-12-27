@@ -111,7 +111,7 @@ fn valid(r: &J, record: usize) -> bool {
         })
 }
 
-fn archive() -> &'static J {
+pub(super) fn archive() -> &'static J {
     static DATA: std::sync::OnceLock<J> = std::sync::OnceLock::new();
     DATA.get_or_init(|| {
         serde_json::from_str(include_str!("../../benchmarks/mac-bbb-025.json"))
@@ -123,7 +123,11 @@ impl App {
     pub fn accept_bbb(&mut self, ctx: &egui::Context, mut r: J) {
         self.bbb_images.clear();
         self.bbb = J::Null;
-        if !valid(&r, self.record) {
+        #[cfg(target_os = "macos")]
+        let same = r["sha256"] == document::source_hash(&self.source);
+        #[cfg(not(target_os = "macos"))]
+        let same = true;
+        if !same || !valid(&r, self.record) {
             self.bbb_error = Some(if r.is_null() {
                 self.jobs.status.clone()
             } else {
@@ -151,15 +155,54 @@ impl App {
                 .collect();
         }
         self.bbb_error = None;
+        r["reporting"] = bbb_reporting::report(&r, &archive()["comparison"]);
+        r["exportedBy"] = provenance::record();
         self.bbb = r;
     }
 }
 
-pub fn review(ui: &mut Ui) {
+pub fn review(ui: &mut Ui, result: &J) {
     let a = archive();
     let c = &a["comparison"];
+    let chart = |ui: &mut Ui| {
+        bbb_reporting::calibration(
+            ui,
+            result["panel"]["outputs"]["bbb"]["value"].as_f64(),
+            &c["candidateCommon"]["bins"],
+        )
+    };
+    if ui.available_width() >= 830. {
+        ui.columns(2, |cols| {
+            summary(&mut cols[0], c);
+            chart(&mut cols[1]);
+        });
+    } else {
+        if result["panel"]["outputs"]["bbb"]["value"].is_number() {
+            chart(ui);
+            ui.separator();
+            summary(ui, c);
+        } else {
+            summary(ui, c);
+            ui.separator();
+            chart(ui);
+        }
+    }
+    bbb_reporting::details(ui, result, c);
+    ui.collapsing("Uncertainty and paired 95% intervals", |ui|{
+        for (key,label) in [("precision","Precision"),("falsePositiveRate","False positive rate"),("positiveRecall","Recall"),("coverage","Coverage")] {
+            let d=&c["paired95"][key]["difference"];
+            ui.label(format!("{label}   {:+.1} to {:+.1} pp",100.*num(&d[0]),100.*num(&d[1])));
+        }
+        small(ui,"Change in percentage points, paired 95% intervals from 1,000 scaffold resamples. Each includes zero. Recall and false positive rate use all eligible positives and negatives. Coverage counts definitive calls.");
+        let x=&c["baselineCommon"];
+        let y=&c["candidateCommon"];
+        ui.label(format!("{} scored by both   ·   ROC AUC {:.3} → {:.3}   ·   Brier {:.3} → {:.3}",x["n"],num(&x["auc"]),num(&y["auc"]),num(&x["brier"]),num(&y["brier"])));
+        small(ui,"Lower Brier loss is better. The new model fits a sigmoid on out-of-fold scores. Calibration can change with chemical series and class prevalence.");
+    });
+}
+fn summary(ui: &mut Ui, c: &J) {
     ui.heading("Compare model performance");
-    small(ui,"Same 867 eligible B3DB records. This previously examined set can reveal regressions. Independent validation is pending.");
+    small(ui,"B3DB   ·   1,424 records   ·   557 excluded   ·   867 eligible   ·   851 scored by both. Independent validation is pending.");
     let mut rows = vec![];
     for (label, key) in [
         ("False positives", "fp"),
@@ -192,26 +235,17 @@ pub fn review(ui: &mut Ui) {
     ui.label(
         "The precision and false-positive targets were missed. The main call still uses 0.24.",
     );
-    ui.collapsing("Intervals and calibration", |ui|{
-        for (key,label) in [("precision","Precision"),("falsePositiveRate","False positive rate"),("positiveRecall","Recall"),("coverage","Coverage")] {
-            let d=&c["paired95"][key]["difference"];
-            ui.label(format!("{label}   {:+.1} to {:+.1} pp",100.*num(&d[0]),100.*num(&d[1])));
-        }
-        small(ui,"Change in percentage points, paired 95% intervals from 1,000 scaffold resamples. Each includes zero. Recall and false positive rate use all eligible positives and negatives. Coverage counts definitive calls.");
-        let x=&c["baselineCommon"];
-        let y=&c["candidateCommon"];
-        ui.label(format!("{} scored by both   ·   ROC AUC {:.3} → {:.3}   ·   Brier {:.3} → {:.3}",x["n"],num(&x["auc"]),num(&y["auc"]),num(&x["brier"]),num(&y["brier"])));
-        small(ui,"Lower Brier loss is better. The new model fits a sigmoid on out-of-fold scores. Calibration can change with chemical series and class prevalence.");
-        let rows=list(&y["bins"]).iter().map(|v|vec![v["n"].to_string(),format!("{:.3}",num(&v["mean"])),format!("{:.1}%",100.*num(&v["observed"]))]).collect::<Vec<_>>();
-        table::show(ui,"bbb_bins25",&["Count","Mean score","Labeled BBB+"],&rows,None);
-        small(ui,"16 candidate feature failures count as deferred above. An additional 557 of 1,424 reference structures were excluded before this comparison.");
-    });
+    small(ui,"Both models predict historical BBB labels. The primary score is raw. The candidate uses sigmoid calibration.");
+    small(
+        ui,
+        "Recall and false positive rate include all eligible members of the corresponding class.",
+    );
 }
 
 fn support_line(v: &J) -> String {
     format!(
-        "Similarity {:.3}   ·   minimum {:.3}   ·   n = {}",
-        num(&v["similarity"]),
+        "Similarity {}   ·   minimum ≈ {:.3}   ·   n = {}",
+        bbb_reporting::shown(num(&v["similarity"]), &[num(&v["floor"])]),
         num(&v["floor"]),
         v["n"]
     )
@@ -260,9 +294,9 @@ fn card(ui: &mut Ui, r: &J, recent: bool) {
             ui.horizontal_wrapped(|ui| {
                 ui.heading(label.as_str().unwrap_or_default());
                 ui.label(format!(
-                    "{} {:.3}",
+                    "{} {}",
                     if recent { "Calibrated" } else { "Raw" },
-                    score
+                    bbb_reporting::shown(score, &[lo, hi, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 0.9])
                 ));
             });
             let (rect, _) =
@@ -287,8 +321,11 @@ fn card(ui: &mut Ui, r: &J, recent: bool) {
                 support_line(v)
             } else {
                 format!(
-                    "Similarity {:.3}   ·   minimum {:.3}   ·   n = 1928",
-                    num(&r["overlap"]["nearestSimilarity"]),
+                    "Similarity {}   ·   minimum ≈ {:.3}   ·   n = 1928",
+                    bbb_reporting::shown(
+                        num(&r["overlap"]["nearestSimilarity"]),
+                        &[num(&r["policy"]["domainThreshold"])]
+                    ),
                     num(&r["policy"]["domainThreshold"])
                 )
             };
@@ -411,7 +448,7 @@ fn review_fits_narrow_widths() {
         for scale in [1., 2.] {
             let mut ui = crate::ui_test::Panel::new(width);
             ui.scale(scale);
-            ui.show(|u| review(u));
+            ui.show(|u| review(u, &J::Null));
             assert!(ui.labels.iter().any(|l| l.0 == "Compare model performance"));
             assert!(
                 ui.labels.iter().all(|l| l.1.right() <= width + 1.),

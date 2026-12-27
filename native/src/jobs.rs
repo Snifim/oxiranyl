@@ -10,17 +10,21 @@ use std::{
 };
 pub use crate::dialogs::{pick, save};
 pub fn read_text_file(p: &std::path::Path, limit: u64) -> Result<(String, String), String> {
-    let meta = p.metadata().map_err(|_| "Cannot access file. Check its location and permissions.")?;
+    use std::io::Read;
+    let f=std::fs::File::open(p).map_err(|_|"Cannot open file.")?;
+    let meta = f.metadata().map_err(|_| "Cannot access file. Check its location and permissions.")?;
     if !meta.is_file() {
         return Err("Choose a regular file.".into());
     }
     if meta.len() > limit {
         return Err("Input exceeds the size limit".into());
     }
-    let s = std::fs::read_to_string(p).map_err(|e| match e.kind() {
+    let mut s=String::new();
+    f.take(limit.saturating_add(1)).read_to_string(&mut s).map_err(|e| match e.kind() {
         std::io::ErrorKind::InvalidData => "Select a UTF-8 text file.",
         _ => "Cannot read file. Check access or download a local copy first.",
     })?;
+    if s.len() as u64>limit { return Err("Input exceeds the size limit".into()); }
     Ok((
         p.file_name().ok_or("Missing filename")?.to_string_lossy().into_owned(),
         s,
@@ -317,7 +321,8 @@ impl Jobs {
     }
     pub fn preview_file(&mut self, name: &str, data: &str, index: usize) -> bool {
         #[cfg(target_os = "macos")]
-        if bundled_files().is_some() {
+        if !self.busy() && bundled_files().is_some() {
+            self.preview=J::Null;
             self.submit(json!({"action":"preview","name":name,"bytes":STANDARD.encode(data),"index":index}));
             return true;
         }

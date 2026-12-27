@@ -532,7 +532,7 @@ pub(super) fn results(ui: &mut Ui, r: &J, p: &mut Protocol, pose: &mut usize, st
     });
     ui.horizontal_wrapped(|ui| {
         if ui.button("Save study…").clicked() {
-            *status = save("study.json", &serde_json::to_vec(r).unwrap());
+            *status = super::save_archive("study.json",r);
         }
         if ui.button("Save manifest…").clicked() {
             let mut manifest = r["review"].clone();

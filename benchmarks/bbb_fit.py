@@ -15,7 +15,7 @@ import scipy
 import sklearn
 from sklearn import ensemble, linear_model, metrics, model_selection
 
-from benchmarks import bbb_policy, bbb_sources
+from benchmarks import bbb_policy, bbb_sources, bbb_reporting as reporting
 from chemflow import bbb_features as ft, bbb_panel as panel, local_bbb as legacy
 from chemflow.custom import check
 
@@ -150,9 +150,16 @@ def paired(y, groups, old, new):
         samples.append([bbb_policy.metrics(y[ix],calls[ix]) for calls in (old,new)])
     result={}
     for name in ("falsePositiveRate","precision","positiveRecall","coverage"):
-        a,b=np.array([[v[name] for v in pair] for pair in samples]).T
+        defined = [[v[name] for v in pair] for pair in samples
+                   if all(v[name] is not None for v in pair)]
+        if not defined:
+            result[name] = dict(defined=0, undefined=len(samples), difference=None,
+                                baseline=None, candidate=None)
+            continue
+        a,b=np.array(defined).T
         result[name]={k:np.quantile(v,[.025,.975]).tolist() for k,v in
                       (("baseline",a),("candidate",b),("difference",b-a))}
+        result[name].update(defined=len(defined), undefined=len(samples)-len(defined))
     return result
 
 
@@ -183,8 +190,25 @@ def compare(data, cache, model, rule):
     prior=bbb_policy.metrics(y,incumbent)
     locked=json.loads(Path("benchmarks/mac-bbb-024.json").read_text())["exploratory"]
     check(all(locked[k]==v for k,v in prior.items()), "Incumbent result drift")
-    return dict(eligible=len(rows),excluded=557,groups=len(set(group)),featureFailures=int((~valid).sum()),
-                baseline=prior,candidate=bbb_policy.metrics(y,new),simBelow=int(sum(np.array(sim)<rule["similarity"])-sum(~valid)),
+    candidate = bbb_policy.metrics(y, new)
+    roster = [(key, int(label), str(g)) for key, label, g in
+              zip(data["comparisonIds"], y, group, strict=True)]
+    def calls(scores, similarities, policy):
+        return [(*row, *reporting.decision(float(score) if np.isfinite(score) else None,
+                                          float(similarity), policy))
+                for row, score, similarity in zip(roster, scores, similarities, strict=True)]
+    first, second = calls(base, base_sim, index["rule"]), calls(p, sim, rule)
+    for entries, decisions in ((first, incumbent), (second, new)):
+        check(all(row[3] == (2 if call == -1 else call)
+                  for row, call in zip(entries, decisions, strict=True)), "Inconsistent policy")
+    transitions = reporting.paired(roster, first, second, (prior, candidate))
+    transitions["policiesSHA256"] = reporting.fingerprint([index["rule"], rule])
+    transitions["baselineModelSHA256"] = legacy.SHA256
+    # Keep row-level decisions in the restricted output folder only.
+    data["decisions"] = dict(roster=roster, baseline=first, candidate=second)
+    transitions["decisionsSHA256"] = reporting.fingerprint(data["decisions"])
+    return dict(transitions=transitions,eligible=len(rows),excluded=557,groups=len(set(group)),featureFailures=int((~valid).sum()),
+                baseline=prior,candidate=candidate,simBelow=int(sum(np.array(sim)<rule["similarity"])-sum(~valid)),
                 paired95=paired(y,group,incumbent,new),baselineCommon=stats(y[valid],base[valid],True),
                 candidateCommon=stats(y[valid],p[valid],True))
 
@@ -196,6 +220,10 @@ def main():
     args=parser.parse_args()
     args.out.mkdir(exist_ok=False)
     data=bbb_sources.read(args.folder)
+    def local_only(name, obj):
+        with (args.out/name).open("x", encoding="utf-8") as stream:
+            json.dump(obj, stream, allow_nan=False, sort_keys=True, separators=(",", ":"))
+    local_only("source-ledger.json", data["ledger"])
     ids=sorted({r[0] for rows in [*data["tasks"].values(),data["comparison"]] for r in rows})
     with ThreadPoolExecutor(3) as pool:
         cache=dict(pool.map(feature,ids))
@@ -217,6 +245,8 @@ def main():
     (args.out/"frozen.json").write_bytes(frozen)
     print("Locked",evidence["frozen"],flush=True)
     evidence["comparison"]=compare(data,cache,models["bbb"],rule)
+    evidence["comparison"]["transitions"]["candidateBundleSHA256"] = evidence["frozen"]
+    local_only("paired-decisions.json", data["decisions"])
     print(evidence["comparison"]["candidate"],flush=True)
     obj=dict(format=1,rdkit=rdBase.rdkitVersion,columns=ft.COLUMNS,models=models,rule=rule,
              evidence=evidence,references=data["references"],sources=data["sources"])

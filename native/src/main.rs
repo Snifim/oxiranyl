@@ -7,6 +7,7 @@ mod validation;
 mod overlays;
 mod bbb;
 mod bbb_panel;
+mod bbb_reporting;
 mod strain;
 mod variant;
 mod document;
@@ -141,6 +142,7 @@ mod chart;
 mod analysis_panel;
 
 struct App {
+    export_preview: Option<navigation::Export>,
     shell: shell::Shell,
     recovery:recovery::Recovery,
     dashboard: validation::Dashboard,
@@ -220,6 +222,7 @@ impl App {
         recovery.restore_display(&mut v);
         let mut app=Self {
             recovery,shell,
+            export_preview: None,
             dashboard: Default::default(),
             editor: Default::default(),
             strain: Default::default(),
@@ -288,27 +291,12 @@ impl App {
         app
     }
     fn load(&mut self, name: String, text: String) {
-        match read_mols(&text) {
-            Ok(records) => {
-                self.document = Default::default();
-                self.editor=Default::default();
-                self.bbb_images.clear();
-                self.bbb = J::Null;
-                self.bbb_error = None;
-                self.records = records;
-                self.record = 0;
-                self.file_error = None;
-                self.selected = None;
-                self.file = name;
-                self.source = text;
-                self.jobs.props = J::Null;
-                self.jobs.property_error = None;
-                self.jobs.report = J::Null;
-                self.jobs.status = format!("Opened {}", self.file);
-                self.v.revision += 1;
-                self.shell.reset_workspace();
-            }
-            Err(e) => self.open_error(e),
+        self.load_record(name,text,0)
+    }
+    fn load_record(&mut self,name:String,text:String,index:usize){
+        match document::Prepared::parse(&name,&text,index,None,None){
+            Ok(doc)=>self.install_document(name,text,index,doc),
+            Err(e)=>self.open_error(e),
         }
     }
     fn open_error(&mut self, reason: String) {
@@ -468,11 +456,7 @@ impl App {
                 let old = self.system;
                 let ready = self.study.page == 4 && self.jobs.custom["action"] == "dock";
                 if study_heading(ui, &mut self.system, ready, self.display_font) {
-                    let data = match old {
-                        0 => &self.d.cp, 1 => &self.d.cf, 2 => &self.d.abl,
-                        3 => &self.d.tv, _ => &self.jobs.custom,
-                    };
-                    self.jobs.status = save("study.json", &serde_json::to_vec(data).unwrap());
+                    if old==self.system {self.begin_export();}
                 }
                 if old!=self.system{
                     self.heatmap=false;
@@ -1499,11 +1483,9 @@ impl eframe::App for App {
                     } else {self.jobs.status="Molecule changed. Predict again for this record.".into();}
                 } else if job=="study_conformer" {self.conformer_ready(result);}
                 else {
-                    let success=!result.is_null();
-                    self.study_reply(&job,result);
-                    if matches!(job.as_str(),"study_structure"|"study_restore"){
-                        self.recovery_reply(success);
-                    }
+                    if self.recovery_waits_for_study() {
+                        self.recovery_reply(&job,result);
+                    } else {self.study_reply(&job,result);}
                 }
             }
             if job == "structure" || job == "dock" {
@@ -1521,7 +1503,7 @@ impl eframe::App for App {
             }
         }
         self.finish_document(ctx);
-        self.restore_document_view();
+
         self.render_check(ctx);
         if !dialogs::pending() { self.shortcuts(ctx); }
         self.receive_picture(ctx);
@@ -1530,6 +1512,9 @@ impl eframe::App for App {
             ui.heading(RELEASE);
             provenance::show(ui);
             ui.label("Hover at the left or right edge to reveal a hidden panel. Pin keeps it visible. Use ⌘1 and ⌘2 to toggle panels or ⌘K to find commands. Use − and + below Guide for text size. Drag the inspector edge to resize it.");
+            ui.heading("Save and recover");
+            ui.label("Saved Studies → Save copy keeps a local snapshot. Resume checks the molecule, record, selected atom and any study before replacing your view. Use Cancel to keep the current session. Export a separate archive for long-term storage.");
+            ui.label("Use the sidebar or ⌘K to export the current study, worksheet, properties or BBB record. Check the source and file type before choosing a location. In Dynamics, export inside the active study.");
             ui.heading("Structure Library");
             ui.label("Open Structure Library for public models, maps and datasets. Search 4HHB or EMD-1003, select a record, then Preview or Download. Save record stores metadata only. Use My Library for offline files.");
             ui.heading("Create a study on Mac");
@@ -1576,6 +1561,7 @@ impl eframe::App for App {
             ui.label("Expand Source and annotations to review linked arrow text. Verify every suggestion. Save worksheet keeps inputs and history. Export CSV gives a report of every step.");
             ui.heading("Blood–brain barrier");
             ui.label("In BBB, open a public or synthetic molecule, select the record and click Predict BBB. Compare the archived call with the 0.25 candidate, then inspect transporter scores, exposure estimates and measured neighbors. Training overlap limits interpretation. Scores are exploratory. Withheld means no call.");
+            ui.label("Performance identifies your candidate score range. The tick is its mean and the bar shows how often those records carried a BBB+ label. Expand Calls, deferrals and denominators to compare all eligible cases with the cases that received calls.");
             ui.heading("Inspect a binding pocket");
             ui.label("Drag to rotate, right-drag to pan and pinch to zoom. Assembly shows the complete model. Reset view returns to the pocket and keeps both opacities.");
             ui.label("Layers opens in the right inspector. Scroll over the model to zoom in Whole, move the front plane in Cutaway or change width in Slice. Shift-scroll moves the slice. Option-scroll zooms in any mode. A shaded cut face shows where the front plane meets the protein envelope.");

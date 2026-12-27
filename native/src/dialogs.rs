@@ -79,9 +79,11 @@ pub fn folder(finish: impl FnOnce(&mut App, PathBuf) + 'static) {
 }
 
 pub fn save(name: &str, bytes: &[u8]) -> String {
-    let bytes = bytes.to_owned();
+    save_owned(name, bytes.to_owned())
+}
+pub fn save_owned(name: &str, bytes: Vec<u8>) -> String {
     if enqueue(Request::Save(name.into()), move |app, path| {
-        app.jobs.status = match std::fs::write(path, bytes) {
+        app.jobs.status = match crate::recovery::atomic(&path, &bytes) {
             Ok(()) => "Saved".into(),
             Err(_) => "Could not write file".into(),
         };

@@ -2,6 +2,24 @@
 
 Check the branch, revision, working changes and [map](MAP.md) before resuming.
 
+## Team expansion and assessment before 0.26.0
+
+**Scope and identity.** The baseline on `codex/bbb-evidence-0250` is `d5cadc2d206190c1911cebc2edac502acf6244fe`, tree `cc4d53d7022c3965d038d1e46c6f683321b1ee75`. Cargo and the Mac plist agree on 0.25.0 build 51. Only workflow instructions, new specialist profiles, documentation and software verification changed. Preserve unrelated local files. The [roadmap](../docs/roadmap-025.md) is proposed work.
+
+**Observed dispatch.** The parent used generic native tasks with explicit profile reads. The SHA-256 of the 13-entry assignment manifest was `9f2420657a1c4bb2e3b4d202f148263c255afd88759989000bfd714cd192600b`. Recreate it from the project root with `shasum -a 256 AGENTS.md agents/README.md agents/handoff.json .codex/agents/*.toml` in filename order. The ten profiles inherited the parent model. The parent used the session default and requested each specialist's declared effort. No automatic role registration or runtime effort introspection is claimed. The installed CLI's isolated startup check succeeded. Its prompt exposed the generic spawn interface without a profile selector. See [discovery limits](../docs/workflow.md#ten-profile-check-on-26-december-2026).
+
+| Wave | Explicit native tasks completed | Findings from tracked source or saved evidence |
+|---|---|---|
+| 1 | ml_statistics, chemistry, evidence | Calibration and deferrals, source-level separation, ligand mapping, stereo checks, conflicting identity and provenance |
+| 2 | engineering, qa, structure | Progress and payload limits, cancellation, recovery and save paths, ensemble alignment and assembly scope |
+| 3 | visualization, ux | Picking versus clipping, reference bond offsets, data context on export and navigation, calibration readability |
+
+**Execution and exceptions.** The lead inspected the listed project instructions, working status, source and profile consumers. All investigators reported the assigned manifest checks. The visualization task paused when it saw the expected map edit and completed its follow-up against frozen Git objects. No task acted as independent reviewer. Local evidence is in `build/team-025/`. On macOS arm64 with Python 3.14.10, `python -B -S -m unittest discover -s tests -p test_workflow.py -v` passed 12 checks. The initial `python tests/verify_phase1.py` retained two denied loopback binds in `build/verify-3klhxvc7`. A shell wrapper also used a read-only zsh variable after that run. With localhost permitted the same command passed 99 tests and skipped 17 optional checks in `build/verify-fj0reorp`. Both synthetic inputs reproduced twice. This was a working-tree run. Use the exact clean revision and its separate evidence for handoff. Do not place a signature or approval in the candidate commit.
+
+**Interpretation.** The code risks are static findings pending reproduction. No new experimental evidence, model training, evaluation, performance measurement, simulation, coordinate retrieval, GPU rendering, external source retrieval, dependency change or installation occurred. The existing 0.24 decision, CP-17, 9SDR, SAR, noncommercial and other scientific holds remain unchanged.
+
+**Pending.** No accessible Glass controller or independent decision was available. Release and scientific promotion remain INCOMPLETE. Provide clean-revision evidence to the authorized controller when available. Only Glass may assign independent review, and scientific promotion also needs researcher approval. Begin future work from the [team workflow](README.md) and require fresh permission for scientific operations.
+
 ## BBB development candidate 0.25.0
 
 **Observed.** Branch `codex/bbb-evidence-0250` started at `7e3e07e`. Routine native delegation is enabled at `81c64cf`. Chemistry, evidence and interface specialists provided read-only findings. The parent wrote the changes. Glass retains automatic independent review. No controller or approval is claimed.

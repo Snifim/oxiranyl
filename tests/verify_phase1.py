@@ -20,7 +20,28 @@ FIXTURES = {
                  "1d672ec64e2f85fe91e1260d37414aa78d74098617bdb34931c9ba6d67f22ee3"),
 }
 MIN_PASS = 75
-ROLES = {"lead", "chemistry", "structure", "evidence", "engineering", "ux", "reviewer"}
+SPECIALIST_RULES = {
+    "ml_statistics": (
+        "Do not train, install, execute, evaluate or benchmark scientific models without fresh explicit approval.",
+        "Distinguish development performance, retrospective comparisons and prospective validation.",
+    ),
+    "qa": (
+        "The lead implements tests and runs authorized verification commands.",
+        "Never run tests, change files or grant release approval.",
+    ),
+    "visualization": (
+        "Inspect tracked source and approved public mockups only.",
+        "Do not run GPU workloads, capture private screens or access confidential structures.",
+    ),
+}
+ROLES = {"lead", "chemistry", "structure", "evidence", "engineering", "ux", "reviewer", *SPECIALIST_RULES}
+SPECIALIST_LIMITS = (
+    "Follow AGENTS.md and agents/README.md.", "Accept a direct assignment from the native Codex lead.",
+    "Read-only findings only.", "No delegation.", "No independent approval.", "No confidential data access.",
+    "No external structure uploads.", "No publication.", "No unauthorized environment changes.",
+    "No unapproved scientific workloads.", "Use the concise result fields in agents/handoff.json.",
+    "Report missing evidence and stop on ambiguity.",
+)
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -46,11 +67,15 @@ def snapshot():
 
 
 def profiles(base):
+    require(not any(path.is_symlink() for path in (base, base / "config.toml", base / "agents")),
+            "Expected repository-local configuration")
     config = tomllib.loads((base / "config.toml").read_text("utf-8"))
-    require(config == {"agents": {"max_concurrent_threads_per_session": 3}}, "Review Codex settings")
+    require(config == {"agents": {"max_concurrent_threads_per_session": 3}}
+            and type(config["agents"]["max_concurrent_threads_per_session"]) is int, "Review Codex settings")
     files = sorted((base / "agents").glob("*.toml"))
     require({file.stem for file in files} == ROLES, "Incomplete or unexpected role set")
     for file in files:
+        require(not file.is_symlink() and file.is_file(), "Expected repository-local role")
         data = tomllib.loads(file.read_text("utf-8"))
         required = {"name", "description", "developer_instructions"}
         require(required <= data.keys() <= required | {"model_reasoning_effort"}, "Unsupported profile fields")
@@ -65,6 +90,10 @@ def profiles(base):
             require("direct assignment from the native Codex lead" in text
                     and "No independent approval" in text and "Glass" not in text,
                     "Invalid native specialist routing")
+        if file.stem in SPECIALIST_RULES:
+            require(data.get("model_reasoning_effort") == "high", f"{file.stem} requires high effort")
+            for rule in (*SPECIALIST_LIMITS, *SPECIALIST_RULES[file.stem]):
+                require(rule in text, f"Missing {file.stem} instruction: {rule}")
         if file.stem == "reviewer":
             require(all(word in text for word in ("automatic Glass", "fresh context", "INCOMPLETE", "BLOCK",
                                                     "Never edit", "controller job ID")), "Review rule missing")
@@ -135,7 +164,9 @@ def checks(root, evidence, native):
                 "test_sar.IdentityTests.", "test_sar.PanelTests.", "test_scheme.ImportTests.")
     require(passed >= MIN_PASS and len(skipped) == 17 and all(any(tag in test for tag in optional) for test in skipped)
             and all(name in output for name in ("test_repeat_both_formats", "test_protect_existing",
-                                                "test_failed_controller", "test_stale_revision"))
+                                                "test_failed_controller", "test_stale_revision",
+                                                "test_profiles_and_role_separation", "test_specialist_limits",
+                                                "test_expanded_profile_set", "test_profile_configuration"))
             and re.search(r"^OK \(skipped=17\)\s*$", output, re.M), "Unexpected tests or skips")
     evidence.update(passed=passed, skipped=skipped)
     print(f"{passed} passed, {len(skipped)} optional tests skipped")

@@ -26,12 +26,16 @@ class WorkflowTests(unittest.TestCase):
             verdict="PASS", unresolved=[], outer_exit=0,
             review=dict.fromkeys(gate.REVIEWS, "PASS"))
 
-    def test_profiles_and_role_separation(self):
+    def profile_copy(self):
         copy = self.root / "profiles"
         (copy / "agents").mkdir(parents=True)
         for name in checks.ROLES:
             shutil.copy(f".codex/agents/{name}.toml", copy / "agents")
         shutil.copy(".codex/config.toml", copy)
+        return copy
+
+    def test_profiles_and_role_separation(self):
+        copy = self.profile_copy()
         self.assertEqual(set(checks.profiles(copy)), checks.ROLES)
         specialist = copy / "agents/chemistry.toml"
         original = specialist.read_text()
@@ -47,6 +51,69 @@ class WorkflowTests(unittest.TestCase):
         path.unlink()
         with self.assertRaises(ValueError):
             checks.profiles(copy)
+
+    def test_expanded_profile_set(self):
+        roles = {"lead", "engineering", "chemistry", "structure", "evidence", "ux",
+                 "ml_statistics", "qa", "visualization", "reviewer"}
+        self.assertEqual(checks.profiles(Path(".codex")), sorted(roles))
+        copy = self.profile_copy()
+        for role in ("ml_statistics", "qa", "visualization"):
+            path = copy / "agents" / f"{role}.toml"
+            original = path.read_text(encoding="utf-8")
+            path.unlink()
+            with self.subTest(missing=role), self.assertRaises(ValueError):
+                checks.profiles(copy)
+            path.write_text(original, encoding="utf-8")
+        shutil.copy(copy / "agents/qa.toml", copy / "agents/other.toml")
+        with self.assertRaises(ValueError):
+            checks.profiles(copy)
+
+    def test_specialist_limits(self):
+        copy = self.profile_copy()
+        limits = ("Follow AGENTS.md and agents/README.md", "native Codex lead", "Read-only findings only",
+                  "No delegation", "No independent approval", "No confidential data access",
+                  "No external structure uploads", "No publication", "No unauthorized environment changes",
+                  "No unapproved scientific workloads", "agents/handoff.json", "Report missing evidence",
+                  "stop on ambiguity")
+        specifics = {
+            "ml_statistics": ("without fresh explicit approval", "retrospective comparisons",
+                              "development performance", "prospective validation"),
+            "qa": ("The lead implements tests", "Never run tests", "grant release approval"),
+            "visualization": ("approved public mockups only", "Do not run GPU workloads",
+                              "capture private screens", "access confidential structures"),
+        }
+        for role, terms in specifics.items():
+            path = copy / "agents" / f"{role}.toml"
+            original = path.read_text(encoding="utf-8")
+            for term in (*limits, *terms):
+                with self.subTest(role=role, removed=term):
+                    self.assertIn(term, original)
+                    path.write_text(original.replace(term, ""), encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        checks.profiles(copy)
+            path.write_text(original, encoding="utf-8")
+
+    def test_profile_configuration(self):
+        copy = self.profile_copy()
+        config = copy / "config.toml"
+        original = config.read_text(encoding="utf-8")
+        for value in ("4", "3.0"):
+            config.write_text(original.replace("= 3", "= " + value), encoding="utf-8")
+            with self.subTest(cap=value), self.assertRaises(ValueError):
+                checks.profiles(copy)
+        config.write_text(original, encoding="utf-8")
+        for role in ("ml_statistics", "qa", "visualization"):
+            path = copy / "agents" / f"{role}.toml"
+            text = path.read_text(encoding="utf-8")
+            for modified in (text.replace('"high"', '"medium"'),
+                             text.replace('model_reasoning_effort = "high"', ''),
+                             text + '\nmodel = "override"\n',
+                             text.replace(f'name = "{role}"', 'name = "lead"')):
+                path.write_text(modified, encoding="utf-8")
+                with self.subTest(role=role), self.assertRaises(ValueError):
+                    checks.profiles(copy)
+            path.write_text(text, encoding="utf-8")
+        self.assertEqual(checks.profiles(copy), sorted(checks.ROLES))
 
     def test_offline_environment_drops_opt_ins(self):
         with patch.dict(os.environ, OXIRANYL_PUBLIC_TESTS="1", PYTHONPATH="extra"):
@@ -151,6 +218,11 @@ class WorkflowTests(unittest.TestCase):
                                            source, "--output", folder], check=True, capture_output=True)
                     run["outputs"][folder.name] = checks.report_files(folder, source, source.read_bytes())[0]
             raw = json.dumps(run).encode()
+            # An older seven-profile verification cannot attest this revision.
+            outdated = [r for r in run["profiles"] if r not in {"ml_statistics", "qa", "visualization"}]
+            (dest / "evidence.json").write_text(json.dumps(run | {"profiles": outdated}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Incomplete test suite"):
+                gate.software(dest, self.rev)
             (dest / "evidence.json").write_bytes(raw)
             data["runs"].append(gate.sha(raw))
         with patch.object(gate, "git", return_value=b"diff"):

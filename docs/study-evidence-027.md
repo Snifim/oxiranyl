@@ -4,7 +4,7 @@ Oxiranyl 0.27.0 · Mac development candidate · build 53
 
 ## Find the source
 
-1. In **Dynamics → Solvent MD → New batch**, use **Choose saved study…** and then **Open local study JSON…**. If a transfer is already in progress, finish it or use **Remove pose** to discard that setup first.
+1. In **Dynamics → Solvent MD → New batch**, use **Choose saved study…** and then **Open local study JSON…**. If a custom study is already loaded, choose **Return to open study**. To switch archives, save the existing results before using **Start another study…** in Docking. If a transfer is already in progress, finish it or use **Remove pose** to discard that setup first.
 2. Select an original pose in a compatible Mac docking study. **Send to Dynamics** opens a copy for review. Alternatively, go back to **New batch** and use **Use selected pose**. Check the formula, run, pose and archive identifier. Replacing the setup clears unsaved settings and preparation. Cancel preserves them.
 3. To find previous work instead, choose **Linked batches**. The match uses the full archive digest, pose ID, run, rank and formula. Only the first ten digest characters appear in the list. **Show all batches** brings back other studies, including entries retained for recovery. Opening the list never starts a run.
 4. Open a batch. Under **Summary**, **Show starting pose in Docking** is available when the original archive is loaded and the source checks agree. The docking seed is the seed of the completed search attempt. The seeds in the run schedule belong to dynamics. If a link is missing, reopen the original archive. A different file with an identical formula or rank cannot substitute for it.

@@ -434,6 +434,14 @@ impl App {
                 .vscroll(true)
                 .show(ctx, |ui| {
                     self.recovery_panel(ui);
+                    if jobs::extended_reader() && self.custom.is_some() {
+                        if ui.button("Return to open study").clicked() {
+                            self.return_to_custom_study();
+                        }
+                        if self.study.page == 4 {
+                            small(ui,"Save your current study before replacing it. In Docking, use Start another study… to switch archives.");
+                        }
+                    }
                     if jobs::extended_reader()
                         && self.custom.is_none()
                         && !self.jobs.busy()

@@ -459,21 +459,35 @@ impl App {
                 if study_heading(ui, &mut self.system, ready, self.display_font) {
                     if old==self.system {self.begin_export();}
                 }
-                if old!=self.system{
-                    self.heatmap=false;
-                    self.cp_check=false;
-                    if self.system==4 {
-                        self.pocket.active=false;
-                        self.inspector=true;
-                        self.study.approved=false;
-                    }
-                    self.sterics.clear_selection();
-                    self.scope=orientations::Scope::All;
-                    self.pose=0;self.trial=0;self.v.reset();self.v.overlay=false;
-                    self.show_field=false; self.jobs.confirmed=false;
-                    if !self.jobs.busy(){self.jobs.status.clear()}
-                }
+                if old!=self.system { self.changed_docking_system(); }
             });
+    }
+    fn return_to_custom_study(&mut self) {
+        self.tab=0;
+        self.studies_open=false;
+        if self.system!=4 {
+            self.system=4;
+            self.changed_docking_system();
+        }
+        self.inspector=true;
+    }
+    fn changed_docking_system(&mut self) {
+        self.heatmap=false;
+        self.cp_check=false;
+        if self.system==4 {
+            self.pocket.active=false;
+            self.inspector=true;
+            self.study.approved=false;
+        }
+        self.sterics.clear_selection();
+        self.scope=orientations::Scope::All;
+        self.pose=0;
+        self.trial=0;
+        self.v.reset();
+        self.v.overlay=false;
+        self.show_field=false;
+        self.jobs.confirmed=false;
+        if !self.jobs.busy(){self.jobs.status.clear()}
     }
     fn dock_controls(&mut self, ui: &mut Ui) {
         if self.v.stack.comparison.open {
@@ -1520,7 +1534,7 @@ impl eframe::App for App {
             ui.label("Review → Add reviewed state to ensemble stages up to four separately reviewed receptors. Verify the common frame, then Dock ensemble. Save each study independently. No score is transferred to a moved pose.");
             ui.label("Validation → CP-17 → Inspect the X5C discrepancy explains the chemistry hold. External panel compares top and lower ranks on the same returned poses.");
             ui.heading("Dynamics on Mac");
-            ui.label("Solvent MD → New batch → Choose saved study… opens Saved Studies. Open a mapped Mac study JSON and select an original pose. Linked batches filters Local studies to that exact archive and pose.");
+            ui.label("Solvent MD → New batch → Choose saved study… opens Saved Studies. Open a mapped Mac study JSON or use Return to open study. Select an original pose. Linked batches filters Local studies to that exact archive and pose.");
             ui.label("Solvent MD → Evidence shows the docking source, planned temperature and seed pairs, partial runs and warnings. Keep the study files with the exported index. Validation includes the review protocol.");
             ui.label("Docking → Send to Dynamics copies the selected pose. Use a complete single chain and one noncovalent ligand. Review the drawn protonation and each histidine, then Prepare complex. Check the atom types, charges and any warnings before authorizing a batch. The original pose stays unchanged.");
             ui.label("Solvent MD → Mac compute compares the CPU and available GPU on a synthetic helix. Choose Use Automatic to select the fastest passing device for a new batch. Set Pause after to limit a session. Resuming keeps the original device.");

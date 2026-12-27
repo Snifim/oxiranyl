@@ -93,6 +93,7 @@ pub(super) struct Link {
     filter: Option<Pose>,
     go_history: bool,
     go_saved: bool,
+    has_study: bool,
     pub(super) return_blocked: bool,
 }
 impl Link {
@@ -149,20 +150,46 @@ impl Study {
         if !crate::jobs::extended_reader() {
             return;
         }
-        ui.group(|ui|{
-            heading(ui,"From Docking");
-            let ready=!self.link.return_blocked;
-            if let Some(p @ Pose::Custom{..})=self.link.selected.clone(){
+        self.source_actions(ui);
+    }
+    fn source_actions(&mut self, ui: &mut Ui) {
+        ui.group(|ui| {
+            heading(ui, "From Docking");
+            let ready = !self.link.return_blocked;
+            if let Some(p @ Pose::Custom { .. }) = self.link.selected.clone() {
                 ui.label(p.caption());
-                ui.horizontal_wrapped(|ui| self.link.request(ui,Some(p),ready,"Use selected pose"));
+                ui.horizontal_wrapped(|ui| {
+                    self.link.request(ui, Some(p), ready, "Use selected pose")
+                });
+            } else if self.link.has_study {
+                muted(
+                    ui,
+                    "Select an original pose in your open Mac study, then choose Send to Dynamics.",
+                );
             } else {
-                muted(ui,"Open a mapped Mac docking study, select an original pose, then choose Send to Dynamics.");
+                muted(
+                    ui,
+                    "Open a mapped Mac docking study and select an original pose.",
+                );
             }
-            if ui.add_enabled(ready,egui::Button::new("Choose saved study…")).clicked(){
-                self.link.go_saved=true;
+            let action = if self.link.has_study {
+                "Return to open study"
+            } else {
+                "Choose saved study…"
+            };
+            if ui
+                .add_enabled(ready || self.link.has_study, egui::Button::new(action))
+                .clicked()
+            {
+                self.link.go_saved = true;
                 ui.ctx().request_repaint();
             }
-            if !ready {muted(ui,"Finish the current task or close the edit preview first.");}
+            if !ready {
+                muted(
+                    ui,
+                    "Finish the current task or close the edit preview first.",
+                );
+            }
         });
         ui.add_space(6.);
     }
@@ -199,20 +226,25 @@ impl Study {
 }
 impl crate::App {
     pub(crate) fn study_links(&mut self, ctx: &egui::Context) {
-        let busy = self.jobs.busy()
-            || self.motion.refine.in_progress()
-            || (self.system == 4 && self.study.preview.active());
+        let busy =
+            self.jobs.busy() || self.motion.refine.in_progress() || self.study.preview.active();
         let s = &mut self.motion.solvent;
         let l = &mut s.link;
         l.return_blocked = busy || s.session.is_some();
+        l.has_study = self.custom.is_some();
         l.selected = match self.system {
             4 if self.study.page == 4 => Pose::custom(&self.jobs.custom, self.pose),
             2 => Some(Pose::Example(self.trial, self.pose)),
             _ => None,
         };
-        if std::mem::take(&mut l.go_saved) && !l.return_blocked {
-            self.studies_open = true;
+        if std::mem::take(&mut l.go_saved) {
+            if l.has_study {
+                self.return_to_custom_study();
+            } else if !l.return_blocked {
+                self.studies_open = true;
+            }
             ctx.request_repaint();
+            return;
         }
         if std::mem::take(&mut l.go_history) {
             if l.filter.as_ref().is_some_and(|p| l.current(p)) {
@@ -308,4 +340,22 @@ fn linked_batches_never_match_by_formula_or_rank_alone() {
         s.filtered_catalog(ui);
     });
     assert!(s.link.filter.is_none());
+}
+
+#[test]
+fn picker_routes_an_open_study_without_promising_a_hidden_file_action() {
+    let mut s = Study::default();
+    let mut panel = crate::ui_test::Panel::new(340.);
+    for (open, expected, absent) in [
+        (false, "Choose saved study…", "Return to open study"),
+        (true, "Return to open study", "Choose saved study…"),
+    ] {
+        s.link.has_study = open;
+        s.link.return_blocked = open;
+        panel.show(|ui| s.source_actions(ui));
+        assert!(!panel.labels.iter().any(|(text, _, _)| text == absent));
+        panel.click(expected, |ui| s.source_actions(ui));
+        assert!(std::mem::take(&mut s.link.go_saved));
+        assert!(s.session.is_none() && s.link.pending.is_none() && !s.approved);
+    }
 }

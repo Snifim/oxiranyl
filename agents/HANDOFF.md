@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.98.0 · registry recovery
+
+Build 64, base 23ce1f1d93f73fdf8809a5a9836c14f57d1b347a. [Registry backups](../docs/evidence-098.md#back-up-the-project-registry) use the packaged worker and include archived projects and revisions beyond the recent 100. The user explicitly requests a copy. No live registry restore or deletion. Reproduce the packaged round trip with `python -B -S tests/check_registry_backup.py PATH_TO_STAGED_APP` on the trusted build only. The control uses two temporary homes and invented records. Retain independent evidence and approval requirements. The application backup is separate.
+
 ## 0.98.0 · linked diagnostic readings
 
 Base bea10d965844c488e2277984f4ed09bce165c23a. See the [specification](../docs/roadmap-098-spec.md) and [guide](../docs/evidence-098.md). The Mac exporter and the Python project worker now share a checked index format. Use the native diagnostic_evidence_bridge fixture with tests/check_diagnostic_bridge.py for the software exchange. Keep version 1 summaries historical. Never infer convergence, custody or an independent review from these checks. The 0.24 primary model, reserved evidence, existing research restrictions and installed app remain separate.

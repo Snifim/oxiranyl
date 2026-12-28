@@ -13,6 +13,11 @@ from .project_assays import check
 FORMAT = "oxiranyl-project/2"
 MAX_PORTABLE = 76_000_000
 MAX_MANIFEST = 6_000_000
+SCHEMA = (
+    "CREATE TABLE history(pid TEXT, rev INTEGER, data TEXT, sha TEXT, updated TEXT, change TEXT, PRIMARY KEY(pid,rev))",
+    "CREATE TABLE heads(pid TEXT PRIMARY KEY, rev INTEGER, name TEXT, tags TEXT, archived INTEGER, count INTEGER)",
+    "CREATE TABLE blobs(sha TEXT PRIMARY KEY, data TEXT)",
+)
 
 
 def encode(data):
@@ -346,6 +351,33 @@ def checked_evidence(p, state, d, get, skip=None):
     return summary
 
 
+def header_valid(pid, rev, name, tags, archived, count):
+    return (type(pid) is str and len(pid) == 32 and
+            type(rev) is int and rev > 0 and type(name) is str and bool(name.strip()) and
+            type(tags) is str and type(archived) is int and archived in (0, 1) and
+            type(count) is int and count >= 0)
+
+
+def project_header(p):
+    return p["id"], p["rev"], p["name"], p["tags"], int(p["archived"]), len(p["states"])
+
+
+def checked_revision(pid, row, rev):
+    check(row and isinstance(row[1],str) and digest(row[1]) == row[2],
+          "Missing or damaged project revision.")
+    number, data, _, updated, change_label = row
+    result = decode(data)
+    check(result["id"] == pid and type(number) is int and number > 0 and
+          type(result["rev"]) is int and result["rev"] == number and
+          (rev is None or number == rev) and
+          type(updated) is str and result["updated"] == updated and
+          type(change_label) is str and result["change"] == change_label and
+          type(result["archived"]) is bool and type(result["states"]) is list,
+          "Project history does not match this revision. Preserve the original and check a backup.")
+    check(header_valid(*project_header(result)), "Invalid historical project header.")
+    return result
+
+
 def store(db, job, before_upgrade=None):
     def put(text):
         key = digest(text)
@@ -364,32 +396,15 @@ def store(db, job, before_upgrade=None):
         check(summary == item["summary"], "Study identity changed.")
         return raw
 
-    def header_valid(pid, rev, name, tags, archived, count):
-        return (type(pid) is str and len(pid) == 32 and
-                type(rev) is int and rev > 0 and type(name) is str and bool(name.strip()) and
-                type(tags) is str and type(archived) is int and archived in (0, 1) and
-                type(count) is int and count >= 0)
-
     def load(pid, rev=None):
         query = "SELECT rev,data,sha,updated,change FROM history WHERE pid=?"
         sql = query + (" ORDER BY rev DESC LIMIT 1" if rev is None else " AND rev=?")
         row = db.execute(sql, (pid,) if rev is None else (pid,rev)).fetchone()
-        check(row and isinstance(row[1],str) and digest(row[1]) == row[2],
-              "Missing or damaged project revision.")
-        number, data, _, updated, change_label = row
-        result = decode(data)
-        check(result["id"] == pid and type(number) is int and number > 0 and
-              type(result["rev"]) is int and result["rev"] == number and
-              (rev is None or number == rev) and
-              type(updated) is str and result["updated"] == updated and
-              type(change_label) is str and result["change"] == change_label and
-              type(result["archived"]) is bool and type(result["states"]) is list,
-              "Project history does not match this revision. Preserve the original and check a backup.")
+        result = checked_revision(pid, row, rev)
         if rev is None:
             header = db.execute("SELECT pid,rev,name,tags,archived,count FROM heads WHERE pid=?", (pid,)).fetchone()
             check(header and header_valid(*header) and
-                  header == (pid, number, result["name"], result["tags"],
-                             int(result["archived"]), len(result["states"])),
+                  header == project_header(result),
                   "Project index differs from saved history. Preserve the original and check a backup.")
         for item in result["assays"]:
             migrate_row(item["row"])
@@ -636,7 +651,13 @@ def backup_v1(path):
 
 def dispatch(job, root):
     path = root / "registry.sqlite3"
-    check(not root.is_symlink() and not path.is_symlink(), "Use a local project store.")
+    check(not root.is_symlink(), "Use a local project store.")
+    if job["op"] in ("backup_registry", "list_backups", "check_backup"):
+        from . import project_backup
+        return project_backup.handle(job, path)
+    check(not path.is_symlink(), "Use a local project store.")
+    if job["op"] == "catalog" and not job.get("project") and not path.exists():
+        return dict(op="catalog", catalog=[])
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not path.exists():
         path.touch(mode=0o600, exist_ok=True)
@@ -650,9 +671,8 @@ def dispatch(job, root):
             version = db.execute("PRAGMA user_version").fetchone()[0]
             check(version in (0, 1, 2), "Use a compatible project reader.")
             if not version:
-                db.execute("CREATE TABLE history(pid TEXT, rev INTEGER, data TEXT, sha TEXT, updated TEXT, change TEXT, PRIMARY KEY(pid,rev))")
-                db.execute("CREATE TABLE heads(pid TEXT PRIMARY KEY, rev INTEGER, name TEXT, tags TEXT, archived INTEGER, count INTEGER)")
-                db.execute("CREATE TABLE blobs(sha TEXT PRIMARY KEY, data TEXT)")
+                for statement in SCHEMA:
+                    db.execute(statement)
                 db.execute("PRAGMA user_version=1")
             if version == 1 and job["op"] not in ("catalog","resolve","open","pose","download","original",
                                                    "csv","registry","preview","export","analysis","report"):

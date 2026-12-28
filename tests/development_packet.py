@@ -14,6 +14,14 @@ from verify_phase1 import ROOT, git, require, sha, snapshot
 
 # Named highlights for the handoff. Every test is checked against the full roster.
 FEATURES = {
+    "registryBackups": (
+        "test_project_backup.Copies.test_empty_or_missing_never_creates_registry",
+        "test_project_backup.Copies.test_failed_publication_and_copy_recheck",
+        "test_project_backup.Copies.test_historical_only_blob_and_index_damage",
+        "test_project_backup.Copies.test_older_than_display_window_and_manual_recovery",
+        "test_project_backup.Copies.test_v1_no_migration_or_overwrite",
+        "test_project_backup.Copies.test_wal_uncommitted_writer",
+    ),
     "components": ("test_component_audit.Components.test_reference_peptide_marked_protein",
                    "test_component_audit.Components.test_contract_and_covalent_boundary",
                    "test_component_audit.Components.test_unresolved_graphs_and_malformed_data"),

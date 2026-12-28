@@ -2,6 +2,7 @@
 use super::*;
 use serde_json::json;
 mod research;
+mod backups;
 use std::sync::mpsc;
 
 #[derive(Default)]
@@ -9,6 +10,7 @@ pub(crate) struct Projects {
     data: J,
     pub(crate) origin: J,
     research: research::Analysis,
+    backups: backups::Registry,
     cancel: Option<jobs::Cancel>,
     confirm: J,
     manage: bool,
@@ -118,6 +120,9 @@ impl Projects {
                      "flags":["Late NPT unavailable · 1 of 5 required readings saved"]},
                     {"temperature":350,"seed":43,"status":"Pending"}]}}]);
         }
+        if page == 4 {
+            self.backups.sample();
+        }
         if page >= 5 {
             self.research.sample(&mut self.data["current"]);
         }
@@ -141,6 +146,9 @@ impl Projects {
         if self.rx.is_some() {
             self.status = "Wait for the current project operation.".into();
             return;
+        }
+        if backups::operation(&job) {
+            self.backups.clear_result();
         }
         job["action"] = "project".into();
         if job.get("project").is_none() {
@@ -184,6 +192,10 @@ impl Projects {
         let select = val(&r["selected"]).to_string();
         let op = val(&r["op"]).to_string();
         self.status = val(&r["message"]).to_string();
+        if backups::operation(&r) {
+            self.backups.accept(r);
+            return;
+        }
         if op == "analysis" {
             self.research.accept(r["analysis"].take());
             return;
@@ -280,6 +292,9 @@ impl Projects {
         ui.weak("Local to this Mac   ·   Public or synthetic inputs only   ·   Saved changes create revisions");
         if !self.status.is_empty() {
             ui.label(&self.status);
+        }
+        if !current || self.page == 4 || self.manage {
+            self.backups.show(ui, &mut job);
         }
         if !current || self.manage {
             ui.add_space(6.);
@@ -1394,6 +1409,46 @@ mod tests {
             assert_eq!(requests[1]["pick"], "attach");
             assert_eq!(requests[2]["pick"], "preview");
             assert_eq!(view.measurement["state"], "bravo");
+        }
+    }
+
+    #[test]
+    fn registry_copy_is_independent_of_project_selection_and_drafts() {
+        for width in [410., 1024.] {
+            let mut view = fixture();
+            view.choose("bravo");
+            view.page = 4;
+            view.draft["name"] = json!("unsaved");
+            view.preview = json!({"token":"kept"});
+            let previous = view.data.clone();
+            let mut panel = Panel::new(width);
+            let mut job = J::Null;
+            panel.click("Back up all projects", |ui| {
+                let r = view.draw(ui, None, false);
+                if r.is_object() { job = r; }
+            });
+            assert_eq!(job, json!({"op":"backup_registry"}));
+            let name = format!("registry-20261228T012345123456Z-{}.sqlite3","a".repeat(64));
+            view.accept(json!({"op":"backup_registry","backup":{"name":name,"projects":2,"revisions":104,"blobs":8}}));
+            panel.click("Check copy", |ui| {
+                let r = view.draw(ui, None, false);
+                if r.is_object() { job = r; }
+            });
+            assert_eq!(job, json!({"op":"check_backup","name":name}));
+            view.accept(json!({"op":"list_backups","backups":[]}));
+            panel.show(|ui| { view.draw(ui, None, false); });
+            panel.label("No completed registry copies found.");
+            assert_eq!(view.data, previous);
+            assert_eq!(view.selected, "bravo");
+            assert_eq!(view.draft["name"], "unsaved");
+            assert_eq!(view.preview["token"], "kept");
+            assert_eq!(view.page, 4);
+            view.data = J::Null;
+            panel.click("Find copies", |ui| {
+                let r = view.draw(ui, None, false);
+                if r.is_object() { job = r; }
+            });
+            assert_eq!(job, json!({"op":"list_backups"}));
         }
     }
 

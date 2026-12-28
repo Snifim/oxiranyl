@@ -165,6 +165,9 @@ pub(crate) fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> R
             let _ = child.wait();
             let _ = writer.join();
             let _ = read.join();
+            if matches!(job["op"].as_str(), Some("backup_registry" | "list_backups" | "check_backup")) {
+                return Err("Registry task interrupted. Use Find copies and check the saved copy before retrying.".into());
+            }
             return Err("Project task cancelled or timed out. Refresh before retrying.".into());
         }
         if (job["action"] == "study_motion" || job["action"] == "study_strain") &&

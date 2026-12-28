@@ -1,0 +1,140 @@
+{
+  "schema": "oxiranyl-readiness/1",
+  "version": "0.102.0",
+  "claims": [
+    {
+      "id": "reproducibility",
+      "claim": "Software and recovery",
+      "evidence": "Development controls",
+      "source": "tests/verify_phase1.py",
+      "denominator": "Two software fixtures, two copies each",
+      "limitations": "Clean local verification does not establish independent reproduction or release authority.",
+      "owner": "Independent controller",
+      "next": "Reproduce the exact candidate on separate trusted infrastructure, review failures and compare the application and backup inventories.",
+      "sha256": "bce94559cd37672981ff7f347f4921aa2ab67764fdc986025a6b52a1ea94fc44"
+    },
+    {
+      "id": "SAR",
+      "claim": "Assay interpretation",
+      "evidence": "Arithmetic only",
+      "source": "docs/sar-roster.md",
+      "denominator": "Zero independent experimental series assessed by this update",
+      "limitations": "Review flags and exclusions are separate. Declared sources, series and graph counts cannot establish independence or blinded custody. Retrospective panels remain exploratory.",
+      "owner": "Assay researcher",
+      "next": "Adjudicate chemical form, source, conditions and replication. Document variability, six development series and three separate external series before evaluating a model.",
+      "sha256": "33589bba987192cc170704cdd6d16be8c32ba8a517782cb84529ca41ddee595d"
+    },
+    {
+      "id": "BBB",
+      "claim": "Brain penetration",
+      "evidence": "Grouped neural comparison · 8 false positives, 89 true positives, 20 deferrals. All neural alternatives missed criteria.",
+      "source": "benchmarks/bbb-neural-0102.json",
+      "denominator": "132 development parents, 18 negative and 114 positive, 108 groups",
+      "limitations": "Reused data. Scores vary by initialization. One prior error became a deferral. FPR was higher than matched logistic regression. The 0.24 predictor remains primary.",
+      "owner": "Independent data custodian",
+      "next": "Establish reuse rights, study crosswalk, untouched cohorts, class support and paired power for the frozen comparison. The existing development experiments need a separate prospective plan.",
+      "sha256": "b3dda073d876e05aeb216d9bacd1e17c1e956f030a7f4189a1b5123814895b6d"
+    },
+    {
+      "id": "auxiliary",
+      "claim": "Permeability, efflux and exposure",
+      "evidence": "Source leads only",
+      "source": "benchmarks/endpoint-0100.json",
+      "denominator": "2,759 assay descriptions from 1,331 publications. Zero new measurements admitted",
+      "limitations": "An artificial membrane assay, transporter category, logBB and unbound exposure cannot substitute for each other.",
+      "owner": "Endpoint specialist",
+      "next": "Define separate species, assays and time windows. Verify baseline errors, measurement limits and coverage independently.",
+      "sha256": "03414f68f7e63b6bbd59d74f616aa9e02db2c64128df81cf2ad3987facf42633"
+    },
+    {
+      "id": "poses",
+      "claim": "Docking recovery",
+      "evidence": "Retrospective pilots",
+      "source": "benchmarks/pose-audit.json",
+      "denominator": "Two saved cases. Zero independent held-out complexes",
+      "limitations": "The saved 1IEP pilot passed its own recovery criteria. The CP-17 pilot missed. CP-17 covalent work and 9SDR remain on hold.",
+      "owner": "Structural reviewer",
+      "next": "Adjudicate assembly, density, topology and atom mapping. Freeze an independent family panel and appropriate controls before reference disclosure.",
+      "sha256": "6fac12391d61fd0b7e81029b9efe751dfac649f387a37eb3d331f8f39072972d"
+    },
+    {
+      "id": "selection",
+      "claim": "Does MD improve pose selection?",
+      "evidence": "Synthetic comparison only",
+      "source": "examples/validation/trio-results.json",
+      "denominator": "One invented case, three planned seeds, one missing",
+      "limitations": "No physical engine ran in the example. A checksum cannot prove prospective blinding or improved recovery.",
+      "owner": "Independent benchmark custodian",
+      "next": "Record witnessed commitments for all three methods, verify the prepared systems, then compare original pose selection with complete failures retained.",
+      "sha256": "886f1341b4d615ed03f3f79a41418b2476229caa2f250f7c40cde03b4b6faf69"
+    },
+    {
+      "id": "sampling",
+      "claim": "Dynamics and uncertainty",
+      "evidence": "Trace diagnostics only",
+      "source": "native/src/dynamics/solvent/sampling.rs",
+      "denominator": "Zero new simulations or estimates of physical convergence",
+      "limitations": "Observed traces can remain available despite incomplete diagnostics. Missing or flagged runs withhold the mean temperature contrast. Equal seed labels cannot establish matched starts or independent sampling.",
+      "owner": "Simulation researcher",
+      "next": "Verify parameters, equilibration, independent replicates and sensitivity to the production window by observable. Assess convergence separately from affinity.",
+      "sha256": "e3929b89c41b21955886d2e6683786c07654866b546aef573e0ae5ca94d90749"
+    },
+    {
+      "id": "release",
+      "claim": "Research and release decisions",
+      "evidence": "Independent decisions pending",
+      "source": "docs/workflow.md",
+      "denominator": "No independent verdict supplied with this development build",
+      "limitations": "No scientific promotion, private-data permission or 1.0 release. Local software checks cannot confer authority.",
+      "owner": "Independent controller and researcher",
+      "next": "Bind the reviewed source and artifacts. Obtain automatic independent review, then explicit researcher approval for each scientific claim.",
+      "sha256": "fc6901d946c80b154e76def24f7f6b2fa95f2c6ffb7cd20048e876c2513aa631"
+    }
+  ],
+  "releaseAuthorized": false,
+  "scientificPromotion": false,
+  "fictionalControls": {
+    "scope": "Invented only. No model calls or external data.",
+    "confirmatoryEligible": false,
+    "cases": [
+      {
+        "label": "Mixed calls and deferrals",
+        "called": 4,
+        "fp": 1,
+        "corrected": 1,
+        "avoidedByDeferral": 1,
+        "newErrors": 1,
+        "missed": [
+          "upperDeltaFPRBelowZero",
+          "precision",
+          "eligibleFPR",
+          "coverage",
+          "eligibleRecall"
+        ]
+      },
+      {
+        "label": "Every case deferred",
+        "called": 0,
+        "fp": 0,
+        "corrected": 0,
+        "avoidedByDeferral": 2,
+        "newErrors": 0,
+        "missed": [
+          "upperDeltaFPRBelowZero",
+          "precision",
+          "coverage",
+          "eligibleRecall",
+          "calledSensitivity"
+        ]
+      }
+    ],
+    "files": {
+      "benchmarks/paired-0991.json": "16e70d0a0095748586343c412aaf25f62acb2fcc287b64ebf8818aa42d70ad15",
+      "tests/bbb_rehearsal.py": "f3b08fca7d403653464c1f4474d268bc4f515b3aee75f7699372e37f11cc8f38",
+      "tests/check_bbb_rehearsal.py": "350d66ff78d57277407bac5ba0ab525fc574b41fb0024b660f1d29c301e8eefc",
+      "benchmarks/bbb_intake.py": "5ca02dbd7cbab1a3c31836a61a6099f05790d9ff6dc2604dbd794b761eec8a6e",
+      "benchmarks/bbb_reporting.py": "68a52a2228f154c84ccbfca632bebd63f6b250403863374b2ab85b6bd5747d23",
+      "docs/bbb-026-protocol.md": "019302511af864a032454432de4ba8180629711c773e6b3dbe5a92f9bedf350c"
+    }
+  }
+}

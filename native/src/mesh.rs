@@ -73,7 +73,11 @@ pub fn element(sym: &str, base: V) -> V {
         "N" | "NA" => V::new(0.23, 0.42, 1.),
         "O" | "OA" => V::new(1., 0.19, 0.2),
         "S" | "SA" => V::new(1., 0.82, 0.1),
-        "F" | "Cl" => V::new(0.3, 0.83, 0.38),
+        "F" => V::new(0.48, 0.91, 0.70),
+        "Cl" => V::new(0.3, 0.83, 0.38),
+        "Br" => V::new(0.68, 0.21, 0.08),
+        "I" => V::new(0.56, 0.26, 0.87),
+        "P" => V::new(1., 0.5, 0.03),
         "H" => V::splat(0.94),
         _ => base,
     }
@@ -225,6 +229,11 @@ impl Protein {
         s
     }
     pub fn ribbon(&self, center: V, full: bool) -> Mesh {
+        self.backbone(center, full, false)
+    }
+    pub fn backbone(&self, center: V, full: bool, tubes: bool) -> Mesh {
+        let sides = if tubes { 12u32 } else { 6 };
+        let mut transported = V::ZERO;
         let mut m = Mesh::default();
         let mut last_dir = V::ZERO;
         let mut joined = false;
@@ -277,24 +286,36 @@ impl Protein {
                     + (12. * b - 9. * b * b) * q
                     + 3. * t * t * d)
                     .normalize_or_zero();
-                let normal = tangent.cross(last_dir.lerp(dir, t)).normalize_or_zero();
+                if tangent == V::ZERO {
+                    joined = false;
+                    continue;
+                }
+                // Parallel-transport the previous radial axis along the Cα spline.
+                // The tube must stay round even when carbonyls align with the path.
+                let guide = if tubes && joined { transported } else { last_dir.lerp(dir, t) };
+                let cross = tangent.cross(guide);
+                let normal = if cross.length_squared() < 1e-10 {
+                    tangent.any_orthonormal_vector()
+                } else { cross.normalize() };
                 let across = normal.cross(tangent);
-                let width = match kind {
+                transported = across;
+                let width = if tubes { 0.34 } else { match kind {
                     'E' if self.chain[i + 1].2 != 'E' => 1.75 * b + 0.05,
                     'H' => 1.16,
                     'E' => 1.,
                     _ => 0.17,
-                };
-                for side in 0..=6 {
-                    let (s, c) = (std::f32::consts::TAU * side as f32 / 6.).sin_cos();
+                }};
+                let height = if tubes { width } else { 0.15 };
+                for side in 0..=sides {
+                    let (s, c) = (std::f32::consts::TAU * side as f32 / sides as f32).sin_cos();
                     let k = m.point(
-                        point + width * c * across + s * 0.15 * normal,
-                        (normal * s * width + across * c * 0.15).normalize_or_zero(),
+                        point + width * c * across + s * height * normal,
+                        (normal * s * width + across * c * height).normalize_or_zero(),
                         color,
                         0.1,
                     );
                     if joined && side > 0 {
-                        m.quad(k - 8, k - 7, k, k - 1)
+                        m.quad(k - sides - 2, k - sides - 1, k, k - 1)
                     }
                 }
                 joined = true;
@@ -699,5 +720,28 @@ mod display_tests {
         data["bonds"] = json!([[0, 1]]);
         data["review"]["ligandDisplay"]["atoms"][0] = json!("N");
         assert!(Molecule::pose(&data, 0).topology.labels.is_empty());
+    }
+}
+
+#[test]
+fn round_backbone_respects_breaks_and_parallel_guides() {
+    let mut protein = Protein::default();
+    for (x, segment) in [(0.,1),(3.7,1),(50.,2),(53.7,2)] {
+        protein.chain.push((V::X*x, V::X, 'L', segment));
+    }
+    let m = protein.backbone(V::ZERO, true, true);
+    assert_eq!(m.v.len(), 2*5*13);
+    assert_eq!(m.idx.len(), 2*4*12*6);
+    for vertex in &m.v {
+        assert!(vertex.n.is_normalized() && vertex.p.is_finite());
+        assert!(((vertex.p - V::X*vertex.p.x).length()-0.34).abs()<1e-5);
+    }
+    for tri in m.idx.chunks_exact(3) {
+        let x = |k: u32| m.v[k as usize].p.x;
+        assert!(tri.iter().all(|&k| (x(k)-x(tri[0])).abs()<4.));
+    }
+    for s in ["Br","I","F","Cl","P"] {
+        assert_eq!(element(s,GOLD),atom_color(s));
+        assert_ne!(element(s,GOLD),GOLD);
     }
 }

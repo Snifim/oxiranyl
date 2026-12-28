@@ -10,6 +10,7 @@ use std::sync::{mpsc, Arc};
 #[derive(Clone, Copy, PartialEq)]
 struct Key {
     system: usize,
+    tubes: bool,
     style: usize,
     full: bool,
     center: Vec3,
@@ -35,6 +36,7 @@ pub struct Display {
     overlay: bool,
     opacity: [f32; 3],
     tones: [u8; 3],
+    tubes: bool,
     wire_radius: f32,
     wire_width: f32,
     wire_extras: bool,
@@ -47,6 +49,7 @@ impl Default for Display {
             overlay: false,
             opacity: [1.; 3],
             tones: [0; 3],
+            tubes: false,
             wire_radius: wire.radius,
             wire_width: wire.width,
             wire_extras: wire.extras,
@@ -56,7 +59,7 @@ impl Default for Display {
 impl Display {
     pub fn valid(self) -> bool {
         self.style <= 4
-            && self.tones.iter().all(|x| *x < 4)
+            && crate::render::valid_tones(self.tones)
             && (3.0..=10.0).contains(&self.wire_radius)
             && (0.015..=0.14).contains(&self.wire_width)
             && self.opacity.iter().all(|x| (0.0..=1.).contains(x))
@@ -68,6 +71,7 @@ impl Display {
         v.wire_overlay = p.overlay;
         [v.camera.surface, v.camera.ribbons, v.camera.wires] = p.opacity;
         v.camera.tones = p.tones;
+        v.camera.tubes = p.tubes;
         v.wire.radius = p.wire_radius;
         v.wire.width = p.wire_width;
         v.wire.extras = p.wire_extras;
@@ -131,7 +135,7 @@ impl View {
                 let key = req.key;
                 let now = std::time::Instant::now();
                 let ribbon = if matches!(key.style, 1 | 3) {
-                    req.protein.ribbon(key.center, key.full)
+                    req.protein.backbone(key.center, key.full, key.tubes)
                 } else {
                     Mesh::default()
                 };
@@ -141,9 +145,9 @@ impl View {
                         req.protein.surface(key.center, key.full, gpu.as_ref().ok());
                     (mesh, Some(grid), label)
                 } else {
-                    (Mesh::default(), None, "Ribbon".into())
+                    (Mesh::default(), None, if key.tubes {"Tubes"} else {"Ribbon"}.into())
                 };
-                if fallback { label = format!("No ribbon segments here · surface fallback · {label}"); }
+                if fallback { label = format!("No backbone segments here · surface fallback · {label}"); }
                 if key.style != 1 || fallback {
                     if let Err(ref e) = gpu {
                         label += &format!(" · {e}")
@@ -217,7 +221,11 @@ impl View {
     pub fn display(&self)->Display {
         Display {style:self.style, overlay:self.wire_overlay,
             wire_radius:self.wire.radius, wire_width:self.wire.width, wire_extras:self.wire.extras,
-            opacity:[self.camera.surface,self.camera.ribbons,self.camera.wires],tones:self.camera.tones}
+            opacity:[self.camera.surface,self.camera.ribbons,self.camera.wires],tones:self.camera.tones,tubes:self.camera.tubes}
+    }
+    pub fn backbone_fallback(&self) -> bool {
+        self.style == 1 && !self.loading && self.protein.is_some() && self.ribbon.is_none()
+            && self.last.is_some_and(|key|key.style==1)
     }
     pub fn wires_enabled(&self) -> bool {
         wire_visible(self.style,self.wire_overlay)
@@ -294,14 +302,14 @@ impl View {
                     ui.spacing_mut().button_padding = egui::vec2(8., 4.);
                     let changed=if ui.available_width()<614.{
                         let old=self.style;
-                        let names=["Surface","Ribbons","Ligand only","Both","Wireframe"];
+                        let names=["Surface",if self.camera.tubes {"Tubes"}else{"Ribbons"},"Ligand only","Both","Wireframe"];
                         crate::appearance::dropdown(ui,"render-mode",116.,names[old],|ui|{
                             for i in [0,1,3,4,2] {
                                 if has_ligand||!matches!(i,2|4){ui.selectable_value(&mut self.style,i,names[i]);}
                             }
                         });
                         old!=self.style
-                    }else{representation(ui,&mut self.style,has_ligand)};
+                    }else{representation(ui,&mut self.style,has_ligand,self.camera.tubes)};
                     if changed {
                         self.preferred = self.display();
                         if self.style==4 {
@@ -417,6 +425,7 @@ impl View {
             .filter(|_| !matches!(self.style,2|4) && !isolated)
             .map(|_| Key {
                 system,
+                tubes: self.camera.tubes && matches!(self.style, 1 | 3),
                 style: self.style,
                 full,
                 center: if full { origin } else { center },
@@ -717,11 +726,11 @@ fn combined_layers_keep_ligand_only_clear(){
     }
 }
 // Representation changes affect visibility only. Opacity belongs to the inspector.
-fn representation(ui: &mut Ui, style: &mut usize, has_ligand: bool) -> bool {
+fn representation(ui: &mut Ui, style: &mut usize, has_ligand: bool, tubes: bool) -> bool {
     let mut clicked = false;
     for (i, name) in [
         (0, "Surface"),
-        (1, "Ribbons"),
+        (1, if tubes { "Tubes" } else { "Ribbons" }),
         (3, "Both"),
         (4, "Wireframe"),
         (2, "Ligand only"),
@@ -839,7 +848,7 @@ fn layers_reopen_hidden_inspector_and_style_round_trip_preserves_opacity() {
         for (label, expected) in [("Surface", 0), ("Both", 3), ("Ribbons", 1), ("Wireframe",4), ("Both", 3)] {
             panel.click(label, |ui| {
                 ui.horizontal(|ui| {
-                    representation(ui, &mut style, true);
+                    representation(ui, &mut style, true, false);
                 });
                 camera.layers(ui, style, false, None);
             });

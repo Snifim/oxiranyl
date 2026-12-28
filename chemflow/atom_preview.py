@@ -25,8 +25,8 @@ def _validate(mol):
     return {(str(t.type), t.centeredOn) for t in stereo}
 
 
-def preview(job, *, start_points=None):
-    mol = graph(job)
+def preview(job, *, start_points=None, prepared=None):
+    mol = graph(job) if prepared is None else Chem.Mol(prepared)
     original = _validate(mol)
     index, symbol = job["atom"], job["element"]
     check(type(index) is int and 0 <= index < mol.GetNumAtoms(), "Select an atom first.")
@@ -98,28 +98,30 @@ def pose_preview(job):
     from .custom import digest, xyz
     check(digest(job["ligand"]) == job["ligandSHA256"] and
           digest(job["pdbqt"]) == job["outputSHA256"], "Choose the exact original ligand and pose file.")
-    mol = graph(job)
+    from . import custom, study_plan, study_record
+    source = graph(job)
+    _validate(source)
+    # Meeko indexes the canonical preparation graph, even when the input MOL
+    # file or SMILES string used a different atom order.
+    mol = custom.checked_ligand(Chem.Mol(source))
     _validate(mol)
     check(Chem.MolToSmiles(mol) == job["smiles"], "Source ligand identity changed.")
-    lines = job["pdbqt"].split("ENDMDL")[job["pose"]].splitlines()
-    serials, heavy = {}, []
-    for line in lines:
-        if line.startswith("REMARK INDEX MAP "):
-            fields = list(map(int, line.split()[3:]))
-            for idx, serial in zip(fields[::2], fields[1::2], strict=True):
-                check(idx not in serials, "Duplicate index map entry.")
-                serials[idx] = serial
-        if line.startswith(("ATOM  ", "HETATM")) and line.split()[-1] not in ("HD", "H", "HS"):
-            heavy.append((int(line[6:11]), line.split()[-1], xyz(line)))
-    check(len(set(serials.values())) == len(serials), "Duplicate serial number.")
     n = mol.GetNumAtoms()
-    check(n == len(heavy) and [[sym, p] for _, sym, p in heavy] == job["atoms"],
+    blocks = job["pdbqt"].split("ENDMDL")
+    check(type(job["pose"]) is int and 0 <= job["pose"] < len(blocks)-1 and
+          type(job["atom"]) is int and 0 <= job["atom"] < n, "Select a saved pose and atom.")
+    block = blocks[job["pose"]]
+    topo = study_plan.topology(block, n)
+    ids = topo["graphToPose"]
+    correspondence = study_record.source_mapping(source, mol, ids)
+    if job.get("topology") is not None:
+        check(topo == job["topology"], "The prepared atom map differs from this pose.")
+    if job.get("sourceMap") is not None:
+        check(correspondence == job["sourceMap"], "The source atom map changed.")
+    heavy = [(int(line[6:11]), line.split()[-1], xyz(line)) for line in block.splitlines()
+             if line.startswith(("ATOM  ", "HETATM")) and line.split()[-1] not in ("HD", "H", "HS")]
+    check([[sym, p] for _, sym, p in heavy] == job["atoms"],
           "Saved coordinates do not match the raw pose.")
-    order = {serial: i for i, (serial, _, _) in enumerate(heavy)}
-    check(len(order) == n and all(serials.get(i+1) in order for i in range(n)),
-          "Incomplete heavy-atom mapping.")
-    # Source graph index to displayed pose index.
-    ids = [order[serials[i+1]] for i in range(n)]
     edges = [[ids[b.GetBeginAtomIdx()], ids[b.GetEndAtomIdx()]] for b in mol.GetBonds()]
     check(edges == job["bonds"], "Saved connectivity changed.")
     labels = {"A":"C", "NA":"N", "NS":"N", "OA":"O", "OS":"O", "SA":"S"}
@@ -140,7 +142,14 @@ def pose_preview(job):
     Chem.AssignStereochemistryFrom3D(original, replaceExistingTags=True)
     check(Chem.MolToSmiles(original) == job["smiles"], "Pose stereo differs from the source.")
     index = ids.index(job["atom"])
-    result = preview(dict(job, atom=index), start_points=points)
+    # Preserve pose-site identity for symmetric graphs. Only attribute an input
+    # atom when a single stereo-preserving source correspondence exists.
+    result = preview(dict(job, atom=index), start_points=points, prepared=mol)
+    result["sourceAtom"] = correspondence["graphToSource"][index] if correspondence["unique"] else None
+    result["preparedAtom"] = index
+    result["blockSHA256"] = digest(result["block"])
+    result["binding"] = {k:job.get(k) for k in ("archiveSHA256", "ligandSHA256", "outputSHA256",
+                                               "record", "suffix", "pose", "atom", "element")}
     for frame in result["frames"]:
         frame["xyz"] = [frame["xyz"][i] for i in sorted(range(n), key=ids.__getitem__)]
     result.update(atom=job["atom"], pose=job["pose"], outputSHA256=job["outputSHA256"])

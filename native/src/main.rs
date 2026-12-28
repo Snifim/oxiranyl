@@ -885,7 +885,11 @@ impl App {
                                             self.pocket.show_protein();
                                         }
                                     } else if self.v.style!=4 {
-                                        self.v.camera.layers(ui, self.v.style, self.v.full, self.v.ligand_depths);
+                                        let style = if self.v.backbone_fallback() {
+                                            small(ui,"No continuous backbone in this view. Showing the surface instead.");
+                                            0
+                                        } else { self.v.style };
+                                        self.v.camera.layers(ui, style, self.v.full, self.v.ligand_depths);
                                     }
                                     if previous_display!=self.v.display(){self.v.preferred=self.v.display();}
                                     ui.separator();
@@ -1186,10 +1190,11 @@ impl App {
             m.marker,
             comparison.as_ref().map(|c| (c.scope, c.cloud, c.selected_visible))
         );
-        let stamp=if preview {format!("{stamp}/trace/{}",self.study.preview.frame)} else {stamp};
+        let stamp=if preview {self.study.preview.display_key(stamp)} else {stamp};
         // A focused residue is a camera pivot, independent of overlay visibility.
         let key = if custom_result {
-            format!("custom/{}/{}/{}/{}",self.jobs.custom["model"]["sha256"],self.jobs.custom["outputSHA256"],self.pose,self.study.preview.frame)
+            let parent=format!("custom/{}/{}/{}/0",self.jobs.custom["model"]["sha256"],self.jobs.custom["outputSHA256"],self.pose);
+            if preview {self.study.preview.display_key(parent)} else {parent}
         } else {
             format!("{}/{}/{}/{}/{}",self.system,self.pose,self.edit,self.site,self.trial)
         };

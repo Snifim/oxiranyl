@@ -260,13 +260,13 @@ fn intake_page(ui: &mut Ui, excluded:&mut u32, inflation:&mut u32) {
 
 fn readiness() -> &'static J {
     static R: OnceLock<J> = OnceLock::new();
-    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0101.json")))
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0102.json")))
 }
 
 fn roadmap_page(ui:&mut Ui) {
     block(ui, |ui| {
         ui.heading("Evidence needed for 1.0");
-        ui.label("Development snapshot   ·   0.101.0   ·   Independent decisions pending");
+        ui.label("Development snapshot   ·   0.102.0   ·   Independent decisions pending");
         small(ui,"Each claim needs its own evidence. Open a claim for the next check and the responsible role. The snapshot does not inspect local studies.");
     });
     for item in list(&readiness()["claims"]) {
@@ -324,6 +324,8 @@ impl Evidence {
             "developmentComparison":balance::data_result(), "endpointIntake":balance::intake(),
             "comparisonPlan":include_str!("../../../docs/bbb-0100-plan.md"),
             "comparisonSelection":balance::selection(self.choice),
+            "neuralDevelopment":balance::neural(),
+            "neuralPlan":include_str!("../../../docs/bbb-0102-plan.md"),
             "readiness":readiness(),"planning":planning(self.excluded_pct,self.extra_design_pct), "sourceAudit":source_audit(), "historicalBBB":report(), "historicalLogD74":logd(),
             "selection":{"page":PAGES[self.page],"cutoffScope":"BBB development only","method":METHODS[self.method].0,
                          "positive":if self.high {0.85} else {0.70},"negative":0.35},

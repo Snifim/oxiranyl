@@ -3,6 +3,7 @@ use super::{egui, orientations::Scope, App};
 mod design;
 #[derive(Default)]
 pub struct Capture {
+    pose_edit: bool,
     projects: bool,
     capture_request: Option<std::time::Instant>,
     capture_started: Option<std::time::Instant>,
@@ -108,7 +109,8 @@ impl Capture {
         let update = std::env::args_os().any(|s| s == "--check-060");
         let design = std::env::args_os().any(|s| s == "--check-design");
         let projects=std::env::args_os().any(|s|s=="--check-projects" || s=="--check-091-data" || s=="--check-bbb-lab");
-        (projects || design || motion || contacts || typing || files || worksheet || update || interface
+        let pose_edit = std::env::args_os().any(|s|s=="--check-pose-edit-102");
+        (pose_edit || projects || design || motion || contacts || typing || files || worksheet || update || interface
             || repeatability
             || layout
             || study
@@ -118,7 +120,7 @@ impl Capture {
         .then_some(Self {
             #[cfg(target_os = "macos")]
             files,
-            projects,design,motion,contacts,typing, worksheet,interface,repeatability,
+            pose_edit,projects,design,motion,contacts,typing, worksheet,interface,repeatability,
             layers,
             dashboard,
             cp17,
@@ -134,7 +136,56 @@ impl Capture {
     }
 }
 impl App {
+    // This opt-in check reads only the built-in synthetic archive and its
+    // matching ligand. Exercise the ordinary worker, frame zero and return.
+    fn check_edit_cycle(&mut self,ctx:&egui::Context) {
+        ctx.request_repaint();
+        let c=self.capture.as_mut().unwrap();
+        let elapsed=c.capture_started.get_or_insert_with(std::time::Instant::now).elapsed();
+        assert!(elapsed.as_secs()<45,"Timed out at edit check {}",c.step);
+        if self.jobs.busy() {return;}
+        let step=c.step;
+        c.step+=1;
+        match step {
+            0=>{
+                self.tab=0;
+                self.system=4;
+                self.load("03-ligand.mol".into(),include_str!("../../examples/tutorial/03-ligand.mol").into());
+                self.jobs.submit(serde_json::json!({"action":"study_restore",
+                    "saved":include_str!("../../examples/tutorial/04-saved-study.json")}));
+            }
+            1=>{
+                assert_eq!(self.study.page,4,"{}",self.jobs.status);
+                self.check_tutorial_edit();
+                assert!(self.jobs.busy());
+            }
+            2=>{
+                assert!(self.study.preview.active(),"{}",self.jobs.status);
+                let p=&self.study.preview.preview;
+                assert_eq!(p["formula"],"CH5N");
+                assert_eq!(p["binding"]["atom"],1);
+                assert_eq!(p["binding"]["record"],0);
+                assert_eq!(p["blockSHA256"].as_str().unwrap().len(),64);
+                self.study.preview.play_from_pose();
+            }
+            3=>{
+                assert!(self.pocket.key.ends_with("/variant/1/N/0"),"{}",self.pocket.key);
+                self.study.preview.clear();
+                self.v.revision+=1;
+            }
+            _=>{
+                assert!(!self.pocket.key.contains("/variant/"));
+                assert!(self.pocket.key.starts_with("custom/"));
+                assert_eq!(self.jobs.custom["poses"][0]["atoms"][1][0],"OA");
+                println!("{} · synthetic edit, contact identity and parent restored",self.adapter);
+                self.capture=None;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+    }
+
     pub fn render_check(&mut self, ctx: &egui::Context) {
+        if self.capture.as_ref().is_some_and(|c|c.pose_edit) {return self.check_edit_cycle(ctx);}
         if self.capture.as_ref().is_some_and(|s| s.projects) {
             use std::io::Write;
             let lab=std::env::args_os().any(|s|s=="--check-bbb-lab");
@@ -1124,7 +1175,8 @@ impl App {
                 self.v.camera.surface = 0.3;
                 self.v.camera.wires = match t.step {6 => 0.4, 7 => 0., _ => 1.};
                 if pocket_tools && t.step == 5 {
-                    self.v.camera.tones = [2, 3, 1];
+                    self.v.camera.tones = if viewer { [7, 5, 1] } else { [2, 3, 1] };
+                    self.v.camera.tubes = viewer;
                     self.v.wire.width = 0.092;
                     self.v.style = 3;
                 }

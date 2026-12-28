@@ -5,6 +5,8 @@
 | Operation | [README](../README.md), [Mac guide](../docs/structure-library.md), [desktop](../docs/native.md) | Public and synthetic development only |
 | Offline inspection | [CLI](../chemflow/__main__.py), [intake](../chemflow/intake.py), [reports](../chemflow/report.py) | Preserve original bytes, check layout, embed JSON |
 | Desktop | [Rust entry](../native/src/main.rs), [viewer](../native/src/view.rs), [renderer](../native/src/render.rs), [jobs](../native/src/jobs.rs) | Shared display state and GPU draws. Workers perform isolated optional operations |
+| Pose edits and display | [Guide](../docs/evidence-0102.md), [mapping](../chemflow/atom_preview.py), [review](../native/src/study.rs), [backbone](../native/src/mesh.rs) | Prepared graph to pose, symmetric mapping, isolated MMFF94 |
+| Neural development | [Plan](../docs/bbb-0102-plan.md), [comparison](../benchmarks/bbb_neural.py), [aggregate](../benchmarks/bbb-neural-0102.json) | Opt-in, previously examined groups, no shipped weights |
 | Workspace | [Guide](../docs/evidence-0101.md), [3D adapter](../chemflow/mac_study.py), [display](../native/src/document.rs), [properties](../native/src/reference_observations.rs), [worksheet](../native/src/worksheet.rs), [synthetic controls](../tests/check_workspace_0101.py) | Preserve source data and supplied stereo. Separate preview, calculated, planned and observed values. |
 | Series study | [Planner](../chemflow/campaign.py), [panel](../native/src/projects/campaign.rs), [subunits](../native/src/study/subunits.rs) | Revision-bound review and explicit chain assignments |
 | Periodic export | [Archive](../chemflow/dynamics/periodic.py), [Mac control](../tests/check_series_0100.py) | Opt-in raw positions and cell vectors, same-device checkpoint only |

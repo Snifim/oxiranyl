@@ -65,6 +65,10 @@ pub struct Wizard {
     pub edit_visible: bool,
     #[serde(skip)]
     edit_element: usize,
+    #[serde(skip)]
+    pending_edit: Option<String>,
+    #[serde(skip)]
+    confirm_variant: bool,
     filename: String,
     original_sha: String,
     receptor: String,
@@ -101,7 +105,32 @@ pub struct Wizard {
 
 fn data_cutoff(r:&J)->f32 {r["analysis"]["cutoff"].as_f64().unwrap_or(2.) as f32}
 
+fn valid_pose_edit(data: &J, binding: &J, archive: &J) -> bool {
+    let Some(index) = binding["pose"].as_u64() else { return false; };
+    let atoms = list(&archive["poses"][index as usize]["atoms"]);
+    let frames = list(&data["frames"]);
+    let xyz = |v:&J| v.as_f64().is_some_and(|x| x.is_finite() && x.abs() < 100000.);
+    data["binding"] == *binding && data["converged"] == true
+        && binding["atom"].as_u64().is_some_and(|i| (i as usize) < atoms.len())
+        && ["atom","element","pose","outputSHA256"].iter().all(|&k| data[k]==binding[k])
+        && ["before","element","sourceFormula","formula","block"].iter()
+            .all(|&k| data[k].as_str().is_some_and(|s| !s.is_empty()))
+        && (2..=101).contains(&frames.len())
+        && frames.iter().all(|frame| {
+            let points=list(&frame["xyz"]);
+            frame["energy"].as_f64().is_some_and(f64::is_finite) && points.len()==atoms.len()
+                && points.iter().all(|p| list(p).len()==3 && list(p).iter().all(xyz))
+        })
+        && list(&frames[0]["xyz"]).iter().zip(atoms).all(|(p,a)| *p==a[1])
+}
+
 impl Wizard {
+    fn edit_binding(&self, r:&J, pose:usize, file:&str, record:usize) -> J {
+        json!({"archiveSHA256":r["archiveSHA256"],"ligandSHA256":r["ligandSHA256"],
+               "outputSHA256":r["outputSHA256"],"record":record,"suffix":suffix(file),
+               "atom":self.edit_atom,"pose":pose,"element":variant::ELEMENTS[self.edit_element]})
+    }
+
     fn load_verified_inputs(&mut self,r:&J){
         let f=&r["inputs"];
         if !f.is_object(){return;}
@@ -232,6 +261,27 @@ impl Wizard {
 }
 
 impl App {
+    fn workspace_ready_for_docking(&self) -> bool {
+        self.file_error.is_none() && !self.editor.active() && !self.jobs.busy()
+    }
+
+    // Portable studies already restored the exact inputs. Older studies may
+    // borrow the original record from Workspace after checking its digest.
+    fn pose_edit_source(&self) -> Option<(&str, &str, usize)> {
+        let (name, source, record) = if self.study.ligand.is_empty() {
+            if !self.workspace_ready_for_docking() { return None; }
+            (&self.file, &self.source, self.record)
+        } else {
+            (&self.study.ligand_file, &self.study.ligand, self.study.record)
+        };
+        let plan = &self.jobs.custom["review"];
+        if source.is_empty() || (plan["record"].is_number() && plan["record"] != record)
+            || (plan["suffix"].is_string() && plan["suffix"] != suffix(name)) {
+            return None;
+        }
+        Some((name,source,record))
+    }
+
     fn choose_model(&mut self, name: String, data: String, sha: String) {
         self.study = Wizard {
             protein: if suffix(name.to_lowercase().trim_end_matches(".gz")) == ".pdb" {
@@ -272,6 +322,7 @@ impl App {
     }
 
     pub fn study_reply(&mut self, action: &str, data: J) {
+        let pending = if action == "study_pose_edit" { self.study.pending_edit.take() } else { None };
         if data.is_null() {
             self.study.error = self.jobs.status.clone();
             self.study.approved = false;
@@ -305,7 +356,13 @@ impl App {
                 }
             }
             "study_pose_edit" => {
-                if self.system==4 && self.tab==0 && data["outputSHA256"]==self.jobs.custom["outputSHA256"] && data["pose"]==self.pose {
+                let matches = self.pose_edit_source().is_some_and(|(name,source,record)| {
+                    let r = &self.jobs.custom;
+                    let binding = self.study.edit_binding(r, self.pose, name, record);
+                    pending.as_deref() == Some(source) && valid_pose_edit(&data, &binding, r)
+                });
+                if self.system==4 && self.tab==0 && self.study.page==4 && matches {
+                    self.study.confirm_variant=false;
                     self.study.preview.ready(data,&self.jobs.status);
                     self.study.preview.play_from_pose();
                     self.study.edit_visible=false;
@@ -317,7 +374,7 @@ impl App {
                     self.v.overlay=false;
                     self.v.revision+=1;
                 } else {
-                    self.study.error="The pose changed. Preview discarded.".into();
+                    self.study.error="Study, ligand record or selection changed, or the preview was incomplete. Edit discarded.".into();
                 }
             }
             "study_library" => {
@@ -604,13 +661,17 @@ impl App {
     }
 
     fn ligand_page(&mut self, ui: &mut Ui) {
+        let ready = self.workspace_ready_for_docking();
+        if self.editor.active() {
+            small(ui, "Finish the Workspace edit with Apply as copy or Discard before using the record.");
+        }
         let w = &mut self.study;
         ui.strong("One ligand");
         let record = format!("{}   ·   Record {}", self.file, self.record + 1);
         small(ui, &record);
         if ui
             .add_enabled(
-                self.file_error.is_none(),
+                ready,
                 egui::Button::new("Use Workspace record"),
             )
             .clicked()
@@ -777,6 +838,30 @@ impl App {
         }
     }
 
+    pub(super) fn submit_pose_edit(&mut self) {
+        if self.jobs.busy() || self.study.preview.active() || self.study.page != 4 {return;}
+        let r=&self.jobs.custom;
+        if self.study.edit_atom >= list(&r["poses"][self.pose]["atoms"]).len() { return; }
+        let Some((file,src,record))=self.pose_edit_source() else {return;};
+        let mut job=self.study.edit_binding(r,self.pose,file,record);
+        job["action"]=json!("study_pose_edit");
+        job["ligand"]=json!(src);
+        job["pdbqt"]=r["pdbqt"].clone();
+        job["atoms"]=r["poses"][self.pose]["atoms"].clone();
+        job["bonds"]=r["bonds"].clone();
+        job["smiles"]=r["smiles"].clone();
+        job["topology"]=r["review"]["topology"].clone();
+        job["sourceMap"]=r["review"]["sourceMap"].clone();
+        self.study.pending_edit=Some(src.to_owned());
+        self.jobs.submit(job);
+    }
+
+    pub(super) fn check_tutorial_edit(&mut self) {
+        self.study.edit_atom=1;
+        self.study.edit_element=1;
+        self.submit_pose_edit();
+    }
+
     fn results_page(&mut self, ui: &mut Ui) {
         let r = &self.jobs.custom;
         if self.study.preview.active() {
@@ -784,11 +869,44 @@ impl App {
             ui.heading("Ligand preview");
             ui.label(format!("Atom {}   ·   {} → {}",self.study.edit_atom+1,p["before"].as_str().unwrap(),p["element"].as_str().unwrap()));
             ui.label(format!("{} → {}",p["sourceFormula"].as_str().unwrap(),p["formula"].as_str().unwrap()));
-            small(ui,"Isolated ligand relaxation at the saved pose. Contacts follow the preview. Original scores and files are unchanged.");
+            small(ui,"Isolated MMFF94 relaxation · fixed receptor display. Contact distances follow the edit. No protein forces or physical time.");
             if ui.button("Save variant MOL…").clicked(){
                 self.jobs.status=save("ligand-variant.mol",p["block"].as_str().unwrap().as_bytes());
             }
-            if !self.study.receptor.is_empty() && ui.button("Review variant as new ligand").clicked(){
+            if let Some(index) = p["sourceAtom"].as_u64() {
+                small(ui, &format!("Matching record atom {} · pose atom {}", index+1, self.study.edit_atom+1));
+            } else {
+                small(ui,"Equivalent atom maps exist. The selection identifies a pose site only.");
+            }
+            if ui.button("Save edit record…").on_hover_text("Parent identifiers, atom mapping, variant MOL hash and minimization details").clicked() {
+                let record = json!({"schema":"oxiranyl-pose-edit/1", "parent":p["binding"],
+                    "parentRun":r["poses"][self.pose]["run"], "parentRank":r["poses"][self.pose]["rank"],
+                    "parentSmiles":r["smiles"],"variantSmiles":p["smiles"],"variantMOLSHA256":p["blockSHA256"],
+                    "matchingRecordAtom":p["sourceAtom"],"preparedAtom":p["preparedAtom"],
+                    "indexing":"Pose, record and atom indices start at zero. Equivalent matches have no unique record atom.",
+                    "before":p["before"],"after":p["element"],"rdkit":p["rdkit"],"method":p["method"],
+                    "converged":p["converged"],"frames":list(&p["frames"]).len(),
+                    "scope":"Isolated ligand minimization. No receptor forces, time, docking score or inherited parameters."});
+                self.jobs.status=save_archive("ligand-variant-edit.json",&record);
+            }
+            if ui.button("Save parent study…").clicked() {
+                self.jobs.status=save_archive("parent-study.json", r);
+            }
+            small(ui, "For solvent MD, review the new ligand, dock it, then send a new pose to Dynamics for chemistry review and preparation.");
+            let mut proceed=false;
+            if self.study.receptor.is_empty() {
+                small(ui,"Save the variant MOL and import it into a new study with the reviewed receptor.");
+            } else if self.study.confirm_variant {
+                small(ui,"Replace these results in this window? Save the parent first to keep it. Scores, parameters and trajectories stay with the parent.");
+                ui.horizontal_wrapped(|ui| {
+                    proceed=ui.button("Start new review").clicked();
+                    if ui.button("Cancel").clicked() { self.study.confirm_variant=false; }
+                });
+            } else if ui.button("Review variant as new ligand").clicked() {
+                self.study.confirm_variant=true;
+            }
+            if proceed {
+                self.study.confirm_variant=false;
                 let block=p["block"].as_str().unwrap_or_default().to_string();
                 self.reference=Reference::capture(r,self.pose);
                 self.study.preview.clear();
@@ -812,8 +930,8 @@ impl App {
                 self.check_reused_model();
                 return;
             }
-            small(ui,"Save the parent study first. A variant starts a fresh review with no inherited score.");
             if ui.button("Return to saved pose").clicked(){
+                self.study.confirm_variant=false;
                 self.study.preview.clear();
                 self.v.revision+=1;
                 return;
@@ -851,15 +969,17 @@ impl App {
             }
         }
         let r=&self.jobs.custom;
-        let mut request=None;
+        let can_edit=self.pose_edit_source().is_some();
+        let mut request=false;
         let edit=ui.collapsing("Preview an atom change",|ui|{
-            small(ui,"Choose an atom by number or switch to Ligand only and click it. For a reopened study, open the original file in Workspace first.");
+            small(ui,"Select a pose atom by number or click it in Ligand only. Preview a neutral single-bond substitution.");
             if self.v.style!=2 && ui.button("Pick in ligand view").clicked() {
                 self.v.style=2;
                 self.v.overlay=false;
                 self.study.cloud=false;
             }
             let atoms=list(&r["poses"][self.pose]["atoms"]);
+            if atoms.is_empty() { small(ui,"No mapped atoms in this pose."); return; }
             let mut atom=(self.study.edit_atom+1).min(atoms.len());
             ui.horizontal_wrapped(|ui|{
                 ui.label("Pose atom");
@@ -878,18 +998,17 @@ impl App {
                     ui.add_enabled_ui(*s!=before,|ui| {ui.selectable_value(&mut self.study.edit_element,i,*s);});
                 }
             });
-            if ui.add_enabled(self.file_error.is_none() || !self.study.ligand.is_empty(),egui::Button::new("Preview in pocket")).on_disabled_hover_text("Open the matching original ligand in Workspace.").clicked() {
-                let (file,src,record)=if self.study.ligand.is_empty(){
-                    (&self.file,&self.source,self.record)
-                } else {(&self.study.ligand_file,&self.study.ligand,self.study.record)};
-                request=Some(json!({"action":"study_pose_edit","suffix":suffix(file),"record":record,
-                    "ligand":src,"ligandSHA256":r["ligandSHA256"],"pdbqt":r["pdbqt"],"outputSHA256":r["outputSHA256"],
-                    "atoms":atoms,"bonds":r["bonds"],"smiles":r["smiles"],"pose":self.pose,"atom":atom-1,
-                    "element":variant::ELEMENTS[self.study.edit_element]}));
+            if can_edit {
+                request=ui.button("Preview in pocket").clicked();
+            } else {
+                small(ui,"Open the exact original ligand record in Workspace and finish any pending edits.");
             }
         });
         self.study.edit_visible=edit.body_returned.is_some();
-        if let Some(job)=request {self.jobs.submit(job);return;}
+        if request {
+            self.submit_pose_edit();
+            return;
+        }
         ui.push_id(r["outputSHA256"].as_str(), |ui| {
             ui.collapsing("Run details and comparison", |ui| {
                 run_details(ui, r, &mut self.study.comparison);
@@ -1312,4 +1431,27 @@ fn compact_archive_enforces_exact_utf8_limit_before_replacement() {
     assert!(super::recovery::atomic(&path, b"collision").is_err());
     std::fs::remove_file(dest).unwrap();
     std::fs::remove_dir(path).unwrap();
+}
+
+#[test]
+fn edit_replies_require_the_same_pose_record_site_and_complete_frames() {
+    let w=Wizard { edit_element:3, ..Default::default() };
+    let r=json!({"archiveSHA256":"archive","outputSHA256":"output","ligandSHA256":"ligand",
+        "poses":[{"atoms":[["OA",[0.,1.,2.]],["C",[0.,0.,1.]]]}]});
+    let binding=w.edit_binding(&r,0,"example.sdf",1);
+    let frame=json!({"xyz":[[0.,1.,2.],[0.,0.,1.]],"energy":1.});
+    let data=json!({"binding":binding,"converged":true,"atom":0,"pose":0,"element":"F",
+        "outputSHA256":"output","before":"O","sourceFormula":"CH4O","formula":"CH3F",
+        "block":"variant","frames":[frame,frame]});
+    assert!(valid_pose_edit(&data,&binding,&r));
+    for key in ["archiveSHA256","outputSHA256","ligandSHA256","record","pose","suffix","atom","element"] {
+        let mut stale=binding.clone();
+        stale[key]=J::Null;
+        assert!(!valid_pose_edit(&data,&stale,&r));
+    }
+    for frames in [json!([]),json!([frame]),json!([frame,{}]),json!([{"xyz":[[3.,1.,2.],[0.,0.,1.]],"energy":0.},frame])] {
+        let mut bad=data.clone();
+        bad["frames"]=frames;
+        assert!(!valid_pose_edit(&bad,&binding,&r));
+    }
 }

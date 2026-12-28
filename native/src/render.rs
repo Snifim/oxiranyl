@@ -270,6 +270,8 @@ pub struct Camera {
     pub wires: f32,
     #[serde(default)]
     pub tones: [u8; 3],
+    #[serde(default)]
+    pub tubes: bool,
     pub strength: f32,
     pub fill_cut: bool,
     pub light: f32,
@@ -287,6 +289,10 @@ mod pan {
         Ok(egui::vec2(x, y))
     }
 }
+const PROTEIN_TONES: [&str;8] = ["Original", "Graphite", "Sage", "Sand", "Ice", "Plum", "Coral", "Sea glass"];
+pub(super) fn valid_tones(tones:[u8;3]) -> bool {
+    tones[2] < 4 && tones[..2].iter().all(|&n| usize::from(n)<PROTEIN_TONES.len())
+}
 impl Camera {
     pub fn valid(&self) -> bool {
         self.rot.is_normalized()
@@ -294,7 +300,7 @@ impl Camera {
             && self.pan.length() < 1e6
             && (0.1..=40.).contains(&self.zoom)
             && self.section <= 2
-            && self.tones.iter().all(|&tone| tone <= 3)
+            && valid_tones(self.tones)
             && self.clip.abs() <= 150.
             && (0.5..=40.).contains(&self.thickness)
             && self.light.abs() <= 180.
@@ -316,6 +322,7 @@ impl Default for Camera {
             ribbons: 1.,
             wires: 1.,
             tones: [0; 3],
+            tubes: false,
             strength: 0.85,
             fill_cut: true,
             light: -34.,
@@ -347,7 +354,7 @@ impl Camera {
         if self.cloud_focus && *opacity > 0. {
             crate::small(
                 ui,
-                "Cloud focus caps surface at 12% and ribbons at 25%. Layer settings are preserved.",
+                "Cloud focus caps surface at 12% and backbone at 25%. Layer settings are preserved.",
             );
         }
         crate::small(ui,"Cyan to gold shows lower to higher local mean scores. Shading emphasizes overlap and saturates at high opacity.");
@@ -370,6 +377,7 @@ impl Camera {
             ribbons: self.ribbons,
             wires: self.wires,
             tones: self.tones,
+            tubes: self.tubes,
             strength: self.strength,
             fill_cut: self.fill_cut,
             light: self.light,
@@ -405,9 +413,10 @@ impl Camera {
     }
 
     pub fn tone(&mut self, ui: &mut egui::Ui, layer: usize) {
-        let names = ["Original", "Graphite", "Sage", "Sand"];
+        let names = if layer == 2 { &PROTEIN_TONES[..4] } else { &PROTEIN_TONES[..] };
         let current = &mut self.tones[layer];
-        let label = ["Surface", "Ribbon", "Carbon"][layer];
+        if *current as usize >= names.len() { *current = 0; }
+        let label = ["Surface", if self.tubes { "Tube" } else { "Ribbon" }, "Carbon"][layer];
         ui.push_id(label, |ui| {
             let title = format!("{label} · {}", names[*current as usize]);
             crate::appearance::dropdown(ui, "layer color", ui.available_width(), title, |ui| {
@@ -436,7 +445,12 @@ impl Camera {
                 self.tone(ui, 0);
             }
             if style != 0 {
-                ui.label("Ribbon opacity");
+                ui.horizontal_wrapped(|ui| {
+                    ui.selectable_value(&mut self.tubes, false, "Ribbons");
+                    ui.selectable_value(&mut self.tubes, true, "Tubes")
+                        .on_hover_text("Smooth Cα backbone path. Gaps separate segments.");
+                });
+                ui.label(if self.tubes { "Tube opacity" } else { "Ribbon opacity" });
                 ui.add(
                     egui::Slider::new(&mut self.ribbons, 0.0..=1.)
                         .clamping(egui::SliderClamping::Edits)
@@ -444,6 +458,7 @@ impl Camera {
                 );
                 self.tone(ui, 1);
             }
+            crate::small(ui, "Protein tints are visual aids. Segment colors repeat. Cut faces stay gray.");
             if style == 3 && ui.button("Translucent surface · 35%").clicked() {
                 self.surface = 0.35;
             }
@@ -775,12 +790,19 @@ fn wire_opacity_survives_reframing_and_loads_old_sessions() {
     assert_eq!((c.wires, c.surface, c.ribbons), (0.42, 0.3, 1.));
     let mut old = serde_json::to_value(&c).unwrap();
     assert_eq!(c.tones, [1, 3, 2]);
+    c.tubes = true;
+    c.tones = [7, 6, 2];
+    c.reset_view();
+    assert!(c.valid() && c.tubes && c.tones == [7,6,2]);
     old.as_object_mut().unwrap().remove("wires");
     old.as_object_mut().unwrap().remove("tones");
+    old.as_object_mut().unwrap().remove("tubes");
     let mut restored: Camera = serde_json::from_value(old).unwrap();
     assert!(restored.valid());
     assert_eq!((restored.wires, restored.surface), (1., 0.3));
     assert_eq!(restored.tones, [0;3]);
+    assert!(!restored.tubes);
+    assert!(!valid_tones([8,0,0]) && !valid_tones([0,8,0]));
     restored.tones[2] = 4;
     assert!(!restored.valid());
     restored.tones[2] = 0;
@@ -806,6 +828,20 @@ fn focus_is_reversible_and_gain_preserves_zero_and_order() {
     c.cloud_focus = false;
     assert_eq!(c.display_opacities(true), (0.83, 0.54));
 }
+#[test]
+fn changing_backbone_in_layers_keeps_opacity_tints_and_clip() {
+    let mut c=Camera { surface:0.,ribbons:0.42,tones:[7,4,2],section:1,..Default::default() };
+    let mut p=crate::ui_test::Panel::new(310.);
+    for (label,expected) in [("Tubes",true),("Ribbons",false),("Tubes",true)] {
+        p.click(label,|ui| c.layers(ui,3,false,None));
+        assert_eq!(c.tubes,expected);
+        assert_eq!((c.surface,c.ribbons,c.tones,c.section),(0.,0.42,[7,4,2],1));
+    }
+    p.click("Restore opaque view",|ui| c.layers(ui,0,false,None));
+    assert_eq!(c.surface,1.);
+    assert!(c.tubes);
+}
+
 #[test]
 fn limits_and_reset_use_physical_scene_depth() {
     let mut camera = Camera::default();

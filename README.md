@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.102.0 Mac lab build · build 70** adds [backbone tubes, traceable ligand edits and a neural comparison](docs/evidence-0102.md). The preview uses isolated MMFF94 relaxation. A changed molecule needs a new docking review and separate parameter checks for MD. The neural candidate missed its development criteria. The 0.24 predictor remains primary.
+
 **0.101.0 Mac lab build · build 69** improves [Workspace geometry and lab records](docs/evidence-0101.md). Preview recovery checks stereochemistry, preserves original coordinates and names ambiguous sites. Compare calculated descriptors with reference observations, check whether percentages use planned or measured reactants and export a library summary without local file details.
 
 **0.100.0 Mac lab build · build 68** adds [saved-pocket docking, annotated subunit search, series evidence and periodic trajectories](docs/evidence-0100.md). Use Find (⌘K) for task shortcuts. The four new BBB alternatives remain offline development comparisons. None passed all criteria. The installed 0.24 predictor stays primary.

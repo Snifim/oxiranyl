@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.102.0 · build 70
+
+Base 25dee5709ff2bbce0aa9c4bc12baae5ed11455f1. [Specification](../docs/roadmap-0102-spec.md) and [evidence](../docs/evidence-0102.md). Use the checked preparation graph when mapping saved ligand poses. Keep contact caches separate from edits including the first frame. Keep 0.24 primary. The neural comparison reuses 132 development parents, yields no qualifying candidate and ships no weights. Keep the external cohorts sealed and chemistry holds intact. No fresh docking, MD, model installation, coordinate or dataset retrieval in this work. Preserve the 0.101.0 app and open window. Verification and installation are separate from independent release review.
+
 ## 0.101.0 · build 69
 
 Base 1192174425dbc94cf13edde7ab14688fd4496f37. Read the [Workspace guide](../docs/evidence-0101.md) and [specification](../docs/roadmap-0101-spec.md). The researcher authorized offline synthetic molecules and worksheets and a checked Mac development replacement preserving the open session. No private reproducer, model calls, docking, simulation, new dependencies or downloads. Keep the 0.24 predictor and the 8P0T and 9SDR holds. Older conformer records have no start history. Keep original result summaries and source coordinates intact. Plan percentages now have a separate CSV column. Use the selected record number and atom indices when triaging stereo questions.

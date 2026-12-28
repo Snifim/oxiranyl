@@ -29,6 +29,10 @@ struct Out {
     return out;
 }
 fn tone(code:f32) -> vec3<f32> {
+    if code > 6.5 { return vec3(0.43, 1.09, 1.00); }
+    if code > 5.5 { return vec3(1.48, 0.69, 0.54); }
+    if code > 4.5 { return vec3(1.07, 0.62, 1.06); }
+    if code > 3.5 { return vec3(0.70, 0.90, 1.25); }
     if code > 2.5 { return vec3(1.13, 0.94, 0.65); }
     if code > 1.5 { return vec3(0.65, 1.02, 0.84); }
     if code > 0.5 { return vec3(0.54, 0.57, 0.60); }

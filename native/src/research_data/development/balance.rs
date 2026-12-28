@@ -78,6 +78,7 @@ pub(super) fn show(ui: &mut Ui, choice: &mut usize) {
     );
     ui.label("Development comparison   ·   132 molecules in 108 groups   ·   18 negatives");
     small(ui,"0.24 remains active. These experiments reuse the 0.92 development splits. No alternative met all criteria.");
+    neural_panel(ui);
     ui.add_space(6.);
     appearance::sections(ui, "research_arm", "Alternative", choice, &NAMES);
     let row = &rows[*choice + 1];
@@ -152,4 +153,58 @@ fn development_comparisons_have_defined_denominators() {
         assert!(m["precision"]["rate"].is_number());
         assert!(!list(&row["failed"]).is_empty());
     }
+}
+
+pub(super) fn neural() -> &'static J {
+    static DATA: OnceLock<J> = OnceLock::new();
+    DATA.get_or_init(|| data::json(include_str!("../../../../benchmarks/bbb-neural-0102.json")))
+}
+fn neural_panel(ui: &mut Ui) {
+    let d = neural();
+    ui.collapsing("Neural network · Research only", |ui| {
+        ui.label("One fewer false positive and 13 fewer true positives than 0.92. The neural model made four more false positives than matched logistic regression. It missed the recall, false positive and Brier criteria.");
+        ui.label("Of nine previous false positives, eight stayed positive and one was deferred. Seven deferred negatives became correct calls.");
+        small(ui, "False positives use all 18 negatives. True positives use all 114 positives. Every row accounts for 132 parents, including deferrals.");
+        for (title, row) in ["0.92 comparator", "Matched logistic", "Neural ensemble", "Calibrated ensemble"]
+            .into_iter().zip(list(&d["rows"])) {
+            let m = &row["metrics"];
+            ui.separator();
+            ui.strong(title);
+            ui.label(format!("{} false positives   ·   {} true positives   ·   {} deferred", m["fp"],m["tp"],m["uncertain"]));
+            ui.label(format!("{} true negatives   ·   {} false negatives",m["tn"],m["fn"]));
+            small(ui, &format!("Brier {:.3}   ·   AUC {:.3}   ·   Negative average precision {:.3}",
+                num(&row["brier"]),num(&row["auc"]),num(&row["negativeAP"])));
+            for (key,label) in [("raw","0.92"),("logistic","logistic")] {
+                let interval = &row["intervals"][key]["eligibleFPR"]["ci"];
+                if let (Some(a),Some(b)) = (interval[0].as_f64(),interval[1].as_f64()) {
+                    ui.label(format!("FPR change vs {label}   {:+.1} to {:+.1} percentage points",100.*a,100.*b));
+                }
+            }
+        }
+        small(ui, "95% intervals use 10,000 paired group resamples with fixed predictions. Training variability is excluded. Lower Brier is better.");
+        ui.label(format!("{} of {} calls varied across three initializations. Prevalence baseline Brier {:.3}.",d["seedCallDisagreements"],d["n"],num(&d["prevalenceBrier"])));
+        small(ui, "Ten descriptors, hidden layers of four and two units. False-positive reduction remains uncertain. Check the exported plan and failed criteria before interpreting this comparison.");
+    });
+}
+
+#[test]
+fn neural_aggregate_counts_and_scope() {
+    let d=neural();
+    assert_eq!(d["primary"],"0.24");
+    assert_eq!(d["promoted"],false);
+    let rows=list(&d["rows"]);
+    assert_eq!(rows.len(),4);
+    for row in rows {
+        let m=&row["metrics"];
+        assert_eq!(["tp","fp","tn","fn","uncertain"].iter().map(|key|m[*key].as_u64().unwrap()).sum::<u64>(),132);
+        assert!(!list(&row["failed"]).is_empty());
+    }
+    assert_eq!(rows[0]["metrics"]["tp"],102);
+    assert_eq!(rows[0]["metrics"]["fp"],9);
+    assert_eq!(rows[2]["transitions"]["raw"]["trueNegativeClass"][1],serde_json::json!([0,8,1]));
+    assert_eq!(rows[2]["transitions"]["raw"]["trueNegativeClass"][2],serde_json::json!([7,0,2]));
+    assert_eq!(rows[2]["metrics"]["tp"],89);
+    assert_eq!(rows[2]["metrics"]["fp"],8);
+    assert_eq!(rows[2]["metrics"]["eligibleFPR"]["denominator"],18);
+    assert!(rows[2]["intervals"]["raw"]["eligibleFPR"]["ci"][1].as_f64().unwrap() >= 0.);
 }

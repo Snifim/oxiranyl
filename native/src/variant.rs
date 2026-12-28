@@ -41,12 +41,18 @@ impl Editor {
     }
     pub fn ready(&mut self, result: J, status: &str) {
         self.clear();
-        if result.is_null() {
+        if list(&result["frames"]).is_empty() {
             self.error = Some(status.to_owned());
         } else {
             self.frame = list(&result["frames"]).len() - 1;
             self.preview = result;
         }
+    }
+
+    pub fn display_key(&self, parent:String) -> String {
+        if !self.active() {return parent;}
+        format!("{parent}/variant/{}/{}/{}", self.preview["atom"],
+                self.preview["element"].as_str().unwrap_or_default(),self.frame)
     }
 
     pub fn play_from_pose(&mut self) {
@@ -204,4 +210,16 @@ impl App {
         }
         ui.separator();
     }
+}
+
+#[test]
+fn paused_edits_and_saved_pose_have_distinct_contact_keys() {
+    let mut e=Editor::default();
+    let parent=String::from("custom/model/pose/0/0");
+    e.preview=serde_json::json!({"atom":1,"element":"N"});
+    assert_ne!(e.display_key(parent.clone()),parent);
+    e.preview["element"]=serde_json::json!("F");
+    assert_eq!(e.display_key(parent.clone()),format!("{parent}/variant/1/F/0"));
+    e.clear();
+    assert_eq!(e.display_key(parent.clone()),parent);
 }

@@ -4,6 +4,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Current state
 
+* [Membrane and efflux evidence](../docs/membrane-panels.md) follows [the audit plan](../docs/roadmap-membrane.md). Of 29 historical links to 18 MDR1 retests, one has a confirmed nominal concentration match. The primary paper confirms 10 µM by visual inspection on p. 318. All nine linked ratios check out. This is arithmetic agreement. Protocol transfer and independent validation remain unverified. Source-only, no new predictions or installation.
+
 * The tested 0.104.0 app at `72955e3` is installed with a verified 0.103.0 backup. The [perfusion follow-up](../docs/perfusion-transfer.md) is a source audit only. Of 85 published comparison observations, 74 share a cited source with the training set. Keep all 85 out of any independent evaluation pending experiment-level review. No additional installation.
 
 * **0.104.0 (72)** · [Guide and methods](../docs/evidence-0104.md), [design and checks](../docs/roadmap-0104-spec.md). Main implemented the BBB guide and audit after Science and Graphics advice. Direct QA checked numerical failure paths. No change to predictor 0.24, sealed inputs, installer runtime or CP-17 hold. No private studies.

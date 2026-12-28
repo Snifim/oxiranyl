@@ -1,0 +1,76 @@
+{
+  "archiveSHA256": "bc0c355de8a20c8dab9e9104941e4dfa43feca57ddf8a365a39d7bb6eaca834b",
+  "concentrationSeries": {
+    "compounds": 7,
+    "differentConcentrationsSpan2p5": 4,
+    "directionalRatiosCompatible": 39,
+    "extraRowsAtSameConcentration": 1,
+    "rows": 44,
+    "sameConcentrationSplitLevels": 0
+  },
+  "counts": {
+    "allPrinted": {
+      "above2p5": 6,
+      "below2p5": 12,
+      "equal2p5": 0,
+      "linkedConcentrations": {
+        "ambiguous": 7,
+        "assumed": 4,
+        "different": 17,
+        "matched": 1
+      },
+      "linkedReferences": 9,
+      "literatureLinks": 29,
+      "retests": 18
+    },
+    "alsoRemovingSingleReplicate": {
+      "above2p5": 4,
+      "below2p5": 11,
+      "equal2p5": 0,
+      "linkedConcentrations": {
+        "ambiguous": 5,
+        "assumed": 3,
+        "different": 12,
+        "matched": 1
+      },
+      "linkedReferences": 7,
+      "literatureLinks": 21,
+      "retests": 15
+    },
+    "articleExclusionsNotMarked": 1,
+    "articleExclusionsOutsideS6": 1,
+    "documentedNonexcluded": {
+      "above2p5": 4,
+      "below2p5": 12,
+      "equal2p5": 0,
+      "linkedConcentrations": {
+        "ambiguous": 5,
+        "assumed": 4,
+        "different": 12,
+        "matched": 1
+      },
+      "linkedReferences": 7,
+      "literatureLinks": 22,
+      "retests": 16
+    },
+    "excludedNames": 4,
+    "independentMatchedReplicationsConfirmed": 0,
+    "missingDecisionNames": 3,
+    "missingDecisionRows": 5,
+    "printedNames": 41,
+    "sectionFive": {
+      "directionalRatiosCompatible": 17,
+      "measurements": 18,
+      "recoveryMaxPercent": "101",
+      "recoveryMinPercent": "32",
+      "singleReplicateFootnotes": 1
+    },
+    "selectedRows": {
+      "BCRP": 6,
+      "MDR1/Pgp": 53
+    }
+  },
+  "doi": "10.3390/pharmaceutics17111455",
+  "pdfSHA256": "97ad94e986d4d3cc6c6d6ce6c0a26985d3d15aa64c5a2d61a15f1794280bc349",
+  "schema": "oxiranyl-mdck-retests/1"
+}

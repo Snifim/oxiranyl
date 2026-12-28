@@ -1,0 +1,230 @@
+{
+  "admitted": 0,
+  "bibliography": {
+    "indexedDOINotVerbatim": [
+      "18"
+    ],
+    "noDOIInCitation": 14,
+    "uniqueArticleIDs": 35,
+    "yearReview": [
+      "31"
+    ]
+  },
+  "graphIntersections": {
+    "BCRP | Biogen MDR1 log": 6,
+    "BCRP | MDR1/Pgp": 10,
+    "BCRP | NCATS brain": 0,
+    "BCRP | NCATS natural products": 2,
+    "Biogen MDR1 log | MDR1/Pgp": 9,
+    "Biogen MDR1 log | NCATS brain": 6,
+    "Biogen MDR1 log | NCATS natural products": 3,
+    "MDR1/Pgp | NCATS brain": 4,
+    "MDR1/Pgp | NCATS natural products": 0,
+    "NCATS brain | NCATS natural products": 6
+  },
+  "ncats": {
+    "comparisons": {
+      "oppositeSides": 2,
+      "sameSide": 4
+    },
+    "independentLabsVerified": 0,
+    "shared": 6
+  },
+  "outsideControls": {
+    "orderedPanels": 2,
+    "secondOverFirst": {
+      "Theophylline": "1.100",
+      "Verapamil": "2.118"
+    }
+  },
+  "panelCounts": {
+    "BCRP": {
+      "bibliographyEntries": 12,
+      "concentrations": {
+        "ambiguous": 19,
+        "single": 33
+      },
+      "distinctReferences": 9,
+      "distinctReferencesSplitAt2p5": 0,
+      "failedGraphs": 2,
+      "graphs": 32,
+      "graphsWithUnspecifiedStereo": 15,
+      "multicomponent": 0,
+      "parsedRows": 50,
+      "protocolReviewAfterScreen": {
+        "flags": {
+          "editedBackgroundStudy": 4,
+          "mouseVersusHuman": 1
+        },
+        "pairCounts": {
+          "30-51": 1,
+          "31-49": 1,
+          "37-49": 3
+        },
+        "referencePairGraphLinks": 5
+      },
+      "repeatedGraphs": 9,
+      "rows": 52,
+      "sameAfterGroupingPolliDoan": 5,
+      "sameAfterGroupingPolliDoanSplitAt2p5": 0,
+      "sameNominalConcentration": 5,
+      "sameNominalConcentrationSplitAt2p5": 0,
+      "singleComponentNoStereoFlag": {
+        "bibliographyEntries": 10,
+        "concentrations": {
+          "ambiguous": 10,
+          "single": 16
+        },
+        "distinctReferences": 4,
+        "distinctReferencesSplitAt2p5": 0,
+        "failedGraphs": 0,
+        "graphs": 17,
+        "multicomponent": 0,
+        "parsedRows": 26,
+        "repeatedGraphs": 4,
+        "rows": 26,
+        "sameAfterGroupingPolliDoan": 4,
+        "sameAfterGroupingPolliDoanSplitAt2p5": 0,
+        "sameNominalConcentration": 4,
+        "sameNominalConcentrationSplitAt2p5": 0,
+        "ties": 0
+      },
+      "ties": 0
+    },
+    "Biogen MDR1 log": {
+      "byCollection": {
+        "emolecules": {
+          "measured": 2594,
+          "missing": 858,
+          "total": 3452
+        },
+        "enamineBB_pmc": {
+          "measured": 5,
+          "missing": 2,
+          "total": 7
+        },
+        "enamineHTS": {
+          "measured": 14,
+          "missing": 9,
+          "total": 23
+        },
+        "labnetworkBB": {
+          "measured": 16,
+          "missing": 5,
+          "total": 21
+        },
+        "mcule": {
+          "measured": 13,
+          "missing": 5,
+          "total": 18
+        }
+      },
+      "graphs": 2642,
+      "graphsWithUnspecifiedStereo": 162,
+      "missing": 879,
+      "multicomponent": 3,
+      "parsedRows": 2642,
+      "releaseRows": 3521,
+      "repeatedGraphs": 0,
+      "rows": 2642
+    },
+    "MDR1/Pgp": {
+      "bibliographyEntries": 24,
+      "concentrations": {
+        "ambiguous": 38,
+        "assumed": 23,
+        "single": 166
+      },
+      "distinctReferences": 48,
+      "distinctReferencesSplitAt2p5": 23,
+      "failedGraphs": 0,
+      "graphs": 107,
+      "graphsWithUnspecifiedStereo": 76,
+      "multicomponent": 3,
+      "parsedRows": 227,
+      "protocolReviewAfterScreen": {
+        "flags": {
+          "normalizationReview": 2,
+          "otherUnverified": 10
+        },
+        "pairCounts": {
+          "19-27": 4,
+          "27-33": 1,
+          "6-19": 2,
+          "6-27": 3,
+          "8-16": 1,
+          "9-16": 1
+        },
+        "referencePairGraphLinks": 12
+      },
+      "repeatedGraphs": 48,
+      "rows": 227,
+      "sameAfterGroupingPolliDoan": 22,
+      "sameAfterGroupingPolliDoanSplitAt2p5": 5,
+      "sameNominalConcentration": 22,
+      "sameNominalConcentrationSplitAt2p5": 5,
+      "singleComponentNoStereoFlag": {
+        "bibliographyEntries": 13,
+        "concentrations": {
+          "ambiguous": 7,
+          "assumed": 8,
+          "single": 49
+        },
+        "distinctReferences": 15,
+        "distinctReferencesSplitAt2p5": 11,
+        "failedGraphs": 0,
+        "graphs": 30,
+        "multicomponent": 0,
+        "parsedRows": 64,
+        "repeatedGraphs": 15,
+        "rows": 64,
+        "sameAfterGroupingPolliDoan": 8,
+        "sameAfterGroupingPolliDoanSplitAt2p5": 1,
+        "sameNominalConcentration": 8,
+        "sameNominalConcentrationSplitAt2p5": 1,
+        "ties": 2
+      },
+      "ties": 3
+    },
+    "NCATS brain": {
+      "graphs": 437,
+      "graphsWithUnspecifiedStereo": 123,
+      "multicomponent": 32,
+      "parsedRows": 438,
+      "repeatedGraphs": 1,
+      "rows": 438
+    },
+    "NCATS natural products": {
+      "graphs": 609,
+      "graphsWithUnspecifiedStereo": 138,
+      "multicomponent": 0,
+      "parsedRows": 611,
+      "repeatedGraphs": 2,
+      "rows": 611
+    }
+  },
+  "papers": {
+    "10722238": {
+      "doi": "10.3389/fphar.2023.1291246",
+      "sha256": "2308dede5cbfc48773d2404b2672f2623f0d2858cc3e865bd5f31eff3fa9bea3"
+    },
+    "10779086": {
+      "doi": "10.3390/ijms25010479",
+      "sha256": "f13ec4f28814038001d3077f0b195e4cc5cbe3a79f1ea1ecd1d355e407c341fe"
+    },
+    "11876671": {
+      "doi": "10.1038/s41598-025-90888-2",
+      "sha256": "1f4d2b0b4be7272f514d3da79003be06eb1befcf94923875a752c5948d7ca32f"
+    },
+    "12648443": {
+      "doi": "10.1016/j.bioorg.2025.109190",
+      "sha256": "ad13699cdaba6c5e56bea1c3edca5da7a90a568538d51c175310774351626453"
+    },
+    "12655371": {
+      "doi": "10.3390/pharmaceutics17111455",
+      "sha256": "886317f0d3f536d1d914be110c89564ed9b7f0973d4d03d3a222e7cca8f64f16"
+    }
+  },
+  "rdkit": "2026.09.3",
+  "schema": "oxiranyl-membrane-audit/1"
+}

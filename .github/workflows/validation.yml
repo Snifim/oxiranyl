@@ -2,7 +2,7 @@ name: Offline software validation
 on:
   pull_request:
   push:
-    branches: [main, codex/native-workflows]
+    branches: [main, codex/native-workflows, codex/integrated-research-0900]
 permissions:
   contents: read
 jobs:
@@ -20,6 +20,21 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: software-evidence-${{ github.sha }}-${{ github.run_attempt }}
-          path: build/verify-*/
+          # Test HOME and TMPDIR also point at this directory. Retain only evidence.
+          path: |
+            build/verify-*/checks.txt
+            build/verify-*/evidence.json
+            build/verify-*/synthetic1/source.mol
+            build/verify-*/synthetic1/report.json
+            build/verify-*/synthetic1/report.md
+            build/verify-*/synthetic2/source.mol
+            build/verify-*/synthetic2/report.json
+            build/verify-*/synthetic2/report.md
+            build/verify-*/pair1/source.sdf
+            build/verify-*/pair1/report.json
+            build/verify-*/pair1/report.md
+            build/verify-*/pair2/source.sdf
+            build/verify-*/pair2/report.json
+            build/verify-*/pair2/report.md
           if-no-files-found: error
           retention-days: 14

@@ -25,3 +25,9 @@ Test input schema, altered records, missing legs, duplicate steps, invalid value
 * These advisory reviews confer no authorization. Initial Mac native controls passed. After adding warning boundary checks, the native suite passed 191 with three ignored. Six Python module controls passed. The draft native-to-Python software fixture produced Recorded, Review flags, Incomplete diagnostics and Pending in that order. These checks run in memory with no user files, trajectory playback or science engine.
 
 To repeat the software exchange on macOS, use the locked release test binary reported by Cargo. With OXIRANYL_DIAGNOSTIC_FIXTURE=1 run its diagnostic_evidence_bridge test with --nocapture and pipe its standard output to `python -B -S -m tests.check_diagnostic_bridge`. Retain both exit codes. Verify again on the exact published revision. A project archive and chemistry check requires separate scope.
+
+## Hosted software check
+
+Observed on bd10331fbaeb897f146360925889efb5d3f6a40f. The development branch had no push or pull request workflow runs on that revision. The validation workflow watched only main and codex/native-workflows. Extend this one existing software trigger to codex/integrated-research-0900. Preserve the current permission set, pull request coverage, existing Ubuntu runner, local interpreter and independent checks. Leave the Mac installer unchanged.
+
+Engineering CI098 noted that the verifier also uses its output directory as a temporary home. Limit retained artifacts to the log, evidence record and twelve expected synthetic files. Check that the listed paths cover the normal outputs, exclude unrelated files and retain the core logs on failure. Verify the published push run and record any runner-specific failure. A hosted run provides a separate software environment only. It cannot grant independent review or scientific authority.

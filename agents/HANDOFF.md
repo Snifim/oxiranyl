@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## Outcome-blind SAR split checks
+
+The [synthetic split audit](../docs/sar-roster.md) follows the component checks. Base 043ceee204cfff313ec84af2d53449a0badd8802. An ML/statistics adviser critiqued the design and code separately. The software uses invented grouping metadata only. The cross-series support control includes the exact 0.40 similarity and 80% coverage boundaries. External data, scientific promotion and the installed package are unchanged.
+
 ## Component correspondence after build 60
 
 The [component comparison protocol](../docs/component-audit.md) covers synthetic records only. Source base 1b6f3e78bef1345cc41bd564249fe22d9a27aa1a. Structure and chemistry advisers critiqued the design. Chemistry and QA separately found an empty graph ambiguity and a numeric range issue during implementation. Added seven controls to the required software roster. This does not replace the release or scientific review. Report the exact application revision separately from the software control revision.

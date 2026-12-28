@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.103.0 · build 71
+
+Base eb09bc9e3ec3e4455dd685219bc52c5bb7992fe1. [Scope and checks](../docs/roadmap-0103-spec.md), [guide](../docs/evidence-0103.md), [frozen analysis](../docs/bbb-0103-plan.md). Keep the 0.24 predictor primary. No candidate met the development criteria. Keep source snapshots and the local review queue out of version control. No training labels came from ChEMBL. Do not combine the older catalog with this inventory. The new panels and exports use aggregate evidence only. Preserve the sealed cohorts, method holds, 0.102.0 backup and open window. No model installation. Seek a separately approved primary-source review of the 47 co-reports outside the two featured assay sets before further modeling. An independent controller and scientific review are outstanding.
+
 ## 0.102.0 · build 70
 
 Base 25dee5709ff2bbce0aa9c4bc12baae5ed11455f1. [Specification](../docs/roadmap-0102-spec.md) and [evidence](../docs/evidence-0102.md). Use the checked preparation graph when mapping saved ligand poses. Keep contact caches separate from edits including the first frame. Keep 0.24 primary. The neural comparison reuses 132 development parents, yields no qualifying candidate and ships no weights. Keep the external cohorts sealed and chemistry holds intact. No fresh docking, MD, model installation, coordinate or dataset retrieval in this work. Preserve the 0.101.0 app and open window. Verification and installation are separate from independent release review.

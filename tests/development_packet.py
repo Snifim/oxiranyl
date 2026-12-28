@@ -7,6 +7,7 @@ import re
 import subprocess
 import tomllib
 
+import exposure_packet
 import review_gate
 from review_gate import check_rendering, inventory
 import standard_suite
@@ -82,7 +83,7 @@ def corroborate_log(root, run):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0102.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0103.json"))
     expected={"reproducibility","SAR","BBB","auxiliary","poses","selection","sampling","release"}
     rows=claims["claims"]
     require(claims["schema"]=="oxiranyl-readiness/1" and len(rows)==len(expected)
@@ -103,6 +104,11 @@ def readiness():
             "Unexpected lab exercise scope")
     for path in expected:
         require(sha(review_gate.read(ROOT/path)) == exercise["files"][path], "Stale exercise artifact")
+    require(claims.get("transferEvidence")=={
+        "exposure-review-0103.json":sha(review_gate.read(ROOT/"benchmarks/exposure-review-0103.json")),
+        "exposure-sources-0103.json":sha(review_gate.read(ROOT/"benchmarks/exposure-sources-0103.json"))},
+        "Exposure review changed")
+    exposure_packet.check(ROOT)
     return claims
 
 

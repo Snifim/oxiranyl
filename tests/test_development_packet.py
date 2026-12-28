@@ -54,6 +54,25 @@ class Inventory(unittest.TestCase):
     def test_claim_sources_are_complete_and_unchanged(self):
         data=packet.readiness()
         self.assertFalse(data["scientificPromotion"])
+        import json
+        aggregate=packet.ROOT/"benchmarks"
+        m=json.loads((aggregate/"representation-0103.json").read_bytes())
+        candidate=next(r for r in m["rows"] if r["method"]=="learned")
+        paired=candidate["comparisons"]["bits"]["transitions"]
+        for target,change in [(m,dict(promoted=True)),(m,dict(pretrainingGate=False)),
+                              (candidate["metrics"],dict(uncertain=66)),
+                              (paired,dict(rows="candidate")),
+                              (paired,dict(trueNegativeClass=[[7,0,0],[2,1,4],[0,1,3]]))]:
+            with patch.dict(target,change),self.assertRaises(ValueError):
+                packet.exposure_packet.decisions(m)
+        x=json.loads((aggregate/"exposure-0103.json").read_bytes())
+        q=json.loads((aggregate/"exposure-review-0103.json").read_bytes())
+        for target,change in [(x["chemistry"],dict(binaryLabelsAdded=1)),
+                              (x["chemistry"]["examples"][1],dict(explicitMissingUnbound=0)),
+                              (x["zinc"]["excluded"],dict(developmentLink=0)),
+                              (q,dict(bothEndpoints=143))]:
+            with patch.dict(target,change),self.assertRaises(ValueError):
+                packet.exposure_packet.exposure(x,q)
         for field,value in (("files",{}),("confirmatoryEligible",True)):
             bad=dict(data,fictionalControls=dict(data["fictionalControls"],**{field:value}))
             with patch.object(packet.review_gate,"record",return_value=bad):

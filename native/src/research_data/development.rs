@@ -2,6 +2,7 @@
 use super::*;
 mod paired;
 mod balance;
+mod transfer;
 
 const METHODS: [(&str, &str); 3] = [
     ("raw", "Uncalibrated"),
@@ -13,6 +14,7 @@ const METHODS: [(&str, &str); 3] = [
 pub(crate) struct Evidence {
     pub(crate) page: usize,
     exercise: paired::Exercise,
+    transfer: transfer::State,
     method: usize,
     choice: usize,
     high: bool,
@@ -260,13 +262,13 @@ fn intake_page(ui: &mut Ui, excluded:&mut u32, inflation:&mut u32) {
 
 fn readiness() -> &'static J {
     static R: OnceLock<J> = OnceLock::new();
-    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0102.json")))
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0103.json")))
 }
 
 fn roadmap_page(ui:&mut Ui) {
     block(ui, |ui| {
         ui.heading("Evidence needed for 1.0");
-        ui.label("Development snapshot   ·   0.102.0   ·   Independent decisions pending");
+        ui.label("Development snapshot   ·   0.103.0   ·   Independent decisions pending");
         small(ui,"Each claim needs its own evidence. Open a claim for the next check and the responsible role. The snapshot does not inspect local studies.");
     });
     for item in list(&readiness()["claims"]) {
@@ -302,7 +304,7 @@ fn roadmap_page(ui:&mut Ui) {
     }
 }
 
-const PAGES: [&str; 8] = [
+const PAGES: [&str; 10] = [
     "BBB development",
     "Study limits",
     "logD controls",
@@ -311,6 +313,8 @@ const PAGES: [&str; 8] = [
     "1.0 readiness",
     "BBB lab exercise",
     "BBB comparison",
+    "ChEMBL exposure",
+    "ZINC-22 learning",
 ];
 
 impl Evidence {
@@ -325,11 +329,15 @@ impl Evidence {
             "comparisonPlan":include_str!("../../../docs/bbb-0100-plan.md"),
             "comparisonSelection":balance::selection(self.choice),
             "neuralDevelopment":balance::neural(),
+            "brainExposure":transfer::exposure(), "coReportedExposure":transfer::review(), "representationLearning":transfer::learning(),
+            "transferSelection":self.transfer.selection(),
+            "transferPlan":include_str!("../../../docs/bbb-0103-plan.md"),
+            "sourceDigests":data::json(include_str!("../../../benchmarks/exposure-sources-0103.json")),
             "neuralPlan":include_str!("../../../docs/bbb-0102-plan.md"),
             "readiness":readiness(),"planning":planning(self.excluded_pct,self.extra_design_pct), "sourceAudit":source_audit(), "historicalBBB":report(), "historicalLogD74":logd(),
             "selection":{"page":PAGES[self.page],"cutoffScope":"BBB development only","method":METHODS[self.method].0,
                          "positive":if self.high {0.85} else {0.70},"negative":0.35},
-            "primary":"0.24","scope":"Historical development and explicitly invented examples only","independentValidation":false,
+            "primary":"0.24","scope":"Public exposure audit, diagnostic development comparisons and explicitly invented examples","independentValidation":false,
             "plan":include_str!("../../../docs/bbb-092-plan.md"),
             "roadmap":include_str!("../../../docs/roadmap-100.md")})
     }
@@ -357,6 +365,8 @@ impl Evidence {
             5 => roadmap_page(ui),
             6 => self.exercise.show(ui,status),
             7 => balance::show(ui,&mut self.choice),
+            8 => self.transfer.assays(ui),
+            9 => self.transfer.models(ui),
             4 => intake_page(ui,&mut self.excluded_pct,&mut self.extra_design_pct),
             _ => inventory(ui),
         }
@@ -443,6 +453,8 @@ mod tests {
                     "Source audit",
                     "1.0 readiness",
                     "BBB comparison",
+                    "ChEMBL exposure",
+                    "ZINC-22 learning",
                     "BBB development",
                 ] {
                     p.section(current,page, &mut draw);

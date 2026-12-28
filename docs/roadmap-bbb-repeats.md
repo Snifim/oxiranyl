@@ -1,0 +1,13 @@
+# 1.0 preparation · BBB endpoint audit 2
+
+Base 48fe806429290ce51151e9a9ed641fa425065a53. Follow the [public endpoint audit](bbb-atlas.md) through the complete 17-structure rat unbound repeat queue and the offline development intake. Preserve all original study counts, the frozen comparison, product version, saved reports, models and installation. Roll back by reverting this source-only change. The historical 0.100 exercise is synthetic and its archived numerical outputs must remain unchanged.
+
+1. Pin Europe PMC MED metadata. Cross-check each publication ID and DOI in the rat repeat queue, enumerate distinct paper pairs for each graph and identify review articles, the genotype hold and author overlap. Count shared numbers separately, keeping multiple values within a paper together. Do not infer sample independence, reuse or agreement from authorship, repeated numbers or lack of a match.
+2. Require source context in the offline development partitioner. Link original experiments and samples across papers before exclusions. Protect all partitions from known assay holds and mixed membrane or genotype. Require unambiguous identifiers. No new eligibility, score, benchmark or model work.
+3. Verify with invented records, adverse metadata changes, exact aggregate checks, previous endpoint controls and clean-checkout verification. No private inputs or reserved data. Record unresolved cases.
+
+Native statistical advice warned about paper aliases, reused samples and identical units masking different protocols. QA found the current partitioner ignores assay and genotype, consumes iterators twice and must retain excluded bridges. Both cautioned against weakening the existing frozen exercise. The lead accepts these findings. The changes apply to the development intake only. A future review by an independent controller remains required for any scientific promotion.
+
+## Additional check after locating the Orozco supplement
+
+The publisher supplies Word tables with structure indices and coefficients of variation (CVs). Join 56 rat records from the designated assay by exact graph. Do not use table order, values, formula or names to infer identity. Keep mouse records separate. Confirm all four plasma and brain fields and the distinct reasons for missing CVs. The independent evidence adviser found a lowercase missing marker in addition to 19 uppercase ones. Test both. The QA adviser identified that a held assay on only one of two shared structures could inflate the distinct paper count. Test mixed status and shared DOI aliases. Add the new limitations to the existing development exposure panel and aggregate export. No scores, runtime network activity, model inputs or changes to saved studies.

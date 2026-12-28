@@ -2,7 +2,7 @@
 
 Public source audit 1 · 28 December 2026 · development work after build 71
 
-**No large, independently replicated, protocol-matched BBB panel was established.** The largest useful collections answer different questions. The strongest immediate opportunities are manual review of 534 structures for passive membrane permeability and a check of the 17 rat unbound-exposure structures that appeared in multiple ChEMBL documents. Neither set is ready for an external test. No records were admitted to training. The primary predictor remains 0.24.
+**No large, independently replicated, protocol-matched BBB panel was established.** The largest useful collections answer different questions. The strongest immediate opportunities are manual review of 534 structures for passive membrane permeability and [tracing the original experiments](bbb-repeats.md) for the 17 rat unbound-exposure structures that appeared in multiple ChEMBL documents. Neither set is ready for an external test. No records were admitted to training. The primary predictor remains 0.24.
 
 ## Reading the results in Oxiranyl
 
@@ -51,7 +51,7 @@ All 28 ChEMBL numbers agree with the **wild-type** column Q within 0.0005. None 
 
 [NCATS 1508612](https://pubchem.ncbi.nlm.nih.gov/rest/pug/assay/aid/1508612/description/JSON) used gastrointestinal membrane lipids at pH 7.4 and 30 minutes. The Oxiranyl auxiliary model uses High above 100 × 10⁻⁶ cm/s. There are 2,530 result rows including 495 no-fit and 484 lower bounds. The 356 Moderate records are active in PubChem yet fall outside the model's High class. The historical model and its cutoffs remain unchanged.
 
-[NCATS 1845228](https://pubchem.ncbi.nlm.nih.gov/rest/pug/assay/aid/1845228/description/JSON) instead used porcine brain lipid for 60 minutes. The [paper](https://doi.org/10.3389/fphar.2023.1291246) reports 1,958 compounds. Its public assay table contains 438 substances, 437 compound IDs, 420 point values and 18 bounds. One graph has contradictory calls. [Kato et al. 2025](https://doi.org/10.1038/s41598-025-90888-2) report readable data for 611 of over 1,700 tested natural products. Tables S2 and S3 supply 376 point values and 235 bounds. Lost readouts can reflect precipitation, optical interference or membrane retention. These losses limit generalizability.
+[NCATS 1845228](https://pubchem.ncbi.nlm.nih.gov/rest/pug/assay/aid/1845228/description/JSON) instead used porcine brain lipid for 60 minutes. The [paper](https://doi.org/10.3389/fphar.2023.1291246) reports 1,958 compounds. The authors describe the deposit as a subset. Its public assay table contains 438 substances, 437 compound IDs, 420 point values and 18 bounds. One graph has contradictory calls. [Kato et al. 2025](https://doi.org/10.1038/s41598-025-90888-2) report readable data for 611 of over 1,700 tested natural products. Tables S2 and S3 supply 376 point values and 235 bounds. Lost readouts can reflect precipitation, optical interference or membrane retention. These losses limit generalizability.
 
 Both studies used plate controls. Neither supplies independent laboratory reproduction of this collection. Six exact graphs overlap. Four land on the same side of 10 × 10⁻⁶ cm/s, two on opposite sides. At exactly 10, the PubChem table places two observations in Low and the natural-product table places two in Moderate/High. The audit preserves both conventions and excludes the ties. Bounds can identify a side only when the whole compatible interval lies on one side. Do not regress on a bound as an exact value.
 

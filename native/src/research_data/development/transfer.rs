@@ -19,6 +19,11 @@ pub(super) fn atlas() -> &'static J {
     R.get_or_init(|| data::json(include_str!("../../../../benchmarks/bbb-atlas.json")))
 }
 
+pub(super) fn rat_repeats() -> &'static J {
+    static R: OnceLock<J> = OnceLock::new();
+    R.get_or_init(|| data::json(include_str!("../../../../benchmarks/bbb-rat-repeats.json")))
+}
+
 fn replication(ui: &mut Ui, endpoint: usize) {
     let evidence = atlas();
     let screens = &evidence["chembl"];
@@ -30,6 +35,33 @@ fn replication(ui: &mut Ui, endpoint: usize) {
     }
     small(ui, "Exact molecular graphs after screening. Papers can reuse observations or study different strains, doses and sampling times.");
     if endpoint == 1 {
+        let repeats = rat_repeats();
+        ui.strong(format!(
+            "Rat studies · {} independent replications verified",
+            repeats["independentReplicationVerified"]
+        ));
+        ui.collapsing("How were the rat comparisons checked?", |ui| {
+            let flags = &repeats["firstFlag"];
+            ui.label(format!(
+                "{} recurring structures across {} papers gave {} comparisons. Each comparison counts once under its first warning.",
+                repeats["graphs"], repeats["documents"], repeats["graphComparisons"]
+            ));
+            line(ui, "Includes a review article", flags["review"].to_string());
+            line(ui, "Assay on hold", flags["heldAssay"].to_string());
+            line(ui, "Shared author name", flags["sharedAuthor"].to_string());
+            line(ui, "Other methods to check", flags["primaryReviewNeeded"].to_string());
+            small(ui, "A shared author or identical value alone cannot prove sample reuse. The remaining pair differs in strain and infusion time according to ChEMBL.");
+            let study = &repeats["orozco"];
+            ui.strong("Orozco et al. · Rat exposure");
+            ui.label(format!(
+                "{} of {} compounds matched the database structure exactly. {} matched and also reported variability for brain and plasma concentrations and unbound fractions.",
+                study["exactGraphs"], study["reportedCompounds"], study["exactGraphsWithAllFourCVs"]
+            ));
+            small(ui, &format!(
+                "For {} compounds, some brain samples were below quantification. This includes the remaining comparison. No numerical bound on the ratio can be inferred. See the supplement to 10.1016/j.ejmech.2019.111813.",
+                study["missingBrainConcentrationCVs"]
+            ));
+        });
         let issue = &evidence["ratGenotypes"];
         let arms = &issue["comparisons"];
         ui.strong("Genotype conflict · Withheld");
@@ -454,6 +486,9 @@ mod tests {
                             panel.show(&mut draw);
                             panel.label("K(p,uu,brain)   ·   Unbound brain / plasma");
                             panel.label("17 of 448 structures");
+                            panel.click("How were the rat comparisons checked?", &mut draw);
+                            panel.label("Includes a review article");
+                            panel.label("Orozco et al. · Rat exposure");
                             panel.label("Genotype conflict · Withheld");
                             panel.label("0.225");
                             check(&panel);

@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 import csv
 from hashlib import sha256
 import math
+import re
 from pathlib import Path
 from statistics import mean, median
 import json
@@ -13,7 +14,65 @@ from benchmarks.bbb_intake import link, token, LINKS
 UNITS = {"binary":"class","total-time":"ratio","unbound":"ratio","logBB":"log10",
          "PAMPA":"cm/s","P-gp":"class","BCRP":"class","logD":"log10"}
 CONTEXT = ("endpoint","species","matrix","route","time","units","definition","method",
-           "target","pH","rule")
+           "target","pH","rule","protocol")
+ORIGINS = ("experiment", "sampleSet", "assay")
+EXPOSURE = {"unbound", "total-time", "logBB"}
+
+
+def source_hold(row):
+    """Known public source holds take precedence over a local claim of clearance.
+
+    These checks cover recognized identifiers only. A custodian must resolve aliases,
+    provenance, missing identifiers and distinct laboratory/sample evidence.
+    """
+    fields = ("assay", "document", "study", "doi", "source", "experiment", "aid", "pubmed", "pmid")
+    identifiers = [str(row[k]).strip().casefold() for k in fields if k in row]
+    # Keep identifier boundaries. An experiment ending in "chembl" should not
+    # turn an unrelated number from the next field into a linked accession.
+    for text in identifiers:
+        if (re.search(r"(?<![a-z0-9])chembl[ :_-]*(4823491|4823245)(?![a-z0-9])", text)
+                or "10.1021/acs.jmedchem.0c02011" in text
+                or re.search(r"(?<![a-z0-9])(?:pmid[ :_-]*)?33619967(?![a-z0-9])", text)):
+            return "genotypeReview"
+    for text in identifiers:
+        if (re.search(r"(?<![a-z0-9])chembl[ :_-]*(4376721|4373746)(?![a-z0-9])", text)
+                or "10.1016/j.ejmech.2019.111813" in text
+                or re.search(r"(?<![a-z0-9])(?:pmid[ :_-]*)?31732255(?![a-z0-9])", text)):
+            return "quantificationReview"
+    for text in identifiers:
+        if (re.search(r"(?<![a-z0-9])(?:aid[ :_-]*)?(1508612|1845228)(?![a-z0-9])", text)
+                or re.search(r"(?<![a-z0-9])(?:pmid[ :_-]*)?(38108064|40032960)(?![a-z0-9])", text)
+                or "10.1038/s41598-025-90888-2" in text or "10.3389/fphar.2023.1291246" in text):
+            return "membraneReview"
+    return None
+
+
+def origin_key(row, key):
+    value = token(row.get(key))
+    if key == "experiment":
+        return link({"study": value}, "study")
+    if key == "assay":
+        match = re.fullmatch(r"(?:chembl[ :_-]*|https?://www\.ebi\.ac\.uk/chembl/explore/assay/chembl)([1-9][0-9]*)/?", value)
+        if match:
+            return "chembl" + match[1]
+        match = re.fullmatch(r"(?:aid[ :_-]*|https?://pubchem\.ncbi\.nlm\.nih\.gov/bioassay/)([1-9][0-9]*)/?", value)
+        if match:
+            return "aid:" + match[1]
+        require(re.fullmatch(r"(?:mock-[0-9]+|local:[a-z0-9][a-z0-9._-]*)", value), "Noncanonical assay ID.")
+    return value
+
+
+def context_key(r):
+    fields = CONTEXT
+    if r.get("endpoint") in EXPOSURE:
+        fields += ("strain", "genotype", "dose")
+    elif r.get("endpoint") == "PAMPA":
+        fields += ("membrane",)
+        require(token(r.get("membrane")) in ("gi", "brain-lipid"), "Unknown membrane.")
+    values = tuple(token(r.get(k)) for k in fields)
+    require(all(values) and token(r.get("material")) and token(r.get("state")),
+            "Incomplete measurement context.")
+    return values
 
 
 def require(ok, message):
@@ -48,6 +107,7 @@ def catalog(path):
 
 def partition(rows):
     """All related identities, even excluded links, stay together. Never infer a label."""
+    rows = tuple(rows)
     require(bool(rows),"Empty endpoint ledger.")
     root = {}
     def find(k):
@@ -64,6 +124,8 @@ def partition(rows):
         seen.add(rid)
         require(r.get("split") in ("fit","calibration","assessment","excluded"),"Invalid role.")
         keys=[(k,link(r,k)) for k in LINKS]
+        # Join before any filtering. Excluded and held rows can still bridge partitions.
+        keys.extend((k, origin_key(r, k)) for k in ORIGINS)
         require(all(v for _,v in keys),"Incomplete study or chemical identity.")
         state=token(r.get("state"))
         parent=link(r,"parent")
@@ -76,13 +138,16 @@ def partition(rows):
         if side=="excluded" or r.get("rights")!="cleared" or r.get("qualifier")!="=":
             excluded["excluded" if side=="excluded" else "rights" if r.get("rights")!="cleared" else "bound"]+=1
             continue
+        reason = source_hold(r)
+        if reason:
+            excluded[reason] += 1
+            continue
         group=find(("parent",link(r,"parent")))
         require(assigned.setdefault(group,side)==side,"Linked studies or structures cross partitions.")
         parent=link(r,"parent")
         require(parent not in parents,"Resolve duplicate parents before fitting.")
         parents.add(parent)
-        context=tuple(token(r.get(k)) for k in CONTEXT)
-        require(all(context) and token(r.get("material")) and token(r.get("state")),"Incomplete measurement context.")
+        context=context_key(r)
         require(UNITS.get(r["endpoint"])==r["units"],"Unknown endpoint or incompatible units.")
         require(len(selected)==0 or context in selected,"Separate incompatible measurement contexts.")
         value=r.get("value")
@@ -127,7 +192,9 @@ def invented(endpoint):
                  feature=i%4, value=(i%2 if UNITS[endpoint]=="class" else .1+.2*(i%4)+.01*(i//4)),
                  endpoint=endpoint,units=UNITS[endpoint],species="mock",matrix="A",method="direct",
                  definition="invented",rule="mock",time="1 h",route="mock",target="mock",pH="7.4",
-                 material="mock",state=str(i),rights="cleared",qualifier="=") for i in range(12)]
+                 assay="mock-"+str(i),protocol="mock",experiment="experiment-"+str(i),
+                 sampleSet="samples-"+str(i),membrane="brain-lipid",genotype="mock",
+                 strain="mock",dose="mock",material="mock",state=str(i),rights="cleared",qualifier="=") for i in range(12)]
 
 
 if __name__=="__main__":

@@ -1,5 +1,11 @@
 # Active handoff · 28 December 2026
 
+## Rat replication audit after build 71
+
+Base 48fe806429290ce51151e9a9ed641fa425065a53. [Guide and findings](../docs/bbb-repeats.md) and [revised scope](../docs/roadmap-bbb-repeats.md). No independent replication established among 23 comparisons. Orozco index 55 lacks a brain concentration CV. Some public XML requests failed. The publisher Word supplement was available. A first literal missingness count missed a lowercase n/a. A separate adviser found the omission. The corrected parser and an invented control cover both spellings. Another adviser identified a potential double count for mixed flags within the same publication pair. It did not affect the pinned counts. Preserve the three source holds, 0.24 primary and sealed reserves. No model runs or installation.
+
+Ran the offline equivalent of python -m benchmarks.bbb_repeats DIRECTORY twice with the existing app runtime. Files matched exactly. python -B -S tests/check_bbb_repeats.py passed nine controls, tests/check_bbb_atlas.py passed ten and tests/test_series_0100.py passed seven. python tests/verify_phase1.py passed 229 with 17 optional skips. cargo test --offline --locked --manifest-path native/Cargo.toml passed 215 with three ignored. Development UI and aggregate only. Pending external custody and controller gates.
+
 ## Endpoint audit 1 after build 71
 
 Base 58216419f66931507c337bf675dd1b4c2e8f0790. [Findings and guide](../docs/bbb-atlas.md), [scope](../docs/roadmap-bbb-atlas.md), [software controls](../tests/check_bbb_atlas.py). NCATS 1508612 is GI PAMPA. Keep the two brain-lipid studies separate. Freeze CHEMBL4823491 for adjudication. All 28 database values track wild type despite the knockout label. This post hoc audit grants no scientific admission. Preserve model 0.24, the four reserves and all existing holds. The Mac installation remains at build 71. The following changes are in development source only.

@@ -1,0 +1,238 @@
+{
+  "activityRecords": 40,
+  "admitted": 0,
+  "dataSource": "ChEMBL 37, EMBL-EBI, CC BY-SA 3.0",
+  "documents": 19,
+  "firstFlag": {
+    "heldAssay": 6,
+    "primaryReviewNeeded": 1,
+    "review": 10,
+    "sharedAuthor": 6
+  },
+  "graphComparisons": 23,
+  "graphs": 17,
+  "independentReplicationVerified": 0,
+  "ledger": "de7ab25aa1c93ca150a3ad40d1be5636aa76092b80d3219c1ebe890a07f4d12e",
+  "metadataDigest": "6a3714eb3c874b78f49ee29368a75ddcc4edc417171e60566e24c57353188174",
+  "metadataSource": "Europe PMC MED, 28 Dec 2026",
+  "orozco": {
+    "allFourCVs": 35,
+    "assay": "CHEMBL4376721",
+    "comparisonHasBrainConcentrationCV": false,
+    "comparisonIndex": 55,
+    "databasePointValues": 56,
+    "exactGraphs": 52,
+    "exactGraphsWithAllFourCVs": 33,
+    "limitation": "Missing brain concentration CV indicates some samples below quantification. Missing fraction CV indicates some replicates above one. Neither supplies a numerical limit on the ratio.",
+    "matchedMissingBrainConcentrationCVs": 18,
+    "missingBrainConcentrationCVs": 20,
+    "numericalCVs": {
+      "brainConcentration": 36,
+      "brainFraction": 53,
+      "plasmaConcentration": 56,
+      "plasmaFraction": 56
+    },
+    "reportedCompounds": 56,
+    "sha256": "3b74c1aa73661caefb5bc9aa437694ee8e0a15f6ed7016a9f2313898d09c7c60",
+    "source": "https://ars.els-cdn.com/content/image/1-s2.0-S0223523419309651-mmc1.docx"
+  },
+  "overlappingFlags": {
+    "heldAssay": 7,
+    "multipleRows": 4,
+    "review": 10,
+    "sharedAuthor": 7,
+    "sharedReportedValue": 5
+  },
+  "pairs": [
+    {
+      "firstFlag": "sharedAuthor",
+      "graphs": 1,
+      "matchingAuthorNames": 1,
+      "pmid": [
+        "19764786",
+        "21059857"
+      ],
+      "sharedReportedValue": 0
+    },
+    {
+      "firstFlag": "review",
+      "graphs": 3,
+      "matchingAuthorNames": 0,
+      "pmid": [
+        "19764786",
+        "25494650"
+      ],
+      "sharedReportedValue": 0
+    },
+    {
+      "firstFlag": "review",
+      "graphs": 1,
+      "matchingAuthorNames": 0,
+      "pmid": [
+        "19764786",
+        "31514017"
+      ],
+      "sharedReportedValue": 0
+    },
+    {
+      "firstFlag": "primaryReviewNeeded",
+      "graphs": 1,
+      "matchingAuthorNames": 0,
+      "pmid": [
+        "19764786",
+        "31732255"
+      ],
+      "sharedReportedValue": 0
+    },
+    {
+      "firstFlag": "heldAssay",
+      "graphs": 3,
+      "matchingAuthorNames": 0,
+      "pmid": [
+        "19764786",
+        "33619967"
+      ],
+      "sharedReportedValue": 0
+    },
+    {
+      "firstFlag": "review",
+      "graphs": 1,
+      "matchingAuthorNames": 0,
+      "pmid": [
+        "22112383",
+        "31514017"
+      ],
+      "sharedReportedValue": 0
+    },
+    {
+      "firstFlag": "heldAssay",
+      "graphs": 1,
+      "matchingAuthorNames": 0,
+      "pmid": [
+        "22112383",
+        "33619967"
+      ],
+      "sharedReportedValue": 0
+    },
+    {
+      "firstFlag": "review",
+      "graphs": 1,
+      "matchingAuthorNames": 0,
+      "pmid": [
+        "24189054",
+        "29293004"
+      ],
+      "sharedReportedValue": 0
+    },
+    {
+      "firstFlag": "review",
+      "graphs": 1,
+      "matchingAuthorNames": 0,
+      "pmid": [
+        "24189054",
+        "35144038"
+      ],
+      "sharedReportedValue": 1
+    },
+    {
+      "firstFlag": "review",
+      "graphs": 1,
+      "matchingAuthorNames": 1,
+      "pmid": [
+        "25494650",
+        "31514017"
+      ],
+      "sharedReportedValue": 1
+    },
+    {
+      "firstFlag": "sharedAuthor",
+      "graphs": 1,
+      "matchingAuthorNames": 17,
+      "pmid": [
+        "27939174",
+        "29089231"
+      ],
+      "sharedReportedValue": 0
+    },
+    {
+      "firstFlag": "review",
+      "graphs": 1,
+      "matchingAuthorNames": 0,
+      "pmid": [
+        "29293004",
+        "35144038"
+      ],
+      "sharedReportedValue": 0
+    },
+    {
+      "firstFlag": "sharedAuthor",
+      "graphs": 1,
+      "matchingAuthorNames": 6,
+      "pmid": [
+        "30608678",
+        "35944850"
+      ],
+      "sharedReportedValue": 1
+    },
+    {
+      "firstFlag": "sharedAuthor",
+      "graphs": 1,
+      "matchingAuthorNames": 6,
+      "pmid": [
+        "30910459",
+        "35944850"
+      ],
+      "sharedReportedValue": 1
+    },
+    {
+      "firstFlag": "review",
+      "graphs": 1,
+      "matchingAuthorNames": 0,
+      "pmid": [
+        "31514017",
+        "33619967"
+      ],
+      "sharedReportedValue": 0
+    },
+    {
+      "firstFlag": "heldAssay",
+      "graphs": 2,
+      "matchingAuthorNames": 0,
+      "pmid": [
+        "31732255",
+        "33619967"
+      ],
+      "sharedReportedValue": 0
+    },
+    {
+      "firstFlag": "sharedAuthor",
+      "graphs": 1,
+      "matchingAuthorNames": 12,
+      "pmid": [
+        "31784320",
+        "31787491"
+      ],
+      "sharedReportedValue": 1
+    },
+    {
+      "firstFlag": "sharedAuthor",
+      "graphs": 1,
+      "matchingAuthorNames": 27,
+      "pmid": [
+        "34967623",
+        "36475697"
+      ],
+      "sharedReportedValue": 0
+    }
+  ],
+  "publicationPairs": 18,
+  "query": "(EXT_ID:19764786 OR EXT_ID:25494650 OR EXT_ID:31514017 OR EXT_ID:33619967 OR EXT_ID:31732255 OR EXT_ID:21059857 OR EXT_ID:24189054 OR EXT_ID:29293004 OR EXT_ID:35144038 OR EXT_ID:22112383 OR EXT_ID:27939174 OR EXT_ID:29089231 OR EXT_ID:30910459 OR EXT_ID:35944850 OR EXT_ID:30608678 OR EXT_ID:31784320 OR EXT_ID:31787491 OR EXT_ID:34967623 OR EXT_ID:36475697) AND SRC:MED",
+  "reviewPMIDs": [
+    "24189054",
+    "25494650",
+    "31514017",
+    "35144038"
+  ],
+  "schema": "oxiranyl-rat-repeat-audit/1",
+  "scope": "Post hoc literature screen. Name matches can indicate author overlap. Neither different names nor similar values establish independent replication."
+}

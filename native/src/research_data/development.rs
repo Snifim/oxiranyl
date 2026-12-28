@@ -330,7 +330,7 @@ impl Evidence {
             "comparisonSelection":balance::selection(self.choice),
             "neuralDevelopment":balance::neural(),
             "brainExposure":transfer::exposure(), "coReportedExposure":transfer::review(), "representationLearning":transfer::learning(),
-            "endpointAudit":transfer::atlas(),
+            "endpointAudit":transfer::atlas(), "ratRepeatAudit":transfer::rat_repeats(),
             "endpointSources":data::json(include_str!("../../../benchmarks/bbb-atlas-sources.json")),
             "transferSelection":self.transfer.selection(),
             "transferPlan":include_str!("../../../docs/bbb-0103-plan.md"),
@@ -391,6 +391,11 @@ mod tests {
         assert_eq!(packet["selection"]["method"], "logit");
         assert_eq!(packet["selection"]["page"], "Earlier models");
         assert_eq!(packet["sourceAudit"]["admitted"], 0);
+        let repeats = &packet["ratRepeatAudit"];
+        assert_eq!(repeats["admitted"], 0);
+        assert_eq!(repeats["independentReplicationVerified"], 0);
+        assert_eq!(repeats["orozco"]["exactGraphsWithAllFourCVs"], 33);
+        assert_eq!(repeats["orozco"]["comparisonHasBrainConcentrationCV"], false);
         assert_eq!(packet["endpointAudit"]["admittedForTraining"], 0);
         assert_eq!(packet["endpointAudit"]["admittedForIndependentValidation"], 0);
         assert_eq!(packet["endpointAudit"]["ratGenotypes"]["assay"], "CHEMBL4823491");

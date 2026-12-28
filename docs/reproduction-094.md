@@ -38,3 +38,9 @@ For the 0.94.0 development installation, both inventories matched for 82 project
 Give the authorized controller the full base and proposed revision, Git tree, full-index patch digest, manifest and run digests, platform and dependency record, original evidence directories, and failure history through the approved channel. Keep local paths and operational details out of public uploads. Require an independent reproduction from reviewed source and a separate automatic assignment under the [evidence contract](workflow.md). Two runs by one implementer cannot establish independence or prove when a study was blinded. A controller or researcher must not accept a local flag in place of an independent decision.
 
 Review the [eight open claims](../benchmarks/readiness-094.json) separately. The [study plan](evidence-094.md), [assay criteria](sar-protocol.md), [BBB protocol](bbb-026-protocol.md) and [validation requirements](scientific-validation.md) remain unchanged. Missing data rights, unresolved chemistry, incomplete evidence or outstanding review keep the affected claim on hold.
+
+## Update for 0.97.0
+
+The [current suite manifest](../tests/standard_suite.txt) defines the required test identities. The worker checks the actual result of each test. The development packet and review evidence readers verify the recorded outcomes and command headers again. An optional native verification adds the Rust and Cargo versions and the locked offline release tests. The ordinary development packet still requires just the seven standard commands.
+
+The Mac check enumerates both top-level worker directories in addition to validating packaged module trees. An unexpected sibling module, directory, link, distribution or startup file blocks that check. The optional academic and Amber inventories remain separate. A matching inventory establishes consistency with recorded files only. It cannot authorize scientific use or replace verification by an independent controller.

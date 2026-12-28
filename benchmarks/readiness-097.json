@@ -11,7 +11,7 @@
       "limitations": "Clean local verification does not establish independent reproduction or release authority.",
       "owner": "Independent controller",
       "next": "Reproduce the exact candidate on separate trusted infrastructure, review failures and compare the application and backup inventories.",
-      "sha256": "76feeff38afec21e7d211bc7540bb850ef345b45953edd4ae27a01acb5c20656"
+      "sha256": "bce94559cd37672981ff7f347f4921aa2ab67764fdc986025a6b52a1ea94fc44"
     },
     {
       "id": "SAR",

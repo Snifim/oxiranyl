@@ -82,14 +82,19 @@ def software(root, rev):
     run = record(raw)
     require(run["schema"] == 1 and run["kind"] == "software" and run["revision"] == rev
             and run["dirty"] is False and run["status"] == "PASS", "Stale or failed software checks")
-    require(sha(read(root / "checks.txt")) == run["log_sha256"], "Log changed")
+    log = read(root / "checks.txt")
+    require(sha(log) == run["log_sha256"], "Log changed")
     require(run["profiles"] == sorted(ROLES) and run["passed"] >= MIN_PASS and len(run["skipped"]) == 17,
             "Incomplete test suite")
+    import standard_suite
+    standard_suite.recorded(log.decode("utf-8"),run)
     required = ["python -B -S -m unittest discover -s tests -v",
                 "python -B -S -m chemflow --help", "python -B -S -m oxiranyl --help"]
     required.extend(f"python -B -S -m chemflow inspect examples/{name} --output <run>/{Path(name).stem}{i}"
                     for name in FIXTURES for i in (1, 2))
-    require([c["command"] for c in run["commands"][:7]] == required and
+    native = ["rustc --version", "cargo --version",
+              "cargo test --offline --locked --release --manifest-path native/Cargo.toml"]
+    require([c["command"] for c in run["commands"]] in (required, required + native) and
             all(type(c["exit"]) is int and c["exit"] == 0 for c in run["commands"]),
             "Failed or missing command")
     require(run["dependencies"] and run["platform"] and run["python"], "Missing environment")

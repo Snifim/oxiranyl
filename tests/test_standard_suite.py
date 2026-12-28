@@ -44,6 +44,24 @@ class StandardSuite(unittest.TestCase):
             with self.subTest(passed=passed, skipped=skipped), self.assertRaises(ValueError):
                 suite.match_tests(expected, iter(passed), iter(skipped))
 
+    def test_verbose_outcomes_are_identical_in_worker_and_handoff(self):
+        rows=["test_alpha (test_x.M.test_alpha) ... ok","test_beta (test_x.M.test_beta) ... skipped 'mock'",
+              "Ran 2 tests in 0.001s","OK (skipped=1)"]
+        expected={"test_x.M.test_alpha":"required","test_x.M.test_beta":"optional"}
+        run=dict(schema=1,commands=[dict(command="python -B -S -m "+c) for c in ("unittest discover -s tests -v","chemflow --help")],passed=1,skipped=["test_beta (test_x.M.test_beta)"])
+        log="\n".join(rows)
+        def report(s):
+            return suite.recorded("python -B -S -m unittest discover -s tests -v exited 0\n"+s+
+                "\npython -B -S -m chemflow --help exited 0",run)
+        with patch.object(suite,"roster",return_value=(expected,"mock")):
+            self.assertEqual(suite.results(log)[0],report(log)[0])
+            for wrong in [log.replace("alpha","other"),log.replace("test_beta","test_alpha"),
+                          log.replace("0.001s","?s"),log.replace("beta","alpha").replace("alpha","beta"),
+                          log.replace("2 tests","3 tests"),log+"\nFAILED"]:
+                for read in (suite.results,report):
+                    with self.assertRaises(ValueError):
+                        read(wrong)
+
     def test_incomplete_or_ambiguous_manifest(self):
         with patch.object(suite, "MANIFEST") as f:
             f.is_symlink.return_value = False

@@ -158,8 +158,9 @@ def checks(root, evidence, native):
         source = Path("examples", name)
         require(not source.is_symlink() and sha(source.read_bytes()) == expected, "Unexpected fixture")
     output = run([*python, "unittest", "discover", "-s", "tests", "-v"])
-    passed = sum(line.rstrip().endswith(" ... ok") for line in output.splitlines())
-    skipped = [line.split(" ... ")[0] for line in output.splitlines() if " ... skipped " in line]
+    import standard_suite
+    identities, skipped, _ = standard_suite.results(output)
+    passed = len(identities)
     optional = ("test_lab.IdentityTests.", "test_library.PublicTests.", "test_properties.Properties.",
                 "test_sar.IdentityTests.", "test_sar.PanelTests.", "test_scheme.ImportTests.")
     require(passed >= MIN_PASS and len(skipped) == 17 and all(any(tag in test for tag in optional) for test in skipped)

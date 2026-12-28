@@ -9,6 +9,53 @@ import mac_inventory as bundle
 
 
 class MacAssets(unittest.TestCase):
+    def test_worker_sibling_inventory(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            assets = {bundle.LIB+"library_boot.py",bundle.PROP+"worker.py",bundle.CF+"__init__.py"}
+            for prefix, packages in bundle.PACKAGES.items():
+                for name, modules in packages.items():
+                    for child in (*modules, name+".dist-info"):
+                        (root/prefix/child).mkdir(parents=True)
+            (root/bundle.LIB/"python").mkdir()
+            for file in assets:
+                (root/file).parent.mkdir(parents=True,exist_ok=True)
+                (root/file).write_bytes(b"fixture")
+            bundle.check_import_roots(root,assets,False)
+            for prefix in bundle.PACKAGES:
+                for child in ("stale.py","extra.pth","extra"):
+                    path=root/prefix/child
+                    if child=="extra":
+                        path.mkdir()
+                    else:
+                        path.touch()
+                    with self.assertRaises(ValueError):
+                        bundle.check_import_roots(root,assets,False)
+                    path.rmdir() if path.is_dir() else path.unlink()
+                modules=next(iter(bundle.PACKAGES[prefix].values()))
+                path=root/prefix/modules[0]
+                path.rmdir()
+                with self.assertRaises(ValueError):
+                    bundle.check_import_roots(root,assets,False)
+                path.touch()
+                with self.assertRaises(ValueError):
+                    bundle.check_import_roots(root,assets,False)
+                path.unlink()
+                try:
+                    path.symlink_to(root/bundle.LIB/"python",target_is_directory=True)
+                except (NotImplementedError, OSError):
+                    # Windows may require additional permission to create a directory link.
+                    pass
+                else:
+                    with self.assertRaises(ValueError):
+                        bundle.check_import_roots(root,assets,False)
+                    path.unlink()
+                path.mkdir()
+            (root/bundle.PROP/"amber").mkdir()
+            with self.assertRaises(ValueError):
+                bundle.check_import_roots(root,assets,False)
+            bundle.check_import_roots(root,assets,True)
+
     def test_missing_extra_stale_and_linked_worker(self):
         with tempfile.TemporaryDirectory() as scratch:
             root=Path(scratch)

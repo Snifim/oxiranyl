@@ -161,6 +161,30 @@ def distribution(root, name, packages):
     return dict(matchedFiles=len(inventory)-1, recordSHA256=sha(raw))
 
 
+def check_import_roots(contents, assets, amber):
+    """Workers import from these directories, so unlisted siblings matter."""
+    for prefix, packages in PACKAGES.items():
+        folder = contents/prefix
+        require(folder.is_dir() and not folder.is_symlink(), "Missing worker root")
+        allowed_dirs = {name for modules in packages.values() for name in modules}
+        allowed_dirs.update(name+".dist-info" for name in packages)
+        if prefix == LIB:
+            allowed_dirs.add("python")
+        if prefix == PROP and amber:
+            allowed_dirs.add("amber")
+        allowed_files = set()
+        for path in assets:
+            if path.startswith(prefix):
+                child, sep, _ = path[len(prefix):].partition("/")
+                (allowed_dirs if sep else allowed_files).add(child)
+        require({p.name for p in folder.iterdir()} == allowed_dirs | allowed_files,
+                "Missing or unexpected worker root entry · "+prefix)
+        for child in folder.iterdir():
+            require(not child.is_symlink() and
+                    (child.is_dir() if child.name in allowed_dirs else child.is_file()),
+                    "Linked or invalid worker root entry · "+child.name)
+
+
 def wheel_inventory(contents):
     report = {}
     for prefix, packages in PACKAGES.items():
@@ -240,6 +264,7 @@ def verify(app, rev, academic, require_amber):
         check_binary_info(subprocess.check_output(["/usr/bin/lipo","-archs",p],text=True),
                           subprocess.check_output(["/usr/bin/otool","-L",p],text=True))
         hashes[name]=sha(p.read_bytes())
+    check_import_roots(root, hashes, require_amber)
     amber = amber_inventory(root, require_amber)
     wheels = wheel_inventory(root)
     signature(app)

@@ -41,38 +41,9 @@ BASE = "72d905089126adfb9b8c6b6a29c1607fbf2d92f4"
 
 
 def check_log(text, run, relative_root):
-    lines=text.splitlines()
-    require(lines and lines[0]=="python -B -S -m unittest discover -s tests -v exited 0","Missing suite start")
-    headers=[s for s in lines if s.startswith("python ") and " exited " in s]
-    require(headers==[c["command"].replace("<run>",relative_root)+" exited 0" for c in run["commands"]],
-            "Unexpected or truncated command log")
-    summaries=[i for i,s in enumerate(lines) if s.startswith("Ran ")]
-    require(len(summaries)==1 and summaries[0]<lines.index(headers[1]),"Unexpected suite summary")
-    total=summaries[0]
-    passed, skipped = set(), []
-    for line in lines[1:]:
-        if line.startswith("Ran "):
-            break
-        match=re.fullmatch(r"(test_\w+) \((test_[\w.]+)\) \.\.\. (ok|skipped .+)",line)
-        if not match:
-            require(not line.startswith("test_"),"Incomplete test result")
-            continue
-        name, identity, status = match.groups()
-        require(identity.endswith("."+name) and identity not in passed,"Duplicate or ambiguous test")
-        if status=="ok":
-            passed.add(identity)
-        else:
-            skipped.append(f"{name} ({identity})")
-    n=len(passed)+len(skipped)
-    require(len(passed)==run["passed"] and skipped==run["skipped"] and len(set(skipped))==len(skipped)
-            and not any(line.split("(")[1][:-1] in passed for line in skipped)
-            and re.fullmatch(rf"Ran {n} tests in .+s",lines[total])
-            and [s for s in lines[total+1:lines.index(headers[1])] if s]==[f"OK (skipped={len(skipped)})"],
-            "Test totals disagree")
+    passed, digest = standard_suite.recorded(text,run,relative_root)
     for area, identities in FEATURES.items():
         require(set(identities)<=passed,"Missing expected controls for "+area)
-    expected, digest = standard_suite.roster()
-    standard_suite.match_tests(expected, passed, [s.split("(")[1][:-1] for s in skipped])
     return digest
 
 

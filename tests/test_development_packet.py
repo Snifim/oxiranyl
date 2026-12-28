@@ -12,8 +12,8 @@ class Inventory(unittest.TestCase):
         lines=["python -B -S -m unittest discover -s tests -v exited 0",
                "test_alpha (test_x.Demo.test_alpha) ... ok",
                "test_beta (test_x.Demo.test_beta) ... skipped 'demo'",
-               "Ran 2 tests in 0.1s","","OK (skipped=1)","python next exited 0"]
-        run=dict(passed=1,commands=[dict(command=s) for s in (lines[0][:-9],"python next")],skipped=["test_beta (test_x.Demo.test_beta)"])
+               "Ran 2 tests in 0.1s","","OK (skipped=1)","python -B -S -m chemflow --help exited 0"]
+        run=dict(schema=1,passed=1,commands=[dict(command=s) for s in (lines[0][:-9],lines[-1][:-9])],skipped=["test_beta (test_x.Demo.test_beta)"])
         roster = {"test_x.Demo.test_alpha":"required", "test_x.Demo.test_beta":"optional"}
         with patch.object(packet,"FEATURES",dict(area=["test_x.Demo.test_alpha"])), patch.object(
                 packet.standard_suite, "roster", return_value=(roster,"synthetic")):

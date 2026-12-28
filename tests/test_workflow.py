@@ -201,15 +201,27 @@ class WorkflowTests(unittest.TestCase):
                     "chemflow inspect examples/synthetic.mol --output <run>/synthetic2",
                     "chemflow inspect examples/pair.sdf --output <run>/pair1",
                     "chemflow inspect examples/pair.sdf --output <run>/pair2"]
+        import standard_suite
+        # Isolated parser fixture only. Never use the actual test IDs as synthetic outcomes.
+        total = checks.MIN_PASS + 17
+        roster = {f"test_mock.Fixture.test_r{i}":"required" if i<checks.MIN_PASS else "optional" for i in range(total)}
+        self.enterContext(patch.object(standard_suite,"roster",return_value=(roster,"mock")))
+        skipped = [f"test_r{i} ({identity})" for i,identity in enumerate(roster) if i>=checks.MIN_PASS]
+        lines = ["python -B -S -m "+commands[0]+" exited 0"]
+        lines.extend(f"test_r{i} ({identity}) ... ok" for i,identity in enumerate(roster) if i<checks.MIN_PASS)
+        lines.extend(label+" ... skipped 'fixture'" for label in skipped)
+        lines.extend([f"Ran {total} tests in 1s","OK (skipped=17)"])
+        lines.extend("python -B -S -m "+c.replace("<run>","build/verify-mock")+" exited 0" for c in commands[1:])
+        log = "\n".join(lines).encode()
         for index, name in enumerate(("controller", "independent")):
             dest = self.root / name
             dest.mkdir()
-            (dest / "checks.txt").write_bytes(b"offline")
+            (dest / "checks.txt").write_bytes(log)
             run = dict(schema=1, status="PASS", kind="software", revision=self.rev, dirty=False,
                        python=checks.platform.python_version(), platform=["synthetic"], dependencies={"test":"fixture"},
                        commands=[{"exit":0, "command":"python -B -S -m "+cmd} for cmd in commands],
-                       passed=checks.MIN_PASS, skipped=["optional"]*17, outputs={},
-                       profiles=sorted(checks.ROLES), log_sha256=gate.sha(b"offline"), utc=str(index))
+                       passed=checks.MIN_PASS, skipped=skipped, outputs={},
+                       profiles=sorted(checks.ROLES), log_sha256=gate.sha(log), utc=str(index))
             for fixture in checks.FIXTURES:
                 source = Path("examples") / fixture
                 for i in (1,2):
@@ -223,6 +235,27 @@ class WorkflowTests(unittest.TestCase):
             (dest / "evidence.json").write_text(json.dumps(run | {"profiles": outdated}), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Incomplete test suite"):
                 gate.software(dest, self.rev)
+            unrelated=log.replace(b"test_r0",b"test_replacement")
+            (dest / "checks.txt").write_bytes(unrelated)
+            (dest / "evidence.json").write_text(json.dumps(run | {"log_sha256":gate.sha(unrelated)}))
+            with self.assertRaisesRegex(ValueError, "Offline test identities changed"):
+                gate.software(dest, self.rev)
+            for malformed in (log.split(b"python -B -S -m oxiranyl")[0],log+b"\nRan 1 tests in 0.1s"):
+                (dest / "checks.txt").write_bytes(malformed)
+                (dest / "evidence.json").write_text(json.dumps(run | {"log_sha256":gate.sha(malformed)}))
+                with self.assertRaises(ValueError):
+                    gate.software(dest, self.rev)
+            extra=["rustc --version","cargo --version","cargo test --offline --locked --release --manifest-path native/Cargo.toml"]
+            extended=log+"".join("\n"+c+" exited 0" for c in extra).encode()
+            (dest / "checks.txt").write_bytes(extended)
+            (dest / "evidence.json").write_text(json.dumps(run | {"log_sha256":gate.sha(extended),
+                "commands":run["commands"]+[dict(exit=0,command=c) for c in extra]}))
+            gate.software(dest,self.rev)
+            (dest / "checks.txt").write_bytes(log)
+            for wrong in (dict(passed=float(run["passed"])),dict(schema=True)):
+                (dest / "evidence.json").write_text(json.dumps(run | wrong))
+                with self.assertRaises(ValueError):
+                    gate.software(dest,self.rev)
             (dest / "evidence.json").write_bytes(raw)
             data["runs"].append(gate.sha(raw))
         with patch.object(gate, "git", return_value=b"diff"):

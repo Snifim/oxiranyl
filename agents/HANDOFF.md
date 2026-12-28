@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.97.0 · solvent record verification
+
+Base 72d905089126adfb9b8c6b6a29c1607fbf2d92f4. See the [specification](../docs/roadmap-097-spec.md) and [guide](../docs/evidence-097.md). Two advisers critiqued the design and the working code. Use synthetic timing and mock checkpoint controls for software regressions. The new format applies to newly created studies only. Check real restart behavior separately under explicit authority. Numerical stability, convergence and independent scientific review remain unestablished.
+
 ## 0.96.0 · assay comparison and panel accounting
 
 Base 2333022cad35d39856991e51a1259e568f25f55b. See the [specification](../docs/roadmap-096-spec.md) and [guide](../docs/evidence-096.md). The earlier synthetic roster remains separate from the retrospective browser importer. Three advisers reviewed public source before and during the changes. No experimental evidence was established. The independent controller and researcher decisions are outstanding. The 0.24 BBB predictor is primary. Keep holdouts sealed and preserve existing scientific holds.

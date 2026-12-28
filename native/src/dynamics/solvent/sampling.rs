@@ -162,8 +162,13 @@ fn projection(d: &J, key: &str, bit: u8, idx: usize) -> J {
                 "Select a residue with a verified timeline in Contacts"
             } else if let Some(x) = values(r, field, key, bit, n) {
                 let screen = evidence::screen(d, i);
-                row["statistics"] = stats(&x, binary, screen, r["means"][field].as_f64());
-                screen
+                if binary {
+                    row["timeline"] = if r["fp"].get(key).is_some() { "Explicit timeline" } else { "Sparse zero inferred from the complete contact inventory" }.into();
+                }
+                let stats = stats(&x, binary, screen, r["means"][field].as_f64());
+                let mismatch = stats["reason"] == "Missing or inconsistent saved mean";
+                row["statistics"] = stats;
+                if mismatch {"Inconsistent saved mean"} else {screen}
             } else {
                 "Trace unavailable"
             }
@@ -175,12 +180,14 @@ fn projection(d: &J, key: &str, bit: u8, idx: usize) -> J {
     }
     output["groups"]=J::Array(list(&p["temperatures"]).iter().map(|temp|{
         let members=rows.iter().filter(|r|r["temperature"]==*temp).collect::<Vec<_>>();
-        let means=members.iter().filter_map(|r|r["statistics"]["mean"].as_f64()).collect::<Vec<_>>();
+        let means=members.iter().filter(|r|r["status"]=="Recorded")
+            .filter_map(|r|r["statistics"]["mean"].as_f64()).collect::<Vec<_>>();
+        let observed=members.iter().filter(|r|r["statistics"]["mean"].is_number()).count();
         let range=if means.len()>=2 && means.len()==members.len(){
             Some([means.iter().copied().fold(f64::INFINITY,f64::min),
                   means.iter().copied().fold(f64::NEG_INFINITY,f64::max)])
         } else {None};
-        json!({"temperature":temp,"available":means.len(),"planned":members.len(),"rangeOfMeans":range})
+        json!({"temperature":temp,"available":observed,"clear":means.len(),"planned":members.len(),"rangeOfMeans":range})
     }).collect());
     output["rows"] = J::Array(rows);
     output
@@ -202,7 +209,19 @@ pub(super) fn checked_groups(d: &J) -> Option<J> {
     let runs = list(&d["runs"]);
     let mut groups = vec![];
     let size = count(&d["plan"]["replicates"]);
-    for (idx, group) in runs.chunks(size).enumerate() {
+    let p = &d["plan"];
+    let all_clear = runs.len()==size*list(&p["temperatures"]).len() &&
+        (0..runs.len()).all(|i|evidence::screen(d,i)=="Recorded");
+    for (idx, temp) in list(&p["temperatures"]).iter().enumerate() {
+        let start = idx*size;
+        let group=&runs[start.min(runs.len())..(start+size).min(runs.len())];
+        let observed=group.iter().map(|r|count(&r["seed"])).collect::<Vec<_>>();
+        let pending=(group.len()..size).map(|i|count(&p["seed"])+i).collect::<Vec<_>>();
+        let mut clear=vec![];
+        let mut review=vec![];
+        for (off,seed) in observed.iter().enumerate() {
+            if evidence::screen(d,start+off)=="Recorded" {clear.push(*seed);} else {review.push(*seed);}
+        }
         let mut values = json!({});
         let mut delta = json!({});
         for k in ["rmsd", "contacts", "hb"] {
@@ -214,20 +233,26 @@ pub(super) fn checked_groups(d: &J) -> Option<J> {
                 }
             };
             let series = group.iter().map(read).collect::<Vec<_>>();
-            values[k] = estimate(&series)?;
-            if idx > 0 {
-                let differences = series
-                    .iter()
-                    .zip(runs)
-                    .map(|(v, first)| v - read(first))
-                    .collect::<Vec<_>>();
+            if group.iter().zip(&series).any(|(r,v)|r["means"][k].as_f64().is_none_or(|saved|(saved-v).abs()>1e-6)) {
+                return None;
+            }
+            if !series.is_empty() {
+                values[k] = estimate(&series)?;
+            }
+            if idx > 0 && all_clear {
+                let differences = series.iter().zip(runs).map(|(v, first)| v-read(first)).collect::<Vec<_>>();
                 delta[k] = estimate(&differences)?;
             }
         }
-        groups.push(
-            json!({"temperature":group[0]["temperature"],"n":group.len(),
-            "pairs":if idx>0 {group.len()} else {0},"values":values,"delta":delta}),
-        );
+        let paired=if idx>0 {observed.clone()} else {vec![]};
+        let mut group=json!({"temperature":temp,"n":group.len(),"planned":size,
+            "observedSeeds":observed,"clearSeeds":clear,"reviewSeeds":review,"pendingSeeds":pending,
+            "pairs":paired.len(),"pairedSeeds":paired,"usedForContrast":if all_clear {paired.as_slice()} else {&[]},
+            "values":values,"delta":delta});
+        if idx>0 && !all_clear {
+            group["contrastWithheld"]="Missing or flagged runs".into();
+        }
+        groups.push(group);
     }
     Some(J::Array(groups))
 }
@@ -240,10 +265,13 @@ pub(super) fn export(d: &J, key: &str, bit: u8) -> Result<Vec<u8>, String> {
     let series = (0..FIELDS.len())
         .map(|i| projection(d, key, bit, i))
         .collect::<Vec<_>>();
+    // Never leave a stale or unverified aggregate beside the reviewed export.
+    let reviewed = checked_groups(d);
+    out["summary"] = json!(reviewed);
     out["samplingReview"] = json!({"schema":"oxiranyl-sampling/1","revision":d["viewRevision"],
         "method":"Full grid including sample 1. Equal halves omit odd center. Initial positive adjacent autocorrelation pairs from lag 0, common centered denominator, stop by half the trace. Variance multiplier at least 1.",
         "limits":"Stationarity assumed. Descriptive only. At least 32 samples, five effective samples, clear run screen, and four transitions for occupancy. No convergence claim.",
-        "recomputedGroups":checked_groups(d),"observables":series});
+        "recomputedGroups":reviewed,"observables":series});
     out["exportedBy"] = crate::provenance::record();
     serde_json::to_vec_pretty(&out).map_err(|_| "Could not encode the solvent report.".into())
 }
@@ -286,7 +314,7 @@ pub(super) fn show(ui: &mut Ui, d: &J, key: &str, bit: u8, idx: &mut usize) {
                 value(hi)
             ));
         } else {
-            muted(ui,format!("{} K   ·   {} / {} runs available. A range requires at least two complete runs and all planned seeds.",g["temperature"],g["available"],g["planned"]));
+            muted(ui,format!("{} K   ·   {} / {} observed   ·   {} clear. Ranges require at least two seeds and a complete set with clear diagnostics.",g["temperature"],g["available"],g["planned"],g["clear"]));
         }
     }
     ui.collapsing("How to read the estimates", |ui|{
@@ -298,6 +326,7 @@ pub(super) fn show(ui: &mut Ui, d: &J, key: &str, bit: u8, idx: &mut usize) {
         ui.push_id(i, |ui| {
             ui.group(|ui| {
                 ui.strong(format!("{}    ·    {}", label(row), raw(&row["status"])));
+                if let Some(source)=row["timeline"].as_str(){muted(ui,source);}
                 let t = &row["statistics"];
                 if !t.is_object() {
                     return;
@@ -445,10 +474,41 @@ mod tests {
             assert!(checked_groups(&bad).is_none());
             assert!(projection(&bad, "", 1, 0)["rows"][0]["statistics"].is_null());
         }
+        let mut pending=d.clone();
+        pending["runs"].as_array_mut().unwrap().truncate(2);
+        pending["leg"]=2.into();
+        let planned=checked_groups(&pending).unwrap();
+        assert_eq!(planned[1]["n"],0);
+        assert_eq!(planned[1]["pendingSeeds"],json!([42,43]));
+        assert!(planned[1]["delta"]["rmsd"].is_null());
+        let mut incomplete=d.clone();
+        incomplete["runs"].as_array_mut().unwrap().pop();
+        incomplete["leg"]=3.into();
+        let group=&checked_groups(&incomplete).unwrap()[1];
+        assert_eq!(group["pairedSeeds"],json!([42]));
+        assert!(group["contrastWithheld"].is_string());
+        incomplete["runs"][0]["diagnostics"]["flags"]=json!(["Review"]);
+        let groups=checked_groups(&incomplete).unwrap();
+        assert_eq!(groups[1]["pairedSeeds"],json!([42]));
+        assert_eq!(groups[1]["usedForContrast"],json!([]));
+        assert_eq!(groups[0]["reviewSeeds"],json!([42]));
+        let mut bad=d.clone();
+        bad["runs"][0]["diagnostics"]["flags"]=json!(["Review"]);
+        let check=checked_groups(&bad).unwrap();
+        assert_eq!(check[0]["reviewSeeds"],json!([42]));
+        assert_eq!(check[1]["delta"],json!({}));
+        bad["runs"][0]["means"]["rmsd"]=json!(9.);
+        assert!(checked_groups(&bad).is_none());
+        let report:J=serde_json::from_slice(&export(&bad,"A:5",1).unwrap()).unwrap();
+        assert!(report["summary"].is_null());
+        assert!(report["samplingReview"]["observables"][0]["groups"][0]["rangeOfMeans"].is_null());
         let before = d.clone();
         let view = projection(&d, "A:5", 1, 6);
         let out: J = serde_json::from_slice(&export(&d, "A:5", 1).unwrap()).unwrap();
         assert_eq!(out["samplingReview"]["observables"][6], view);
+        assert_eq!(out["summary"],out["samplingReview"]["recomputedGroups"]);
+        assert_eq!(view["rows"][0]["timeline"],"Explicit timeline");
+        assert!(raw(&view["rows"][1]["timeline"]).starts_with("Sparse zero"));
         assert_eq!(d, before);
         assert_eq!(view["rows"][0]["statistics"]["samples"], 501);
         assert_eq!(view["rows"][0]["statistics"]["switches"], 500);

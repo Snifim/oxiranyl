@@ -95,6 +95,30 @@ def stats(values):
     return dict(mean=float(a.mean()), sd=float(a.std(ddof=1)) if len(a)>1 else None)
 
 
+def scheduled_summary(rows, plan):
+    """Inventory all planned replicates, even a wholly pending temperature."""
+    size = plan["replicates"]
+    seeds = list(range(plan["seed"], plan["seed"] + size))
+    schedule = [(t,s) for t in plan["temperatures"] for s in seeds]
+    require(len(rows)<=len(schedule) and [(r["temperature"],r["seed"]) for r in rows]==schedule[:len(rows)],
+            "Run differs from the planned order.")
+    observed = {r["temperature"]:r for r in compare(rows)} if rows else {}
+    groups = []
+    for i,t in enumerate(plan["temperatures"]):
+        group = observed.get(t,dict(temperature=t,n=0,pairs=0,values={},delta={}))
+        members = rows[i*size:(i+1)*size]
+        clear = [r["seed"] for r in members if r.get("diagnostics",{}).get("flags")==[]
+                 and r["diagnostics"].get("tailSamples")==5]
+        paired = seeds[:len(members)] if i else []
+        group.update(planned=size, observedSeeds=seeds[:len(members)], pendingSeeds=seeds[len(members):],
+                     clearSeeds=clear, reviewSeeds=[r["seed"] for r in members if r["seed"] not in clear],
+                     pairedSeeds=paired, usedForContrast=paired)
+        if i and (len(clear)<size or len(groups[0]["clearSeeds"])<size):
+            group.update(delta={},usedForContrast=[],contrastWithheld="Missing or flagged runs")
+        groups.append(group)
+    return groups
+
+
 def compare(rows):
     """Descriptive paired differences only. Never pool frames between runs."""
     groups = defaultdict(dict)

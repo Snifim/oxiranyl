@@ -59,7 +59,7 @@ class SolventControls(unittest.TestCase):
 
     def test_atom_inspector_upgrade_preserves_timestep_and_checkpoint(self):
         runs = self.runs
-        for version in ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0", "0.91.0", "0.92.0", "0.93.0", "0.94.0", "0.95.0"):
+        for version in ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0", "0.91.0", "0.92.0", "0.93.0", "0.94.0", "0.95.0", "0.96.0"):
             for step in (1, 2, 4):
                 plan = dict(self.plan, timestepFs=step)
                 if step == 4:
@@ -124,7 +124,7 @@ class SolventControls(unittest.TestCase):
         timer = runs.RunTimer(0)
         # Resume between the NPT boundary and its first diagnostic.
         timer.reason = lambda: "timer" if ctx.getIntegrator.return_value.step.call_count == 53 else None
-        with (patch.object(runs.solvent, "prepare", return_value=({}, system, None, {"particles":0})),
+        with (patch.object(runs.solvent, "prepare", return_value=({}, system, None, {"particles":0,"soluteSHA":"f"*64})),
               patch.object(runs.analysis, "Analyzer", return_value=analyzer),
               patch.object(runs, "minimize"),
               patch.object(runs, "measure", return_value=(None, {"volume":1})) as measured,
@@ -144,6 +144,22 @@ class SolventControls(unittest.TestCase):
         self.assertEqual([(r["phase"],r["step"]) for r in state["log"]],
                          [("NVT" if i <= 10 else "NPT", 5000*i) for i in range(1,21)])
         self.assertEqual(frames, [(i,) for i in range(201)])
+        source = runs.frame_source(state)
+        with runs.study(self.root,key) as db:
+            rows = runs.production_frames(db,state["plan"],0,source)
+            self.assertEqual(len(rows),201)
+            for target in (dict(state,key="foreign"),dict(state,plan=dict(state["plan"],seed=99)),
+                           dict(state,info=dict(state["info"],soluteSHA="e"*64))):
+                with self.assertRaisesRegex(ValueError,"different batch"):
+                    runs.production_frames(db,state["plan"],0,runs.frame_source(target))
+        for change in (dict(ps=0),dict(ps=True),dict(leg=False),dict(sample=True),dict(frameSource=None)):
+            with self.assertRaises(ValueError):
+                runs.check_frame(dict(rows[1],**change),state["plan"],0,1,source)
+        legacy=dict(rows[1])
+        del legacy["frameSource"]
+        runs.check_frame(legacy,state["plan"],0,1,None)
+        with self.assertRaises(ValueError):
+            runs.check_frame(legacy,state["plan"],0,1,source)
 
     def test_diagnostic_targets_stay_anchored_for_custom_and_preset_lengths(self):
         for length in (25, 1000, 10001, 50000, 100000, 1000000):
@@ -173,12 +189,53 @@ class SolventControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Invalid NPT density"):
                 solvent_metrics.review(run, [dict(reading, density=0)], dict(equil=50000))
 
+    def test_progress_and_playback_defaults(self):
+        runs=self.runs
+        key=runs.start(self.root,self.plan)
+        with runs.study(self.root,key,True) as db:
+            state,_=runs.restore(db,key)
+            for leg,step in [(True,0),(0,False),(-1,0),(2,0),(1,1),(0,3000)]:
+                runs.commit(db,dict(state,leg=leg,step=step))
+                with self.assertRaisesRegex(ValueError,"progress"):
+                    runs.restore(db,key)
+        with patch.object(runs.analysis,"views",return_value=[]):
+            state.update(info=dict(solute=1),plan=dict(state["plan"],temperatures=[298,350],replicates=2))
+            for leg,left,right in [(1,0,0),(2,1,0),(4,0,2),(4,2,0),(4,1,3),(4,3,1)]:
+                views=runs.view_pair(None,dict(state,leg=leg),left,None,None)
+                self.assertEqual([v["leg"] for v in views],[left,right])
+
+    def test_planned_temperatures_and_reviewed_seeds(self):
+        a=self.runs.analysis
+        plan=dict(temperatures=[350,298],replicates=2,seed=42)
+        rows=[dict(temperature=t,seed=s,means=dict(mock=t),diagnostics=dict(flags=[],tailSamples=5))
+              for t in plan["temperatures"] for s in (42,43)]
+        with patch.object(a,"stats",side_effect=lambda v:dict(mean=mean(v),sd=None)):
+            self.assertEqual(a.scheduled_summary(rows[:1],plan)[1]["pendingSeeds"],[42,43])
+            partial=a.scheduled_summary(rows[:3],plan)[1]
+            self.assertEqual(partial["pairedSeeds"],[42])
+            self.assertEqual(partial["delta"],{})
+            self.assertEqual(a.scheduled_summary(rows,plan)[1]["delta"]["mock"]["mean"],-52)
+            rows[0]["diagnostics"]["flags"]=["Mock flag"]
+            left,right=a.scheduled_summary(rows,plan)
+            self.assertEqual(left["reviewSeeds"],[42])
+            self.assertEqual(right["delta"],{})
+            with self.assertRaises(ValueError):
+                a.scheduled_summary(rows[::-1],plan)
+
     def test_npt_readings_are_distinct_and_scoped(self):
         from chemflow.dynamics.solvent_metrics import late_npt
         rows=[dict(leg=0,step=i,phase="NPT") for i in range(55,101,5)]
         plan=dict(equil=50)
         self.assertEqual(late_npt(rows,0,plan), rows[-5:])
         self.assertEqual(late_npt(rows,1,plan), [])
+        self.assertEqual(late_npt(rows[:5],0,plan), [])
+        self.assertEqual(len(late_npt(rows[:7]+rows[8:],0,plan)),4)
+        self.assertEqual(len(late_npt(rows[:-1]+[dict(rows[-1],step=99)],0,plan)),4)
+        with self.assertRaisesRegex(ValueError,"diagnostic leg"):
+            late_npt([dict(rows[0],leg=False)],0,plan)
+        for eq in (25,10001,50000):
+            scheduled=[dict(leg=0,step=eq+(i*eq+9)//10,phase="NPT") for i in range(1,11)]
+            self.assertEqual(late_npt(scheduled,0,dict(equil=eq)),scheduled[5:])
         for step in (True,100,99,101):
             with self.assertRaisesRegex(ValueError,"diagnostic steps"):
                 late_npt(rows+[dict(leg=0,step=step,phase="NPT")],0,plan)
@@ -293,7 +350,7 @@ class SolventControls(unittest.TestCase):
         def advance(_):
             self.clock.monotonic.return_value += 300
         ctx.getIntegrator.return_value.step.side_effect = advance
-        with (patch.object(runs.solvent, "prepare", return_value=({}, system, None, {"particles":0})),
+        with (patch.object(runs.solvent, "prepare", return_value=({}, system, None, {"particles":0,"soluteSHA":"f"*64})),
               patch.object(runs.analysis, "Analyzer"),
               patch.object(runs, "minimize"),
               patch.object(runs, "measure", return_value=(None, {})),
@@ -324,9 +381,25 @@ class SolventControls(unittest.TestCase):
             with runs.study(self.root, key, True) as db:
                 state, _ = runs.restore(db, key)
                 state["step"] = 2500
+                state["info"] = {"particles":0,"soluteSHA":"f"*64}
+                if repeats==1:
+                    state["build"]="0.96.0"
+                with self.assertRaisesRegex(ValueError,"frame count"):
+                    runs.check_resume(db,state)
+                for i in range(2):
+                    f=dict(sample=i,leg=0,ps=i*.5)
+                    if source:=runs.frame_source(state):
+                        f["frameSource"]=source
+                    text=runs.encode(f)
+                    checksum=runs.hashlib.sha256(b"sample"+text.encode()).hexdigest()
+                    db.execute("INSERT INTO frames VALUES(?,?,?,?,?)",(0,i,text,b"sample",checksum))
+                runs.check_resume(db,state)
+                if repeats==2:
+                    with self.assertRaisesRegex(ValueError,"different batch"):
+                        runs.check_resume(db,dict(state,key="swapped"))
                 runs.commit(db, state, b"dummy")
             timer = runs.RunTimer(5)
-            with (patch.object(runs.solvent, "prepare", return_value=({}, system, None, {"particles":0})),
+            with (patch.object(runs.solvent, "prepare", return_value=({}, system, None, {"particles":0,"soluteSHA":"f"*64})),
                   patch.object(runs.analysis, "Analyzer", return_value=analyzer),
                   patch.object(runs, "minimize"),
                   patch.object(runs, "measure", return_value=(None, {"volume":1})),
@@ -337,6 +410,10 @@ class SolventControls(unittest.TestCase):
                         self.clock.monotonic.return_value += 300
                 out = runs.execute(self.root, key, tick, timer)
                 self.assertEqual(context.call_count, 1)
+                with runs.study(self.root,key) as db:
+                    finished,_=runs.restore(db,key)
+                    runs.check_resume(db,finished)
+                    self.assertEqual(finished["build"],state["build"])
                 self.assertEqual(context.call_args.args[-1], 4)
                 if repeats == 1:
                     self.assertEqual(out, {"complete":True})

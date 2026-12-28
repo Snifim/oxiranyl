@@ -8,6 +8,7 @@ struct Summary {
     paired: Vec<(usize, f64)>,
     flagged: usize,
     pending: usize,
+    sparse: Vec<(usize,usize)>,
 }
 
 fn occupancy(r: &J, key: &str, bit: u8, n: usize) -> Option<f64> {
@@ -100,7 +101,7 @@ fn summarize(d: &J, key: &str, bit: u8) -> Option<Summary> {
     let schedule = evidence::schedule(p)?;
     let runs = d["runs"].as_array()?;
     if !matches!(bit, 1 | 2 | 4 | 8)
-        || runs.is_empty()
+        || !valid_records(d)
         || runs.len() > schedule.len()
         || d["leg"] != runs.len()
         || !list(&d["residues"]).iter().any(|v| v == key)
@@ -116,6 +117,9 @@ fn summarize(d: &J, key: &str, bit: u8) -> Option<Summary> {
             return None;
         }
         let v = occupancy(r, key, bit, count(&p["intervals"]) + 1)?;
+        if r["fp"].get(key).is_none() {
+            out.sparse.push((temp,seed));
+        }
         if evidence::screen(d, slot) != "Recorded" {
             out.flagged += 1;
         }
@@ -125,6 +129,9 @@ fn summarize(d: &J, key: &str, bit: u8) -> Option<Summary> {
         if out.groups.last_mut()?.1.insert(seed, v).is_some() {
             return None;
         }
+    }
+    for t in list(&p["temperatures"]).iter().skip(out.groups.len()) {
+        out.groups.push((count(t), BTreeMap::new()));
     }
     if let [(_, a), (_, b)] = &out.groups[..] {
         out.paired = a
@@ -143,19 +150,38 @@ pub(super) fn show(ui: &mut Ui, d: &J, key: &str, bit: u8) -> bool {
     ui.group(|ui| {
         ui.strong("Replicate occupancy");
         for (t, seeds) in &out.groups {
+            let planned=count(&d["plan"]["replicates"]);
+            let clear=list(&d["runs"]).iter().enumerate().filter(|(i,r)|
+                r["temperature"]==*t && evidence::screen(d,*i)=="Recorded").count();
+            ui.label(format!("{t} K   ·   {} / {planned} recorded   ·   {clear} / {planned} clear",seeds.len()));
+            if clear<planned {
+                muted(ui,"Occupancy summary withheld · missing or flagged runs");
+                continue;
+            }
             let v = seeds.values().copied();
             let mean = v.clone().sum::<f64>() / seeds.len() as f64;
             let span = if seeds.len() > 1 {
                 format!("range {:.1}–{:.1}%", v.clone().reduce(f64::min).unwrap(), v.reduce(f64::max).unwrap())
             } else { "one run".into() };
-            ui.label(format!("{t} K    {mean:.1}%   ·   {span}   ·   n = {}",seeds.len()));
+            ui.label(format!("{t} K    {mean:.1}%   ·   {span}"));
+        }
+        if out.groups.len()==2 && out.paired.is_empty() {
+            ui.label(format!("0 / {} shared seeds · difference unavailable",d["plan"]["replicates"]));
         }
         if !out.paired.is_empty() {
-            let mean = out.paired.iter().map(|p|p.1).sum::<f64>() / out.paired.len() as f64;
             let pairs = out.paired.iter().map(|(s,v)| format!("seed {s}  {v:+.1}")).collect::<Vec<_>>();
-            ui.label(format!("{} − {} K    {mean:+.1} percentage points",
+            if out.pending+out.flagged==0 {
+                let mean = out.paired.iter().map(|p|p.1).sum::<f64>() / out.paired.len() as f64;
+                ui.label(format!("{} − {} K    {mean:+.1} percentage points",
                              out.groups[1].0, out.groups[0].0));
-            muted(ui, format!("Matched seeds only   ·   n = {}   ·   {}",pairs.len(),pairs.join("   ·   ")));
+            } else {
+                ui.label("Mean difference withheld · missing or flagged runs");
+            }
+            muted(ui, format!("Individual differences in percentage points by seed label   ·   {}",pairs.join("   ·   ")));
+        }
+        if !out.sparse.is_empty() {
+            let entries=out.sparse.iter().map(|(k,s)|format!("{k} K seed {s}")).collect::<Vec<_>>();
+            muted(ui,format!("Zero inferred from sparse contacts   ·   {}",entries.join("   ·   ")));
         }
         if out.flagged + out.pending > 0 {
             ui.strong(format!("Diagnostics to review {}   ·   Pending {}",out.flagged,out.pending));
@@ -233,6 +259,11 @@ mod tests {
             (350, 1, 3, 1)
         );
         assert!((s.paired[0].1 + 200. / 3.).abs() < 1e-9);
+        assert_eq!(s.sparse,vec![(298,42)]);
+        let mut first=d.clone();
+        first["leg"]=2.into();
+        first["runs"].as_array_mut().unwrap().pop();
+        assert!(summarize(&first,"A:12",8).unwrap().groups[1].1.is_empty());
         assert_eq!(summarize(&d, "A:12", 1).unwrap().paired[0], (42, -100.));
         assert_eq!(summarize(&d, "A:12", 4).unwrap().paired[0], (42, 0.));
     }

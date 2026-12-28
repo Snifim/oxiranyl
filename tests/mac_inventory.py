@@ -54,6 +54,8 @@ def sources(rev):
         add("docs/evidence-095.md", RES+"evidence-095.md")
     if "evidence-096.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
         add("docs/evidence-096.md", RES+"evidence-096.md")
+    if "evidence-097.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
+        add("docs/evidence-097.md", RES+"evidence-097.md")
     files("benchmarks",RES,"atlas-091.json bbb-sources.json")
     files("chemflow/dynamics",CF+"dynamics/","abl16.json gcg.json helix.json")
     files("native/data",CF+"dynamics/data/","abl.json docking.json labels.json")

@@ -690,6 +690,9 @@ impl Study {
             }
             ui.ctx().request_repaint_after(Duration::from_millis(20));
         }
+        if p.choice[0]==p.choice[1] {
+            muted(ui,"Both panes show the same run. Choose a second completed run for comparison.");
+        }
         let compact = ui.available_width() < 935.;
         let cameras = |ui: &mut Ui, p: &mut Playback| {
             if probing && ui.selectable_label(p.focus.is_none() && p.framing==Framing::Atoms,"Fit atoms").clicked() {

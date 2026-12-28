@@ -33,7 +33,9 @@ fn npt_status(batch: &J, leg: usize, d: &J) -> Result<(), &'static str> {
             return Err("Inconsistent diagnostics");
         }
         previous = step;
-        rows.push(row);
+        if (6..=10).any(|i| step == eq + (i*eq).div_ceil(10)) {
+            rows.push(row);
+        }
     }
     if rows.len() < 5 {
         return Err("Incomplete diagnostics");
@@ -379,7 +381,7 @@ pub(super) mod tests {
         let mut log = vec![];
         for (temp, seed) in [(298, 42), (298, 43), (350, 42), (350, 43)] {
             for i in 1..=5 {
-                log.push(json!({"leg":runs.len(),"phase":"NPT","step":50000+9000*i,
+                log.push(json!({"leg":runs.len(),"phase":"NPT","step":50000+5000*(i+5),
                                 "density":1,"kelvin":temp,"bar":1}));
             }
             let mut traces = json!({"ps":[0,0.01,0.02]});
@@ -523,6 +525,18 @@ fn recorded_diagnostics_require_matching_phase_readings() {
 }
 
 #[test]
+fn five_early_readings_do_not_resolve_missing_late_diagnostics() {
+    let mut early=tests::fixture();
+    for i in 0..5 {
+        early["log"][i]["step"] = json!(50000+5000*(i+1));
+    }
+    assert_eq!(screen(&early,0),"Incomplete diagnostics");
+    let mut gap=tests::fixture();
+    gap["log"][3]["step"]=json!(94999);
+    assert_eq!(screen(&gap,0),"Incomplete diagnostics");
+}
+
+#[test]
 fn diagnostics_are_consistent_with_traces_and_thresholds() {
     let mut d = tests::fixture();
     for sign in [1., -1.] {
@@ -548,6 +562,9 @@ fn diagnostics_are_consistent_with_traces_and_thresholds() {
         assert_eq!(row["status"],"Inconsistent diagnostics");
     }
     d["plan"]["equil"]=49999.into();
+    for i in 0..5 {
+        d["log"][15+i]["step"] = json!(49999 + ((i+6)*49999+9)/10);
+    }
     assert_eq!(index(&d,&J::Null)["rows"][3]["status"],"Inconsistent diagnostics");
     d["runs"][3]["diagnostics"]["flags"]=json!(["Preparation below 50 ps per stage"]);
     assert_eq!(index(&d,&J::Null)["rows"][3]["status"],"Review flags");

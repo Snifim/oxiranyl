@@ -264,6 +264,11 @@ impl Study {
                 self.page=10;
             }
             heading(ui, "Run comparison");
+            if links::digest(&d["frameSource"]) {
+                muted(ui,"The local loader checked saved frame headers against this batch, protocol, solute and grid. This does not authenticate an exported file.");
+            } else {
+                muted(ui,"Historical records · frame ownership unavailable. Check the original study before comparison.");
+            }
             muted(ui,"Means over saved samples. Ligand heavy-atom RMSD uses the original pose after fitting protein Cα atoms.");
             let checked = sampling::checked_groups(d);
             let rows = runs
@@ -309,22 +314,30 @@ impl Study {
             muted(ui,"¹ Mean residues with qualifying hydrogen geometry. Potential covers the entire water box.");
             ui.collapsing("Between replicates and paired differences",|ui|{
 
-            muted(ui,"Mean ± sample SD of run means. Paired changes subtract the first temperature at each shared seed.");
+            muted(ui,"Observed run means ± sample SD, including flagged runs. Shared seed labels do not establish matched starting states or independence. Differences are descriptive.");
             let Some(groups) = &checked else {
                 muted(ui,"Comparison withheld. Check the run schedule, sample grid and contact totals.");
                 return;
             };
             for group in list(groups) {
+                ui.strong(format!("{} K   ·   {} / {} recorded   ·   {} clear   ·   {} for review",
+                    group["temperature"],group["n"],group["planned"],list(&group["clearSeeds"]).len(),list(&group["reviewSeeds"]).len()));
+                for (field,title) in [("reviewSeeds","Review"),("pendingSeeds","Pending"),("pairedSeeds","Shared")] {
+                    let ids=list(&group[field]);
+                    if !ids.is_empty(){muted(ui,format!("{title} seeds   ·   {}",ids.iter().map(J::to_string).collect::<Vec<_>>().join(", ")));}
+                }
+                if let Some(reason)=group["contrastWithheld"].as_str() {
+                    muted(ui,format!("Temperature difference withheld · {reason}"));
+                }
+                if count(&group["n"])==0 {continue;}
                 let v = &group["values"];
                 ui.label(format!(
-                    "{} K    ·    n = {}    ·    RMSD {} Å    ·    contacts {}    ·    H bonds {}",
-                    group["temperature"],
-                    group["n"],
+                    "RMSD {} Å    ·    contacts {}    ·    H bonds {}",
                     estimate(&v["rmsd"]),
                     estimate(&v["contacts"]),
                     estimate(&v["hb"])
                 ));
-                if count(&group["pairs"]) > 0 {
+                if count(&group["pairs"]) > 0 && group["contrastWithheld"].is_null() {
                     let delta = &group["delta"];
                     muted(ui,format!("Paired seeds {}   ·   Δ RMSD {} Å   ·   Δ contacts {}   ·   Δ H bonds {}",group["pairs"],estimate(&delta["rmsd"]),estimate(&delta["contacts"]),estimate(&delta["hb"])));
                 }
@@ -333,6 +346,7 @@ impl Study {
             });
             let r = &runs[self.diagnostic.min(runs.len() - 1)];
             heading(ui, &format!("Diagnostics   ·   {}", label(r)));
+            let status = evidence::screen(d,self.diagnostic.min(runs.len()-1));
             let tail = &r["diagnostics"];
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 26.;
@@ -346,7 +360,8 @@ impl Study {
                     "Second half − first",
                     tail["halfChangeK"].as_f64().map_or_else(|| "Unavailable".into(), |v| format!("{v:+.1} K")),
                 );
-                if let (Some(change), Some(temp), Some(pressure)) = (
+                if let (true, Some(change), Some(temp), Some(pressure)) = (
+                    matches!(status,"Recorded"|"Review flags"),
                     tail["densityChangePct"].as_f64(),
                     tail["tailMeanK"].as_f64(),
                     tail["tailMeanBar"].as_f64(),
@@ -358,7 +373,7 @@ impl Study {
                     metric(ui, "Late NPT", "Unavailable".into());
                 }
             });
-            match evidence::screen(d, self.diagnostic.min(runs.len() - 1)) {
+            match status {
                 "Inconsistent diagnostics" => { ui.colored_label(ui.visuals().error_fg_color,
                     "Trace, protocol or warning mismatch. Withhold conclusions and check the original batch."); }
                 "Incomplete diagnostics" => { ui.label("Incomplete diagnostics · missing readings cannot be reconstructed here."); }
@@ -370,7 +385,7 @@ impl Study {
                     format!("•   {}", raw(reason)),
                 );
             }
-            muted(ui,"Temperature change compares equal sampling halves. Late NPT uses five readings. Reference lines mark targets.");
+            muted(ui,"Temperature change compares equal sampling halves. Late NPT requires the final five scheduled readings. Reference lines mark targets.");
             ui.add_space(6.);
             let log = list(&d["log"])
                 .iter()

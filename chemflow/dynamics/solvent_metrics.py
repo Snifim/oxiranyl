@@ -84,6 +84,8 @@ def diagnostic_flags(plan, offset, change, readings):
 
 def late_npt(log, leg, plan):
     """Do not turn duplicate checkpoint readings into a complete late window."""
+    require(all(type(r.get("leg")) is int for r in log if r["phase"] == "NPT"),
+            "Inconsistent NPT diagnostic leg.")
     rows = [r for r in log if r["phase"] == "NPT" and r["leg"] == leg]
     eq = plan["equil"]
     previous = eq
@@ -91,7 +93,8 @@ def late_npt(log, leg, plan):
         require(type(r.get("step")) is int and previous < r["step"] <= 2*eq,
                 "Inconsistent NPT diagnostic steps.")
         previous = r["step"]
-    return rows[-5:]
+    expected = {eq + (i * eq + 9) // 10 for i in range(6, 11)}
+    return [r for r in rows if r["step"] in expected]
 
 
 def review(run, tail, plan):

@@ -19,8 +19,8 @@ from . import solvent_device as device
 from .records import digest, require
 
 VERSION = 'oxiranyl-solvent/1'
-BUILD = "0.96.0"
-STEP_BUILDS = ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0", "0.91.0", "0.92.0", "0.93.0", "0.94.0", "0.95.0", BUILD)
+BUILD = "0.97.0"
+STEP_BUILDS = ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0", "0.91.0", "0.92.0", "0.93.0", "0.94.0", "0.95.0", "0.96.0", BUILD)
 
 
 def encode(value):
@@ -225,6 +225,12 @@ def restore(db,key):
     require((state["build"] in STEP_BUILDS or state["plan"].get("timestepFs") == 1)
             and state["key"]==key and state["plan"]==plan_for(state["plan"]) and
             state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.20.1", *STEP_BUILDS), "Incompatible checkpoint.")
+    p = state["plan"]
+    leg, step = state["leg"], state["step"]
+    size = len(schedule(p))
+    require(type(leg) is int and 0 <= leg <= size and type(step) is int
+            and 0 <= step < 2*p["equil"] + p["steps"] and (leg < size or step == 0),
+            "Inconsistent checkpoint progress.")
     return state, checkpoint
 
 
@@ -248,6 +254,53 @@ def catalog(root):
     return out
 
 
+def frame_source(state):
+    # A resumed historical study keeps its original record format throughout.
+    if state["build"] not in STEP_BUILDS[STEP_BUILDS.index("0.97.0"):]:
+        return None
+    return digest(dict(schema="solvent-frame/1",key=state["key"],created=state["createdUTC"],
+                       build=state["build"],plan=state["plan"],solute=state["info"]["soluteSHA"]))
+
+
+def check_frame(frame, plan, leg, sample, source):
+    require(type(frame.get("leg")) is int and type(frame.get("sample")) is int
+            and frame["leg"] == leg and frame["sample"] == sample, "Frame order mismatch.")
+    expected = sample * (plan["steps"] // plan["intervals"]) * plan["timestepFs"] * .001
+    require(type(frame.get("ps")) in (int, float) and abs(frame["ps"] - expected) < 1e-8,
+            "Production time differs from the saved schedule.")
+    require((source is None and "frameSource" not in frame) or
+            (source is not None and frame.get("frameSource") == source),
+            "Frame belongs to a different batch, solute or protocol.")
+
+
+def production_frames(db, plan, leg, source, expected=None):
+    frames = []
+    for sample,text,coords,h in db.execute("SELECT sample,metrics,coords,hash FROM frames WHERE leg=? ORDER BY sample",(leg,)):
+        require(sample == len(frames) and hashlib.sha256(coords+text.encode()).hexdigest()==h, "Damaged sample.")
+        f=json.loads(text)
+        check_frame(f,plan,leg,sample,source)
+        f.pop("shell", None)
+        frames.append(f)
+    require(len(frames)==(plan["intervals"]+1 if expected is None else expected), "Incomplete production samples.")
+    return frames
+
+
+def check_resume(db, state):
+    """Verify exactly the production prefix committed with this checkpoint."""
+    plan, leg, step = state["plan"], state["leg"], state["step"]
+    stride = plan["steps"] // plan["intervals"]
+    current = max(0, 1 + (step-2*plan["equil"])//stride)
+    expected = leg * (plan["intervals"]+1) + current
+    require(db.execute("SELECT count(*) FROM frames").fetchone()[0] == expected,
+            "Stored production frame count disagrees with checkpoint progress.")
+    if expected:
+        source = frame_source(state)
+        for i in range(leg):
+            production_frames(db,plan,i,source)
+        if current:
+            production_frames(db,plan,leg,source,current)
+
+
 def load(root,key,left=0,right=None,focus=None):
     with study(root,key) as db:
         db.execute("BEGIN")
@@ -261,23 +314,17 @@ def load(root,key,left=0,right=None,focus=None):
             return result
         doc,system = custom[:2] if custom else solvent.solute(plan)
         require(doc["revision"]==s["info"]["soluteSHA"],"Solute identity changed.")
+        source = frame_source(s)
+        result["frameSource"] = source
         rows = []
         for i, job in enumerate(schedule(plan)[:s["leg"]]):
-            frames = []
-            for text,coords,h in db.execute("SELECT metrics,coords,hash FROM frames WHERE leg=? ORDER BY sample",(i,)):
-                require(hashlib.sha256(coords+text.encode()).hexdigest()==h, "Damaged sample.")
-                f=json.loads(text)
-                require(f["leg"]==i and f["sample"]==len(frames), "Frame order mismatch.")
-                # The summary only reads traces and contacts. The playback
-                # reader reloads selected shells from the original checked bytes.
-                f.pop("shell", None)
-                frames.append(f)
-            require(len(frames)==plan["intervals"]+1, "Incomplete production samples.")
+            frames = production_frames(db,plan,i,source)
             rows.append((job,frames))
         result.update(analysis.report(doc,rows))
         del rows, frames
         from . import solvent_metrics
         solvent_metrics.analyze(db, doc, system, result)
+        result["summary"] = analysis.scheduled_summary(result["runs"], plan)
         result["viewRevision"] = view_revision(db, s)
         result["views"] = view_pair(db, s, left, right, focus)
         # Keep full-grid analysis even when many contact tracks compete with
@@ -300,7 +347,8 @@ def view_revision(db, s):
 def view_pair(db, s, left, right, focus, limit=64):
     plan = s["plan"]
     if right is None:
-        right = min(s["leg"] - 1, plan["replicates"] if s["leg"] > plan["replicates"] else 1)
+        partner = (left + plan["replicates"]) % len(schedule(plan))
+        right = partner if partner < s["leg"] and partner != left else (1 if left == 0 and s["leg"] > 1 else 0)
     out = []
     for index in (left, right):
         require(type(index) is int and 0 <= index < s["leg"], "Invalid trajectory.")
@@ -430,6 +478,7 @@ def execute(root,key,emit,timer=None):
             return dict(**summary(s), pausedAfterMinutes=timer.minutes, pauseReason=reason)
         if reason := timer.reason():
             return paused(reason)
+        check_resume(db, s)
         progress("Building water box")
         doc,system,pos,info=solvent.prepare(p, prepared_study(db, p))
         if backend in device.GPU:
@@ -448,6 +497,7 @@ def execute(root,key,emit,timer=None):
         n = info["particles"]
         dof = 3*n-system.getNumConstraints()-3
         mass = sum(system.getParticleMass(i).value_in_unit(unit.dalton) for i in range(n))
+        source = frame_source(s)
         stride = p["steps"]//p["intervals"]
         while s["leg"]<len(jobs):
             job=jobs[s["leg"]]
@@ -499,7 +549,10 @@ def execute(root,key,emit,timer=None):
                 if stop>=2*eq and (stop-2*eq)%stride==0:
                     i=(stop-2*eq)//stride
                     measured,coords=analyzer.measure(xyz,metrics["volume"]**(1/3)*10)
-                    text=encode(dict(**metrics,**measured,sample=i,leg=s["leg"],ps=(stop-2*eq)*dt*.001))
+                    frame=dict(**metrics,**measured,sample=i,leg=s["leg"],ps=(stop-2*eq)*dt*.001)
+                    if source is not None:
+                        frame["frameSource"]=source
+                    text=encode(frame)
                     db.execute("INSERT INTO frames VALUES(?,?,?,?,?)",
                                (s["leg"],i,text,coords,hashlib.sha256(coords+text.encode()).hexdigest()))
                 # Avoid rewriting a multi-megabyte checkpoint for each small sample.

@@ -11,7 +11,7 @@ from tests import bbb_rehearsal as demo
 
 class InventedComparison(unittest.TestCase):
     def assert_display(self, report, index):
-        display=json.loads(Path("benchmarks/readiness-096.json").read_text())["fictionalControls"]
+        display=json.loads(Path("benchmarks/readiness-097.json").read_text())["fictionalControls"]
         self.assertIs(display["confirmatoryEligible"],False)
         row=display["cases"][index]
         self.assertEqual(row["called"],report["values"]["candidate"]["coverage"]*report["eligible"])

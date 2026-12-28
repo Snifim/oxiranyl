@@ -117,7 +117,7 @@ def panel(smiles):
         outputs[name] = item
     result["method"] = dict(fingerprint="Morgan radius 2, 2048 bits, chiral",
         conformer="ETKDGv3, seed 250, one conformer", calibration="Sigmoid on scaffold out-of-fold classifier scores",
-        units=dict(bbb="Historical label score", pampa="PAMPA >100 × 10⁻⁶ cm/s at pH 7.4 score",
+        units=dict(bbb="Historical label score", pampa="GI PAMPA High class score (unitless). NCATS AID 1508612, gastrointestinal membrane, pH 7.4, 30 min, >100 × 10⁻⁶ cm/s",
                    pgp="P-gp substrate score", bcrp="BCRP substrate score",
                    logBB="log10 total brain/blood", kpuu="Unbound brain/plasma ratio in rats"),
         limits="Exploratory research only. Auxiliary test errors precede similarity screening. "

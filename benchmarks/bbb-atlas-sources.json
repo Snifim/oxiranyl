@@ -1,0 +1,74 @@
+{
+  "schema": "oxiranyl-bbb-atlas-sources/1",
+  "dateUTC": "2026-12-28",
+  "files": {
+    "bbb.csv": {
+      "sha256": "e9d9b0c471d2c05be0a5df58be0028b3dc389478474aea67784c8eb38a25a16f",
+      "source": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/assay/aid/1845228/CSV"
+    },
+    "pampa.json": {
+      "sha256": "01c5afd3324c33793d9be5d02d38849c84979a23a4ea2ca8b8ac55bedab5a559",
+      "source": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/assay/aid/1508612/description/JSON"
+    },
+    "bbb.json": {
+      "sha256": "ee4fa72ade6d8beb5d1711d14dbd7af0bb6668a109921f86b52f9c446775fbeb",
+      "source": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/assay/aid/1845228/description/JSON"
+    },
+    "shahpmc.xlsx": {
+      "sha256": "e025be1db4229acd6f049070fdbcd27267ebf875fb233a061e82979668e9b0fb",
+      "source": "https://pmc-oa-opendata.s3.amazonaws.com/PMC11876671.1/41598_2025_90888_MOESM1_ESM.xlsx"
+    },
+    "kotze.zip": {
+      "sha256": "bc0c355de8a20c8dab9e9104941e4dfa43feca57ddf8a365a39d7bb6eaca834b",
+      "source": "https://mdpi-res.com/d_attachment/pharmaceutics/pharmaceutics-17-01455/article_deploy/pharmaceutics-17-01455-s001.zip"
+    },
+    "biogen-pin.csv": {
+      "sha256": "2cfabc2667740c224487876c33b23124159ef43294e0f9e4d926cb6276c95a3b",
+      "source": "https://raw.githubusercontent.com/molecularinformatics/Computational-ADME/685c9c828b23d8672572c21f82bb7e0780dfba2f/ADME_public_set_3521.csv"
+    },
+    "friden.pdf": {
+      "sha256": "374da4daa8bca8cd1714c2eacdc86e684d9270da25829e344c72ff4450ed57e6",
+      "source": "https://ndownloader.figshare.com/files/4516843"
+    },
+    "recordA.json": {
+      "sha256": "cf2dc7b65d58cc49b3e6ed3400a248a8303b677a064e8b41fdfe883a4e1e2c3e",
+      "source": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL1795238&limit=1000"
+    },
+    "friden.txt": {
+      "sha256": "30824484ab334563b3f42ce6d26c08a0b7e87e5d7624fd0896186d2c0466b4ee",
+      "source": "pdfplumber 0.11.9 text extraction",
+      "derivedFrom": "friden.pdf"
+    },
+    "morales.txt": {
+      "sha256": "c6eebccca5112a13f69ed2b5722bad52aeef930971094aeda72e83ab39d25787",
+      "source": "pdfplumber 0.11.9 text extraction",
+      "derivedFrom": "unbound.pdf"
+    },
+    "ko1.pdf": {
+      "sha256": "6194608d30a196e4f04d8e9983625bd27b0e0e34fcf1ad0084689bbe17c4d225",
+      "source": "https://ndownloader.figshare.com/files/26542065"
+    },
+    "ko2.xlsx": {
+      "sha256": "14a3d297c4a3b5bdf18f8c500183cad02eedba14f6df05758f2bd10c935cea0e",
+      "source": "https://ndownloader.figshare.com/files/26542068"
+    },
+    "ko-record.json": {
+      "sha256": "86a42bbeb57c6cf2cbd22a4fa2138c8eb717d0041266697ff3a90d9412917e1d",
+      "source": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL4823245&limit=1000"
+    },
+    "development.json": {
+      "sha256": "5073f4b31e6e3810d6b80f90f2c3907872d98fd7f7ce74ad4091da81a919427c",
+      "source": "Existing local 0.92 audit of public development inputs, see docs/bbb-092-plan.md"
+    }
+  },
+  "rights": {
+    "Friden": "10.1021/jm901036q.s001 · Figshare 2819182 · CC BY-NC 4.0",
+    "ratGenotypes": "10.1021/acs.jmedchem.0c02011.s001 and .s002 · Figshare 14061408 and 14061411 · CC BY-NC 4.0",
+    "ChEMBL": "Adapted from ChEMBL 37, EMBL-EBI · CC BY-SA 3.0 Unported https://creativecommons.org/licenses/by-sa/3.0/",
+    "NCATS": "PubChem AIDs 1508612 and 1845228, use restricted to aggregate audit here",
+    "naturalProducts": "Kato et al. 10.1038/s41598-025-90888-2 · CC BY 4.0 article",
+    "efflux": "Kotze et al. 10.3390/pharmaceutics17111455 · CC BY 4.0 article",
+    "Biogen": "Fang et al. Computational-ADME public set · redistribution unverified",
+    "legacy": "See docs/bbb-025-credits.md and benchmarks/bbb-sources.json. Retain noncommercial research restrictions."
+  }
+}

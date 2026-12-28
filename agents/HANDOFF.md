@@ -1,5 +1,13 @@
 # Active handoff · 28 December 2026
 
+## Endpoint audit 1 after build 71
+
+Base 58216419f66931507c337bf675dd1b4c2e8f0790. [Findings and guide](../docs/bbb-atlas.md), [scope](../docs/roadmap-bbb-atlas.md), [software controls](../tests/check_bbb_atlas.py). NCATS 1508612 is GI PAMPA. Keep the two brain-lipid studies separate. Freeze CHEMBL4823491 for adjudication. All 28 database values track wild type despite the knockout label. This post hoc audit grants no scientific admission. Preserve model 0.24, the four reserves and all existing holds. The Mac installation remains at build 71. The following changes are in development source only.
+
+Two offline runs of `python -m benchmarks.bbb_atlas DIRECTORY` with the existing app Python and local research libraries via the development launcher produced identical aggregate JSON. Python 3.12 with RDKit 2026.09.3, Apple Silicon. The initial extraction hit a label overlapping a SMILES field in Morales and an Excel multi-letter column that matched a substring. Use the checked name prefix and exact column membership. Publisher and Europe PMC supplement requests failed or timed out in part. The working public mirrors and exact digests are in the manifest. Retain tautomer-limit warnings and unparseable graphs. No imputation.
+
+From the root, `python tests/verify_phase1.py` passed 229 with 17 optional skips. `python -B -S tests/check_bbb_atlas.py` passed 10. `cargo test --offline --locked --manifest-path native/Cargo.toml` passed 215 with three ignored (compute hardware and inspector). The two native layouts exercise score, outside-domain, withheld, assay switch, expansion, palettes and export fields. No new model inference, training, protected inputs, GUI installation or release. External custody, primary assay adjudication and automatic independent review after controller checks remain open.
+
 ## Completed literature queue after build 71
 
 Base 06d864d824f64d167b31113b4acc515d586721e8. The [remaining 28 groups](../docs/exposure-followup.md) cover 15 additional papers. Twelve numeric matches, one range-only group, 15 open-source gaps. Across the 47 groups there are 29 exact numeric matches, one rounding match, one disputed label, one range-only group and 15 unverified pairs. All withheld. Preserve the local transcription and original files. Do not treat the 47 as independent samples. Keep 0.24 primary, all reserved cohorts sealed, and existing holds in force. No build, installation or training change.

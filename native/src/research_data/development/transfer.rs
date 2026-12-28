@@ -14,6 +14,44 @@ pub(super) fn review() -> &'static J {
     })
 }
 
+pub(super) fn atlas() -> &'static J {
+    static R: OnceLock<J> = OnceLock::new();
+    R.get_or_init(|| data::json(include_str!("../../../../benchmarks/bbb-atlas.json")))
+}
+
+fn replication(ui: &mut Ui, endpoint: usize) {
+    let evidence = atlas();
+    let screens = &evidence["chembl"];
+    let key = ["total", "unbound"][endpoint];
+    ui.strong("Repeated structures across papers");
+    for (label, species) in [("Rat", "Rattus norvegicus"), ("Mouse", "Mus musculus")] {
+        let r = &screens[format!("{species} {key}")];
+        line(ui, label, format!("{} of {} structures", r["multiDocumentGraphs"], r["graphs"]));
+    }
+    small(ui, "Exact molecular graphs after screening. Papers can reuse observations or study different strains, doses and sampling times.");
+    if endpoint == 1 {
+        let issue = &evidence["ratGenotypes"];
+        let arms = &issue["comparisons"];
+        ui.strong("Genotype conflict · Withheld");
+        ui.label(format!("{} describes knockout rats. Of {} values, {} match wild type and {} match knockout in the source supplement.",
+            word(&issue["assay"]), issue["databaseRows"], arms["WT"], arms["KO"]));
+        small(ui, "Compared to three decimal places. Includes uncertain chemical identities. No automatic relabeling. See sheet 7 of 10.1021/acs.jmedchem.0c02011.s002.");
+    }
+    ui.collapsing("Which membrane was measured?", |ui| {
+        let overlap = &evidence["sameProgramOverlap"];
+        ui.label("GI PAMPA uses a gastrointestinal membrane. The two NCATS brain-lipid datasets are separate studies of passive permeability.");
+        line(ui, "Shared brain-lipid structures", overlap["shared"].to_string());
+        line(ui, "Opposite sides of the cutoff", overlap["comparisons"]["oppositeSides"].to_string());
+        small(ui, "Cutoff of 10 × 10⁻⁶ cm/s. Both screens came from NCATS. Agreement cannot establish replication across labs or exposure in a living brain.");
+        let queue = &evidence["brainLipidReviewOnly"];
+        let kept = &queue["structureReview"]["passedGraphs"]["outsideBothFlags"];
+        ui.strong("Follow-up only");
+        ui.label(format!("{} of {} structures remain after reviewing assay, identity and family flags. {} above and {} below the cutoff.",
+            kept["graphs"], queue["uniqueGraphs"], kept["above10"], kept["below10"]));
+        small(ui, "The family check used the 132-record development set. Other overlap may remain. None entered training.");
+    });
+}
+
 pub(super) fn learning() -> &'static J {
     static R: OnceLock<J> = OnceLock::new();
     R.get_or_init(|| {
@@ -192,7 +230,13 @@ impl State {
                 "Unbound results   ·   {} undetermined   ·   {} absent",
                 x["explicitMissingUnbound"], x["absentUnbound"]
             ));
-            small(ui, word(&x["interpretation"]));
+            if self.study == 0 {
+                let source = &atlas()["friden"];
+                small(ui, &format!("Table S6 · {} pairs have one rat. {} rows cite earlier work. {} unbound values reappear in a later compilation.",
+                    source["smallerReportedN"]["1"], source["earlierSourceFlag"], source["morales"]["citedS6"]));
+            } else {
+                small(ui, word(&x["interpretation"]));
+            }
             ui.collapsing("Study source and limits",|ui|{
                 ui.label(format!("{}   ·   DOI {}",word(&x["document"]),word(&x["doi"])));
                 ui.label(format!("Total {}   ·   Unbound {}",word(&x["totalId"]),word(&x["unboundId"])));
@@ -234,6 +278,7 @@ impl State {
                 small(ui,"First applicable reason per stage. Missing values stay separate from zeros. The earlier assay catalog used different search terms and may overlap.");
             });
         });
+        block(ui, |ui| replication(ui, self.endpoint));
         let q = review();
         let reasons = &q["disposition"];
         block(ui, |ui| {
@@ -400,9 +445,16 @@ mod tests {
                             panel.show(&mut draw);
                             panel.label("0.225");
                             panel.label("BPR   ·   Total brain / plasma");
+                            panel.label("25 of 971 structures");
+                            panel.click("Which membrane was measured?", &mut draw);
+                            panel.label("Opposite sides of the cutoff");
+                            panel.label("Follow-up only");
+                            check(&panel);
                             panel.section(OPTIONS[0], OPTIONS[1], &mut draw);
                             panel.show(&mut draw);
                             panel.label("K(p,uu,brain)   ·   Unbound brain / plasma");
+                            panel.label("17 of 448 structures");
+                            panel.label("Genotype conflict · Withheld");
                             panel.label("0.225");
                             check(&panel);
                         } else {

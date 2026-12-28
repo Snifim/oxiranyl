@@ -330,6 +330,8 @@ impl Evidence {
             "comparisonSelection":balance::selection(self.choice),
             "neuralDevelopment":balance::neural(),
             "brainExposure":transfer::exposure(), "coReportedExposure":transfer::review(), "representationLearning":transfer::learning(),
+            "endpointAudit":transfer::atlas(),
+            "endpointSources":data::json(include_str!("../../../benchmarks/bbb-atlas-sources.json")),
             "transferSelection":self.transfer.selection(),
             "transferPlan":include_str!("../../../docs/bbb-0103-plan.md"),
             "sourceDigests":data::json(include_str!("../../../benchmarks/exposure-sources-0103.json")),
@@ -389,6 +391,10 @@ mod tests {
         assert_eq!(packet["selection"]["method"], "logit");
         assert_eq!(packet["selection"]["page"], "Earlier models");
         assert_eq!(packet["sourceAudit"]["admitted"], 0);
+        assert_eq!(packet["endpointAudit"]["admittedForTraining"], 0);
+        assert_eq!(packet["endpointAudit"]["admittedForIndependentValidation"], 0);
+        assert_eq!(packet["endpointAudit"]["ratGenotypes"]["assay"], "CHEMBL4823491");
+        assert_eq!(packet["endpointSources"]["schema"], "oxiranyl-bbb-atlas-sources/1");
         assert_eq!(list(&packet["sourceAudit"]["sources"]).len(), 4);
         assert_eq!(packet["primary"], "0.24");
         assert_eq!(packet["independentValidation"], false);

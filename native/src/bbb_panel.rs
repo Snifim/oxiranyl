@@ -3,7 +3,7 @@ use super::*;
 use base64::{engine::general_purpose::STANDARD, Engine};
 
 const ENDPOINTS: [(&str, &str); 5] = [
-    ("pampa", "High passive permeability"),
+    ("pampa", "GI PAMPA"),
     ("pgp", "P-gp substrate"),
     ("bcrp", "BCRP substrate"),
     ("logBB", "Total logBB"),
@@ -379,6 +379,7 @@ pub fn results(ui: &mut Ui, r: &J) {
     ui.add_space(8.);
     ui.heading("Transport and exposure");
     small(ui,"Expand a row for its definition and test error. Outside domain means insufficient similarity for an estimate.");
+    small(ui,"GI PAMPA models a gastrointestinal membrane. Brain-lipid permeability and brain exposure require separate evidence.");
     for (k, name) in ENDPOINTS {
         let v = &p["outputs"][k];
         let text = match (k, v["value"].as_f64()) {
@@ -390,7 +391,7 @@ pub fn results(ui: &mut Ui, r: &J) {
         ui.push_id(k,|ui| {
             ui.collapsing(format!("{name}     {text}"),|ui|{
                 let desc=match k{
-                    "pampa"=>"NCATS PAMPA at pH 7.4. Score for permeability above 100 × 10⁻⁶ cm/s across an artificial membrane.",
+                    "pampa"=>"NCATS AID 1508612 · GI PAMPA at pH 7.4, 30 minutes. The score estimates the High class (>100 × 10⁻⁶ cm/s). It has no units. The brain-lipid assay uses a different membrane and threshold.",
                     "pgp"|"bcrp"=>"Substrate classification only. Inhibition, transport rate and net brain uptake are separate questions.",
                     "logBB"=>"Estimated log₁₀ total brain to blood concentration ratio. Source conditions vary.",
                     _=>"Estimated unbound brain to plasma ratio in rats. Only 14 held-out structures. Error is reported in log₁₀ units.",
@@ -504,6 +505,23 @@ fn layout_keeps_reference_and_model_cards_in_bounds() {
             for (s, b, _) in &panel.labels {
                 assert!(b.right() <= width + 1., "clipped at {width} {s} {b:?}")
             }
+            assert!(panel.labels.iter().any(|l| l.0.contains("gastrointestinal membrane")));
+            panel.click("GI PAMPA     0.400   ·   score", |ui| results(ui, &r));
+            panel.show(|ui| results(ui, &r));
+            assert!(panel.labels.iter().any(|l| l.0.contains("AID 1508612")));
+            for (s, b, _) in &panel.labels {
+                assert!(b.right() <= width + 1., "{width} {scale} {s}");
+            }
+            let mut outside = r.clone();
+            let gi = &mut outside["panel"]["outputs"]["pampa"];
+            gi["supported"] = J::from(false);
+            gi["similarity"] = J::from(0.1);
+            gi.as_object_mut().unwrap().remove("value");
+            panel.show(|ui| results(ui, &outside));
+            assert!(panel.labels.iter().any(|l| l.0.contains("GI PAMPA") && l.0.contains("Outside domain")));
+            outside["panel"]["status"] = J::from("Withheld");
+            panel.show(|ui| results(ui, &outside));
+            assert!(!panel.labels.iter().any(|l| l.0.contains("GI PAMPA")));
             panel.show(|ui| references(ui, &r, &[None, None, None]));
             for (s, b, _) in &panel.labels {
                 assert!(b.right() <= width + 1., "clipped at {width} {s} {b:?}")

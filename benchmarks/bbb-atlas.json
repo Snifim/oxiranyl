@@ -1,0 +1,476 @@
+{
+  "admittedForIndependentValidation": 0,
+  "admittedForTraining": 0,
+  "b3db": {
+    "graphs": 1058,
+    "multicomponent": 7,
+    "multipleCitationKeys": 813,
+    "parsedRows": 1058,
+    "referenceGroups": {
+      "A": 243,
+      "B": 663,
+      "C": 3,
+      "D": 149
+    },
+    "repeatedCitationToken": 575,
+    "repeatedGraphs": 0,
+    "rows": 1058
+  },
+  "brainLipidReviewOnly": {
+    "firstDisposition": {
+      "above10": 501,
+      "ambiguous": 4,
+      "below10": 500,
+      "conflicting": 3,
+      "multicomponent": 32
+    },
+    "structureReview": {
+      "developmentGraphs": 132,
+      "passedGraphs": {
+        "containsExcluded": 176,
+        "developmentLinked": 7,
+        "families": 455,
+        "graphs": 716,
+        "largestFamily": 78,
+        "mixedSides": 32,
+        "outsideBothFlags": {
+          "above10": 280,
+          "below10": 254,
+          "families": 407,
+          "graphs": 534
+        }
+      },
+      "screen": {
+        "composition": 8,
+        "incompleteTautomers": 36,
+        "screened": 716,
+        "unresolvedStereo": 240,
+        "unsupported": 1
+      }
+    },
+    "uniqueGraphs": 1040
+  },
+  "chembl": {
+    "Mus musculus total": {
+      "documents": 282,
+      "graphs": 692,
+      "multiDocumentFlags": {
+        "geneticPerturbation": 2,
+        "missingStrain": 15,
+        "multipleNamedStrains": 7
+      },
+      "multiDocumentGraphs": 26,
+      "multicomponent": 0,
+      "parsedRows": 994,
+      "repeatedGraphs": 162,
+      "rows": 994
+    },
+    "Mus musculus unbound": {
+      "documents": 81,
+      "graphs": 221,
+      "multiDocumentFlags": {
+        "inVitroLanguage": 1,
+        "missingStrain": 3,
+        "multipleNamedStrains": 3
+      },
+      "multiDocumentGraphs": 7,
+      "multicomponent": 0,
+      "parsedRows": 280,
+      "repeatedGraphs": 35,
+      "rows": 280
+    },
+    "Rattus norvegicus total": {
+      "documents": 386,
+      "graphs": 971,
+      "multiDocumentFlags": {
+        "inVitroLanguage": 3,
+        "missingStrain": 15,
+        "multipleNamedStrains": 3
+      },
+      "multiDocumentGraphs": 25,
+      "multicomponent": 0,
+      "parsedRows": 1218,
+      "repeatedGraphs": 154,
+      "rows": 1218
+    },
+    "Rattus norvegicus unbound": {
+      "documents": 125,
+      "graphs": 448,
+      "multiDocumentFlags": {
+        "geneticPerturbation": 6,
+        "inVitroLanguage": 1,
+        "missingStrain": 10,
+        "multipleNamedStrains": 3
+      },
+      "multiDocumentGraphs": 17,
+      "multicomponent": 0,
+      "parsedRows": 504,
+      "repeatedGraphs": 35,
+      "rows": 504
+    }
+  },
+  "daoodRat": {
+    "graphs": 85,
+    "multicomponent": 0,
+    "parsedRows": 85,
+    "repeatedGraphs": 0,
+    "rows": 85
+  },
+  "definitions": {
+    "families": "0.103 structural components within two NCATS brain studies and 132 development records only.",
+    "flags": "Overlapping review flags. Unflagged studies can still share sources.",
+    "graph": "As supplied, isomeric canonical SMILES. Repeats include citations.",
+    "passive": "Brain-lipid and GI cutoffs in 10^-6 cm/s. Bounds remain censored."
+  },
+  "friden": {
+    "cassettes": 19,
+    "comparison": {
+      "sourceApproximation": 1,
+      "totalExact": 13,
+      "totalWithinHalfStep": 28,
+      "unboundExact": 34,
+      "unboundWithinHalfStep": 7,
+      "unstableMissing": 2
+    },
+    "doseOtherThanNominal": 19,
+    "earlierSourceFlag": 3,
+    "literature": {
+      "methodCounts": {
+        "Mouse Homogenate binding": 76,
+        "Rat Homogenate binding": 15,
+        "Rat Microdialysis": 54
+      },
+      "repeatedNameSpeciesMethod": 14,
+      "repeatedRatMicrodialysis": 3,
+      "rows": 145
+    },
+    "morales": {
+      "citedS6": 23,
+      "methodCounts": {
+        "Human MD": 1,
+        "Mice Homog": 3,
+        "Mice MD": 1,
+        "Mice Slice": 7,
+        "Monkey MD": 1,
+        "Rat Homog": 45,
+        "Rat MD": 53,
+        "Rat Slice": 46
+      },
+      "rows": 157,
+      "unbound": {
+        "exact": 23
+      }
+    },
+    "numericPairs": 41,
+    "primaryRows": 43,
+    "reportedDoseRange": [
+      1.0,
+      4.0
+    ],
+    "smallerReportedN": {
+      "1": 2,
+      "3": 1,
+      "4": 9,
+      "5": 23,
+      "6": 6
+    }
+  },
+  "ledger": "de7ab25aa1c93ca150a3ad40d1be5636aa76092b80d3219c1ebe890a07f4d12e",
+  "legacyInputs": {
+    "PAMPA.csv": "d5f4dad829f4a2972aa9a08a8cfbb74618d4ad7e9d5600b0e5c1f2df6fd381e6",
+    "abc.xlsx": "06ae53b432186a89dfd4c5a0be34f23de101780380a1a24f8023040c77cc2b03",
+    "regression.tsv": "1be4e33ab1fa1d99897541b6e0a9a00cd6061cf970a36dc838e640407735eba1",
+    "unbound.pdf": "f28cd2a4ee69365775ed3372fa56ae059f8a6f5f3429ade25d2f79e080d7722c"
+  },
+  "membrane": {
+    "NCATS GI": {
+      "atBoundary": {},
+      "boundary": 100,
+      "categories": {
+        "High": 1384,
+        "Low": 295,
+        "Moderate": 356,
+        "N/F": 495
+      },
+      "cids": 2528,
+      "conflictingCIDPhenotypes": 0,
+      "conflictingPublishedCalls": 0,
+      "graphs": 2528,
+      "multicomponent": 22,
+      "parsedRows": 2530,
+      "rawRelation": {
+        "exact": 1551,
+        "lowerBound": 484,
+        "unreported": 495
+      },
+      "repeatedGraphs": 2,
+      "rows": 2530,
+      "thresholdMismatches": 0
+    },
+    "NCATS brain": {
+      "atBoundary": {
+        "Low": 2
+      },
+      "boundary": 10,
+      "categories": {
+        "High": 202,
+        "Low": 171,
+        "Moderate": 65
+      },
+      "cids": 437,
+      "conflictingCIDPhenotypes": 1,
+      "conflictingPublishedCalls": 1,
+      "graphs": 437,
+      "multicomponent": 32,
+      "parsedRows": 438,
+      "rawRelation": {
+        "exact": 420,
+        "lowerBound": 17,
+        "upperBound": 1
+      },
+      "repeatedGraphs": 1,
+      "rows": 438,
+      "thresholdMismatches": 0
+    },
+    "NCATS natural products": {
+      "atBoundary": {
+        "Moderate/High": 2
+      },
+      "boundary": 10,
+      "categories": {
+        "Low": 356,
+        "Moderate/High": 255
+      },
+      "conflictingPublishedCalls": 0,
+      "graphs": 609,
+      "multicomponent": 0,
+      "parsedRows": 611,
+      "rawRelation": {
+        "exact": 376,
+        "lowerBound": 7,
+        "upperBound": 228
+      },
+      "repeatedGraphs": 2,
+      "rows": 611,
+      "thresholdMismatches": 0
+    }
+  },
+  "primary": "0.24",
+  "ratGenotypes": {
+    "absoluteTolerance": 0.0005,
+    "admitted": 0,
+    "assay": "CHEMBL4823491",
+    "comparisons": {
+      "KO": 0,
+      "WT": 28,
+      "both": 0,
+      "graphMatch": 13,
+      "idMatch": 26,
+      "nameOnly": 1,
+      "neither": 0,
+      "passesStructureScreen": 20,
+      "reportedParent": 1
+    },
+    "databaseRows": 28,
+    "document": "CHEMBL4823245",
+    "issue": "Database specifies P-gp knockout. Compare both source columns. Hold entire assay.",
+    "measuredOrDerived": {
+      "KO": 47,
+      "WT": 46
+    },
+    "reviewedForTraining": false,
+    "sourcePanel": 50,
+    "strictIdentityComparisons": {
+      "WT": 10
+    }
+  },
+  "rdkit": "2026.09.3",
+  "sameProgramOverlap": {
+    "comparisons": {
+      "oppositeSides": 2,
+      "sameSide": 4
+    },
+    "independentLabsVerified": 0,
+    "shared": 6
+  },
+  "schema": "oxiranyl-bbb-atlas/1",
+  "scope": "Retrospective source audit. No training, new measurements or independent validation.",
+  "sharedGraphs": {
+    "B3DB quantitative": {
+      "Biogen MDR1": 12,
+      "Daood BCRP": 57,
+      "Daood Pgp": 67,
+      "Daood rat": 57,
+      "Kotze BCRP": 9,
+      "Kotze MDR1": 45,
+      "Mus musculus total": 4,
+      "Mus musculus unbound": 4,
+      "NCATS GI": 15,
+      "NCATS brain": 17,
+      "NCATS natural products": 7,
+      "Rattus norvegicus total": 35,
+      "Rattus norvegicus unbound": 32
+    },
+    "Biogen MDR1": {
+      "Daood BCRP": 6,
+      "Daood Pgp": 10,
+      "Daood rat": 3,
+      "Kotze BCRP": 6,
+      "Kotze MDR1": 9,
+      "Mus musculus total": 6,
+      "Mus musculus unbound": 7,
+      "NCATS GI": 29,
+      "NCATS brain": 6,
+      "NCATS natural products": 3,
+      "Rattus norvegicus total": 10,
+      "Rattus norvegicus unbound": 8
+    },
+    "Daood BCRP": {
+      "Daood Pgp": 38,
+      "Daood rat": 13,
+      "Kotze BCRP": 18,
+      "Kotze MDR1": 36,
+      "Mus musculus total": 1,
+      "Mus musculus unbound": 2,
+      "NCATS GI": 11,
+      "NCATS brain": 7,
+      "NCATS natural products": 7,
+      "Rattus norvegicus total": 7,
+      "Rattus norvegicus unbound": 5
+    },
+    "Daood Pgp": {
+      "Daood rat": 25,
+      "Kotze BCRP": 7,
+      "Kotze MDR1": 24,
+      "Mus musculus total": 4,
+      "Mus musculus unbound": 6,
+      "NCATS GI": 10,
+      "NCATS brain": 14,
+      "NCATS natural products": 14,
+      "Rattus norvegicus total": 15,
+      "Rattus norvegicus unbound": 21
+    },
+    "Daood rat": {
+      "Kotze BCRP": 3,
+      "Kotze MDR1": 6,
+      "Mus musculus total": 2,
+      "Mus musculus unbound": 2,
+      "NCATS GI": 4,
+      "NCATS brain": 6,
+      "NCATS natural products": 3,
+      "Rattus norvegicus total": 26,
+      "Rattus norvegicus unbound": 26
+    },
+    "Kotze BCRP": {
+      "Kotze MDR1": 10,
+      "Mus musculus total": 1,
+      "Mus musculus unbound": 3,
+      "NCATS GI": 6,
+      "NCATS brain": 0,
+      "NCATS natural products": 2,
+      "Rattus norvegicus total": 0,
+      "Rattus norvegicus unbound": 3
+    },
+    "Kotze MDR1": {
+      "Mus musculus total": 3,
+      "Mus musculus unbound": 5,
+      "NCATS GI": 6,
+      "NCATS brain": 4,
+      "NCATS natural products": 0,
+      "Rattus norvegicus total": 6,
+      "Rattus norvegicus unbound": 12
+    },
+    "Mus musculus total": {
+      "Mus musculus unbound": 40,
+      "NCATS GI": 7,
+      "NCATS brain": 5,
+      "NCATS natural products": 1,
+      "Rattus norvegicus total": 52,
+      "Rattus norvegicus unbound": 8
+    },
+    "Mus musculus unbound": {
+      "NCATS GI": 5,
+      "NCATS brain": 1,
+      "NCATS natural products": 0,
+      "Rattus norvegicus total": 10,
+      "Rattus norvegicus unbound": 29
+    },
+    "NCATS GI": {
+      "NCATS brain": 59,
+      "NCATS natural products": 7,
+      "Rattus norvegicus total": 2,
+      "Rattus norvegicus unbound": 9
+    },
+    "NCATS brain": {
+      "NCATS natural products": 6,
+      "Rattus norvegicus total": 5,
+      "Rattus norvegicus unbound": 6
+    },
+    "NCATS natural products": {
+      "Rattus norvegicus total": 2,
+      "Rattus norvegicus unbound": 1
+    },
+    "Rattus norvegicus total": {
+      "Rattus norvegicus unbound": 62
+    },
+    "Rattus norvegicus unbound": {}
+  },
+  "sources": "62b1c0ab8c6f906ccb236627a29f7b07efa2e252ee69e50fa10d1b0fba5efab1",
+  "transport": {
+    "Biogen MDR1": {
+      "graphs": 2642,
+      "missing": 879,
+      "multicomponent": 3,
+      "parsedRows": 2642,
+      "releaseRows": 3521,
+      "repeatedGraphs": 0,
+      "rows": 2642
+    },
+    "Daood BCRP": {
+      "graphs": 507,
+      "labels": {
+        "0": 254,
+        "1": 253,
+        "missing": 8287
+      },
+      "multicomponent": 0,
+      "parsedRows": 507,
+      "repeatedGraphs": 0,
+      "rows": 507
+    },
+    "Daood Pgp": {
+      "graphs": 607,
+      "labels": {
+        "0": 310,
+        "1": 297,
+        "missing": 8187
+      },
+      "multicomponent": 30,
+      "parsedRows": 607,
+      "repeatedGraphs": 0,
+      "rows": 607
+    },
+    "Kotze BCRP": {
+      "arithmeticRatios": 3,
+      "graphs": 32,
+      "multiSourceGraphs": 9,
+      "multicomponent": 0,
+      "parsedRows": 50,
+      "repeatedGraphs": 9,
+      "rows": 52,
+      "sourceLabels": 12,
+      "spansStudyCutoff": 0
+    },
+    "Kotze MDR1": {
+      "arithmeticRatios": 0,
+      "graphs": 107,
+      "multiSourceGraphs": 48,
+      "multicomponent": 3,
+      "parsedRows": 227,
+      "repeatedGraphs": 48,
+      "rows": 227,
+      "sourceLabels": 24,
+      "spansStudyCutoff": 23
+    }
+  }
+}

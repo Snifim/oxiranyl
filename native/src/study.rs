@@ -564,8 +564,8 @@ impl App {
         }
         ui.strong(&self.study.filename);
         ui.label(format!(
-            "{} chains   ·   {} residues",
-            self.jobs.custom["chains"], self.jobs.custom["residues"]
+            "{} {}   ·   {} residues",
+            self.jobs.custom["chains"], if self.jobs.custom["chains"] == 1 {"chain"} else {"chains"}, self.jobs.custom["residues"]
         ));
         small(
             ui,

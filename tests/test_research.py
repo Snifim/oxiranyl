@@ -122,6 +122,12 @@ class Research(unittest.TestCase):
         h=r.html(dict(project="<script>",forms=[],warning="Mock",value="</pre>",name="A",rdkit="Mock",revision=1,comparison=dict(limit="Test")))
         self.assertNotIn("<script>",h)
         self.assertIn("&lt;/pre&gt;",h)
+        forms = [dict(name="Duplicate",state=id_,bbb=dict(score=score),sourceOverlap=False,
+                      imported=False,logD74=dict(status="Mock"),png="AA==") for id_,score in [("a",.2),("b",.6)]]
+        h=r.html(dict(project="Mock",forms=forms,warning="Mock",name="A",rdkit="Mock",
+                      revision=1,comparison=dict(limit="Test")))
+        for state in ("a","b"):
+            self.assertEqual(h.count("Duplicate · "+state),3)
 
     def test_identical_graphs_and_unusable_pair(self):
         p=dict(states=[],assays=[])
@@ -181,6 +187,8 @@ class BoundControls(unittest.TestCase):
         d=r.series(self.p,"p","clogp","B")
         self.assertFalse(d["ratios"])
         self.assertEqual({a["state"] for a in d["ledger"]},{"s","other"})
+        self.assertEqual(d["accounting"]["ratioUnresolved"],1)
+        self.assertEqual({a["ratioUse"] for a in d["ledger"]},{"unresolved"})
         self.assertTrue(all("Different chemical states" in a["ratioNote"] for a in d["ledger"]))
 
     def test_unresolved_assay_and_overlapping_summaries(self):
@@ -235,3 +243,46 @@ class BoundControls(unittest.TestCase):
         self.assertEqual(group["n"],2)
         self.assertIn("SD 2 nM · reported n=3",group["observations"][0]["reading"])
         self.assertIn("SEM 2 nM · reported n=8",group["observations"][1]["reading"])
+        self.assertEqual(group["kind"], "Summary records")
+        self.b.update(n="",uncertainty="",uncertainty_type="")
+        mixed, = r.series(self.p,"p","clogp","")["replicates"]
+        self.assertEqual(mixed["kind"], "Mixed summary and single readings")
+        self.assertEqual([m["kind"] for m in mixed["observations"]], ["Summary","Single reading"])
+
+    def test_decimal_order_and_cliff(self):
+        self.a["value"] = "1.231"
+        equal = dict(self.a,unit="pM",value="1231")
+        self.assertEqual(r.potency(self.a),r.potency(equal))
+        for value, expected in [("12.3099999999999999999999999999999",False),
+                                ("12.31",True),("12.310000000000000000000000001",True)]:
+            other = dict(self.a,value=value)
+            self.assertEqual(r.tenfold(equal,other),expected)
+            self.assertEqual(r.tenfold(other,equal),expected)
+        self.p["assays"] = []
+        for id_, x, row in [("c",1,self.a),("b",1,equal),("a",2,dict(self.a,value="1.23100000000000000001"))]:
+            self.p["states"].append(dict(self.p["states"][0], id=id_, compound=id_, properties=dict(clogp=x)))
+            self.p["assays"].append(dict(id=id_,row=dict(row,state=id_)))
+        for _ in range(2):
+            d = r.series(self.p,"c","clogp","")
+            self.assertEqual([row["id"] for row in d["rows"]],["b","c","a"])
+            self.assertAlmostEqual(d["rho"],-1.)
+            html = r.html(dict(project="test",forms=[],warning="Mock",name="A",rdkit="Mock",
+                               revision=1,comparison=dict(limit="Test"),sar=d))
+            self.assertIn("Example · b · b", html)
+            self.p["assays"].reverse()
+
+    def test_ledger_conservation(self):
+        for rel,roles,ratio in [("=",["primary","paired"],"point"), (">",["primary","excluded"],"bound")]:
+            self.b["qualifier"] = rel
+            d = r.series(self.p,"p","clogp","B",parents={"s":"mock"})
+            c = d["accounting"]
+            self.assertEqual(c["observations"],c["primary"]+c["paired"]+c["excluded"])
+            self.assertEqual(c["plottedGraphs"],1)
+            self.assertEqual(c["flagged"],2)
+            self.assertEqual(c["ratioPoints"]+c["ratioBounds"],1)
+            self.assertEqual([a["role"] for a in d["ledger"]],roles)
+            self.assertEqual({a["ratioUse"] for a in d["ledger"]},{ratio})
+        self.a["qualifier"]=">"
+        d = r.series(self.p,"p","clogp","B")
+        self.assertEqual(d["accounting"]["ratioUnresolved"],1)
+        self.assertEqual(d["accounting"]["excluded"],2)

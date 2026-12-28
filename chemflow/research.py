@@ -1,7 +1,7 @@
 """Read-only project analysis. Assay rows are never expanded to every chemical form."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from html import escape
-from math import log10, isfinite, sqrt
+from math import log10, sqrt
 from statistics import mean
 import base64
 import json
@@ -80,11 +80,33 @@ def spearman(points):
     return sum((a-mx)*(b-my) for a,b in zip(x,y))/den if den else None
 
 
-def potency(row):
-    x = float(row["value"])
+def exact_concentration(row):
+    from decimal import Decimal
     if (row["endpoint"] in ("IC50","EC50","Ki","Kd") and row["qualifier"] == "="
-            and row["unit"] in EXPONENT and x > 0 and isfinite(x)):
-        return EXPONENT[row["unit"]] - log10(x)
+            and row["unit"] in EXPONENT and 0 < float(row["value"]) < float("inf")):
+        # Unit changes must not round significant digits or break rank ties.
+        _, digits, exponent = Decimal(str(row["value"])).as_tuple()
+        return Decimal((0, digits, exponent - EXPONENT[row["unit"]]))
+
+
+def potency(row):
+    from decimal import localcontext
+    x = exact_concentration(row)
+    if x is not None:
+        with localcontext() as ctx:
+            ctx.prec = 32
+            return float(x.log10().copy_negate())
+
+
+def tenfold(a, b):
+    from decimal import Decimal
+    low, high = sorted((exact_concentration(a), exact_concentration(b)))
+    _, digits, exponent = low.as_tuple()
+    return high >= Decimal((0, digits, exponent + 1))
+
+
+def reading_kind(row):
+    return "Summary" if row["uncertainty_type"] or (row["n"] and int(row["n"]) > 1) else "Single reading"
 
 
 def ratio_bound(primary, counter):
@@ -132,7 +154,6 @@ UNRESOLVED = {"", "-", "—", "na", "n/a", "none", "unknown", "unspecified",
 
 def assay_readiness(assays, primary_ids, parents, states=None):
     """Review every observed record. Diagnostic counts never establish study independence."""
-    from collections import Counter
     groups = defaultdict(set)
     records = []
     mapped = Counter()
@@ -149,8 +170,8 @@ def assay_readiness(assays, primary_ids, parents, states=None):
             flagged.append("Unresolved " + ", ".join(unresolved))
         if ambiguous(r):
             flagged.append("Whitespace in measurement identity")
-        summary = bool(r["uncertainty_type"] or (r["n"] and int(r["n"])>1))
-        category = "Summary" if summary else "Single reading"
+        category = reading_kind(r)
+        summary = category == "Summary"
         if r["uncertainty_type"] and (not r["n"] or int(r["n"])<2):
             flagged.append("Uncertainty lacks a reported n of at least two")
         if summary and not r["uncertainty_type"]:
@@ -249,10 +270,13 @@ def series(p, ref, descriptor, counter, graphs=None, counter_construct="", paren
             if (all(label.casefold() not in UNRESOLVED for label in ids) and len(set(ids)) == len(items) and None not in values
                     and len({(r["state"],r["construct"]) for r in source}) == 1):
                 row = source[0]
-                replicates.append(dict(state=row["state"], name=states[row["state"]]["name"],
+                kinds = {reading_kind(r) for r in source}
+                kind = ("Mixed summary and single readings" if len(kinds)>1 else
+                        "Summary records" if "Summary" in kinds else "Single readings")
+                replicates.append(dict(kind=kind, state=row["state"], name=states[row["state"]]["name"],
                     target=row["target"], construct=row["construct"], n=len(values),
                     low=min(values), high=max(values), spread=max(values)-min(values),
-                    observations=[dict(id=a["id"],replicate=label,pActivity=v,reading=measurement(a["row"]))
+                    observations=[dict(id=a["id"],kind=reading_kind(a["row"]),replicate=label,pActivity=v,reading=measurement(a["row"]))
                                   for a,label,v in zip(items,ids,values,strict=True)]))
         for a in items:
             if len(items) != 1:
@@ -263,7 +287,7 @@ def series(p, ref, descriptor, counter, graphs=None, counter_construct="", paren
                 valid[key] = a
     constructs = {a["row"]["construct"] for (_,other),items in groups.items() if other for a in items}
     ratios = []
-    ratio_by_id, ratio_notes = {}, {}
+    ratio_by_id, ratio_notes, unresolved_ids = {}, {}, set()
     if counter and len(constructs) == 1:
         for (entity, other), a in singles.items():
             if other or (entity, True) not in singles:
@@ -273,6 +297,7 @@ def series(p, ref, descriptor, counter, graphs=None, counter_construct="", paren
             mismatch = b["row"]["state"] != state["id"]
             if mismatch or state["warnings"]:
                 reason = "Different chemical states" if mismatch else "Chemistry needs review"
+                unresolved_ids.update((a["id"],b["id"]))
                 ratio_notes[a["id"]] = ratio_notes[b["id"]] = "Ratio withheld · " + reason
                 continue
             label, point = ratio_bound(a["row"], b["row"])
@@ -319,11 +344,33 @@ def series(p, ref, descriptor, counter, graphs=None, counter_construct="", paren
                       reading=measurement(a["row"]), disposition=status[a["id"]]) for a in p["assays"]]
     primary_ids={a["id"] for (_,other),items in groups.items() if not other for a in items}
     readiness=assay_readiness(p["assays"],primary_ids,parents or {},states)
-    rows.sort(key=lambda r: -r["y"])
+    flags = {row["id"]: row for row in readiness["records"]}
+    uses = dict.fromkeys(unresolved_ids,"unresolved")
+    counts = Counter(unresolved=len(unresolved_ids)//2)
+    for ratio in ratios:
+        use = ("point" if ratio["point"] is not None else
+               "bound" if ratio["display"].startswith(("<",">","≤","≥")) else "unresolved")
+        uses[ratio["primaryID"]] = uses[ratio["counterID"]] = use
+        counts[use] += 1
+    roles = Counter()
+    numbers = {entry["id"]: i for i,entry in enumerate(decisions,1)}
+    for row in rows:
+        row["number"] = numbers[row["id"]]
+    for decision in decisions:
+        decision["number"] = numbers[decision["id"]]
+        role = {"Primary point":"primary", "Paired counter record":"paired"}.get(decision["disposition"], "excluded")
+        decision.update(flags[decision["id"]], role=role, ratioUse=uses.get(decision["id"], "none"))
+        roles[role] += 1
+    graphs = [(parents or {}).get(r["state"]) for r in rows]
+    accounting = dict(observations=len(decisions), primary=roles["primary"], paired=roles["paired"],
+                      excluded=roles["excluded"], flagged=readiness["flagged"], ratioPoints=counts["point"],
+                      ratioBounds=counts["bound"], ratioUnresolved=counts["unresolved"],
+                      plottedGraphs=len(set(filter(bool,graphs))), plottedUnknown=sum(not g for g in graphs))
+    rows.sort(key=lambda r: (exact_concentration(r["row"]), r["id"]))
     return dict(reference=ref, withheld=withheld, context={k:anchor[k] for k in CONTEXT}, scope=scope, descriptor=descriptor,
                 counter=counter, counterConstruct=counter_construct, ambiguousConstruct=len(constructs)>1,
-                readiness=readiness, ratios=ratios, ledger=decisions, rows=rows, exclusions=omitted, replicates=replicates, methods=METHOD,
-                rho=spearman([(r["x"],r["y"]) for r in rows]))
+                accounting=accounting, readiness=readiness, ratios=ratios, ledger=decisions, rows=rows, exclusions=omitted, replicates=replicates, methods=METHOD,
+                rho=spearman([(r["x"],exact_concentration(r["row"]).copy_negate()) for r in rows]))
 
 
 def depict(mol, highlight=()):
@@ -382,8 +429,10 @@ def structures(sar, molecules):
             possibilities = [(core,a,b) for core in fragments[j].keys() & fragments[i].keys()
                              for a in fragments[j][core] for b in fragments[i][core] if a != b]
             change = possibilities[0] if len(possibilities)==1 else None
-            sar["pairs"].append(dict(a=j,b=i,tanimoto=sim,delta=delta,change=change,
-                                      ambiguous=len(possibilities)>1,cliff=sim >= .8 and abs(delta)>=1))
+            large = tenfold(rows[j]["row"], row["row"])
+            sar["pairs"].append(dict(a=j,b=i,tanimoto=sim,delta=delta,change=change,tenfold=large,similar=sim>=.8,
+                                      ids=[rows[j]["id"],row["id"]],ambiguous=len(possibilities)>1,
+                                      cliff=sim >= .8 and large))
     sar["pairs"].sort(key=lambda r: (not r["cliff"],not r["change"],-r["tanimoto"]))
 
 
@@ -502,14 +551,14 @@ def html(report):
         return escape(f"{v:.4g}" if type(v) is float else str(v))
 
     def table(title, headers, rows):
-        parts.append("<h2>"+escape(title)+"</h2><table><thead><tr>")
+        parts.append("<h2>"+escape(title)+'</h2><div class="report-table" tabindex="0"><table><thead><tr>')
         parts.extend("<th>"+escape(h)+"</th>" for h in headers)
         parts.append("</tr></thead><tbody>")
         for row in rows:
             parts.append("<tr>"+"".join("<td>"+display(v)+"</td>" for v in row)+"</tr>")
-        parts.append("</tbody></table>")
+        parts.append("</tbody></table></div>")
 
-    parts.append("<style>table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.6em;"
+    parts.append("<style>.report-table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{min-width:6em}td,th{text-align:left;padding:.6em;"
                  "border-bottom:1px solid #ddd;overflow-wrap:anywhere}th{background:#eff3f2}"
                  "figure,tr{break-inside:avoid}p{line-height:1.5}h2{margin-top:1.6em}</style>")
     parts.append("<p>Registry revision "+display(report["revision"])+" · Focus "+display(report["name"])+
@@ -532,29 +581,37 @@ def html(report):
         primary=sar["context"]["target"]
         parts.append("<p>Primary "+display(primary)+" · Countertarget "+display(sar["counter"] or None)+
                      " · Spearman ρ "+display(sar["rho"])+"</p>")
-        table("Compared measurements",["State",sar["descriptor"],"Original","pActivity","Counter / primary"],
-              ((r["name"],r["x"],r["row"]["value"]+" "+r["row"]["unit"],r["y"],r["ratio"]) for r in rows))
+        def identity(r):
+            return f'#{r["number"]} · {r["name"]} · {r["state"]} · {r["id"]}'
+        if "accounting" in sar:
+            c = sar["accounting"]
+            parts.append(f'<p>{c["observations"]} observations · {c["primary"]} primary points · '
+                         f'{c["paired"]} paired counters · {c["excluded"]} excluded · {c["flagged"]} flagged for review</p>'
+                         f'<p>Ratios · {c["ratioPoints"]} exact · {c["ratioBounds"]} bounds · '
+                         f'{c["ratioUnresolved"]} unresolved. Counts are per pair.</p>')
+        table("Compared measurements",["State · State ID · Observation ID",sar["descriptor"],"Original","pActivity","Counter / primary"],
+              ((identity(r),r["x"],r["row"]["value"]+" "+r["row"]["unit"],r["y"],r["ratio"]) for r in rows))
         if sar.get("ambiguousConstruct"):
             parts.append("<p>Select one counter construct before comparing IC₅₀ ratios.</p>")
         if sar.get("ratios"):
             table("IC₅₀ counter / primary · bounds kept out of point comparisons",
                   ["State","Primary ID","Counter ID","Primary construct","Counter construct","Primary","Counter","Ratio or limit"],
-                  ((a["name"],a["primaryID"],a["counterID"],*a["constructs"],a["primary"],a["counter"],a["display"])
+                  ((a["name"]+" · "+a["state"],a["primaryID"],a["counterID"],*a["constructs"],a["primary"],a["counter"],a["display"])
                    for a in sar["ratios"]))
         if sar.get("ledger"):
-            table("Point analysis decisions",["ID","State","State ID","Scope","Target","Construct","Observation","Disposition","Ratio review"],
-                  ((a["id"],a["name"],a["state"],a["scope"],a["target"],a["construct"],a["reading"],a["disposition"],a["ratioNote"]) for a in sar["ledger"]))
+            table("Point analysis decisions",["ID","State","State ID","Scope","Target","Construct","Observation","Disposition","Ratio review","Record type","Review flags"],
+                  ((a["id"],a["name"],a["state"],a["scope"],a["target"],a["construct"],a["reading"],a["disposition"],a["ratioNote"],a.get("category")," · ".join(a.get("issues",[]))) for a in sar["ledger"]))
         if sar.get("replicates"):
             table("Replicates excluded from pooled comparisons",
-                  ["State","Target","Construct","Records","Low pActivity","High pActivity","Observation IDs"],
-                  ((a["name"],a["target"],a["construct"],a["n"],a["low"],a["high"],
+                  ["State","Type · independence unverified","Target","Construct","Records","Low pActivity","High pActivity","Observation IDs"],
+                  ((a["name"]+" · "+a["state"],a.get("kind"),a["target"],a["construct"],a["n"],a["low"],a["high"],
                     ", ".join(r["id"] for r in a["observations"])) for a in sar["replicates"]))
         if sar.get("pairs"):
-            table("Structural comparisons",["A","B","Δp (B − A)","Tanimoto","Change","Candidate cliff"],
-                  ((rows[r["a"]]["name"],rows[r["b"]]["name"],r["delta"],r["tanimoto"],
-                    " → ".join(r["change"][1:]) if r["change"] else None,r["cliff"]) for r in sar["pairs"]))
+            table("Structural comparisons",["A","B","Δp (B − A)","Tanimoto","At least tenfold","Similarity ≥ 0.80","Change","Candidate cliff"],
+                  ((identity(rows[r["a"]]),identity(rows[r["b"]]),r["delta"],r["tanimoto"],r.get("tenfold"),r.get("similar"),
+                    " → ".join(r["change"][1:]) if r["change"] else "Ambiguous mapping" if r.get("ambiguous") else "No mapping",r["cliff"]) for r in sar["pairs"]))
         if sar["exclusions"]:
-            table("Excluded observations",["State","Reason"],((r["name"],r["reason"]) for r in sar["exclusions"]))
+            table("Excluded observations",["State","Observation ID","Reason"],((r["name"],r["id"],r["reason"]) for r in sar["exclusions"]))
     if "scenario" in report:
         d=report["scenario"]
         parts.append("<h2>Ionization scenario</h2><p>"+display(d["mode"])+" · pKa "+display(d["pka"])+
@@ -563,21 +620,21 @@ def html(report):
         table("At the specified pH",["pH","Neutral fraction","logD","Low","High"],
               [[d["point"][k] for k in ("ph","neutral","logd","low","high")]])
     table("BBB input sensitivity · 0.24 raw scores",["State","Status","Score","Similarity","Source overlap","Fit overlap","Imported"],
-          ((f["name"],f["bbb"].get("label") or f["bbb"].get("status","No result"),f["bbb"].get("score"),
+          ((f["name"]+" · "+f["state"],f["bbb"].get("label") or f["bbb"].get("status","No result"),f["bbb"].get("score"),
             f["bbb"].get("similarity"),f["sourceOverlap"],f["bbb"].get("usedForFit"),f["imported"]) for f in report["forms"]))
     if any("logD74" in f for f in report["forms"]):
         parts.append("<p>Separate local predictions for the pH 7.4 endpoint. Ionization scenarios and BBB calls are unchanged. "
                      "Model trained on AstraZeneca measurements from ChEMBL via MoleculeNet.</p>")
         table("Predicted logD at pH 7.4",["State","Status","Estimate","Similarity","Parent in fit"],
-              ((f["name"],f["logD74"]["status"],f["logD74"].get("estimate"),f["logD74"].get("similarity"),
+              ((f["name"]+" · "+f["state"],f["logD74"]["status"],f["logD74"].get("estimate"),f["logD74"].get("similarity"),
                 f["logD74"].get("usedForFit")) for f in report["forms"] if "logD74" in f))
     parts.append("<p>"+display(report["comparison"]["limit"])+"</p>")
     for label, section in (("SAR", report.get("sar",{}).get("rows",[])),("Chemical forms",report["forms"])):
         parts.append("<h2>"+label+"</h2>")
         for row in section:
-            text = row["name"]
+            text = row["name"]+" · "+row["state"]
             if "y" in row:
-                text += f' · pActivity {row["y"]:.3f}'
+                text = identity(row) + f' · pActivity {row["y"]:.3f}'
             if row.get("png"):
                 parts.append('<figure><img alt="Structure" src="data:image/png;base64,'+row["png"]+
                              '"><figcaption>'+escape(text)+'</figcaption></figure>')

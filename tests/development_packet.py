@@ -22,7 +22,11 @@ FEATURES = {
     "ranking": ("test_ranking_study.RankingStudy.test_prior_receipts_and_coordinate_identity",
                 "test_ranking_study.RankingStudy.test_ten_families_same_draws_and_cross_case_swap",
                 "test_product_validation.TestPanel.test_held_parser_reference"),
-    "SAR": ("test_sar_roster.Roster.test_censored_bridge",
+    "SAR": ("test_sar.InventoryTests.test_bound_bridges",
+            "test_sar.InventoryTests.test_threshold_and_range",
+            "test_research.BoundControls.test_decimal_order_and_cliff",
+            "test_research.BoundControls.test_ledger_conservation",
+            "test_sar_roster.Roster.test_censored_bridge",
             "test_sar_roster.Roster.test_cross_series_support_and_collisions",
             "test_research.BoundControls.test_representative_overlap_and_placeholder_replicates",
             "test_research.BoundControls.test_full_inventory_beyond_pair_limit"),
@@ -30,7 +34,7 @@ FEATURES = {
             "test_intake_093.Intake.test_block_transitive_prior_even_via_excluded_rows"),
     "checkpoints": ("test_solvent_controls.SolventControls.test_atom_inspector_upgrade_preserves_timestep_and_checkpoint",),
 }
-BASE = "1b6f3e78bef1345cc41bd564249fe22d9a27aa1a"
+BASE = "2333022cad35d39856991e51a1259e568f25f55b"
 
 
 def check_log(text, run, relative_root):
@@ -109,7 +113,7 @@ def inventory(root):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-095.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-096.json"))
     expected={"reproducibility","SAR","BBB","auxiliary","poses","selection","sampling","release"}
     rows=claims["claims"]
     require(claims["schema"]=="oxiranyl-readiness/1" and len(rows)==len(expected)

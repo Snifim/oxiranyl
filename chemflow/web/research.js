@@ -262,9 +262,29 @@ export function studySetup(target,type,onSave,changeTab,current){
       if(r.score!=null)results.append(metric('BBB+ model score',r.score.toFixed(3),r.model+' · '+r.version));
       if(r.prediction!=null)results.append(metric(r.endpoint==='SI'?'log₁₀ ratio':r.endpoint==='CC50'?'pCC₅₀':'pIC₅₀',r.prediction.toFixed(3),'Empirical interval · '+r.interval.map(x=>x.toFixed(2)).join(' to ')));
       if(r.counts)results.append(el('p',r.target+' · '+r.protocol+' · '+r.time_h+' h · '+r.counts[0]+' development and '+r.counts[1]+' holdout records.'));
+      if(r.evidenceScope)results.append(el('p',r.evidenceScope));
+      if(r.inventory){
+        const audit=el('details');
+        audit.append(el('summary','Panel inventory · '+r.inventory.length+' records · '+r.excluded.length+' bounds excluded from fitting'),
+          table(['Observation','Series','Source','Partition','Use'],r.inventory.map(a=>[a.id,a.series,a.source,a.split,
+            a.relation==='='?'Point candidate':a.relation+' bound'])));
+        results.append(audit);
+      }
       for(const [title,m] of [['Grouped development',r.development],['Holdout',r.holdout]])if(m){
         results.append(el('h2',title),el('p',m.n+' records · '+m.groups+' groups · '+(m.abstention*100).toFixed(1)+'% withheld'));
-        if(m.mae!=null)results.append(el('p','MAE '+m.mae.toFixed(3)+' · Median baseline '+m.medianMAE.toFixed(3)+' · RMSE '+m.rmse.toFixed(3)+' · Spearman '+m.spearman.toFixed(3)));
+        if(m.bySeries){
+          const audit=el('details'),pct=x=>(100*x).toFixed(1)+'%';
+          results.append(el('p',m.called+' called · '+m.abstained+' abstained · 95% grouped bootstrap coverage range '+m.coverage95.map(pct).join(' to ')));
+          audit.append(el('summary','Review calls and abstentions by series'),
+            table(['Series','Eligible','Called','Abstained','Called MAE'],Object.entries(m.bySeries).map(([name,s])=>
+              [name,s.n,s.called,s.abstained,s.mae==null?'—':s.mae.toFixed(3)])),
+            table(['Observation','Series','Observed','Predicted','Nearest similarity'],m.rows.map(x=>
+              [x.id,x.series,x.observed.toFixed(3),x.predicted==null?'Abstained':x.predicted.toFixed(3),x.nearest.toFixed(3)])));
+          results.append(audit);
+          if(m.mae95)results.append(el('p','Called points only · 95% grouped bootstrap MAE range '+m.mae95.map(x=>x.toFixed(3)).join(' to ')+' · '+m.maeDraws+' of 500 draws with calls.'));
+          if(m.mae==null)results.append(el('p','Overall error withheld with fewer than three predictions.'));
+        }
+        if(m.mae!=null)results.append(el('p','Called MAE '+m.mae.toFixed(3)+' · Median baseline '+m.medianMAE.toFixed(3)+' · RMSE '+m.rmse.toFixed(3)+' · Spearman '+m.spearman.toFixed(3)));
       }
       if(r.reason||r.limit)results.append(el('p',r.reason||r.limit));
       results.append(el('p','Latest result available in Validation for this session. Export to keep a copy.'));

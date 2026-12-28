@@ -4,6 +4,8 @@ use base64::Engine;
 use egui::{pos2, vec2, Align2, Color32, FontId, Stroke, TextureHandle};
 use std::collections::HashMap;
 
+mod review;
+
 const DESCRIPTORS: [(&str, &str); 7] = [
     ("clogp", "cLogP"),
     ("tpsa_A2", "TPSA · Å²"),
@@ -26,6 +28,7 @@ pub(super) struct Analysis {
     drawings: HashMap<String, TextureHandle>,
     selected: usize,
     only_pairs: bool,
+    audit: review::Audit,
 }
 
 fn flag(v: &J) -> &'static str {
@@ -223,20 +226,31 @@ impl Analysis {
     }
     pub(super) fn sample(&mut self, p: &mut J) {
         let row = json!({"target":"Mock A","endpoint":"IC50","qualifier":"=","value":"10","unit":"nM",
-            "scope":"state","assay":"Demo","conditions":"pH 7.4","source":"Fictional","material":"Mock"});
-        p["assays"] = json!([{"id":"fixture","row":row}]);
+            "state":"alpha","construct":"Mock 1","scope":"state","assay":"Demo","conditions":"pH 7.4","source":"Fictional","material":"Mock"});
         self.reference = "fixture".into();
         self.confirmed = true;
         self.scenario =
             json!({"mode":"acid","ph":"4","pka":"4","logp":"1","span":"0","source":"Fictional"});
-        self.report = json!({"sar":{"context":row,"rows":[{"x":-0.1,"y":8,"name":"Ethanol","row":row},
-            {"x":-0.3,"y":7.3,"name":"Methanol","row":row}],"methods":"Display fixture only"},
+        let mut second=row.clone();
+        second["state"]=json!("bravo");
+        second["value"]=json!("50");
+        p["assays"]=json!([{"id":"fixture","row":row},{"id":"second","row":second}]);
+        self.report = json!({"observations":p["assays"],"sar":{"context":row,
+            "accounting":{"observations":2,"primary":2,"paired":0,"excluded":0,"flagged":0,
+                "ratioPoints":0,"ratioBounds":0,"ratioUnresolved":0},
+            "ledger":[{"name":"Ethanol","id":"fixture","number":1,"state":"alpha","reading":"10 nM","target":"Mock A",
+                "category":"Single reading","construct":"Mock 1","primaryContext":true,"role":"primary","disposition":"Primary point"},
+                {"name":"Methanol","id":"second","number":2,"state":"bravo","reading":"50 nM","target":"Mock A",
+                "category":"Single reading","construct":"Mock 1","primaryContext":true,"role":"primary","disposition":"Primary point"}],
+            "rows":[{"id":"fixture","number":1,"state":"alpha","x":-0.1,"y":8,"name":"Ethanol","row":row},
+            {"id":"second","number":2,"state":"bravo","x":-0.3,"y":7.3,"name":"Methanol","row":second}],"methods":"Display fixture only"},
             "comparison":{"count":0,"deferred":0,"limit":"No calls available · display fixture"},
             "forms":[{"name":"Ethanol","state":"alpha","eligible":true,"canonical":"CCO"}],"selected":"alpha",
             "scenario":{"point":{"ph":4,"neutral":0.5,"logd":0.699,"low":0.699,"high":0.699},"source":"Fictional",
             "curve":[{"ph":0,"logd":1,"low":1,"high":1},{"ph":4,"logd":0.699,"low":0.699,"high":0.699},{"ph":14,"logd":-9,"low":-9,"high":-9}]}});
     }
     pub(super) fn accept(&mut self, report: J) {
+        self.audit = review::Audit::default();
         self.report = report;
         self.drawings.clear();
         self.selected = 0;
@@ -256,14 +270,9 @@ impl Analysis {
                 }
                 let desc = |a: &J| {
                     let r = &a["row"];
-                    format!(
-                        "{} · {} · {} · {} · {}",
-                        val(&r["target"]),
-                        val(&r["endpoint"]),
-                        val(&r["assay"]),
-                        val(&r["conditions"]),
-                        val(&r["material"])
-                    )
+                    let name=list(&p["states"]).iter().find(|s|s["id"]==r["state"])
+                        .map_or("State",|s|val(&s["name"]));
+                    format!("{} · {} · {}",name,val(&r["target"]),val(&r["endpoint"]))
                 };
                 let a = assays
                     .iter()
@@ -278,14 +287,15 @@ impl Analysis {
                 ui.weak("Match this observation’s assay context across the project");
                 egui::ComboBox::from_id_salt("assay")
                     .width(ui.available_width().min(510.))
-                    .selected_text(desc(a))
+                    .selected_text(format!("#{} · {}",assays.iter().position(|entry|entry["id"]==a["id"]).unwrap_or_default()+1,desc(a)))
                     .show_ui(ui, |ui| {
                         for (i, b) in assays.iter().enumerate() {
                             ui.selectable_value(
                                 &mut self.reference,
                                 val(&b["id"]).to_string(),
-                                format!("{}   {}", i + 1, desc(b)),
+                                format!("#{} · {}", i + 1, desc(b)),
                             );
+                            ui.weak(format!("{} · {}",val(&b["row"]["construct"]),val(&b["row"]["source"])));
                         }
                     });
                 if before.0 != self.reference {
@@ -296,6 +306,7 @@ impl Analysis {
                     .iter()
                     .find(|a| a["id"] == self.reference)
                     .unwrap_or(a);
+                ui.weak(format!("Reference {}   ·   State {}",val(&a["id"]),val(&a["row"]["state"])));
                 observation(ui, &a["row"]);
                 ui.horizontal_wrapped(|ui| {
                     ui.label("X axis");
@@ -557,40 +568,11 @@ impl Analysis {
         if let Some(reason) = d["withheld"].as_str() {
             ui.label(format!("SAR withheld · {reason}"));
         }
-        ui.strong(format!(
-            "{} primary points   ·   {} excluded from point analysis   ·   Spearman ρ {}",
-            rows.len(),
-            list(&d["exclusions"]).len(),
-            number(&d["rho"])
-        ));
+        self.audit.show(ui,&self.report);
         ui.collapsing("Methods and inclusion rules", |ui| {
             ui.label(val(&d["methods"]));
         });
-        let ready=&d["readiness"];
-        if ready.is_object() {
-            ui.collapsing(format!("Assay readiness   ·   {} of {} records flagged",ready["flagged"],ready["observations"]), |ui| {
-                ui.label(format!("Primary context   ·   {} matched records   ·   {} exact   ·   {} states",
-                    ready["primaryRecords"],ready["exactPrimaryRecords"],ready["states"]));
-                ui.label(format!("{} nonstereo graphs   ·   {} repeated   ·   {} unresolved states   ·   {} source labels",
-                    ready["identifiedParents"],ready["repeatedParents"],ready["unresolvedStates"],ready["sourceLabels"]));
-                ui.weak(val(&ready["limits"]));
-                ui.strong("Independent structure and series counts unknown");
-                ui.label("Planning floors   ·   60 structures in 6 development series and 20 in 3 additional external series. No external panel assessed.");
-                let ledger=list(&d["ledger"]).iter().map(|a|(val(&a["id"]),a)).collect::<std::collections::BTreeMap<_,_>>();
-                let mut records=list(&ready["records"]).iter().collect::<Vec<_>>();
-                records.sort_by_key(|a| list(&a["issues"]).is_empty());
-                for a in records {
-                    ui.separator();
-                    if let Some(row)=ledger.get(val(&a["id"])) {
-                        ui.strong(format!("{}   ·   {}   ·   {}",val(&row["name"]),val(&row["target"]),val(&row["reading"])));
-                    }
-                    let scope=if a["primaryContext"]==true {"Primary context"} else {"Other context"};
-                    ui.label(format!("{}   ·   {scope}",val(&a["category"])));
-                    ui.weak(format!("Observation {}   ·   state {}",val(&a["id"]),val(&a["state"])));
-                    for reason in list(&a["issues"]) {ui.label(val(reason));}
-                }
-            });
-        }
+        ui.label(format!("Spearman ρ {}",number(&d["rho"])));
         if d["ambiguousConstruct"]==true {
             ui.label("Ratios withheld. Select one counter construct and compare again.");
         }
@@ -608,12 +590,13 @@ impl Analysis {
         }
         if !list(&d["replicates"]).is_empty() {
             ui.group(|ui| {
-                ui.strong("Replicate ranges");
+                ui.strong("Ranges across reported records");
                 ui.weak("Observed ranges across labeled records. A record may summarize multiple measurements. No pooling or assumption of independent experiments.");
                 for row in list(&d["replicates"]) {
                     ui.push_id(val(&row["observations"][0]["id"]), |ui| ui.collapsing(format!("{} · {} · {}   {} records   ·   pActivity {}–{}",
                         val(&row["name"]), val(&row["target"]), val(&row["construct"]), row["n"],
                         number(&row["low"]), number(&row["high"])), |ui| {
+                        ui.label(val(&row["kind"]));
                         for a in list(&row["observations"]) {
                             ui.label(format!("{}   ·   {}   ·   pActivity {}   ·   {}", val(&a["replicate"]), val(&a["reading"]),
                                              number(&a["pActivity"]), val(&a["id"])));
@@ -638,7 +621,7 @@ impl Analysis {
                 ui.selectable_value(
                     &mut self.selected,
                     i,
-                    format!("{}  ·  {}", val(&row["name"]), number(&row["y"])),
+                    format!("{}  ·  {}", review::label(row), number(&row["y"])),
                 );
             }
         });
@@ -650,6 +633,7 @@ impl Analysis {
                         *job = json!({"select_state":r["state"]});
                     }
                 });
+                ui.weak(format!("State {}   ·   Observation {}",val(&r["state"]),val(&r["id"])));
                 picture(ui, &mut self.drawings, r, "core");
                 observation(ui, &r["row"]);
                 ui.label(format!(
@@ -670,7 +654,7 @@ impl Analysis {
             for pair in list(&d["pairs"]) {
                 let i = pair["a"].as_u64().unwrap_or_default() as usize;
                 let j = pair["b"].as_u64().unwrap_or_default() as usize;
-                if i != self.selected && j != self.selected {
+                if i >= rows.len() || j >= rows.len() || (i != self.selected && j != self.selected) {
                     continue;
                 }
                 let c = &pair["change"];
@@ -680,11 +664,12 @@ impl Analysis {
                 ui.separator();
                 ui.strong(format!(
                     "{} → {}    ·    Δp {}    ·    Similarity {}",
-                    val(&rows[i]["name"]),
-                    val(&rows[j]["name"]),
+                    review::label(&rows[i]),
+                    review::label(&rows[j]),
                     number(&pair["delta"]),
                     number(&pair["tanimoto"])
                 ));
+                ui.weak(format!("At least tenfold · {}    Similarity ≥ 0.80 · {}",flag(&pair["tenfold"]),flag(&pair["similar"])));
                 if pair["cliff"] == true {
                     ui.label("Candidate cliff · check assay variability");
                 }
@@ -696,17 +681,10 @@ impl Analysis {
                         val(&c[0])
                     ));
                 } else {
-                    ui.weak("No unique single-cut change");
+                    ui.weak(if pair["ambiguous"] == true {"Multiple possible mappings"} else {"No single-cut mapping"});
                 }
             }
         });
-        ui.collapsing(format!("Point analysis decisions   ·   {} records",list(&d["ledger"]).len()), |ui| {
-            for e in list(&d["ledger"]) {
-                ui.strong(format!("{}   ·   {}   ·   {}",val(&e["name"]),val(&e["target"]),val(&e["construct"])));
-                ui.label(format!("{}   ·   {}",val(&e["reading"]),val(&e["disposition"])));
-                if let Some(note)=e["ratioNote"].as_str().filter(|s|!s.is_empty()) {ui.label(note);}
-                ui.weak(format!("{} scope   ·   state {}   ·   observation {}",val(&e["scope"]),val(&e["state"]),val(&e["id"])));
-            }
-        });
+
     }
 }

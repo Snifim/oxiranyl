@@ -80,6 +80,31 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(custom.molecule("CCO").GetNumAtoms(),3)
 
 
+class InventoryTests(unittest.TestCase):
+    def test_bound_bridges(self):
+        first = dict(source="a",group="x",scaffold="f",bits=(1<<20)-1,split="development",relation="=")
+        limit = dict(source="b",group="y",scaffold="",bits=1,split="holdout",relation=">")
+        self.assertEqual(sar.audit_groups([first,limit]), {"development":1,"holdout":0})
+        for change in (dict(group="x"), dict(source="a"), dict(scaffold="f"), dict(bits=(1<<19)-1),
+                       dict(bits=first["bits"],group="x",split="development")):
+            for records in ([first,dict(limit,**change)],[dict(limit,**change),first]):
+                with self.assertRaises(ValueError):
+                    sar.audit_groups(records)
+
+    def test_threshold_and_range(self):
+        gate = dict(n=5, called=4, mae=.45, medianMAE=.5, spearman=.5)
+        self.assertTrue(sar.passes(gate))
+        for change in (dict(called=3),dict(mae=.45001),dict(mae=0,medianMAE=0)):
+            self.assertFalse(sar.passes(dict(gate,**change)))
+        r = dict(value="1e-200",unit="M",sd="1e-201",counter_value="1e200",counter_unit="M",
+                 counter_sd="1e199",target="a",countertarget="b",relation="=")
+        self.assertEqual(sar.panel_value(r,"SI")[0],400)
+        with self.assertRaises(ValueError):
+            sar.panel_value(dict(r,sd="1e200"),"SI")
+        with self.assertRaises(ValueError):
+            sar.panel_value(dict(r,counter_sd="1e-200"),"SI")
+
+
 @unittest.skipUnless(find_spec("scipy") and find_spec("rdkit"),"requires isolated model tools")
 class PanelTests(unittest.TestCase):
     def panel(self,**changes):
@@ -96,6 +121,14 @@ class PanelTests(unittest.TestCase):
     def test_inadequate_data_and_mismatched_labels(self):
         r=self.panel(relation=">")
         self.assertEqual(r["excluded"],["r2"])
+        self.assertFalse(r["prospectiveEligible"])
+        self.assertEqual(len(r["inventory"]),2)
+        self.assertIn("Query parent",self.panel(smiles="CCCC",relation="<")["reason"])
+        for change in (dict(series="two",split="holdout"),dict(smiles="OCC"),dict(series="unknown"),
+                       dict(source="10.0000/syn thetic",series="two",split="holdout"),
+                       dict(source="10.0000/other",split="holdout",series="One")):
+            with self.assertRaises(ValueError):
+                self.panel(relation=">",**change)
         self.assertEqual(r["status"],"Withheld")
         self.assertIsNone(r["prediction"])
         for changes in (dict(id="r1"),dict(smiles="OCC"),dict(endpoint="CC50"),
@@ -144,5 +177,12 @@ class PanelTests(unittest.TestCase):
         result=run(bad,x[0])
         self.assertEqual(good["development"],result["development"])
         self.assertIsNone(result["prediction"])
+        with self.assertRaisesRegex(ValueError,"series crosses"):
+            sar.evaluate(x,y,np.arange(90)//10,np.arange(90)>=59,x[0])
+        sparse = np.eye(90)
+        missed = sar.evaluate(sparse,y,np.arange(90)//10,np.arange(90)>=60,sparse[0])["development"]
+        self.assertEqual((missed["abstained"],len(missed["rows"])),(60,60))
+        self.assertEqual(missed["coverage95"],[0.,0.])
+        self.assertTrue(all(series["mae"] is None for series in missed["bySeries"].values()))
         x[60]=x[0]
         self.assertIn("fingerprints",run(y,x[0])["reason"])

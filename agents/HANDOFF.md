@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.96.0 · assay comparison and panel accounting
+
+Base 2333022cad35d39856991e51a1259e568f25f55b. See the [specification](../docs/roadmap-096-spec.md) and [guide](../docs/evidence-096.md). The earlier synthetic roster remains separate from the retrospective browser importer. Three advisers reviewed public source before and during the changes. No experimental evidence was established. The independent controller and researcher decisions are outstanding. The 0.24 BBB predictor is primary. Keep holdouts sealed and preserve existing scientific holds.
+
 ## Outcome-blind SAR split checks
 
 The [synthetic split audit](../docs/sar-roster.md) follows the component checks. Base 043ceee204cfff313ec84af2d53449a0badd8802. An ML/statistics adviser critiqued the design and code separately. The software uses invented grouping metadata only. The cross-series support control includes the exact 0.40 similarity and 80% coverage boundaries. External data, scientific promotion and the installed package are unchanged.

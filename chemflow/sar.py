@@ -5,6 +5,7 @@ from hashlib import sha256
 from io import StringIO
 import json
 import math
+import re
 from pathlib import Path
 from statistics import median
 
@@ -69,7 +70,53 @@ def withheld(reason, **extra):
     return dict(status="Withheld",reason=reason,prediction=None,seed=SEED,**extra)
 
 
-def evaluate(features, y, groups, test, query):
+def passes(m):
+    return (m["called"] * 5 >= 4 * m["n"] and m.get("mae", 1) <= .50 and
+            m["medianMAE"] > 0 and m["mae"] <= m["medianMAE"] * .9 and m["spearman"] > 0)
+
+
+def panel_value(r, endpoint):
+    value = molar(r["value"], r["unit"])
+    if endpoint == "SI":
+        check(r["countertarget"] and r["target"].casefold() != r["countertarget"].casefold(),
+              "Name both distinct targets.")
+        other = molar(r["counter_value"], r["counter_unit"])
+    else:
+        check(not any(r[k] for k in COLUMNS[13:17]), "Countertarget fields apply only to SI.")
+    if r["relation"] != "=":
+        return None
+    score = -math.log10(value)
+    relative = molar(r["sd"], r["unit"]) / value
+    check(math.isfinite(relative) and relative > 0, "Unrepresentable primary uncertainty.")
+    if endpoint == "SI":
+        score += math.log10(other)
+        other_relative = molar(r["counter_sd"], r["counter_unit"]) / other
+        check(math.isfinite(other_relative) and other_relative > 0, "Unrepresentable counter uncertainty.")
+        relative = math.hypot(relative, other_relative)
+    error = relative / math.log(10)
+    check(math.isfinite(error) and error > 0, "Unrepresentable propagated error.")
+    return score, error
+
+
+def audit_groups(inventory):
+    """Bounds can link groups, but only exact points count toward minima."""
+    series, sources, scaffolds, fingerprints = {}, {}, {}, {}
+    eligible = {"development": set(), "holdout": set()}
+    for row in inventory:
+        g, part, scaffold, bits = row["group"], row["split"], row["scaffold"], row["bits"]
+        check(series.setdefault(g, part) == part and sources.setdefault(row["source"], part) == part,
+              "Publication or chemical series crosses the holdout.")
+        check(not scaffold or scaffolds.setdefault(scaffold, g) == g, "Shared scaffold crosses series. Merge groups first.")
+        check(bits and bits not in fingerprints, "Empty or indistinguishable fingerprints. Review identities.")
+        check(all(g == other or 20 * (bits & x).bit_count() < 19 * (bits | x).bit_count()
+                  for x, other in fingerprints.items()), "Near-duplicate fingerprints cross groups. Review series assignments.")
+        fingerprints[bits] = g
+        if row["relation"] == "=":
+            eligible[part].add(g)
+    return {part: len(groups) for part, groups in eligible.items()}
+
+
+def evaluate(features, y, groups, test, query, record_ids=None):
     """Only called after identity, group and assay checks. No tuning."""
     import numpy as np
     from scipy.stats import spearmanr
@@ -82,6 +129,7 @@ def evaluate(features, y, groups, test, query):
     final = np.where(test)[0]
     n = len(y)
     dev = np.unique(groups[train])
+    check(set(dev).isdisjoint(groups[final]), "A series crosses the holdout.")
     upper = np.triu((sim[:n,:n]>=.95)&(groups[:,None]!=groups),1)
     if upper.any():
         return withheld("Near-duplicate fingerprints cross groups. Review series assignments.")
@@ -96,29 +144,38 @@ def evaluate(features, y, groups, test, query):
 
     def metrics(ids, pred, baseline, nearest, half=None):
         valid = nearest>=.4
-        result = dict(n=len(ids),groups=len(set(groups[ids])),abstention=float(1-valid.mean()))
         idx = ids[valid]
+        err = pred[valid]-y[idx]
+        per_group = {}
+        blocks = []
+        for g in sorted(set(groups[ids])):
+            errors = np.abs(err[groups[idx] == g])
+            total = int((groups[ids] == g).sum())
+            per_group[str(g)] = dict(n=total, called=len(errors), abstained=total-len(errors),
+                                     mae=float(errors.mean()) if len(errors) else None)
+            blocks.append((total, len(errors), errors.sum()))
+        # Sample all scheduled groups, including completely abstained groups.
+        draws = np.random.default_rng(SEED).integers(0, len(blocks), (500, len(blocks)))
+        scheduled, called, absolute = np.array(blocks)[draws].sum(axis=1).T
+        rows = [dict(index=int(k), id=record_ids[k] if record_ids is not None else str(k),
+                     series=str(groups[k]), observed=float(y[k]), nearest=float(s),
+                     predicted=float(v) if s>=.4 else None, baseline=float(b))
+                for k,s,v,b in zip(ids,nearest,pred,baseline)]
+        result = dict(n=len(ids), groups=len(blocks), called=len(idx), abstained=len(ids)-len(idx),
+                      abstention=float(1-valid.mean()), rows=rows, bySeries=per_group,
+                      coverage95=np.percentile(called/scheduled, [2.5,97.5]).tolist(),
+                      maeDraws=int((called>0).sum()), errorScope="Called points only",
+                      seriesMAE={g:v["mae"] for g,v in per_group.items()})
         if len(idx)<3:
             return result
-        err = pred[valid]-y[idx]
         rho = spearmanr(pred[valid], y[idx]).statistic if np.ptp(pred[valid]) and np.ptp(y[idx]) else 0.
         result.update(mae=float(np.abs(err).mean()),rmse=float(np.sqrt((err**2).mean())),
-                      medianMAE=float(np.abs(baseline[valid]-y[idx]).mean()),spearman=float(rho),
-                      seriesMAE={str(g):float(np.abs(err[groups[idx]==g]).mean()) for g in sorted(set(groups[idx]))})
+                      medianMAE=float(np.abs(baseline[valid]-y[idx]).mean()),spearman=float(rho))
         if half is not None:
             result["intervalCoverage"]=float((np.abs(err)<=half).mean())
-        blocks = [np.abs(err[groups[idx]==g]) for g in sorted(set(groups[idx]))]
-        draws = [np.concatenate([blocks[j] for j in rng.integers(0,len(blocks),len(blocks))]).mean()
-                 for _ in range(500)]
-        result["mae95"] = np.percentile(draws,[2.5,97.5]).tolist()
-        result["rows"] = [dict(index=int(k),observed=float(y[k]),nearest=float(s),
-                               predicted=float(v) if s>=.4 else None,baseline=float(b))
-                          for k,s,v,b in zip(ids,nearest,pred,baseline)]
+        ok = called > 0
+        result["mae95"] = np.percentile(absolute[ok]/called[ok],[2.5,97.5]).tolist() if ok.any() else None
         return result
-
-    def passes(m):
-        return (m["abstention"]<=.20000001 and m.get("mae",1)<=.50 and
-                m["mae"]<m["medianMAE"]*.9 and m["spearman"]>0)
 
     w = np.zeros((n,n))
     baseline, nearest = np.zeros(n), np.zeros(n)
@@ -160,6 +217,7 @@ def fit_panel(text, query):
     from rdkit.Chem import rdFingerprintGenerator
     from rdkit.Chem.Scaffolds import MurckoScaffold
     from .lab import key_for
+    from .research import UNRESOLVED
     reader = csv.DictReader(StringIO(text.lstrip("\ufeff")))
     check(reader.fieldnames==COLUMNS,"Use the column names and order from the SAR template.")
     rows=list(reader)
@@ -171,24 +229,28 @@ def fit_panel(text, query):
     first=records[0]
     endpoint=first["endpoint"]
     check(endpoint in ("IC50","SI","CC50"),"Choose IC50, SI or CC50.")
-    ids,parents,series,sources,scaffolds={},{},{},{},{}
+    ids, parents, inventory = {}, {}, []
     fp=rdFingerprintGenerator.GetMorganGenerator(radius=2,fpSize=2048)
     y,features,groups,split,noise=[],[],[],[],[]
     excluded=[]
     def identity(mol):
-        check(mol is not None and 0<mol.GetNumAtoms()<=200 and key_for(mol) and
+        check(mol is not None, "Invalid molecule.")
+        mol = Chem.Mol(mol)
+        for a in mol.GetAtoms():
+            a.SetAtomMapNum(0)
+        check(0<mol.GetNumAtoms()<=200 and key_for(mol) and
               any(a.GetAtomicNum()==6 for a in mol.GetAtoms()) and
               all(a.GetAtomicNum()>0 and not a.HasQuery() for a in mol.GetAtoms()),
               "Each structure must be a single neutral parent with verified stereochemistry.")
-        for a in mol.GetAtoms():
-            a.SetAtomMapNum(0)
-        return Chem.MolToSmiles(mol,isomericSmiles=False)
-    query_parent=identity(query)
+        return Chem.MolToSmiles(mol,isomericSmiles=False), mol
+    query_parent, query = identity(query)
     for i,r in enumerate(records,2):
-        check(all(r[k] for k in ("source","license","protocol","target","series","id")) and
+        check(all(" ".join(r[k].casefold().split()) not in UNRESOLVED
+                  for k in ("source","license","protocol","target","series","id")) and
+              (endpoint != "SI" or r["countertarget"].casefold() not in UNRESOLVED) and
               all(r[k]==first[k] for k in ("endpoint","target","protocol","time_h","countertarget")),
               f"Row {i} has missing provenance or a different protocol.")
-        check(r["license"] in ("CC BY 4.0","CC0") and r["source"].startswith("10.") and "/" in r["source"],
+        check(r["license"] in ("CC BY 4.0","CC0") and re.fullmatch(r"10\.[0-9]{4,9}/\S+", r["source"]),
               f"Row {i} requires a publication DOI and CC BY 4.0 or CC0 license.")
         check(0<float(r["time_h"])<math.inf and r["split"] in ("development","holdout"),
               f"Check time or split at row {i}.")
@@ -197,42 +259,39 @@ def fit_panel(text, query):
         check(r["id"] not in ids, "Duplicate record identifier.")
         ids[r["id"]]=i
         check(r["relation"] in (">","<","="),"Unknown qualifier.")
-        value=molar(r["value"],r["unit"])
-        if r["relation"]!="=":
-            excluded.append(r["id"])
-            continue
-        sd=molar(r["sd"],r["unit"])
-        variance=(sd/value)**2
-        if endpoint=="SI":
-            check(r["target"].casefold()!=r["countertarget"].casefold() and r["countertarget"],"Name both distinct targets.")
-            other=molar(r["counter_value"],r["counter_unit"])
-            variance+=(molar(r["counter_sd"],r["counter_unit"])/other)**2
-            y.append(math.log10(other/value))
-        else:
-            check(not any(r[k] for k in COLUMNS[13:17]),"Countertarget fields apply only to SI.")
-            y.append(-math.log10(value))
-        noise.append(math.sqrt(variance)/math.log(10))
+        point = panel_value(r, endpoint)
         check(len(r["smiles"])<=4096 and len(r["smiles"].split())==1,
               f"Use one SMILES without extra text at row {i}.")
         mol=Chem.MolFromSmiles(r["smiles"])
-        key=identity(mol)
+        key, mol = identity(mol)
         check(key not in parents,"Repeated parent or stereoisomer. Review duplicate labels.")
         parents[key]=i
         scaffold=MurckoScaffold.MurckoScaffoldSmiles(mol=mol,includeChirality=False)
-        g,part=r["series"],r["split"]
-        check(series.setdefault(g,part)==part and sources.setdefault(r["source"],part)==part,
-              "Publication or chemical series crosses the holdout.")
-        check(not scaffold or scaffolds.setdefault(scaffold,g)==g,"Shared scaffold crosses series. Merge groups first.")
-        features.append(fp.GetFingerprintAsNumPy(mol))
-        groups.append(g)
-        split.append(part=="holdout")
+        inventory.append(dict(r, group=" ".join(r["series"].casefold().split()), scaffold=scaffold,
+                              bits=int(fp.GetFingerprint(mol).ToBitString(), 2), point=point, mol=mol))
+    inventory.sort(key=lambda r: r["id"])
+    eligible = audit_groups(inventory)
+    for row in inventory:
+        if row["point"] is None:
+            excluded.append(row["id"])
+            continue
+        score, error = row["point"]
+        y.append(score)
+        noise.append(error)
+        features.append(fp.GetFingerprintAsNumPy(row["mol"]))
+        groups.append(row["group"])
+        split.append(row["split"]=="holdout")
     counts=Counter(split)
     summary=dict(endpoint=endpoint,target=first["target"],countertarget=first["countertarget"],
                  protocol=first["protocol"],time_h=first["time_h"],excluded=excluded,
-                 rows=[{k:r[k] for k in ("id","source","license","series","split","replicates")} for r in records if r["id"] not in excluded],
+                 inventory=[{k:r[k] for k in ("id","source","license","series","group","split","replicates","relation")}
+                            for r in inventory],
+                 independentValidation=False, prospectiveEligible=False,
+                 evidenceScope="Retrospective only. Publication families, blinding and countertarget qualifiers unverified.",
                  method="Morgan radius 2, 2048 bits, 5 neighbors, Tanimoto weighting, v1",
-                 counts=[counts[False],counts[True]],series=list(series.values()).count("development"),
-                 testSeries=list(series.values()).count("holdout"),inputSHA256=sha256(text.encode()).hexdigest())
+                 counts=[counts[False],counts[True]],series=eligible["development"],
+                 testSeries=eligible["holdout"],inputSHA256=sha256(text.encode()).hexdigest())
+    summary["rows"] = [r for r in summary["inventory"] if r["relation"] == "="]
     summary["protocolVersion"]="v1"
     summary["developmentMedianSD"]=median(v for v,hold in zip(noise,split) if not hold) if counts[False] else None
     if query_parent in parents:
@@ -242,7 +301,8 @@ def fit_panel(text, query):
     elif summary["developmentMedianSD"]>.30:
         result=withheld("Development assay variability exceeds 0.30 log units.")
     else:
-        result=evaluate(np.array(features),np.array(y),np.array(groups),np.array(split),fp.GetFingerprintAsNumPy(query))
+        result=evaluate(np.array(features),np.array(y),np.array(groups),np.array(split),fp.GetFingerprintAsNumPy(query),
+                        [r["id"] for r in summary["rows"]])
     return {**summary,**result}
 
 

@@ -1,6 +1,6 @@
 # Native Codex team
 
-The parent leads architecture, implementation, integration, verification and scientific coordination. Start each task by identifying the smallest useful team. Dispatch relevant available native specialists directly without asking the user to name them. A simple local task can need none. Wait for each wave to finish before starting another. At most three concurrent read-only specialists may assist the parent. Only the parent writes. No child delegates or approves a release.
+Main is the only parent authorized to integrate or write. Follow [coordination](COORDINATION.md) for routing, delivery, recovery and the shared three-adviser limit. A coordinator applies an assigned profile directly. Only Main dispatches other native specialists. A simple local fix can need none. No adviser delegates or approves a release.
 
 All ten profiles inherit the parent model. The lead leaves reasoning effort unspecified. The other rows give the requested effort. The [project setting](../.codex/config.toml) limits concurrent children to three. It does not grant access or authorize workloads.
 
@@ -19,7 +19,7 @@ All ten profiles inherit the parent model. The lead leaves reasoning effort unsp
 
 ## Recommended assignments
 
-Use these combinations as starting points. Drop irrelevant roles. Treat each numbered column as a separate wave. For a bug, give the domain specialist a distinct question.
+These are profile options, not a dispatch list. Select only distinct, necessary questions from each wave. A coordinator using a profile already covers that question.
 
 | Work | First | Second | Third if relevant |
 |---|---|---|---|

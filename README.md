@@ -210,7 +210,7 @@ Keep environments separate across platforms. For the optional console command in
 
 ## Development checks
 
-The [native Codex team](agents/README.md) uses one parent writer and up to three concurrent read-only specialists. See the [0.25 assessment and proposed 0.26–0.30 roadmap](docs/roadmap-025.md) for the next decisions. The [0.26.0 status](agents/HANDOFF.md) records implementation and outstanding verification.
+The [three-chat workflow](agents/COORDINATION.md) routes short requests from Main to Science and Graphics as needed. One writer coordinates at most three concurrent read-only advisers across chats and native tasks. See the [0.25 assessment and proposed 0.26–0.30 roadmap](docs/roadmap-025.md) for the next decisions. The [0.26.0 status](agents/HANDOFF.md) records implementation and outstanding verification.
 
 Run `python tests/verify_phase1.py` from a trusted Git checkout using base Python 3.11 or newer. This runs the offline software suite and checks both synthetic fixtures twice in unused directories. Add `--native` for existing, cached Rust tools. See [workflow and approval boundaries](docs/workflow.md), [repository map](agents/MAP.md) and [current handoff](agents/HANDOFF.md). Independent review remains mandatory.
 

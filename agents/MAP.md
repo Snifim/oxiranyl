@@ -2,6 +2,7 @@
 
 | Area | Start here | Boundary |
 |---|---|---|
+| Coordination | [Operating guide](COORDINATION.md), [local board](coordinate.py), [checks](../tests/check_coordination.py), [history](HISTORY-through-0103.md) | Main writes. Advisers respond through native messages. No approval authority. |
 | Operation | [README](../README.md), [Mac guide](../docs/structure-library.md), [desktop](../docs/native.md) | Public and synthetic development only |
 | Offline inspection | [CLI](../chemflow/__main__.py), [intake](../chemflow/intake.py), [reports](../chemflow/report.py) | Preserve original bytes, check layout, embed JSON |
 | Desktop | [Rust entry](../native/src/main.rs), [viewer](../native/src/view.rs), [renderer](../native/src/render.rs), [jobs](../native/src/jobs.rs) | Shared display state and GPU draws. Workers perform isolated optional operations |

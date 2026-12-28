@@ -364,20 +364,64 @@ def store(db, job, before_upgrade=None):
         check(summary == item["summary"], "Study identity changed.")
         return raw
 
+    def header_valid(pid, rev, name, tags, archived, count):
+        return (type(pid) is str and len(pid) == 32 and
+                type(rev) is int and rev > 0 and type(name) is str and bool(name.strip()) and
+                type(tags) is str and type(archived) is int and archived in (0, 1) and
+                type(count) is int and count >= 0)
+
     def load(pid, rev=None):
-        query = "SELECT data,sha FROM history WHERE pid=?"
+        query = "SELECT rev,data,sha,updated,change FROM history WHERE pid=?"
         sql = query + (" ORDER BY rev DESC LIMIT 1" if rev is None else " AND rev=?")
         row = db.execute(sql, (pid,) if rev is None else (pid,rev)).fetchone()
-        check(row and digest(row[0]) == row[1], "Missing or damaged project revision.")
-        result = decode(row[0])
-        check(result["id"] == pid, "Project ID mismatch.")
+        check(row and isinstance(row[1],str) and digest(row[1]) == row[2],
+              "Missing or damaged project revision.")
+        number, data, _, updated, change_label = row
+        result = decode(data)
+        check(result["id"] == pid and type(number) is int and number > 0 and
+              type(result["rev"]) is int and result["rev"] == number and
+              (rev is None or number == rev) and
+              type(updated) is str and result["updated"] == updated and
+              type(change_label) is str and result["change"] == change_label and
+              type(result["archived"]) is bool and type(result["states"]) is list,
+              "Project history does not match this revision. Preserve the original and check a backup.")
+        if rev is None:
+            header = db.execute("SELECT pid,rev,name,tags,archived,count FROM heads WHERE pid=?", (pid,)).fetchone()
+            check(header and header_valid(*header) and
+                  header == (pid, number, result["name"], result["tags"],
+                             int(result["archived"]), len(result["states"])),
+                  "Project index differs from saved history. Preserve the original and check a backup.")
         for item in result["assays"]:
             migrate_row(item["row"])
         return result
 
     def catalog():
-        return [dict(id=i, rev=r, name=n, tags=t, archived=bool(a), count=c)
-                for i,r,n,t,a,c in db.execute("SELECT pid,rev,name,tags,archived,count FROM heads ORDER BY rowid DESC")]
+        # Header checks avoid deserializing every project when switching windows.
+        def header_text(raw):
+            try:
+                return raw.decode("utf-8")
+            except UnicodeDecodeError:
+                return None  # Mark the whole header unavailable, never repair a label.
+
+        rows = []
+        original_factory = db.text_factory
+        try:
+            db.text_factory = header_text
+            for header in db.execute("""SELECT pid,rev,name,tags,archived,count,
+                        (SELECT max(rev) FROM history WHERE pid=heads.pid)
+                        FROM heads ORDER BY rowid DESC"""):
+                i, r, n, t, a, c, latest = header
+                if not header_valid(*header[:6]) or r != latest:
+                    rows.append(dict(id=None, unavailable=True))
+                else:
+                    rows.append(dict(id=i, rev=r, name=n, tags=t, archived=bool(a), count=c))
+        finally:
+            db.text_factory = original_factory
+        # A lost index entry must not silently remove a project from a lookup.
+        if db.execute("""SELECT 1 FROM (SELECT DISTINCT pid FROM history) AS projects WHERE NOT EXISTS
+                      (SELECT 1 FROM heads WHERE pid=projects.pid) LIMIT 1""").fetchone():
+            rows.append(dict(id=None, unavailable=True))
+        return rows
 
     op = job["op"]
     key = job.get("project")
@@ -400,17 +444,21 @@ def store(db, job, before_upgrade=None):
         change = f"Imported snapshot of {p['id']} · v{p['rev']}"
         p.update(id=uid(), rev=0, archived=False)
     elif op == "resolve":
-        matches = []
-        for header in catalog():
-            if header["archived"] and header["id"] != key:
-                continue
-            candidate = load(header["id"])
-            for item in candidate["results"]:
-                if item["kind"] == "study" and item["summary"]["archive"] == job["archive"]:
-                    matches.append((candidate, item))
-            if header["id"] == key and any(c["id"] == key for c,_ in matches):
-                matches = [(c,i) for c,i in matches if c["id"] == key]
-                break
+        def matching(candidate):
+            return [(candidate, item) for item in candidate["results"]
+                    if item["kind"] == "study" and item["summary"]["archive"] == job["archive"]]
+
+        # Verify the selected project first. A damaged selection cannot be
+        # silently replaced by an archive found under another project ID.
+        matches = matching(load(key)) if key is not None else []
+        if not matches:
+            for header in catalog():
+                check(not header.get("unavailable"),
+                      "Incomplete project index. Open the matching project in My Projects first.")
+                if header["id"] != key:
+                    candidate = load(header["id"])
+                    if not candidate["archived"]:
+                        matches.extend(matching(candidate))
         check(matches, "No matching archive. Add the original v3 study in My Projects → Studies first.")
         check(len(matches) == 1, "More than one project has this archive. Select one in My Projects.")
         p, item = matches[0]
@@ -418,7 +466,8 @@ def store(db, job, before_upgrade=None):
     else:
         p = load(key)
         if op != "catalog":
-            check(p["rev"] == job.get("rev"), "Project changed in another window. Refresh before continuing.")
+            check(type(job.get("rev")) is int and p["rev"] == job["rev"],
+                  "Project changed in another window. Refresh before continuing.")
         if p["archived"]:
             check(op in ("catalog","archive","duplicate","export","csv","registry","download","open","pose","original","analysis","report"),
                   "Restore this project before making changes.")

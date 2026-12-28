@@ -23,3 +23,9 @@ New batches store a digest of the study key, creation time, original build, prot
 The JSON report replaces stale group values with the checked summary. Inspect **samplingReview** for per-observable rows. **pairedSeeds** reports shared labels and **usedForContrast** lists the labels that contributed to a displayed difference. An empty list means no aggregate contrast was reported. Retain the original study and parameters alongside the export. An index alone is insufficient to reconstruct the calculation.
 
 See the [sampling method](evidence-093.md), [remaining evidence requirements](roadmap-100.md) and [scientific validation plan](scientific-validation.md). No validated accuracy, affinity, kinetics or model promotion follows from these software checks.
+
+## Recover an earlier project
+
+In **My Projects → Project & history**, **Recover** checks the selected version against its recorded number, time, change and project ID. It checks the current revision against the project index and verifies historical source bytes before appending a new revision. If verification fails, the failed operation leaves the registry unchanged. Keep the entire original registry and check a separate backup. **Import snapshot** creates a separate project from a verified portable file. The app backup does not contain project data.
+
+An incomplete index can prevent automatic archive lookup. If you know which healthy project contains the study, select that project first. A matching archive there takes precedence. The catalog warning covers malformed or missing entries. Full checks occur when a project is read. These checks cannot recover a missing record or detect consistent changes to all copies.

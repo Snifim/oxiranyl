@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.97.0 · project recovery correction
+
+Base 3c75c7ce805b0284a3f0432689322aecb62ae650. A temporary empty registry reproduced an incorrect recovery label. The [specification](../docs/roadmap-097-spec.md) records both QA reviews and the [guide](../docs/evidence-097.md) describes the failure path. Recovery now verifies revision metadata and current headers. The schema is unchanged. Keep the previous signed candidate separately identified by commit. No user registry was opened.
+
 ## 0.97.0 · solvent record verification
 
 Base 72d905089126adfb9b8c6b6a29c1607fbf2d92f4. See the [specification](../docs/roadmap-097-spec.md) and [guide](../docs/evidence-097.md). Two advisers critiqued the design and the working code. Use synthetic timing and mock checkpoint controls for software regressions. The new format applies to newly created studies only. Check real restart behavior separately under explicit authority. Numerical stability, convergence and independent scientific review remain unestablished.

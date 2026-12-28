@@ -298,6 +298,11 @@ impl Projects {
             ui.horizontal_wrapped(|ui| {
                 let q = self.project_search.trim().to_lowercase();
                 for row in list(&self.data["catalog"]) {
+                    if row["unavailable"] == true {
+                        ui.label("Project index incomplete · check backup")
+                            .on_hover_text("Keep the original registry. Open a verified snapshot as a separate project.");
+                        continue;
+                    }
                     if (row["archived"] == true && !self.archived) || !matches_state(row, &q) {
                         continue;
                     }

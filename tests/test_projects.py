@@ -1,4 +1,5 @@
 """Offline storage and assay controls. No chemistry tools required."""
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -21,6 +22,108 @@ class Projects(unittest.TestCase):
         r = pr.dispatch(request, self.root)
         self.p = r.get("current", self.p)
         return r
+
+    def test_recovery_checks_saved_revision_identity(self):
+        self.go("edit",name="second")
+        self.go("edit",name="third")
+        with closing(sqlite3.connect(self.root/"registry.sqlite3")) as db:
+            records = db.execute("SELECT data,sha,updated,change FROM history ORDER BY rev").fetchall()
+            def replace(v, data, sha, updated, change):
+                db.execute("UPDATE history SET data=?,sha=?,updated=?,change=? WHERE rev=?",
+                           (data,sha,updated,change,v))
+                db.commit()
+
+            # Even a matching digest and copied display metadata cannot justify a different revision.
+            replace(1,*records[1])
+            replace(2,*records[0])
+            for v in (1,2):
+                with self.assertRaisesRegex(ValueError,"history"):
+                    self.go("recover",version=v)
+            data, checksum, when, label = records[0]
+            bad = pr.encode(dict(pr.decode(data),rev=True))
+            for changed in ((data,checksum,"other",label), (data,checksum,when,"other"),
+                            (bad,pr.digest(bad),when,label)):
+                replace(1,*changed)
+                with self.assertRaisesRegex(ValueError,"history"):
+                    self.go("recover",version=1)
+            self.assertEqual(db.execute("SELECT count(*) FROM history").fetchone(),(3,))
+            replace(1,*records[0])
+        self.go("recover",version=1)
+        self.assertEqual((self.p["name"],self.p["rev"]),("Test",4))
+
+    def test_project_header_drift_cannot_migrate_or_write(self):
+        for rev in (True,1.0):
+            with self.assertRaisesRegex(ValueError,"another window"):
+                self.go("edit",name="bad",rev=rev)
+        self.go("edit",name="second")
+        with closing(sqlite3.connect(self.root/"registry.sqlite3")) as db:
+            db.execute("PRAGMA user_version=1")
+            for query in ("UPDATE heads SET rev=1","UPDATE heads SET name='stale'",
+                          "UPDATE heads SET tags='stale'","UPDATE heads SET archived=2",
+                          "UPDATE heads SET archived=1","UPDATE heads SET count=1",
+                          "DELETE FROM heads","DELETE FROM history WHERE rev=2"):
+                with self.subTest(query=query):
+                    db.execute("SAVEPOINT damaged")
+                    db.execute(query)
+                    before = list(db.iterdump())
+                    with self.assertRaisesRegex(ValueError,"index"):
+                        pr.store(db,dict(op="edit",project=self.p["id"],rev=2,name="bad"),
+                                 lambda:self.fail("migration started"))
+                    self.assertEqual(list(db.iterdump()),before)
+                    db.execute("ROLLBACK TO damaged")
+                    db.execute("RELEASE damaged")
+            db.execute("UPDATE heads SET count=12")
+            db.commit()
+            with self.assertRaisesRegex(ValueError,"index"):
+                self.go("recover",version=1)
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(),(1,))
+            self.assertFalse(list(self.root.glob("registry-before-*")))
+
+    def test_archive_lookup_verifies_hidden_candidates(self):
+        selected=self.p["id"]
+        other=self.go("create",name="Other")["current"]["id"]
+        summary={"archive":"a"*64}
+        with closing(sqlite3.connect(self.root/"registry.sqlite3")) as db, db:
+            blob=pr.digest("mock")
+            db.execute("INSERT INTO blobs VALUES (?,?)",(blob,"mock"))
+            for pid,text in db.execute("SELECT pid,data FROM history").fetchall():
+                project=pr.decode(text)
+                project["states"]=[dict(id="mock")]
+                project["results"]=[dict(kind="study",state="mock",summary=summary,blob=blob)]
+                data=pr.encode(project)
+                db.execute("UPDATE history SET data=?,sha=? WHERE pid=?",(data,pr.digest(data),pid))
+            db.execute("UPDATE heads SET count=1")
+            db.execute("UPDATE heads SET archived=1 WHERE pid=?",(other,))
+        with patch.object(pr,"study",return_value=(summary,None)), patch.object(pr.links,"origin",return_value={}):
+            with self.assertRaisesRegex(ValueError,"index"):
+                self.go("resolve",archive=summary["archive"],project=None)
+            self.go("resolve",archive=summary["archive"],project=selected)
+            self.assertEqual(self.p["id"],selected)
+
+    def test_bad_catalog_neighbor_does_not_replace_selection(self):
+        good=self.p["id"]
+        bad=self.go("create",name="Other")["current"]["id"]
+        with closing(sqlite3.connect(self.root/"registry.sqlite3")) as db, db:
+            db.execute("UPDATE heads SET tags=? WHERE pid=?",(b"invalid",bad))
+        rows=self.go("catalog",project=None)["catalog"]
+        self.assertTrue(rows[0]["unavailable"])
+        self.assertEqual(rows[1]["id"],good)
+        self.go("edit",project=good,rev=1,name="Healthy")
+        self.assertEqual(self.p["rev"],2)
+        with self.assertRaisesRegex(ValueError,"index"):
+            self.go("resolve",archive="a"*64,project=bad)
+        with self.assertRaisesRegex(ValueError,"index"):
+            self.go("resolve",archive="a"*64,project=None)
+        with closing(sqlite3.connect(self.root/"registry.sqlite3")) as db, db:
+            db.execute("UPDATE heads SET tags=CAST(X'80' AS TEXT) WHERE pid=?",(bad,))
+        rows=self.go("edit",name="Still healthy")["catalog"]
+        self.assertEqual([h["id"] for h in rows if not h.get("unavailable")],[good])
+        self.assertEqual(sum(bool(h.get("unavailable")) for h in rows),1)
+        with closing(sqlite3.connect(self.root/"registry.sqlite3")) as db, db:
+            db.execute("DELETE FROM heads WHERE pid=?",(bad,))
+        self.assertTrue(any(h.get("unavailable") for h in self.go("catalog")["catalog"]))
+        self.go("recover",version=1)
+        self.assertEqual(self.p["name"],"Test")
 
     def test_recovery_is_new_revision(self):
         self.go("edit",name="Next",notes="updated")

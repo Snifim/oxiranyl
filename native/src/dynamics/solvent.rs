@@ -31,9 +31,6 @@ fn total(p: &J) -> usize {
 fn label(row: &J) -> String {
     format!("{} K  ·  seed {}", row["temperature"], row["seed"])
 }
-fn scale(v: &J, k: &str) -> f64 {
-    v[k].as_f64().unwrap_or_default()
-}
 fn plan_name(p: &J) -> String {
     if p["model"] == "docking" {
         format!("{}    Run {} · pose {}",raw(&p["formula"]),p["run"],p["rank"])

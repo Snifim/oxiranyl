@@ -60,7 +60,9 @@ class StudyRecordTests(unittest.TestCase):
     def test_reference_boundary_is_independent_of_clustering(self):
         p = self.plan
         pose = copy.deepcopy(self.result["poses"][0])
-        attempt = self.result["attempts"][0]
+        attempt = dict(self.result["attempts"][0], count=1)
+        p["runs"] = p["runs"][:1]
+        p["settings"]["runs"] = 1
         p["settings"]["cutoff"]=0.5
         for at in pose["atoms"]:
             at[1] = [0.,0.,0.]

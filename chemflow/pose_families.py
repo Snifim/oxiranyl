@@ -6,9 +6,58 @@ from .sar import check
 REFERENCE_ANGSTROMS = 2.0
 
 
+def coordinates(points, n):
+    return len(points) == n and all(len(point) == 3 and all(
+        type(x) in (int, float) and isfinite(x) and abs(x) < 100000 for x in point
+    ) for point in points)
+
+
+def validate_maps(maps, n, labels=None, bonds=()):
+    identity = tuple(range(n))
+    check(1 <= len(maps) <= 128 and all(len(m) == n and all(type(i) is int for i in m)
+          and tuple(sorted(m)) == identity for m in maps), "Incompatible heavy-atom symmetry map.")
+    permutations = {tuple(m) for m in maps}
+    check(identity in permutations and len(permutations) == len(maps),
+          "Missing identity or repeated symmetry map.")
+    edges = {tuple(sorted(edge)) for edge in bonds}
+    for m in permutations:
+        inverse = [0]*n
+        for i, j in enumerate(m):
+            inverse[j] = i
+        check(tuple(inverse) in permutations and
+              (labels is None or all(labels[i] == labels[j] for i,j in enumerate(m))) and
+              all(tuple(sorted((m[i],m[j]))) in edges for i,j in edges),
+              "Symmetry map violates atom type, bond connectivity or inverse correspondence.")
+
+
 def rmsd(a, b, maps):
-    return min(sqrt(sum(dist(p, b[j])**2 for p, j in zip(a, order))/len(a))
+    n = len(a)
+    check(1 <= n <= 200 and coordinates(a,n) and coordinates(b,n), "Invalid RMSD coordinates.")
+    validate_maps(maps, n)
+    return _rmsd(a, b, maps)
+
+
+def _rmsd(a, b, maps):
+    return min(sqrt(sum(dist(p, b[j])**2 for p, j in zip(a, order, strict=True))/len(a))
                for order in maps)
+
+
+def validate_ranks(poses, attempts, plan):
+    specs = plan["runs"]
+    check(len(specs) == len(attempts) == plan["settings"]["runs"] and
+          len({a["seed"] for a in attempts}) == len(attempts), "Inconsistent search schedule.")
+    expected = []
+    for i, (a, spec) in enumerate(zip(attempts, specs, strict=True), 1):
+        count = a["count"]
+        check(all(type(a[k]) is int for k in ("run","seed","count")) and
+              a["seed"] == spec["seed"] and a["run"] == spec["run"] == i and
+              (1 <= count <= plan["settings"]["modes"] if a["status"] == "complete" else
+               count == 0 and a["status"] in ("failed","cancelled","skipped")),
+              "Search count or status mismatch.")
+        expected.extend((i, rank, f"{i}.{rank}") for rank in range(1, count+1))
+    check(all(type(p["run"]) is int and type(p["rank"]) is int for p in poses) and
+          expected == [(p["run"],p["rank"],p["id"]) for p in poses],
+          "Missing or out-of-order search ranks.")
 
 
 def families(poses, attempts, plan):
@@ -18,10 +67,15 @@ def families(poses, attempts, plan):
     ref = plan.get("reference")
     maps = plan["permutations"]
     n = plan["heavyAtoms"]
-    check(type(n) is int and 1 <= n <= 200 and len(poses) <= 160 and
-          len(maps) <= 128 and all(len(m) == n and all(type(i) is int for i in m)
-                                   and sorted(m) == list(range(n)) for m in maps),
-          "Incompatible heavy-atom symmetry map.")
+    check(type(n) is int and 1 <= n <= 200 and len(poses) <= 160, "Invalid pose dimensions.")
+    validate_ranks(poses, attempts, plan)
+    xyz = [[point for _, point in p["atoms"]] for p in poses]
+    labels = [label for label, _ in poses[0]["atoms"]] if poses else None
+    check(all(coordinates(points, n) for points in xyz) and
+          all([label for label, _ in p["atoms"]] == labels for p in poses),
+          "Inconsistent pose atom count, types or coordinates.")
+    if maps:
+        validate_maps(maps, n, labels, plan["bonds"])
     if ref:
         threshold = ref.get("threshold", REFERENCE_ANGSTROMS)
         check(type(threshold) in (int, float) and threshold == REFERENCE_ANGSTROMS,
@@ -41,9 +95,8 @@ def families(poses, attempts, plan):
         out["reason"] = ("No completed poses." if not poses else
                          "Symmetry exceeds the comparison budget. Raw ranks retained.")
         return out
-    xyz = [[point for _, point in p["atoms"]] for p in poses]
     ids = range(len(poses))
-    d = {(j,i): rmsd(xyz[i], xyz[j], maps) for i in ids for j in range(i)}
+    d = {(j,i): _rmsd(xyz[i], xyz[j], maps) for i in ids for j in range(i)}
     def distance(i,j):
         return d[min(i,j), max(i,j)] if i != j else 0.
     # Indices are in plan/run/rank order. Use those immutable IDs to break ties.
@@ -75,7 +128,7 @@ def families(poses, attempts, plan):
     for i,p in enumerate(poses):
         row = dict(id=p["id"],family=membership[i])
         if ref:
-            row["rmsd"] = rmsd(xyz[i],ref["xyz"],maps)
+            row["rmsd"] = _rmsd(xyz[i],ref["xyz"],maps)
         out["rows"].append(row)
     for a in runs:
         here = [i for i in ids if poses[i]["run"] == a["run"]]

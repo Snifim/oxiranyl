@@ -1,4 +1,8 @@
-# Active handoff · 27 December 2026
+# Active handoff · 28 December 2026
+
+## 0.92.0 build 57 · Mac development candidate
+
+[Roadmap and critique](../docs/roadmap-100.md), [locked experiment](../docs/bbb-092-plan.md) and [evidence guide](../docs/evidence-092.md). Group protection and conflict quarantine left 132 eligible parents with 18 negatives. All six procedures failed. Keep 0.24 primary and 0.91 diagnostic only. Preserve the 0.91.0 backup, project schema 2, existing checkpoints, source and run histories and all independent holds. Require adjudication, rights, an adequately powered external design and fresh approvals before more training or external evaluation. Reserved data remain sealed. No new docking or dynamics.
 
 ## 0.91.0 build 56 · Mac development candidate
 

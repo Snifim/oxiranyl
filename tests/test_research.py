@@ -71,6 +71,53 @@ class Research(unittest.TestCase):
             p["assays"][1]["row"]=dict(b,**change)
             self.assertFalse(compare()["replicates"])
 
+    def test_identifiers_are_lossless_but_unambiguous(self):
+        row = dict.fromkeys(assay.FIELDS,"")
+        row.update(dict.fromkeys(r.CONTEXT,"mock"))
+        row.update(state="s",endpoint="IC50",target="A",unit="nM",value="10",qualifier="=")
+        s = dict(id="s", name="Mock", compound="s", properties=dict(clogp=1), warnings=[])
+        for key, value in (("target","A "),("replicate"," 1"),("source","mock ")):
+            bad = dict(row, **{key:value})
+            with self.assertRaisesRegex(ValueError, "trailing"):
+                assay.parse(assay.write([bad]),{"s":s},[])
+            assay.validate(bad,{"s":s},historical=True)
+            self.assertEqual(bad[key],value)
+        p = dict(states=[s],assays=[dict(id="a",row=row),dict(id="b",row=dict(row,target="A ",value="100"))])
+        for counter in ("A ","a"):
+            with self.assertRaises(ValueError):
+                r.series(p,"a","clogp",counter)
+        self.assertIn("spaces",r.series(p,"b","clogp","")["withheld"])
+        self.assertEqual(len(r.series(p,"a","clogp","")["exclusions"]),2)
+        p["assays"][1]["row"]=dict(row,replicate="1 ",value="100")
+        p["assays"][0]["row"]=dict(row,replicate="2")
+        self.assertFalse(r.series(p,"a","clogp","")["rows"])
+        with self.assertRaisesRegex(ValueError,"Duplicate"):
+            assay.parse(assay.write([dict(row,replicate="1")]),{"s":s},p["assays"])
+        p["states"].append(dict(s,id="t",compound="t"))
+        p["assays"]=[dict(id="a",row=row),dict(id="b",row=dict(row,target="B",value="100")),
+                     dict(id="c",row=dict(row,target="B",state="t",value="1"))]
+        d = r.series(p,"a","clogp","B",{"s":"same","t":"same"})
+        self.assertEqual(len(d["exclusions"]),2)
+        self.assertIsNone(d["rows"][0]["ratio"])
+
+    def test_censored_and_replicated_duplicate_graphs_cannot_escape(self):
+        states = [dict(id=i,name=i,compound=i,properties=dict(clogp=2),warnings=[]) for i in "abc"]
+        row = dict.fromkeys(assay.FIELDS,"")
+        row.update(dict.fromkeys(r.CONTEXT,"mock"))
+        row.update(endpoint="IC50",target="A",unit="nM",value="10",qualifier="=")
+        primary = [dict(id=i,row=dict(row,state=i)) for i in "ac"]
+        for duplicate in ([dict(id="b",row=dict(row,state="b",qualifier="<"))],
+                          [dict(id=j,row=dict(row,state="b",replicate=j,value=j)) for j in ("1","2")]):
+            p = dict(states=states,assays=primary+duplicate)
+            def compare():
+                return r.series(p,"a","clogp","",{"a":"same","b":"same","c":"different"})
+            d = compare()
+            self.assertEqual([a["id"] for a in d["rows"]],["c"])
+            self.assertEqual(len(d["exclusions"]),1+len(duplicate))
+            for a in duplicate:
+                a["row"]["time"]="other"
+            self.assertEqual(len(compare()["rows"]),2)
+
     def test_html(self):
         h=r.html(dict(project="<script>",forms=[],warning="Mock",value="</pre>",name="A",rdkit="Mock",revision=1,comparison=dict(limit="Test")))
         self.assertNotIn("<script>",h)

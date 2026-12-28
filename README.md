@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.92.0 Mac development candidate · build 57** adds [evidence checks for BBB, SAR, docking and dynamics](docs/evidence-092.md). All six BBB development rules missed the false-positive target. The 0.24 primary decision stays unchanged. See the [roadmap and remaining conditions for 1.0](docs/roadmap-100.md).
+
 **0.91.0 Mac development candidate · build 56** adds [Research & logD and the evidence dashboard](docs/data-091.md), replicate comparisons in SAR and solvent MD, reference recovery by rank and inward aromatic dashes. The retrained BBB candidate cannot make negative calls. Keep 0.24 primary. Model files for the new academic experiments stay local. Independent review remains pending.
 
 **0.90.0 Mac development candidate · build 55** adds [Project research](docs/research-090.md). Try **My Projects → New SAR practice** for a fictional matched series. Compare chemical forms and saved BBB decisions, explore a one-site ionization scenario and link saved batch evidence to its docking pose. See the [design and limits](docs/research-090-spec.md) before upgrading a registry.

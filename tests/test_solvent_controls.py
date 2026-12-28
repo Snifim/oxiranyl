@@ -59,7 +59,7 @@ class SolventControls(unittest.TestCase):
 
     def test_atom_inspector_upgrade_preserves_timestep_and_checkpoint(self):
         runs = self.runs
-        for version in ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0"):
+        for version in ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0", "0.91.0"):
             for step in (1, 2, 4):
                 plan = dict(self.plan, timestepFs=step)
                 if step == 4:
@@ -172,6 +172,16 @@ class SolventControls(unittest.TestCase):
                                  (None,None,None) if n < 5 else (298,1,0))
             with self.assertRaisesRegex(ValueError, "Invalid NPT density"):
                 solvent_metrics.review(run, [dict(reading, density=0)], dict(equil=50000))
+
+    def test_npt_readings_are_distinct_and_scoped(self):
+        from chemflow.dynamics.solvent_metrics import late_npt
+        rows=[dict(leg=0,step=i,phase="NPT") for i in range(55,101,5)]
+        plan=dict(equil=50)
+        self.assertEqual(late_npt(rows,0,plan), rows[-5:])
+        self.assertEqual(late_npt(rows,1,plan), [])
+        for step in (True,100,99,101):
+            with self.assertRaisesRegex(ValueError,"diagnostic steps"):
+                late_npt(rows+[dict(leg=0,step=step,phase="NPT")],0,plan)
 
     def test_choice_needs_matching_local_evidence_and_freezes_actual_device(self):
         d = self.runs.device

@@ -403,14 +403,17 @@ fn support(ui: &mut Ui, a: &J, policy: &J) {
     if let Some(reason) = a["reason"].as_str() {
         small(ui, reason);
     }
-    if a["anyHits"].is_number() {
+    if a["anyHits"].is_number() && !verified_recovery(a, policy) {
+        ui.colored_label(appearance::error(ui.visuals().dark_mode),
+            "Recovery withheld · ranks, RMSDs or the reference policy disagree.");
+    } else if a["anyHits"].is_number() {
         ui.label(format!(
             "Within {} Å of supplied reference\nRank one   {} / {}     Any rank   {} / {}",
             policy["threshold"], a["rankOneHits"], a["planned"], a["anyHits"], a["planned"]
         ));
         let lower=a["anyHits"].as_u64().unwrap_or(0).saturating_sub(a["rankOneHits"].as_u64().unwrap_or(0));
         small(ui,&format!("Lower ranks only   {lower}   ·   Best possible top-rank hits by reordering these poses   {}",a["anyHits"]));
-        small(ui,"Heavy atoms in the original frame. Independence unverified. Missing runs stay in the denominator.");
+        small(ui,"RMSD only · heavy atoms in the receptor frame. Contact recall is assessed separately for 1IEP. Independence unverified. Missing runs stay in the denominator.");
     } else {
         small(ui,"No usable reference comparison. Family recurrence measures consistency only.");
     }
@@ -429,7 +432,7 @@ pub(crate) fn dashboard(ui: &mut Ui, r: &J, status: &mut String) {
     support(ui, a, &r["review"]["reference"]);
     ui.add_space(8.);
     let mut headers = vec!["Run", "Seed", "Status", "Poses", "Leader family"];
-    let show_rmsd = a["anyHits"].is_number();
+    let show_rmsd = verified_recovery(a, &r["review"]["reference"]);
     if show_rmsd {
         headers.extend(["Top Å", "Best Å", "Best rank", "Reference recovery"]);
     }
@@ -508,6 +511,10 @@ pub(crate) fn dashboard(ui: &mut Ui, r: &J, status: &mut String) {
         );
     }
     small(ui,"Pose IDs use search.rank. Compare the members in Docking → Custom study. Reference RMSDs are withheld if the ligand mapping is incomplete.");
+    if a["anyHits"].is_number() && !show_rmsd {
+        small(ui, "Reopen the original archive to verify this analysis before export.");
+        return;
+    }
     if ui.button("Export analysis…").clicked() {
         *status=save("repeatability.json",&serde_json::to_vec_pretty(
             &json!({"exportedBy":crate::provenance::record(),"plan":r["review"]["review"],"archive":r["archiveSHA256"],"batch":r["batch"],"analysis":a})).unwrap());
@@ -864,29 +871,91 @@ fn independent_run_and_rank_fit_and_select_at_different_scales() {
     }
 }
 
-fn recovery_outcome(run: &J) -> &'static str {
-    if run["status"] != "complete" || run["count"].as_u64().unwrap_or(0) == 0 {
-        return "Incomplete";
+// Mirror the archived reference rule. The adjustable clustering cutoff is independent.
+const REFERENCE_ANGSTROMS: f64 = 2.0;
+
+fn verified_recovery(a: &J, policy: &J) -> bool {
+    let runs = list(&a["runs"]);
+    let rows = list(&a["rows"]);
+    if !policy.is_object() || policy.get("threshold").is_some_and(|x| x.as_f64() != Some(REFERENCE_ANGSTROMS))
+        || a["reference"] != true || runs.is_empty() || a["planned"] != runs.len()
+    {
+        return false;
     }
-    if !run["leaderRmsd"].is_number() || !run["bestRmsd"].is_number() {
-        return "Unavailable";
+    let (mut cursor, mut leaders, mut hits, mut completed) = (0, 0usize, 0usize, 0usize);
+    for (idx, run) in runs.iter().enumerate() {
+        let number = idx + 1;
+        if run["run"] != number {
+            return false;
+        }
+        if run["status"] != "complete" {
+            if !matches!(run["status"].as_str(), Some("failed" | "cancelled" | "skipped"))
+                || run["count"] != 0 || run.get("firstHit").is_some() {
+                return false;
+            }
+            continue;
+        }
+        let Some(n @ 1..=20) = run["count"].as_u64() else { return false };
+        let mut best = f64::INFINITY;
+        let mut best_rank = 0;
+        let mut first = None;
+        for rank in 1..=n {
+            let Some(row) = rows.get(cursor) else { return false };
+            let Some(value) = row["rmsd"].as_f64() else { return false };
+            if !value.is_finite() || value < 0. || row["id"] != format!("{number}.{rank}")
+                || (rank == 1 && run["leaderRmsd"].as_f64() != Some(value)) {
+                return false;
+            }
+            if value < best {
+                best = value;
+                best_rank = rank;
+            }
+            if value <= REFERENCE_ANGSTROMS && first.is_none() {
+                first = Some(rank);
+            }
+            cursor += 1;
+        }
+        if run["bestRank"] != best_rank || run["bestRmsd"].as_f64() != Some(best)
+            || run.get("firstHit") != Some(&json!(first)) {
+            return false;
+        }
+        leaders += usize::from(first == Some(1));
+        hits += usize::from(first.is_some());
+        completed += 1;
+    }
+    cursor == rows.len() && a["completed"] == completed && a["rankOneHits"] == leaders
+        && a["anyHits"] == hits && completed > 0
+}
+
+fn recovery_outcome(run: &J) -> &'static str {
+    if run["status"] != "complete" {
+        return "Incomplete";
     }
     match run["firstHit"].as_u64() {
         Some(1) => "Top rank",
-        Some(rank) if rank > 1 && rank <= run["count"].as_u64().unwrap_or(0) => "Lower rank only",
-        None if run.get("firstHit").is_some_and(J::is_null) => "No hit",
-        _ => "Unavailable",
+        Some(_) => "Lower rank only",
+        None => "No hit",
     }
 }
 
 #[test]
-fn missing_attempt_is_not_failed_recovery() {
-    let mut row = serde_json::json!({"status":"complete","count":3,"bestRmsd":1.1,"leaderRmsd":3.5,"firstHit":2});
-    assert_eq!(recovery_outcome(&row),"Lower rank only");
-    row["firstHit"] = 1.into();
-    assert_eq!(recovery_outcome(&row),"Top rank");
-    row["firstHit"] = J::Null;
-    assert_eq!(recovery_outcome(&row),"No hit");
-    row["status"] = "failed".into();
-    assert_eq!(recovery_outcome(&row),"Incomplete");
+fn reference_summary_requires_all_original_ranked_distances() {
+    let policy = json!({"threshold":2.0});
+    let a = json!({"reference":true,"planned":2,"completed":1,"rankOneHits":0,"anyHits":1,
+        "runs":[{"run":1,"status":"complete","count":3,"bestRank":3,"bestRmsd":1.1,"leaderRmsd":3.5,"firstHit":2},
+                {"run":2,"status":"failed","count":0}],
+        "rows":[{"id":"1.1","rmsd":3.5},{"id":"1.2","rmsd":2.0},{"id":"1.3","rmsd":1.1}]});
+    assert!(verified_recovery(&a,&policy));
+    assert_eq!(recovery_outcome(&a["runs"][0]),"Lower rank only");
+    assert_eq!(recovery_outcome(&a["runs"][1]),"Incomplete");
+    assert!(!verified_recovery(&a,&json!({"threshold":3.0})));
+    for (key, value) in [("firstHit",json!(1)),("firstHit",J::Null),("firstHit",json!(4)),
+        ("bestRank",json!(2)),("bestRmsd",json!(4.0)),("leaderRmsd",json!(-1.0)),("count",json!(2))] {
+        let mut broken = a.clone();
+        broken["runs"][0][key] = value;
+        assert!(!verified_recovery(&broken,&policy));
+    }
+    let mut broken = a.clone();
+    broken["anyHits"] = 2.into();
+    assert!(!verified_recovery(&broken,&policy));
 }

@@ -238,7 +238,8 @@ impl Study {
         }
         let flagged = runs
             .iter()
-            .filter(|r| !evidence::diagnosed(&r["diagnostics"]) || !list(&r["diagnostics"]["flags"]).is_empty())
+            .enumerate()
+            .filter(|(i, _)| evidence::screen(d, *i) != "Recorded")
             .count();
         if !runs.is_empty() {
             ui.add_space(6.);
@@ -273,7 +274,7 @@ impl Study {
                         ("contacts", 1),
                         ("hb", 1),
                     ] {
-                        row.push(format!("{:.*}", n, scale(&r["means"], k)));
+                        row.push(r["means"][k].as_f64().map_or_else(|| "—".into(), |v| format!("{:.*}", n, v)));
                     }
                     row
                 })
@@ -342,6 +343,12 @@ impl Study {
                     metric(ui, "Late NPT", "Unavailable".into());
                 }
             });
+            match evidence::screen(d, self.diagnostic.min(runs.len() - 1)) {
+                "Inconsistent diagnostics" => { ui.colored_label(ui.visuals().error_fg_color,
+                    "Trace, protocol or warning mismatch. Withhold conclusions and check the original batch."); }
+                "Incomplete diagnostics" => { ui.label("Incomplete diagnostics · missing readings cannot be reconstructed here."); }
+                _ => {}
+            }
             for reason in list(&tail["flags"]) {
                 ui.colored_label(
                     crate::chart::ink(ui).threshold,
@@ -649,6 +656,7 @@ impl Study {
             if !replicates::show(ui,d,k,bit) {
                 return;
             }
+            muted(ui, "Early and late use equal halves of the full grid including sample 1. An odd middle sample is omitted. Δ is late minus early in percentage points.");
             for (slot, r) in runs.iter().enumerate() {
                 let row = &r["fp"][k];
                 let missing = vec![J::Null; n];
@@ -657,6 +665,7 @@ impl Study {
                 } else {
                     &missing[..]
                 };
+                let (early,late) = replicates::halves(bins, bit);
                 let hits = bins.iter().filter(|v| on(v)).count();
                 let changes = bins.windows(2).filter(|w| on(&w[0]) != on(&w[1])).count();
                 ui.add_space(6.);
@@ -667,6 +676,7 @@ impl Study {
                         100. * hits as f64 / n as f64
                     ));
                     muted(ui, format!("{changes} switches"));
+                    muted(ui, evidence::screen(d,slot));
                     if changes > 0 && ui.small_button("First switch").clicked() {
                         if let Some(j) = bins.windows(2).position(|w| on(&w[0]) != on(&w[1])) {
                             choose_run(playback, slot);
@@ -680,6 +690,7 @@ impl Study {
                         }
                     }
                 });
+                muted(ui, format!("Early {early:.1}%   ·   Late {late:.1}%   ·   Δ {:+.1} pp", late-early));
                 let (rect, response) = ui.allocate_exact_size(
                     egui::vec2(ui.available_width(), 18.),
                     egui::Sense::click(),

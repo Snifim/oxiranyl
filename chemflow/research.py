@@ -6,7 +6,7 @@ from statistics import mean
 import base64
 import json
 
-from .project_assays import check
+from .project_assays import ambiguous, check
 
 EXPONENT = {"M":0, "mM":3, "µM":6, "μM":6, "uM":6, "nM":9, "pM":12, "fM":15}
 CONTEXT = ("endpoint","target","assay","species","construct","conditions","time","source","material")
@@ -95,15 +95,21 @@ def series(p, ref, descriptor, counter, graphs=None):
     scope = anchor["scope"] or "state"
     groups = defaultdict(list)
     omitted, rows = [], []
-    check(not counter or (anchor["endpoint"] == "IC50" and counter != anchor["target"]),
+    withheld = ("Review leading or trailing spaces in the reference measurement."
+                if ambiguous(anchor) else None)
+    check(withheld or not counter or (anchor["endpoint"] == "IC50" and counter == counter.strip()
+                          and counter.casefold() != anchor["target"].casefold()),
           "Choose a different countertarget for IC50.")
     def exclude(a, reason):
         omitted.append(dict(id=a["id"], name=states[a["row"]["state"]]["name"], reason=reason))
     for a in p["assays"]:
         r = a["row"]
-        other = bool(counter and r["target"] == counter)
+        # Trim for conflict detection only. Never admit a noncanonical observation.
+        other = bool(counter and r["target"].strip() == counter)
         fields = [k for k in CONTEXT if not (other and k in ("target","construct"))]
-        if (r["scope"] or "state") != scope or any(r[k] != anchor[k] for k in fields):
+        if withheld:
+            exclude(a, withheld)
+        elif (r["scope"] or "state") != scope or any(r[k].strip() != anchor[k] for k in fields):
             exclude(a, "Different context or scope")
         elif any(not r[k].strip() for k in CONTEXT):
             exclude(a, "Incomplete context or material")
@@ -111,9 +117,24 @@ def series(p, ref, descriptor, counter, graphs=None):
             sid = r["state"]
             entity = states[sid]["compound"] if scope == "compound" else sid
             groups[entity, other].append(a)
+    # Resolve graph multiplicity separately on each side before dropping
+    # censored or replicated measurements. Keep unambiguous single-target data.
+    graphs = graphs or {}
+    owners = defaultdict(set)
+    for (entity, other), items in groups.items():
+        for a in items:
+            sid = a["row"]["state"]
+            owners[other, graphs.get(sid, sid)].add(entity)
+    duplicate = {(e, side) for (side,_), entities in owners.items() if len(entities)>1 for e in entities}
     replicates = []
     valid = {}
     for key, items in groups.items():
+        if key in duplicate or any(ambiguous(a["row"]) for a in items):
+            reason = ("Duplicate chemistry · review discordance or replicates" if key in duplicate
+                      else "Review leading or trailing spaces in measurement identifiers")
+            for a in items:
+                exclude(a, reason)
+            continue
         if len(items) > 1:
             source = [a["row"] for a in items]
             ids = [r["replicate"].strip() for r in source]
@@ -133,7 +154,7 @@ def series(p, ref, descriptor, counter, graphs=None):
                 exclude(a, "Bound, unavailable or unsupported endpoint")
             else:
                 valid[key] = a
-    constructs = {a["row"]["construct"] for (_,other),a in valid.items() if other}
+    constructs = {a["row"]["construct"] for (_,other),items in groups.items() if other for a in items}
     for (entity, other), a in valid.items():
         if other:
             if len(constructs) != 1 or (entity, False) not in valid:
@@ -160,24 +181,11 @@ def series(p, ref, descriptor, counter, graphs=None):
                     ratio = 10**delta
         rows.append(dict(id=a["id"], state=s["id"], name=s["name"], x=x, y=y, row=r,
                          counterID=paired["id"] if paired else None, ratio=ratio))
-    graphs = graphs or {}
-    occurrences = defaultdict(list)
-    for item in rows:
-        occurrences[graphs.get(item["state"],item["state"])].append(item)
-    rows = []
-    for items in occurrences.values():
-        if len(items)==1:
-            rows.extend(items)
-        else:
-            for item in items:
-                for key in ("id","counterID"):
-                    if item[key]:
-                        exclude(by_id(p["assays"],item[key]), "Duplicate chemistry · review discordance or replicates")
     ledger = [item[k] for item in rows for k in ("id","counterID") if item[k]]
     ledger.extend(x["id"] for x in omitted)
     check(sorted(ledger)==sorted(a["id"] for a in p["assays"]), "Unaccounted assay observation.")
     rows.sort(key=lambda r: -r["y"])
-    return dict(reference=ref, context={k:anchor[k] for k in CONTEXT}, scope=scope, descriptor=descriptor,
+    return dict(reference=ref, withheld=withheld, context={k:anchor[k] for k in CONTEXT}, scope=scope, descriptor=descriptor,
                 counter=counter, rows=rows, exclusions=omitted, replicates=replicates, methods=METHOD,
                 rho=spearman([(r["x"],r["y"]) for r in rows]))
 
@@ -275,7 +283,7 @@ def relationships(molecules, focus):
     return hints
 
 
-def analyze(p, job, source_overlap=None):
+def analyze(p, job, verify_bbb=None):
     from .projects import by_id
     from rdkit import Chem, rdBase
     check(len(p["states"]) <= 250, "Analyze a project of up to 250 states.")
@@ -309,15 +317,21 @@ def analyze(p, job, source_overlap=None):
         if not related and sid not in hints:
             continue
         result = next((r for r in reversed(p["results"]) if r["state"] == sid and r["kind"]=="bbb"),None)
-        summary = result["summary"] if result else {}
+        payload = verify_bbb(result, s) if result and verify_bbb else None
+        summary = result["summary"] if payload else {}
+        if result and not payload:
+            summary = dict(status="Evidence withheld", reason="Saved BBB evidence failed verification. Review the original report.")
         imported = bool(result and result.get("imported"))
         eligible = related and (sid == selected["id"] or hints.get(sid) in ("Same isomeric graph","Possible charge form"))
         if eligible and not imported and summary.get("score") is not None:
             local.append(summary)
         forms.append(dict(state=sid,name=s["name"],canonical=s["canonical"],related=related,
                           suggestion=hints.get(sid,""),properties=s["properties"],warnings=s["warnings"],
-                          eligible=eligible, sourceOverlap=(source_overlap or {}).get(sid), imported=imported, result=result["id"] if result else None, bbb=summary,
+                          eligible=eligible, sourceOverlap=payload["overlap"]["sourceParent"] if payload else None,
+                          imported=imported, result=result["id"] if result else None, bbb=summary,
                           png=depict(mols[sid]) if sid in mols and (len(forms)<12 or sid==selected["id"]) else None))
+        if payload and not imported and "logD74" in payload:
+            forms[-1]["logD74"] = payload["logD74"]
     calls = [x["label"] for x in local if x["label"] in ("Likely BBB+","Likely BBB−")]
     forms.sort(key=lambda f:f["state"] != selected["id"])
     report.update(forms=forms, comparison=dict(count=len(local),
@@ -364,6 +378,8 @@ def html(report):
     if "sar" in report:
         sar=report["sar"]
         rows=sar["rows"]
+        if sar.get("withheld"):
+            parts.append("<p>SAR withheld · "+display(sar["withheld"])+"</p>")
         parts.append("<p>"+display(sar["methods"])+"</p>")
         primary=sar["context"]["target"]
         parts.append("<p>Primary "+display(primary)+" · Countertarget "+display(sar["counter"] or None)+

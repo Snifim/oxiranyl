@@ -1,0 +1,308 @@
+//! Frozen aggregate evidence. Controls here cannot reclassify a project.
+use super::*;
+
+const METHODS: [(&str, &str); 3] = [
+    ("raw", "Uncalibrated"),
+    ("sigmoid", "Sigmoid"),
+    ("logit", "Logit calibration"),
+];
+
+#[derive(Default)]
+pub(crate) struct Evidence {
+    pub(crate) page: usize,
+    method: usize,
+    high: bool,
+}
+
+fn nested() -> &'static J {
+    static R: OnceLock<J> = OnceLock::new();
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/mac-bbb-092.json")))
+}
+
+fn distribution() -> &'static J {
+    static R: OnceLock<J> = OnceLock::new();
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/logd-092.json")))
+}
+
+fn policy(method: usize, high: bool) -> &'static J {
+    let threshold = if high { "0.85" } else { "0.70" };
+    &nested()["policies"][format!("{}-{threshold}", METHODS[method].0)]
+}
+
+fn metric(value: &J) -> String {
+    format!(
+        "{} / {}   ·   {}",
+        value["numerator"],
+        value["denominator"],
+        pct(&value["rate"])
+    )
+}
+
+fn limits_page(ui: &mut Ui) {
+    block(ui, |ui| {
+        ui.heading("What the records support");
+        ui.label("Development build   ·   Scientific approval pending");
+        small(ui, "The public and synthetic checks cover the questions below. Independent review and researcher authorization are outstanding.");
+    });
+    for (area, scope, next) in [
+        ("SAR","Exact activities in a matched assay context. Duplicate structures, bounds and mixed replicates need review.",
+         "Confirm material identity, units and assay comparability before interpreting selectivity."),
+        ("Docking","Custom recovery checks ranked heavy-atom RMSD in the receptor frame. The saved 1IEP pilot also requires contact recall.",
+         "Independent complexes and plausibility checks are missing. CP-17 covalent recovery remains on hold."),
+        ("Solvent MD","Occupancy and early versus late shifts describe the saved grid for each seed.",
+         "Inspect equilibration, replicate agreement and sensitivity to the observation window. A stable contact cannot establish affinity or kinetics."),
+        ("BBB","The primary rule remains 0.24. All six development rules missed the screening criteria.",
+         "Independent studies, verified endpoint definitions and a blinded cohort are required. Do not infer human brain exposure.")
+    ] {
+        block(ui, |ui| {ui.strong(area);ui.label(scope);small(ui,next);});
+    }
+}
+
+fn methods(ui: &mut Ui, selected: &mut usize, high: &mut bool) {
+    let r = nested();
+    let c = &r["curation"];
+    let score = &r["scores"]["raw"];
+    let negatives = num(&score["n"]) as usize - num(&score["positives"]) as usize;
+    block(ui, |ui| {
+        ui.heading("BBB   ·   Five grouped folds");
+        ui.label(format!(
+            "{} parents   ·   {} positive   ·   {negatives} negative   ·   {} groups",
+            score["n"], score["positives"], c["groups"]
+        ));
+        ui.strong("All six rules failed the development screen");
+        small(ui, "Historical labels only. The 0.24 primary predictor is unchanged. Each fold separates model fitting, calibration and assessment.");
+        ui.collapsing("How the eligible set changed", |ui| {
+            let d=&c["dispositions"];
+            ui.label(format!("{} previous development records", c["original"]));
+            ui.label(format!("{} in conflicting families   ·   {} linked to the comparison   ·   {} duplicate parents   ·   {} retained",
+                d["discordantFamily"],d["archivedLink"],d["duplicateParent"],d["retained"]));
+            small(ui, "All 49 previously retained parents with conflicting labels were excluded. B3DB reference links connect many records. Missing original study IDs prevent a claim of independence.");
+            credit(ui);
+        });
+    });
+    block(ui, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            for (i, (_, name)) in METHODS.iter().enumerate() {
+                ui.selectable_value(selected, i, *name);
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Positive cutoff");
+            ui.selectable_value(high, false, "0.70");
+            ui.selectable_value(high, true, "0.85");
+            small(ui, "Negative ≤ 0.35");
+        });
+        let arm = policy(*selected, *high);
+        let m = &arm["paired"]["candidate"];
+        let tn = num(&m["tn"]) as usize;
+        let fp = num(&m["fp"]) as usize;
+        let held = negatives - tn - fp;
+        ui.add_space(4.);
+        ui.strong(format!("{fp} false positives among {negatives} negatives"));
+        ui.label(format!(
+            "{tn} correct negative calls   ·   {held} deferred negatives"
+        ));
+        ui.label(format!(
+            "{} correct positive calls   ·   {} false negatives   ·   {} deferred positives",
+            m["tp"], m["fn"], m["uncertainPositive"]
+        ));
+        small(ui, &format!("Specificity among classified negative cases   {}. The false positive rate below includes all eligible negatives.",metric(&m["calledSpecificity"])));
+        let metrics = [
+            ("False positive rate", "eligibleFPR", "≤ 20%"),
+            ("Recall", "eligibleRecall", "≥ 80%"),
+            ("Precision", "precision", "≥ 85%"),
+            ("Overall coverage", "coverage", "≥ 75%"),
+            ("Negative coverage", "negativeCoverage", "≥ 75%"),
+            ("Positive coverage", "positiveCoverage", "≥ 75%"),
+        ];
+        let rows = metrics
+            .iter()
+            .map(|&(label, k, goal)| {
+                let state = if list(&arm["failed"]).iter().any(|v| v == k) {
+                    "Miss"
+                } else {
+                    "Met"
+                };
+                vec![label.to_owned(), metric(&m[k]), format!("{state}  {goal}")]
+            })
+            .collect::<Vec<_>>();
+        comparison(
+            ui,
+            "nested metrics",
+            &["Measure", "Result", "Target"],
+            &rows,
+        );
+        ui.label(format!(
+            "Folds missing a call direction   {} / 5",
+            list(&arm["missingDirectionFolds"]).len()
+        ));
+        if !list(&arm["unreachableFolds"]).is_empty() {
+            small(
+                ui,
+                "The sigmoid cannot reach the negative cutoff in any fold. Other methods can reach it yet make few or no negative calls.",
+            );
+        }
+        ui.collapsing("Calibration and uncertainty", |ui| {
+            let method=METHODS[*selected].0;
+            let s = &r["scores"][method];
+            ui.label(format!("Brier loss   {:.3}   ·   Fit prevalence control   {:.3}", num(&s["brier"]),num(&r["scores"]["prevalence"]["brier"])));
+            ui.label(format!("ROC AUC   {:.3}   ·   Average precision   {:.3}",num(&s["auc"]),num(&s["averagePrecision"])));
+            small(ui,"Smaller Brier loss is better. The control uses the positive fraction in that fold’s fitting set.");
+            if *selected>0 {
+                let ci = &arm["deltaVsRaw"]["eligibleFPR"]["ci"];
+                if ci.is_array() {
+                    ui.label(format!("Change in false positive rate vs uncalibrated   ·   95% interval {:+.1} to {:+.1} percentage points",
+                        num(&ci[0])*100.,num(&ci[1])*100.));
+                    small(ui,"10,000 paired group resamples of fixed predictions. Training variability is outside this interval.");
+                } else { ui.label("Interval unavailable"); }
+            }
+            for bin in list(&s["bins"]) {
+                ui.label(format!("Score {:.1}–{:.1}   ·   {} cases{}",
+                    num(&bin["lower"]), num(&bin["lower"])+0.1, bin["n"], if bin["sparse"]==true {"   ·   Sparse"}else{""}));
+                small(ui,&format!("Mean {}   ·   Positive labels {}",pct(&bin["mean"]),pct(&bin["observed"])));
+            }
+        });
+    });
+}
+
+fn distribution_page(ui: &mut Ui) {
+    block(ui, |ui| {
+        ui.heading("logD at pH 7.4   ·   Matched controls");
+        let s = &distribution()["supported"];
+        let ci = &s["conditional95"];
+        ui.label(format!(
+            "{} of {} held-out records met the similarity floor of 0.35",
+            s["n"],
+            distribution()["all"]["n"]
+        ));
+        ui.strong(format!(
+            "Mean absolute error   {:.3} log units",
+            num(&s["mae"])
+        ));
+        ui.label(format!(
+            "Baseline error using the training median   {:.3} log units",
+            num(&s["medianMAE"])
+        ));
+        ui.label(format!(
+            "Paired difference   {:+.3}   ·   95% interval {:+.3} to {:+.3}",
+            num(&s["change"]),
+            num(&ci[0]),
+            num(&ci[1])
+        ));
+        small(ui, &format!("{} chemical groups in one historical ChEMBL split. The interval uses 10,000 paired group resamples. Negative differences favor the model. This measures octanol/water distribution.",s["groups"]));
+    });
+}
+
+const PAGES: [&str; 4] = [
+    "BBB development",
+    "Study limits",
+    "logD controls",
+    "Earlier models",
+];
+
+impl Evidence {
+    fn packet(&self) -> J {
+        serde_json::json!({"schema":"oxiranyl-evidence/1","bbb":nested(),"logD74":distribution(),
+            "historicalBBB":report(), "historicalLogD74":logd(),
+            "selection":{"page":PAGES[self.page],"method":METHODS[self.method].0,
+                         "positive":if self.high {0.85} else {0.70},"negative":0.35},
+            "primary":"0.24","scope":"Historical development only","independentValidation":false,
+            "plan":include_str!("../../../docs/bbb-092-plan.md"),
+            "roadmap":include_str!("../../../docs/roadmap-100.md")})
+    }
+    pub(crate) fn show(&mut self, ui: &mut Ui, status: &mut String) {
+        ui.horizontal_wrapped(|ui| {
+            for (i,name) in PAGES.iter().enumerate() {
+                ui.selectable_value(&mut self.page,i,*name);
+            }
+            if ui.button("Export all evidence…")
+                .on_hover_text("Aggregate results, study limits and current selection. Excludes project records.")
+                .clicked() {
+                *status=save("development-evidence.json",&provenance::export(&self.packet()));
+            }
+        });
+        ui.add_space(6.);
+        match self.page {
+            0 => methods(ui, &mut self.method, &mut self.high),
+            1 => limits_page(ui),
+            2 => distribution_page(ui),
+            _ => inventory(ui),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn evidence_packet_keeps_selection_separate_from_primary_and_models() {
+        let d = Evidence {
+            page: 3,
+            method: 2,
+            high: true,
+        };
+        let packet = d.packet();
+        assert_eq!(packet["selection"]["positive"], 0.85);
+        assert_eq!(packet["selection"]["method"], "logit");
+        assert_eq!(packet["selection"]["page"], "Earlier models");
+        assert_eq!(packet["primary"], "0.24");
+        assert_eq!(packet["independentValidation"], false);
+        assert_eq!(packet["historicalBBB"]["bundle"], report()["bundle"]);
+        assert_eq!(
+            packet["historicalLogD74"]["digest"],
+            packet["logD74"]["model"]
+        );
+        assert_eq!(packet["bbb"]["policies"].as_object().unwrap().len(), 6);
+    }
+    #[test]
+    fn all_pages_fit_and_controls_switch_the_denominator_safely() {
+        for width in [340., 540., 920.] {
+            for scale in [1., 2.] {
+                let mut p = crate::ui_test::Panel::new(width);
+                p.scale(scale);
+                let mut state = Evidence::default();
+                let mut status = String::new();
+                let mut draw = |ui: &mut Ui| state.show(ui, &mut status);
+                p.show(&mut draw);
+                p.label("9 false positives among 18 negatives");
+                p.click("0.85", &mut draw);
+                p.show(&mut draw);
+                p.label("7 false positives among 18 negatives");
+                p.click("Sigmoid", &mut draw);
+                p.show(&mut draw);
+                p.label("11 false positives among 18 negatives");
+                p.click("Logit calibration", &mut draw);
+                p.show(&mut draw);
+                p.label("7 false positives among 18 negatives");
+                p.click("0.70", &mut draw);
+                p.show(&mut draw);
+                p.label("11 false positives among 18 negatives");
+                p.click("Sigmoid", &mut draw);
+                p.show(&mut draw);
+                p.label("17 false positives among 18 negatives");
+                for section in [
+                    "Calibration and uncertainty",
+                    "How the eligible set changed",
+                ] {
+                    p.click(section, &mut draw);
+                    p.show(&mut draw);
+                }
+                for page in [
+                    "Study limits",
+                    "logD controls",
+                    "Earlier models",
+                    "BBB development",
+                ] {
+                    p.click(page, &mut draw);
+                    p.show(&mut draw);
+                    for (label, rect, _) in &p.labels {
+                        assert!(
+                            rect.right() <= width + 1.,
+                            "clipping at {width} on {page} {label}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

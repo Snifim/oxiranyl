@@ -316,7 +316,8 @@ impl Analysis {
                                 let mut seen = std::collections::BTreeSet::new();
                                 for b in assays {
                                     let name = val(&b["row"]["target"]);
-                                    if name != val(&a["row"]["target"])
+                                    if !name.is_empty() && name.trim() == name
+                                        && name.to_lowercase() != val(&a["row"]["target"]).trim().to_lowercase()
                                         && b["row"]["endpoint"] == "IC50"
                                         && seen.insert(name)
                                     {
@@ -527,6 +528,9 @@ impl Analysis {
     fn sar(&mut self, ui: &mut Ui, job: &mut J) {
         let d = &self.report["sar"];
         let rows = list(&d["rows"]);
+        if let Some(reason) = d["withheld"].as_str() {
+            ui.label(format!("SAR withheld · {reason}"));
+        }
         ui.strong(format!(
             "{} comparable   ·   {} excluded   ·   Spearman ρ {}",
             rows.len(),

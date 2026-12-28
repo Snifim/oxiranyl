@@ -1,7 +1,7 @@
 //! Derived index only. Keep the archive, checkpoint and full report separately.
 use super::*;
 
-pub(super) fn diagnosed(d: &J) -> bool {
+fn diagnosed(d: &J) -> bool {
     d["flags"]
         .as_array()
         .is_some_and(|v| v.iter().all(|s| !raw(s).is_empty()))
@@ -15,6 +15,75 @@ pub(super) fn diagnosed(d: &J) -> bool {
         ]
         .iter()
         .all(|&k| d[k].is_number())
+}
+
+// Only the full batch carries the phase log. A standalone index cannot prove these values.
+fn npt_status(batch: &J, leg: usize, d: &J) -> Result<(), &'static str> {
+    let eq = count(&batch["plan"]["equil"]);
+    let mut previous = eq;
+    let mut rows = Vec::new();
+    for row in list(&batch["log"]).iter().filter(|r| r["phase"] == "NPT" && r["leg"] == leg) {
+        let step = count(&row["step"]);
+        if step <= previous || step > 2 * eq {
+            return Err("Inconsistent diagnostics");
+        }
+        previous = step;
+        rows.push(row);
+    }
+    if rows.len() < 5 {
+        return Err("Incomplete diagnostics");
+    }
+    let tail = &rows[rows.len() - 5..];
+    if tail.iter().any(|r| !r["kelvin"].is_number() || !r["bar"].is_number() || num(&r["density"]) <= 0.) {
+        return Err("Inconsistent diagnostics");
+    }
+    let mean = |k: &str| tail.iter().map(|r| num(&r[k])).sum::<f64>() / 5.;
+    let first = num(&tail[0]["density"]);
+    let change = 100. * (num(&tail[4]["density"]) - first) / first;
+    if !change.is_finite() || (num(&d["densityChangePct"]) - change).abs() > 1e-6
+        || (num(&d["tailMeanK"]) - mean("kelvin")).abs() > 1e-6
+        || (num(&d["tailMeanBar"]) - mean("bar")).abs() > 1e-6
+    {
+        return Err("Inconsistent diagnostics");
+    }
+    Ok(())
+}
+
+pub(super) fn screen(batch: &J, leg: usize) -> &'static str {
+    let plan = &batch["plan"];
+    let run = &batch["runs"][leg];
+    let d = &run["diagnostics"];
+    if !diagnosed(d) || !(25..=1_000_000).contains(&count(&plan["equil"])) || !run["temperature"].is_number()
+        || !samples(plan, run) {
+        return "Incomplete diagnostics";
+    }
+    if schedule(plan).and_then(|jobs| jobs.get(leg).copied()) != Some((count(&run["temperature"]), count(&run["seed"]))) {
+        return "Inconsistent diagnostics";
+    }
+    if let Err(reason) = npt_status(batch, leg, d) {
+        return reason;
+    }
+    let trace = list(&run["traces"]["kelvin"]);
+    let half = trace.len()/2;
+    let mean = |v: &[J]| v.iter().map(num).sum::<f64>() / v.len() as f64;
+    let offset = mean(trace) - num(&run["temperature"]);
+    let drift = mean(&trace[trace.len()-half..]) - mean(&trace[..half]);
+    let flags = list(&d["flags"]);
+    let missing = |label: &str| !flags.iter().any(|v| v == label);
+    if run["means"]["kelvin"].as_f64().is_none_or(|v| (v-mean(trace)).abs()>1e-6)
+        || (offset - num(&d["offsetK"])).abs() > 1e-6
+        || (drift - num(&d["halfChangeK"])).abs() > 1e-6
+        || (num(&plan["equil"]) * num(&plan["timestepFs"]) < 50000.
+            && missing("Preparation below 50 ps per stage"))
+        || (num(&d["offsetK"]).abs() > 5. && missing("Mean temperature outside ±5 K"))
+        || (num(&d["densityChangePct"]).abs() > 2. && missing("Late density change above 2%"))
+    {
+        "Inconsistent diagnostics"
+    } else if flags.is_empty() {
+        "Recorded"
+    } else {
+        "Review flags"
+    }
 }
 
 pub(super) fn schedule(p: &J) -> Option<Vec<(usize, usize)>> {
@@ -45,6 +114,8 @@ pub(super) fn schedule(p: &J) -> Option<Vec<(usize, usize)>> {
 
 pub(super) fn samples(p: &J, r: &J) -> bool {
     let n = count(&p["intervals"]);
+    if !(2..=500).contains(&n) || count(&p["steps"]) % n != 0 || !(20..=10_000_000).contains(&count(&p["steps"]))
+        || !matches!(count(&p["timestepFs"]), 1|2|4) { return false; }
     let stride = count(&p["steps"]) / n * count(&p["timestepFs"]);
     let traces = &r["traces"];
     [
@@ -85,6 +156,10 @@ pub(super) fn index(d: &J, archive: &J) -> J {
     {
         issues.push("Completed run count disagrees with the schedule or report");
     }
+    let end = count(&p["equil"]).saturating_mul(2).saturating_add(count(&p["steps"]));
+    if !d["step"].is_u64() || count(&d["step"]) >= end || (leg == jobs.len() && d["step"] != 0) {
+        issues.push("Invalid batch progress");
+    }
     if leg > 0 && !links::digest(&d["viewRevision"]) {
         issues.push("Missing saved trajectory revision");
     }
@@ -99,12 +174,8 @@ pub(super) fn index(d: &J, archive: &J) -> J {
                 "Run mismatch"
             } else if !samples(p, r) {
                 "Sample mismatch"
-            } else if !diagnosed(diag) {
-                "Incomplete diagnostics"
-            } else if !list(&diag["flags"]).is_empty() {
-                "Review flags"
             } else {
-                "Recorded"
+                screen(d, i)
             };
             row["status"] = state.into();
         } else if i < leg {
@@ -269,18 +340,24 @@ pub(super) fn show(ui: &mut Ui, jobs: &mut Jobs, d: &J) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn fixture() -> J {
+    pub(super) fn fixture() -> J {
         let mut runs = vec![];
+        let mut log = vec![];
         for (temp, seed) in [(298, 42), (298, 43), (350, 42), (350, 43)] {
+            for i in 1..=5 {
+                log.push(json!({"leg":runs.len(),"phase":"NPT","step":50000+9000*i,
+                                "density":1,"kelvin":temp,"bar":1}));
+            }
             let mut traces = json!({"ps":[0,0.01,0.02]});
             for k in ["kelvin", "bar", "volume", "density", "potential", "rmsd"] {
                 traces[k] = json!([1, 2, 3]);
             }
-            runs.push(json!({"temperature":temp,"seed":seed,"traces":traces,
+            traces["kelvin"]=json!([temp,temp,temp]);
+            runs.push(json!({"temperature":temp,"means":{"kelvin":temp},"seed":seed,"traces":traces,
                 "diagnostics":{"flags":[],"tailSamples":5,"tailMeanK":temp,"tailMeanBar":1,
                 "densityChangePct":0,"offsetK":0,"halfChangeK":0}}));
         }
-        json!({"key":"fixture","leg":4,"plan":{"model":"helix","temperatures":[298,350],
+        json!({"key":"fixture","log":log,"leg":4,"step":0,"plan":{"equil":50000,"model":"helix","temperatures":[298,350],
           "seed":42,"replicates":2,"steps":20,"intervals":2,"timestepFs":1},
           "viewRevision":"a".repeat(64),"runs":runs,"views":["excluded"],"build":"0.26.0"})
     }
@@ -375,4 +452,53 @@ mod tests {
         panel.label("Example flag");
         panel.label("Export evidence JSON…");
     }
+}
+
+#[test]
+fn recorded_diagnostics_require_matching_phase_readings() {
+    let mut d = tests::fixture();
+    d["log"][0]["step"] = d["log"][1]["step"].clone();
+    d["log"][5]["density"] = json!(1.01);
+    d["log"][10]["bar"] = json!(2);
+    d["log"][15]["kelvin"] = json!(355);
+    for i in 0..4 {
+        assert_eq!(screen(&d,i), "Inconsistent diagnostics");
+    }
+    let mut d = tests::fixture();
+    d["log"][4]["phase"] = json!("Sampling");
+    assert_eq!(screen(&d,0), "Incomplete diagnostics");
+    assert_eq!(screen(&d,1), "Recorded");
+    d["plan"]["steps"] = json!(21);
+    assert_eq!(screen(&d,1), "Incomplete diagnostics");
+}
+
+#[test]
+fn diagnostics_are_consistent_with_traces_and_thresholds() {
+    let mut d = tests::fixture();
+    for sign in [1., -1.] {
+        let temp = 298. + sign*5.;
+        let r = &mut d["runs"][0];
+        r["means"]["kelvin"] = json!(temp);
+        r["traces"]["kelvin"] = json!([temp,temp,temp]);
+        r["diagnostics"]["offsetK"] = json!(sign*5.);
+        r["diagnostics"]["densityChangePct"] = json!(sign*2.);
+        d["log"][4]["density"] = json!(1. + sign*0.02);
+        assert_eq!(index(&d,&J::Null)["rows"][0]["status"],"Recorded");
+        d["runs"][0]["diagnostics"]["densityChangePct"] = json!(sign*2.01);
+        d["log"][4]["density"] = json!(1. + sign*0.0201);
+        assert_eq!(index(&d,&J::Null)["rows"][0]["status"],"Inconsistent diagnostics");
+    }
+    d = tests::fixture();
+    d["runs"][0]["traces"]["kelvin"] = json!([297,298,299]);
+    d["runs"][1]["traces"]["kelvin"] = json!([304,304,304]);
+    d["runs"][1]["means"]["kelvin"] = json!(304);
+    d["runs"][1]["diagnostics"]["offsetK"] = json!(6);
+    d["runs"][2]["diagnostics"]["offsetK"] = json!(1);
+    for row in &list(&index(&d,&J::Null)["rows"])[..3] {
+        assert_eq!(row["status"],"Inconsistent diagnostics");
+    }
+    d["plan"]["equil"]=49999.into();
+    assert_eq!(index(&d,&J::Null)["rows"][3]["status"],"Inconsistent diagnostics");
+    d["runs"][3]["diagnostics"]["flags"]=json!(["Preparation below 50 ps per stage"]);
+    assert_eq!(index(&d,&J::Null)["rows"][3]["status"],"Review flags");
 }

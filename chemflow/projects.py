@@ -155,7 +155,15 @@ def study(text):
 def result_summary(kind, data, state):
     b = state["binding"]
     if kind == "bbb":
-        from .local_bbb import SHA256, POLICY_SHA, decision
+        from rdkit import Chem
+        from .custom import checked_ligand
+        from .local_bbb import SHA256, POLICY_SHA, CHECK_SHA, BACKBONE, FP, decision, matching_parents
+        mol = Chem.RemoveHs(checked_ligand(Chem.MolFromSmiles(state["canonical"])))
+        matches = len(mol.GetSubstructMatches(BACKBONE))
+        check(type(data["record"]) is int and data["smiles"] == Chem.MolToSmiles(mol)
+              and data["calibrated"] is False and type(data["backboneMatches"]) is int
+              and data["backboneMatches"] == matches and (matches >= 2) == (data["status"] == "Withheld"),
+              "BBB chemical form or eligibility mismatch.")
         check(data["schema"] == "oxiranyl-bbb/4" and data["sha256"] == b["sourceSHA256"]
               and data["record"] == b["record"]+1 and data["modelSHA256"] == SHA256
               and data["status"] in ("Withheld", "Exploratory"), "BBB provenance mismatch.")
@@ -169,20 +177,49 @@ def result_summary(kind, data, state):
         if data["status"] == "Exploratory":
             policy = data["policy"]
             from .local_bbb import load_model, load_policy
-            _, reference = load_policy(load_model())
+            model = load_model()
+            index, reference = load_policy(model)
+            support = matching_parents(mol, FP.GetFingerprint(mol), model, index)
+            check(encode(data["overlap"]) == encode(support)
+                  and data["trainingParent"] is support["sourceParent"]
+                  and policy["reportSHA256"] == CHECK_SHA, "BBB parent or similarity mismatch.")
             rule = reference["rule"]
-            check(data["policyComparison"] == reference and policy["domainThreshold"] == rule["similarity"],
+            check(policy["domain"] == "Exploratory Tanimoto screen" and
+                  data["policyComparison"] == reference and policy["domainThreshold"] == rule["similarity"],
                   "BBB policy or category mismatch.")
             expected = decision(score, data["overlap"]["nearestSimilarity"], rule)
             check(policy["uncertaintyBand"] == [0.45, 0.70] and policy["sha256"] == POLICY_SHA and
                   policy["domainThreshold"] == data["policyComparison"]["rule"]["similarity"] and
                   expected == (data["label"], data["reason"]), "BBB policy or category mismatch.")
+        else:
+            check(data["overlap"] == dict(sourceParent=None, usedForFit=None, nearestSimilarity=None)
+                  and data.get("trainingParent") is None and data["policy"]["domain"] == "Unassessed"
+                  and data["policy"]["domainThreshold"] is None and data["policy"]["uncertaintyBand"] is None,
+                  "Withheld predictions cannot claim training support.")
         return dict(status=data["status"], score=score, label=data.get("label"), reason=data["reason"],
                     similarity=data["overlap"]["nearestSimilarity"], domain=data["policy"]["domain"],
                     usedForFit=data["overlap"]["usedForFit"], model=data["modelSHA256"])
     check(kind == "conformer" and data["identity"] == b and data["method"] == "ETKDGv3",
           "Conformer source mismatch.")
     return dict(method=data["method"], atoms=len(data["xyz"]), checked=data["checked"])
+
+
+def research_report(p, job, get):
+    from . import research
+
+    def verified(item, state):
+        # Check old imports when used. A rejected latest result cannot silently
+        # fall back to a different, earlier chemical decision.
+        raw = get(item["blob"])
+        try:
+            payload = decode(raw)
+            summary = result_summary("bbb", payload, state)
+            check(encode(summary) == encode(item["summary"]), "Result mismatch.")
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError, RuntimeError):
+            return None
+        return payload
+
+    return research.analyze(p, job, verified)
 
 
 def references(p):
@@ -281,7 +318,7 @@ def unpack(text):
         check(set(item) == {"id","created","row"} and type(item["created"]) is str, "Invalid observation.")
         if data["schema"] != FORMAT:
             migrate_row(item["row"])
-        assay.validate(item["row"], states)
+        assay.validate(item["row"], states, historical=True)
         key = assay.observation_key(item["row"], states)
         check(key not in unique, "Duplicate observation.")
         unique.add(key)
@@ -299,9 +336,13 @@ def checked_evidence(p, state, d, get, skip=None):
                and r["summary"]["archive"] == key]
     check(len(studies) == 1, "Attach the corresponding archive to this state first.")
     summary = links.evidence(d, get(studies[0]["blob"]))
-    check(not any(r["kind"] == "evidence" and r["id"] != skip and
-                  r["summary"]["key"] == summary["key"] and r["summary"]["revision"] == summary["revision"]
-                  for r in p["results"]), "This batch revision is already linked.")
+    for item in p["results"]:
+        if item["kind"] != "evidence" or item["id"] == skip or item["summary"]["key"] != summary["key"]:
+            continue
+        check(item["summary"]["revision"] != summary["revision"], "This batch revision is already linked.")
+        check(state == item["state"] and
+              links.immutable_batch(decode(get(item["blob"]))) == links.immutable_batch(d),
+              "The batch key already identifies a different preparation, plan or starting pose.")
     return summary
 
 
@@ -425,21 +466,7 @@ def store(db, job, before_upgrade=None):
             change = "Saved historical evidence index · retain the local batch"
         elif op in ("analysis","report"):
             from . import research
-            # Older summaries omit parent overlap. Read original result bytes
-            # without changing stored summaries or trusting imported decisions.
-            evidence, distribution = {}, {}
-            for item in reversed(p["results"]):
-                if item["kind"] == "bbb" and item["state"] not in evidence:
-                    payload = decode(get(item["blob"]))
-                    evidence[item["state"]] = payload["overlap"].get("sourceParent")
-                    if not item.get("imported") and "logD74" in payload:
-                        record = by_id(p["states"], item["state"])
-                        check(result_summary("bbb",payload,record)==item["summary"],"Result mismatch.")
-                        distribution[item["state"]] = payload["logD74"]
-            report = research.analyze(p, job, evidence)
-            for form in report["forms"]:
-                if form["state"] in distribution:
-                    form["logD74"] = distribution[form["state"]]
+            report = research_report(p, job, get)
             if op == "analysis":
                 reply.update(analysis=report)
             else:

@@ -130,10 +130,13 @@ pub fn show(
                 let color=if active{ink.selected}else if response.hovered()||response.has_focus(){ink.hover}else{ink.zebra};
                 ui.painter().rect_filled(rect,4,color);
             }
+            let description=|| headers.iter().zip(row).map(|(h,v)| format!("{h} {v}")).collect::<Vec<_>>().join(", ");
             if let Some(current)=selected.as_deref_mut(){
-                response.widget_info(||egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel,true,active,row[0].clone()));
+                response.widget_info(||egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel,true,active,description()));
                 if response.clicked(){*current=k;}
                 response.clone().on_hover_cursor(egui::CursorIcon::PointingHand);
+            } else {
+                response.widget_info(||egui::WidgetInfo::labeled(egui::WidgetType::Label,true,description()));
             }
             if overflow {
                 response.on_hover_ui(|ui|{

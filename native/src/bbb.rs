@@ -23,6 +23,10 @@ impl App {
             ui,
             "Each endpoint has its own training set. Matching parents ignores stereochemistry.",
         );
+        if ui.button("Review BBB development evidence…").clicked() {
+            self.dashboard.open_evidence();
+            self.tab = 6;
+        }
         if !jobs::extended_reader() {
             self.bbb_legacy(ui);
         }

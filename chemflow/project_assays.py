@@ -25,10 +25,17 @@ def number(value):
         raise ValueError("Use finite decimal values.") from None
 
 
-def validate(row, states):
+def ambiguous(row):
+    return [k for k in ("endpoint","target","assay","species","construct","conditions",
+                         "time","source","replicate","material") if row[k] != row[k].strip()]
+
+
+def validate(row, states, *, historical=False):
     check(set(row) == set(FIELDS) and all(type(x) is str and len(x) <= 1000 and
           not any(ord(c) < 32 and c not in "\r\n" for c in x) for x in row.values()),
           "Invalid assay fields.")
+    if not historical:
+        check(not ambiguous(row), "Remove leading or trailing spaces in " + ", ".join(ambiguous(row)))
     check(all(row[x].strip() for x in REQUIRED), "Fill all required assay fields.")
     check(row["state"] in states, "Unknown state ID. Copy the full ID from the registry.")
     check(row["scope"] in ("", "state", "compound"), "Select compound or state scope.")
@@ -64,7 +71,12 @@ def escaped(cell):
 def parse(text, states, existing):
     check(len(text.encode()) <= 2_000_000, "Use a CSV under 2 MB.")
     reader = csv.DictReader(io.StringIO(text.removeprefix("\ufeff"), newline=""), strict=True)
-    seen = {observation_key(item["row"], states) for item in existing}
+    def conflict_key(row):
+        cleaned = dict(row)
+        for field in ambiguous(row):
+            cleaned[field] = row[field].strip()
+        return observation_key(cleaned, states)
+    seen = {conflict_key(item["row"]) for item in existing}
     result = []
     try:
         columns = reader.fieldnames or []
@@ -80,7 +92,7 @@ def parse(text, states, existing):
                     if cell.startswith("'") and escaped(cell[1:]):
                         row[k] = cell[1:]
             validate(row, states)
-            key = observation_key(row, states)
+            key = conflict_key(row)
             check(key not in seen, "Duplicate or conflicting observation. Give distinct replicates a replicate ID.")
             seen.add(key)
             result.append(row)

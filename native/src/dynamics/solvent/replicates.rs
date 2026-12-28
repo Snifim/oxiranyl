@@ -1,6 +1,6 @@
 //! Summaries use complete production grids. Displayed playback frames can be subsampled.
 use super::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap,BTreeSet};
 
 #[derive(Default)]
 struct Summary {
@@ -29,6 +29,28 @@ fn occupancy(r: &J, key: &str, bit: u8, n: usize) -> Option<f64> {
     Some(100. * hits as f64 / n as f64)
 }
 
+fn hydrogen_samples(record: &J, n: usize) -> bool {
+    let Some(triples) = record["triples"].as_object() else { return false };
+    let mut seen = vec![false;n];
+    for (key, samples) in triples {
+        let indices = list(samples);
+        if key.is_empty() || indices.is_empty() || !indices.iter().all(|x| x.is_u64() && count(x)<n)
+            || indices.windows(2).any(|w| count(&w[0]) >= count(&w[1])) {
+            return false;
+        }
+        for i in indices { seen[count(i)] = true; }
+    }
+    let bins = list(&record["bins"]);
+    bins.len() == n && bins.iter().zip(seen).all(|(mask, hit)| (count(mask)&8 != 0) == hit)
+}
+
+pub(super) fn halves(bins: &[J], bit: u8) -> (f64,f64) {
+    // Same grid as occupancy, including sample zero. Omit an odd middle sample.
+    let half = bins.len()/2;
+    let pct = |part: &[J]| 100.*part.iter().filter(|v| count(v) as u8 & bit != 0).count() as f64 / half as f64;
+    (pct(&bins[..half]),pct(&bins[bins.len()-half..]))
+}
+
 pub(super) fn valid_records(d: &J) -> bool {
     let p = &d["plan"];
     let (Some(schedule), Some(runs), Some(keys)) = (
@@ -44,13 +66,17 @@ pub(super) fn valid_records(d: &J) -> bool {
     let Some(n) = count(&p["intervals"]).checked_add(1) else {
         return false;
     };
+    let known: BTreeSet<_> = keys.iter().filter_map(J::as_str).collect();
+    let observed: BTreeSet<_> = runs.iter().filter_map(|r| r["fp"].as_object())
+        .flat_map(|map| map.keys().map(String::as_str)).collect();
+    if known.len() != keys.len() || known.contains("") || observed != known {return false;}
     runs.iter().zip(schedule).all(|(r, (t, s))| {
         r["temperature"] == t
             && r["seed"] == s
             && evidence::samples(p, r)
             && r["fp"].as_object().is_some_and(|map| {
                 map.keys().all(|k| {
-                    keys.iter().any(|v| v.as_str() == Some(k.as_str()))
+                    hydrogen_samples(&map[k], n)
                         && occupancy(r, k, 1, n).is_some()
                 })
             })
@@ -73,13 +99,12 @@ fn summarize(d: &J, key: &str, bit: u8) -> Option<Summary> {
         pending: schedule.len() - runs.len(),
         ..Default::default()
     };
-    for (r, (temp, seed)) in runs.iter().zip(schedule) {
+    for (slot, (r, (temp, seed))) in runs.iter().zip(schedule).enumerate() {
         if r["temperature"] != temp || r["seed"] != seed || !evidence::samples(p, r) {
             return None;
         }
         let v = occupancy(r, key, bit, count(&p["intervals"]) + 1)?;
-        let diag = &r["diagnostics"];
-        if !evidence::diagnosed(diag) || !list(&diag["flags"]).is_empty() {
+        if evidence::screen(d, slot) != "Recorded" {
             out.flagged += 1;
         }
         if out.groups.last().is_none_or(|(t, _)| *t != temp) {
@@ -118,7 +143,7 @@ pub(super) fn show(ui: &mut Ui, d: &J, key: &str, bit: u8) -> bool {
             let pairs = out.paired.iter().map(|(s,v)| format!("seed {s}  {v:+.1}")).collect::<Vec<_>>();
             ui.label(format!("{} − {} K    {mean:+.1} percentage points",
                              out.groups[1].0, out.groups[0].0));
-            muted(ui, format!("Matched seeds only   ·   {}",pairs.join("   ·   ")));
+            muted(ui, format!("Matched seeds only   ·   n = {}   ·   {}",pairs.len(),pairs.join("   ·   ")));
         }
         if out.flagged + out.pending > 0 {
             ui.strong(format!("Diagnostics to review {}   ·   Pending {}",out.flagged,out.pending));
@@ -135,9 +160,31 @@ mod tests {
         let runs = [(350,42),(350,43),(298,42)].iter().map(|&(t,s)|
             json!({"temperature":t,"seed":s,"traces":{"ps":[0,0.02,0.04],"kelvin":[1,2,3],
                 "volume":[1,2,3],"density":[1,2,3],"rmsd":[1,2,3],"bar":[1,2,3],"potential":[1,2,3]},
-                "fp":if t==350 {json!({"A:12":{"bins":[1,9,9]}})} else {json!({})}})).collect::<Vec<_>>();
+                "fp":if t==350 {json!({"A:12":{"bins":[1,9,9],"triples":{"mock":[1,2]}}})} else {json!({})}})).collect::<Vec<_>>();
         json!({"leg":3,"runs":runs,"residues":["A:12"],"plan":{"temperatures":[350,298],"seed":42,
                "intervals":2,"steps":20,"timestepFs":2,"replicates":2}})
+    }
+    #[test]
+    fn identical_occupancy_can_hide_opposite_changes() {
+        assert_eq!(halves(list(&json!([1,1,0,0,0])),1),(100.,0.));
+        assert_eq!(halves(list(&json!([0,0,0,1,1])),1),(0.,100.));
+        assert_eq!(halves(list(&json!([9,1,9,9])),8),(50.,100.));
+        assert_eq!(halves(list(&json!([null,null,null])),2),(0.,0.));
+    }
+    #[test]
+    fn hydrogen_union_matches_the_timeline() {
+        let mut d = fixture();
+        for triples in [json!({}),json!({"a":[2,1]}),json!({"a":[1,1,2]}),
+            json!({"a":[1,2,3]}),json!({"a":[0,1,2]})] {
+            d["runs"][0]["fp"]["A:12"]["triples"]=triples;
+            assert!(!valid_records(&d));
+        }
+        d["runs"][0]["fp"]["A:12"]["triples"]=json!({"a":[1],"b":[1,2]});
+        assert!(valid_records(&d));
+        for keys in [json!(["A:12","A:12"]),json!(["A:12","A:13"]),json!([])] {
+            d["residues"]=keys;
+            assert!(!valid_records(&d));
+        }
     }
     #[test]
     fn malformed_traces_do_not_reach_ranking() {

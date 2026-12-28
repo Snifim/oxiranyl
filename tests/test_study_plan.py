@@ -92,6 +92,40 @@ class PlanChecks(unittest.TestCase):
         self.assertEqual(rmsd(points,points[::-1],[[0,1],[1,0]]),0)
         self.assertEqual(rmsd(points,[[3,0,0],[4,0,0]],[[0,1]]),3)
 
+    def test_no_truncated_coordinate_or_permutation_comparisons(self):
+        points = [[0,0,0],[1,0,0],[2,0,0]]
+        for other, maps in ((points[:-1], [[0,1,2]]), (points, []),
+                            (points, [[0,1,2],[0,1,2]]), (points, [[0,1,2],[1,2,0]]),
+                            (points, [[1,0,2]]), (points, [[0,0,1]]),
+                            ([[0,0,float("nan")]]*3, [[0,1,2]])):
+            with self.assertRaises(ValueError):
+                rmsd(points,other,maps)
+        from chemflow.pose_families import validate_maps
+        for names, edges in ((["C","N","C"], []),(["C"]*3,[(0,2)])):
+            with self.assertRaises(ValueError):
+                validate_maps([[0,1,2],[1,0,2]],3,names,edges)
+
+    def test_search_order_and_status_before_recovery(self):
+        for mutate in (lambda p,a:p.reverse(),lambda p,a:p.pop(),lambda p,a:p[0].update(rank=True),
+                       lambda p,a:p[1].update(id="1.1"), lambda p,a:a[1].update(count=1),
+                       lambda p,a:a[1].update(seed=a[0]["seed"]),lambda p,a:p[1]["atoms"].pop(),
+                       lambda p,a:p[0]["atoms"][0].__setitem__(0,"Xe")):
+            d = mock_result()
+            mutate(d["poses"],d["attempts"])
+            with self.assertRaises(ValueError):
+                families(d["poses"],d["attempts"],d["review"])
+
+    def test_rehashed_legacy_view_still_must_match_output(self):
+        for change in (lambda d:d["poses"][0].update(score=123),
+                       lambda d:d["poses"][0]["atoms"][0][1].__setitem__(1,345),
+                       lambda d:d.update(analysis={"rankOneHits":1}),
+                       lambda d:d["model"]["rows"][1].__setitem__(slice(0,2),d["model"]["rows"][0][:2])):
+            data = json.loads(LEGACY)
+            change(data)
+            data["viewSHA256"] = mac_study.view_digest(data)
+            with self.assertRaises(ValueError):
+                mac_study.restore(json.dumps(data))
+
     def test_complete_link_no_chaining_and_rank_seven(self):
         data = mock_result()
         points = data["poses"]

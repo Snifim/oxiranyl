@@ -108,6 +108,17 @@ def decision(score, similarity, rule):
     return "Uncertain", "Between the two score cutoffs."
 
 
+def matching_parents(mol, query, model, index):
+    """Reconstruct support from the pinned bank without rerunning any predictor."""
+    parent = rdMolStandardize.Uncharger().uncharge(Chem.Mol(mol))
+    key = parent_id(Chem.MolToSmiles(parent, isomericSmiles=False))
+    bank = [DataStructs.CreateFromBinaryText(base64.b64decode(a, validate=True))
+            for a in index["fingerprints"]]
+    return dict(sourceParent=key in model["parents"], parentSHA256=key,
+                usedForFit=key in index["parents"],
+                nearestSimilarity=max(DataStructs.BulkTanimotoSimilarity(query, bank)))
+
+
 def predict(job):
     from .mac_study import graph
     from .properties import _describe
@@ -131,19 +142,14 @@ def predict(job):
         return dict(result, status="Withheld", reason="At least two backbone matches. "
                     "Too few positive peptide-like examples in the archived comparison.")
     model = load_model()
-    parent = rdMolStandardize.Uncharger().uncharge(Chem.Mol(mol))
-    seen = parent_id(Chem.MolToSmiles(parent, isomericSmiles=False)) in model["parents"]
     index, comparison = load_policy(model)
     query = FP.GetFingerprint(mol)
-    bank = [DataStructs.CreateFromBinaryText(base64.b64decode(a, validate=True))
-            for a in index["fingerprints"]]
-    sim = max(DataStructs.BulkTanimotoSimilarity(query, bank))
+    result["overlap"] = matching_parents(mol, query, model, index)
+    seen = result["overlap"]["sourceParent"]
+    sim = result["overlap"]["nearestSimilarity"]
     rule = index["rule"]
     s = score(model["trees"], query)
     category, reason = decision(s, sim, rule)
-    key = parent_id(Chem.MolToSmiles(parent, isomericSmiles=False))
-    result["overlap"].update(sourceParent=seen, parentSHA256=key, usedForFit=key in index["parents"],
-                              nearestSimilarity=sim)
     result["policy"].update(domain="Exploratory Tanimoto screen", domainThreshold=rule["similarity"],
                             uncertaintyBand=[rule["negative"],rule["positive"]], sha256=POLICY_SHA,
                             reportSHA256=CHECK_SHA)

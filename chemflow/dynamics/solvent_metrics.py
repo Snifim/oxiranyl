@@ -68,6 +68,32 @@ def geometry_trace(x, ids):
                 angle=values(np.rad2deg(np.arccos(np.clip(cos, -1, 1)))))
 
 
+def diagnostic_flags(plan, offset, change, readings):
+    """Flags required by the saved solvent protocol, including the equality boundaries."""
+    issues = []
+    if plan["equil"] * plan.get("timestepFs",1) < 50000:
+        issues.append("Preparation below 50 ps per stage")
+    if abs(offset) > 5:
+        issues.append("Mean temperature outside ±5 K")
+    if change is None:
+        issues.append(f"Late NPT unavailable · {readings} of 5 required readings saved")
+    elif abs(change) > 2:
+        issues.append("Late density change above 2%")
+    return issues
+
+
+def late_npt(log, leg, plan):
+    """Do not turn duplicate checkpoint readings into a complete late window."""
+    rows = [r for r in log if r["phase"] == "NPT" and r["leg"] == leg]
+    eq = plan["equil"]
+    previous = eq
+    for r in rows:
+        require(type(r.get("step")) is int and previous < r["step"] <= 2*eq,
+                "Inconsistent NPT diagnostic steps.")
+        previous = r["step"]
+    return rows[-5:]
+
+
 def review(run, tail, plan):
     require(all(r["density"] > 0 for r in tail), "Invalid NPT density.")
     # Older workers could save only the final NPT reading. Production samples
@@ -82,15 +108,7 @@ def review(run, tail, plan):
     trace = run["traces"]["kelvin"]
     half = len(trace) // 2
     drift = float(np.mean(trace[-half:]) - np.mean(trace[:half]))
-    issues = []
-    if plan["equil"] * plan.get("timestepFs",1) < 50000:
-        issues.append("Preparation below 50 ps per stage")
-    if abs(offset) > 5:
-        issues.append("Mean temperature outside ±5 K")
-    if change is None:
-        issues.append(f"Late NPT unavailable · {len(tail)} of 5 required readings saved")
-    elif abs(change) > 2:
-        issues.append("Late density change above 2%")
+    issues = diagnostic_flags(plan, offset, change, len(tail))
     return dict(tailMeanK=mean_k, densityChangePct=change, tailMeanBar=mean_bar,
                 tailSamples=len(tail),
                 offsetK=offset, halfChangeK=drift, flags=issues)
@@ -201,5 +219,5 @@ def analyze(db, doc, system, result):
                 for key, v in complexes.pair_terms(None, doc, frame.astype(float), params, subset).items():
                     totals[key] += v
         run["pairMeans"] = {k: values(v / n) for k, v in totals.items()}
-        tail = [r for r in result["log"] if r["phase"] == "NPT" and r["leg"] == i][-5:]
+        tail = late_npt(result["log"], i, result["plan"])
         run["diagnostics"] = review(run, tail, result["plan"])

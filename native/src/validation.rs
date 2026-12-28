@@ -8,6 +8,7 @@ const AUDIT: &str = include_str!("../../benchmarks/pose-audit.json");
 pub struct Dashboard {
     pub panel: bool,
     pub(crate) inventory: bool,
+    pub(crate) evidence: research_data::Evidence,
     current: bool,
     external: External,
     cp: bool,
@@ -268,7 +269,7 @@ impl Dashboard {
             }
         });
         if self.inventory {
-            research_data::inventory(ui);
+            self.evidence.show(ui, &mut jobs.status);
         } else if self.current {
             study::dashboard(ui,&jobs.custom,&mut jobs.status);
         }else if self.panel {
@@ -278,6 +279,13 @@ impl Dashboard {
 }
 
 impl Dashboard {
+    pub fn open_evidence(&mut self) {
+        self.panel = true;
+        self.current = false;
+        self.inventory = true;
+        self.evidence.page = 0;
+    }
+
     pub fn open_cp(&mut self){
         self.panel=false;
         self.current=false;

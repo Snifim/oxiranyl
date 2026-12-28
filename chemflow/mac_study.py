@@ -186,7 +186,19 @@ def restore(raw):
     if multi:
         result = study_plan.restore(result)
     else:
+        check(not any(k in result for k in ("analysis", "attempts", "reference")) and
+              "reference" not in result["review"], message)
         poses=result["poses"]
+        parts = result["pdbqt"].split("ENDMDL")
+        check(not parts.pop().strip() and 1 <= len(parts) == len(poses) <= 5, message)
+        for rank, (chunk, pose) in enumerate(zip(parts, poses, strict=True), 1):
+            lines = chunk.strip().splitlines()
+            scores = [float(line.split()[3]) for line in lines if line.startswith("REMARK VINA RESULT:")]
+            atoms = [[line.split()[-1], custom.xyz(line)] for line in lines
+                     if line.startswith(("ATOM  ","HETATM")) and line.split()[-1] not in ("H","HD","HS")]
+            check(lines and lines[0].split() == ["MODEL",str(rank)] and
+                  sum(line.startswith("MODEL") for line in lines) == 1 and
+                  scores == [pose["score"]] and atoms == pose["atoms"], message)
         n=len(poses[0]["atoms"])
         check(1<=len(poses)<=5 and 1<=n<=200 and len(result["bonds"])<=1000, message)
         for edge in result["bonds"]:
@@ -199,6 +211,7 @@ def restore(raw):
     model=result["model"]
     check(2 <= len(model["rows"]) == len(model["labels"]) <= 15000, message)
     check(model["sha256"] == result["source"]["sha256"] == result["review"]["modelSHA256"],message)
+    residue_ids = set()
     for row,names in zip(model["rows"],model["labels"]):
         chain,number,elements,*packed=row
         check(isinstance(chain,str) and type(number) is int and abs(number)<10000000
@@ -206,6 +219,8 @@ def restore(raw):
               and all(isinstance(s,str) and s for s in elements+names)
               and names[1:5]==["N","CA","C","O"] and len(packed)==3*len(elements)
               and all(type(i) is int and abs(i)<=100000000 for i in packed),message)
+        check((chain, number) not in residue_ids, "Ambiguous residue number within a chain.")
+        residue_ids.add((chain, number))
     for chain,start,end,kind in model["ranges"]:
         check(isinstance(chain,str) and type(start) is int and type(end) is int
               and abs(start)<10000000 and abs(end)<10000000 and kind in ("H","E"),message)

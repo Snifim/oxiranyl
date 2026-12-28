@@ -32,6 +32,13 @@ def destination(p, spec, request):
 PROTOCOL_SHA256 = "bc1dba92540191b33668587444df5f18792571cf6aa94b4d95a5b9004b7af6fa"
 
 
+def immutable_batch(d):
+    from .projects import encode
+    # A later analysis or a resumed leg may change the revision and row summaries.
+    return encode([d[k] for k in ("key", "createdUTC", "originalBuild", "plan")] +
+                  [d["source"]["preparationRecord"], d["source"]["dockingSeed"]])
+
+
 def evidence(d, raw):
     from .projects import by_id, encode
     from .mac_study import restore
@@ -65,16 +72,25 @@ def evidence(d, raw):
           and all(c[k] == p[k] for k in ("run","rank","formula","preparation"))
           and re.fullmatch("[0-9a-f]{64}", c["preparation"]), "Archive, pose, seed, atom map or preparation mismatch.")
     n = d["reportedComplete"]
-    check(type(n) is int and 1 <= n == d["observedRuns"] <= d["scheduled"] == len(d["rows"]) <= 8
+    check(all(type(d[k]) is int for k in ("reportedComplete","scheduled","observedRuns"))
+          and 1 <= n == d["observedRuns"] <= d["scheduled"] == len(d["rows"]) <= 8
           and d["issues"] == [] and type(p["replicates"]) is int and 1 <= p["replicates"] <= 4
           and 1 <= len(p["temperatures"]) <= 2 and len(set(p["temperatures"])) == len(p["temperatures"]),
           "Batch schedule is inconsistent or empty.")
     from .dynamics.solvent_runs import plan_for
     check(encode(plan_for(p)) == encode(p), "Invalid simulation schedule or mass settings.")
+    check(type(d["step"]) is int and 0 <= d["step"] < 2*p["equil"] + p["steps"]
+          and (n < d["scheduled"] or d["step"] == 0), "Invalid batch progress.")
+    check(d["source"]["link"] in ("Matched", "Matched original archive, pose and preparation"),
+          "Unrecognized docking link.")
     check(set(c) <= set(expected) | {"preparation","histidines","pose","field","terms","warnings",
                                      "notes","runtime","ambertools","rdkit"}, "Unknown preparation fields.")
+    if c.get("warnings") is not None or c.get("notes") is not None:
+        check(type(c.get("warnings")) is int and isinstance(c.get("notes"),list)
+              and all(isinstance(note,str) for note in c["notes"])
+              and len(c["notes"]) == c["warnings"], "Inconsistent preparation warnings.")
     schedule = [(t,p["seed"]+i) for t in p["temperatures"] for i in range(p["replicates"])]
-    check(schedule == [(row["temperature"],row["seed"]) for row in d["rows"]], "Wrong run order.")
+    check(encode(schedule) == encode([(row["temperature"],row["seed"]) for row in d["rows"]]), "Wrong run order.")
     statuses = []
     for i, row in enumerate(d["rows"]):
         status = "Pending"
@@ -82,15 +98,28 @@ def evidence(d, raw):
             check(set(row) == {"temperature","seed","status","observed","diagnostics"}
                   and set(row["observed"]) == {"temperature","seed","samples"}, "Invalid run fields.")
             obs = row["observed"]
-            check((obs["temperature"], obs["seed"]) == schedule[i] and obs["samples"] == p["intervals"]+1,
+            check(encode(obs) == encode(dict(temperature=schedule[i][0],seed=schedule[i][1],samples=p["intervals"]+1)),
                   "Mismatched run or sample count.")
-            diag = row.get("diagnostics") or {}
+            diag = row.get("diagnostics")
+            check(diag is None or type(diag) is dict, "Malformed diagnostics.")
+            diag = diag or {}
             check(set(diag) <= {"flags","tailSamples","tailMeanK","tailMeanBar","densityChangePct",
                                "offsetK","halfChangeK"}, "Unknown diagnostics.")
             flags = diag.get("flags")
             valid = diag.get("tailSamples") == 5 and isinstance(flags, list) and all(
                 type(x) is str and x for x in flags) and all(type(diag.get(k)) in (int,float)
                 for k in ("tailMeanK","tailMeanBar","densityChangePct","offsetK","halfChangeK"))
+            if diag:
+                from .dynamics.solvent_metrics import diagnostic_flags
+                tail = diag.get("tailSamples")
+                check(type(tail) is int and 0 <= tail <= 5 and (valid or
+                      (tail < 5 and all(diag.get(k) is None for k in
+                      ("tailMeanK","tailMeanBar","densityChangePct")) and
+                      all(type(diag.get(k)) in (int,float) for k in ("offsetK","halfChangeK")) and
+                      isinstance(flags,list) and all(type(x) is str and x for x in flags))),
+                      "Inconsistent late NPT diagnostics.")
+                required = diagnostic_flags(p, diag["offsetK"], diag.get("densityChangePct"), tail)
+                check(set(required).issubset(flags), "Missing required equilibration flags.")
             status = "Incomplete diagnostics" if not valid else ("Review flags" if flags else "Recorded")
         else:
             check(set(row) == {"temperature","seed","status"}, "A pending run cannot contain observations.")

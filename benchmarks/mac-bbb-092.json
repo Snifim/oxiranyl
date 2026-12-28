@@ -1,0 +1,2554 @@
+{
+  "schema": "oxiranyl-development/1",
+  "plan": "01b49e03d271f2c60f6c1e66100eea04daa4ab9e7f149fb4c63fdddcd20dd87d",
+  "audit": "5073f4b31e6e3810d6b80f90f2c3907872d98fd7f7ce74ad4091da81a919427c",
+  "input": "c71709f19b032952f47113b65604cc3451656a428cbdb8e44bb7cf52904d173b",
+  "predictions": "bd2b6315c5ca603314d5b1c72ad05279585b14c3918418c077c9345f2679f4f1",
+  "versions": {
+    "rdkit": "2026.09.3",
+    "sklearn": "1.10.0",
+    "numpy": "2.5.5"
+  },
+  "curation": {
+    "archived": 1424,
+    "atlasUnresolved": 3921,
+    "betweenUnanimousSources": 49,
+    "discordant": 190,
+    "dispositions": {
+      "archivedLink": 2534,
+      "discordantFamily": 69,
+      "duplicateParent": 3,
+      "retained": 132
+    },
+    "groups": 108,
+    "observations": 15029,
+    "original": 2738,
+    "retainedAfter": 0,
+    "retainedBefore": 49,
+    "shared": 3292,
+    "sources": {
+      "Atlas": 117,
+      "Martins": 15
+    },
+    "unknownStudy": 7234,
+    "unresolvedParents": 104,
+    "withinSource": 141
+  },
+  "folds": [
+    {
+      "fit": {
+        "n": 85,
+        "positives": 74,
+        "groups": 71,
+        "largest": 3,
+        "classGroups": [
+          10,
+          63
+        ],
+        "sources": {
+          "Martins": 8,
+          "Atlas": 77
+        },
+        "membership": "33a4e948005ad0e172e872d9f3272d3084f9ec9a4818768b83dc5f985eb75c49"
+      },
+      "calibration": {
+        "n": 21,
+        "positives": 18,
+        "groups": 15,
+        "largest": 7,
+        "classGroups": [
+          2,
+          14
+        ],
+        "sources": {
+          "Atlas": 21
+        },
+        "membership": "9bce06ef819190aa740181919c4fb9807b328207b273e79bbb74bafe39aa0256"
+      },
+      "assessment": {
+        "n": 26,
+        "positives": 22,
+        "groups": 22,
+        "largest": 3,
+        "classGroups": [
+          4,
+          18
+        ],
+        "sources": {
+          "Martins": 7,
+          "Atlas": 19
+        },
+        "membership": "75b44a07ad22133ee737c171653fd663ab9f770f0f7a74baca6c0f3ba778823a"
+      },
+      "inner": [
+        {
+          "fit": {
+            "n": 64,
+            "positives": 55,
+            "groups": 53,
+            "largest": 3,
+            "classGroups": [
+              8,
+              47
+            ],
+            "sources": {
+              "Martins": 5,
+              "Atlas": 59
+            },
+            "membership": "6c374f48cb4510fd578ff33b39da7d4061e0201d75f47ed709c54bb132caf106"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 19,
+            "groups": 18,
+            "largest": 2,
+            "classGroups": [
+              2,
+              16
+            ],
+            "sources": {
+              "Martins": 3,
+              "Atlas": 18
+            },
+            "membership": "9d4e81f900b28d7fa1f0e3690175af1c9efb088e184960031f0a636fe519cacd"
+          }
+        },
+        {
+          "fit": {
+            "n": 64,
+            "positives": 56,
+            "groups": 55,
+            "largest": 2,
+            "classGroups": [
+              8,
+              48
+            ],
+            "sources": {
+              "Martins": 7,
+              "Atlas": 57
+            },
+            "membership": "b6b4b2639eae9c71fddd5fc98d61016d24b8e630b7bb3405dc8dd2e31b140f3f"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 18,
+            "groups": 16,
+            "largest": 3,
+            "classGroups": [
+              2,
+              15
+            ],
+            "sources": {
+              "Martins": 1,
+              "Atlas": 20
+            },
+            "membership": "b886d1bf8bdc3fd4e0501adb6d011531b72dcdb6cded9168501665fb1de83f10"
+          }
+        },
+        {
+          "fit": {
+            "n": 64,
+            "positives": 56,
+            "groups": 53,
+            "largest": 3,
+            "classGroups": [
+              7,
+              48
+            ],
+            "sources": {
+              "Martins": 5,
+              "Atlas": 59
+            },
+            "membership": "17de165fbbde9a330252c354e9c472513b2fbe5cfd96cf8e780ad3bf8829e68a"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 18,
+            "groups": 18,
+            "largest": 2,
+            "classGroups": [
+              3,
+              15
+            ],
+            "sources": {
+              "Martins": 3,
+              "Atlas": 18
+            },
+            "membership": "aa9bc3f8b6f4204f8878725c9685f4718ea2fe219e87100682cc4599537f91d8"
+          }
+        },
+        {
+          "fit": {
+            "n": 63,
+            "positives": 55,
+            "groups": 52,
+            "largest": 3,
+            "classGroups": [
+              7,
+              46
+            ],
+            "sources": {
+              "Martins": 7,
+              "Atlas": 56
+            },
+            "membership": "2eef68e8e567e02ce6c6a86f93fcaa39bd9b0a26fd8168d43663ee1631e07577"
+          },
+          "validation": {
+            "n": 22,
+            "positives": 19,
+            "groups": 19,
+            "largest": 2,
+            "classGroups": [
+              3,
+              17
+            ],
+            "sources": {
+              "Martins": 1,
+              "Atlas": 21
+            },
+            "membership": "65e2b230496cf9eb99a4f28fd2de2091cbebc211cb996f94313fa50de091c13a"
+          }
+        }
+      ],
+      "auc": {
+        "linear": 0.7702702702702703,
+        "forest": 0.7555282555282556,
+        "extraTrees": 0.7936117936117937
+      },
+      "selected": "extraTrees",
+      "floor": 0.16071428571428573,
+      "transforms": {
+        "raw": {
+          "limits": [
+            0.0,
+            1.0
+          ],
+          "slope": 1.0
+        },
+        "sigmoid": {
+          "slope": 0.2832344692978057,
+          "intercept": 1.5386338286966759,
+          "limits": [
+            0.8232660363463558,
+            0.8607901569965886
+          ]
+        },
+        "logit": {
+          "slope": 1.2447886932005703,
+          "intercept": -0.8607791083231621,
+          "limits": [
+            2.524818789573801e-07,
+            0.999998587810612
+          ]
+        }
+      }
+    },
+    {
+      "fit": {
+        "n": 83,
+        "positives": 72,
+        "groups": 70,
+        "largest": 3,
+        "classGroups": [
+          10,
+          61
+        ],
+        "sources": {
+          "Martins": 11,
+          "Atlas": 72
+        },
+        "membership": "3454d455004d5761a2d6e766a6f7d6d082dc83d55875f81655d332995509feec"
+      },
+      "calibration": {
+        "n": 21,
+        "positives": 18,
+        "groups": 18,
+        "largest": 3,
+        "classGroups": [
+          3,
+          15
+        ],
+        "sources": {
+          "Martins": 2,
+          "Atlas": 19
+        },
+        "membership": "8b59af576025f361a35cd091b08c791a35cd39fea1e6be05fb452bcd49aa8518"
+      },
+      "assessment": {
+        "n": 28,
+        "positives": 24,
+        "groups": 20,
+        "largest": 7,
+        "classGroups": [
+          3,
+          19
+        ],
+        "sources": {
+          "Martins": 2,
+          "Atlas": 26
+        },
+        "membership": "381033b74e86fff5b06b2d7db80c0dd53bb8dae1e262bfcbb576ad957e34093e"
+      },
+      "inner": [
+        {
+          "fit": {
+            "n": 62,
+            "positives": 54,
+            "groups": 52,
+            "largest": 3,
+            "classGroups": [
+              7,
+              46
+            ],
+            "sources": {
+              "Martins": 7,
+              "Atlas": 55
+            },
+            "membership": "9745606e9b81d6fa1a0babd222bbb11f310dfc792a8e0a4e8e1d4dbb0c6496e3"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 18,
+            "groups": 18,
+            "largest": 2,
+            "classGroups": [
+              3,
+              15
+            ],
+            "sources": {
+              "Martins": 4,
+              "Atlas": 17
+            },
+            "membership": "0dc30322dc32d23c3049936911acc6904cb49a77284a37087ec3e2bbde16d05b"
+          }
+        },
+        {
+          "fit": {
+            "n": 62,
+            "positives": 54,
+            "groups": 54,
+            "largest": 2,
+            "classGroups": [
+              8,
+              46
+            ],
+            "sources": {
+              "Martins": 9,
+              "Atlas": 53
+            },
+            "membership": "af1fa085d420871d331931da6b47988722dc28ab55f339ec7476cdf0ab01a17c"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 18,
+            "groups": 16,
+            "largest": 3,
+            "classGroups": [
+              2,
+              15
+            ],
+            "sources": {
+              "Martins": 2,
+              "Atlas": 19
+            },
+            "membership": "d60584076f51cc7378879168c78dba83b9907f9f50e9e3f97927f17809a4cf7e"
+          }
+        },
+        {
+          "fit": {
+            "n": 63,
+            "positives": 54,
+            "groups": 52,
+            "largest": 3,
+            "classGroups": [
+              8,
+              45
+            ],
+            "sources": {
+              "Martins": 11,
+              "Atlas": 52
+            },
+            "membership": "fc3fe795e512fff21ce7f72d0a54b8d64cf6dc98a04a5ff6b71d6298f1c06cf4"
+          },
+          "validation": {
+            "n": 20,
+            "positives": 18,
+            "groups": 18,
+            "largest": 2,
+            "classGroups": [
+              2,
+              16
+            ],
+            "sources": {
+              "Atlas": 20
+            },
+            "membership": "10f36b14c4121004cd36fdb98256f6250ed7096f209507c3f2f49ddec9a4d51d"
+          }
+        },
+        {
+          "fit": {
+            "n": 62,
+            "positives": 54,
+            "groups": 52,
+            "largest": 3,
+            "classGroups": [
+              7,
+              46
+            ],
+            "sources": {
+              "Martins": 6,
+              "Atlas": 56
+            },
+            "membership": "660450ce39160422540b1c4c5152f5a021f557e1f7c00a4c5b8568f60d3fb36e"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 18,
+            "groups": 18,
+            "largest": 2,
+            "classGroups": [
+              3,
+              15
+            ],
+            "sources": {
+              "Martins": 5,
+              "Atlas": 16
+            },
+            "membership": "68be5faeabd9f1df4ee3f7348de134af678f1357c5edc981153ddfc000c5467e"
+          }
+        }
+      ],
+      "auc": {
+        "linear": 0.672979797979798,
+        "forest": 0.6174242424242424,
+        "extraTrees": 0.5871212121212122
+      },
+      "selected": "linear",
+      "floor": 0.15364758698092032,
+      "transforms": {
+        "raw": {
+          "limits": [
+            0.0,
+            1.0
+          ],
+          "slope": 1.0
+        },
+        "sigmoid": {
+          "slope": 0.7472755893719829,
+          "intercept": 1.140291771932824,
+          "limits": [
+            0.7577332046541175,
+            0.8684779137585871
+          ]
+        },
+        "logit": {
+          "slope": 1.2043515792712962,
+          "intercept": -0.5877206414033215,
+          "limits": [
+            5.284492345115346e-07,
+            0.9999982880525791
+          ]
+        }
+      }
+    },
+    {
+      "fit": {
+        "n": 85,
+        "positives": 74,
+        "groups": 73,
+        "largest": 3,
+        "classGroups": [
+          11,
+          63
+        ],
+        "sources": {
+          "Martins": 12,
+          "Atlas": 73
+        },
+        "membership": "f594d5557772ce7c4979119262988ead9ec3f4e0bc193fac279b3ebb58ee1761"
+      },
+      "calibration": {
+        "n": 21,
+        "positives": 18,
+        "groups": 15,
+        "largest": 7,
+        "classGroups": [
+          2,
+          14
+        ],
+        "sources": {
+          "Martins": 2,
+          "Atlas": 19
+        },
+        "membership": "1f56956f452958a3fe4366f1568771978179af5282720e508156d8fcc94f64b5"
+      },
+      "assessment": {
+        "n": 26,
+        "positives": 22,
+        "groups": 20,
+        "largest": 3,
+        "classGroups": [
+          3,
+          18
+        ],
+        "sources": {
+          "Martins": 1,
+          "Atlas": 25
+        },
+        "membership": "0271ac16ffaec9c4280c079f6ee83de10f513a336f5612723b16961a8973faab"
+      },
+      "inner": [
+        {
+          "fit": {
+            "n": 64,
+            "positives": 55,
+            "groups": 55,
+            "largest": 2,
+            "classGroups": [
+              9,
+              47
+            ],
+            "sources": {
+              "Martins": 11,
+              "Atlas": 53
+            },
+            "membership": "24fdf6fb3c133d881fa17614e8c656550b0d88f1abedab2d6a3531ae0b5fa15d"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 19,
+            "groups": 18,
+            "largest": 3,
+            "classGroups": [
+              2,
+              16
+            ],
+            "sources": {
+              "Martins": 1,
+              "Atlas": 20
+            },
+            "membership": "4a105a3249d021fae64e714ab9d9b959660e89b47c8838a1bff76d622f4db679"
+          }
+        },
+        {
+          "fit": {
+            "n": 63,
+            "positives": 55,
+            "groups": 55,
+            "largest": 3,
+            "classGroups": [
+              8,
+              47
+            ],
+            "sources": {
+              "Martins": 6,
+              "Atlas": 57
+            },
+            "membership": "ef9972f6adefe68e02d6ef547252ae00e4ee3503076e28380f410309b09da620"
+          },
+          "validation": {
+            "n": 22,
+            "positives": 19,
+            "groups": 18,
+            "largest": 2,
+            "classGroups": [
+              3,
+              16
+            ],
+            "sources": {
+              "Martins": 6,
+              "Atlas": 16
+            },
+            "membership": "4246e6331b7d5dfd7d84c6385af83743f6991e7e1e944acba3eb9a02032cdf4f"
+          }
+        },
+        {
+          "fit": {
+            "n": 64,
+            "positives": 56,
+            "groups": 55,
+            "largest": 3,
+            "classGroups": [
+              8,
+              48
+            ],
+            "sources": {
+              "Martins": 9,
+              "Atlas": 55
+            },
+            "membership": "857643b1b7861eef6181645296e6a6c11998ae603bccb6ab1bc3db063051aef3"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 18,
+            "groups": 18,
+            "largest": 2,
+            "classGroups": [
+              3,
+              15
+            ],
+            "sources": {
+              "Martins": 3,
+              "Atlas": 18
+            },
+            "membership": "0ce9239ca31c2e0c79c78a1313b303150b534ba99800f7178693c0a17faf93d4"
+          }
+        },
+        {
+          "fit": {
+            "n": 64,
+            "positives": 56,
+            "groups": 54,
+            "largest": 3,
+            "classGroups": [
+              8,
+              47
+            ],
+            "sources": {
+              "Martins": 10,
+              "Atlas": 54
+            },
+            "membership": "d8110213151bfeea350e07e22ce25b03d7c411d9472db38c61143da478c185ed"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 18,
+            "groups": 19,
+            "largest": 2,
+            "classGroups": [
+              3,
+              16
+            ],
+            "sources": {
+              "Martins": 2,
+              "Atlas": 19
+            },
+            "membership": "d4e4ade8d3b968364128c342036107a3519c1e6483df2a5e8786ecea2ca6ce91"
+          }
+        }
+      ],
+      "auc": {
+        "linear": 0.6498771498771498,
+        "forest": 0.5687960687960688,
+        "extraTrees": 0.5073710073710074
+      },
+      "selected": "linear",
+      "floor": 0.1379729356531345,
+      "transforms": {
+        "raw": {
+          "limits": [
+            0.0,
+            1.0
+          ],
+          "slope": 1.0
+        },
+        "sigmoid": {
+          "slope": 0.2751926702360097,
+          "intercept": 1.555447138881758,
+          "limits": [
+            0.8256990760325615,
+            0.8618379286577655
+          ]
+        },
+        "logit": {
+          "slope": 1.0424233839712125,
+          "intercept": -0.10263615330783502,
+          "limits": [
+            5.53746363806786e-06,
+            0.9999932007819448
+          ]
+        }
+      }
+    },
+    {
+      "fit": {
+        "n": 84,
+        "positives": 72,
+        "groups": 70,
+        "largest": 3,
+        "classGroups": [
+          11,
+          60
+        ],
+        "sources": {
+          "Martins": 13,
+          "Atlas": 71
+        },
+        "membership": "31c37e2d475f3e0b09bbf484c37e580e6fdae4a46d9c1dee106727b59379c1e8"
+      },
+      "calibration": {
+        "n": 22,
+        "positives": 19,
+        "groups": 15,
+        "largest": 7,
+        "classGroups": [
+          2,
+          15
+        ],
+        "sources": {
+          "Martins": 1,
+          "Atlas": 21
+        },
+        "membership": "aa3bc7961cbebbbdab0e915f7fcdf230952d1afc8148ae0b3b347b82c4756305"
+      },
+      "assessment": {
+        "n": 26,
+        "positives": 23,
+        "groups": 23,
+        "largest": 2,
+        "classGroups": [
+          3,
+          20
+        ],
+        "sources": {
+          "Martins": 1,
+          "Atlas": 25
+        },
+        "membership": "4cb6d18d87ec95cee2ae14838878b7de53f699d5222f6ec65cb78240fdfad95b"
+      },
+      "inner": [
+        {
+          "fit": {
+            "n": 64,
+            "positives": 54,
+            "groups": 53,
+            "largest": 3,
+            "classGroups": [
+              9,
+              45
+            ],
+            "sources": {
+              "Martins": 9,
+              "Atlas": 55
+            },
+            "membership": "390bcdf0fc0282c9f6b29636b26237825f95afbff86f7e6d098b20dae88a63c0"
+          },
+          "validation": {
+            "n": 20,
+            "positives": 18,
+            "groups": 17,
+            "largest": 2,
+            "classGroups": [
+              2,
+              15
+            ],
+            "sources": {
+              "Martins": 4,
+              "Atlas": 16
+            },
+            "membership": "4063118e8088b77124a65631146c9f42dc62243e9302bdffd08f3a269fbbc854"
+          }
+        },
+        {
+          "fit": {
+            "n": 63,
+            "positives": 54,
+            "groups": 52,
+            "largest": 3,
+            "classGroups": [
+              8,
+              45
+            ],
+            "sources": {
+              "Martins": 11,
+              "Atlas": 52
+            },
+            "membership": "d0689902e65946f0a67499f4794b2d2774574798aec1c60d2395f398b85f50e3"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 18,
+            "groups": 18,
+            "largest": 2,
+            "classGroups": [
+              3,
+              15
+            ],
+            "sources": {
+              "Martins": 2,
+              "Atlas": 19
+            },
+            "membership": "801f990cdc521de7e9e2a4c49e62a3d1a321f4e13d90ffe5f7b6519c69b3561d"
+          }
+        },
+        {
+          "fit": {
+            "n": 62,
+            "positives": 54,
+            "groups": 53,
+            "largest": 3,
+            "classGroups": [
+              8,
+              45
+            ],
+            "sources": {
+              "Martins": 10,
+              "Atlas": 52
+            },
+            "membership": "6b9af75d047ba7f634a8d2f57055d6d2d2531c061cd36f0f7de803c1b0ff0e7d"
+          },
+          "validation": {
+            "n": 22,
+            "positives": 18,
+            "groups": 17,
+            "largest": 3,
+            "classGroups": [
+              3,
+              15
+            ],
+            "sources": {
+              "Martins": 3,
+              "Atlas": 19
+            },
+            "membership": "081ed60a0dabdfc397d2fc98b945fc0b6732c51861f3dc27b97e1ef6cd721f57"
+          }
+        },
+        {
+          "fit": {
+            "n": 63,
+            "positives": 54,
+            "groups": 52,
+            "largest": 3,
+            "classGroups": [
+              8,
+              45
+            ],
+            "sources": {
+              "Martins": 9,
+              "Atlas": 54
+            },
+            "membership": "5e8cdea43cecb194faf5a11cd78940c8ac5438b332a6f996b9877b9c066f10b8"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 18,
+            "groups": 18,
+            "largest": 3,
+            "classGroups": [
+              3,
+              15
+            ],
+            "sources": {
+              "Martins": 4,
+              "Atlas": 17
+            },
+            "membership": "3c9ca0d77b783ade835d61baf380144bbb65b23c0493cc9a6d85429d300539ce"
+          }
+        }
+      ],
+      "auc": {
+        "linear": 0.6354166666666666,
+        "forest": 0.5486111111111112,
+        "extraTrees": 0.48958333333333337
+      },
+      "selected": "linear",
+      "floor": 0.1550667642216938,
+      "transforms": {
+        "raw": {
+          "limits": [
+            0.0,
+            1.0
+          ],
+          "slope": 1.0
+        },
+        "sigmoid": {
+          "slope": 0.04238712310150796,
+          "intercept": 1.809348223344947,
+          "limits": [
+            0.8592830827108164,
+            0.8643307238220236
+          ]
+        },
+        "logit": {
+          "slope": 0.3856249067287741,
+          "intercept": 1.0767999487867435,
+          "limits": [
+            0.03347633528361213,
+            0.9959960698728403
+          ]
+        }
+      }
+    },
+    {
+      "fit": {
+        "n": 85,
+        "positives": 73,
+        "groups": 70,
+        "largest": 3,
+        "classGroups": [
+          11,
+          61
+        ],
+        "sources": {
+          "Martins": 8,
+          "Atlas": 77
+        },
+        "membership": "ead07b605cd3e0f47b366552fc656918b6d8fafde639a3c2fb6b0a610fc6ef0f"
+      },
+      "calibration": {
+        "n": 21,
+        "positives": 18,
+        "groups": 15,
+        "largest": 7,
+        "classGroups": [
+          2,
+          14
+        ],
+        "sources": {
+          "Martins": 3,
+          "Atlas": 18
+        },
+        "membership": "dfc5f4aba049da69818d75f9c9706ba4cdcfe4f50b9a15e87f5895b415753656"
+      },
+      "assessment": {
+        "n": 26,
+        "positives": 23,
+        "groups": 23,
+        "largest": 2,
+        "classGroups": [
+          3,
+          20
+        ],
+        "sources": {
+          "Martins": 4,
+          "Atlas": 22
+        },
+        "membership": "ec46ce57c2b0a549bbad820caa4bcdebf8e43831d7e6d3006562e3f2da116944"
+      },
+      "inner": [
+        {
+          "fit": {
+            "n": 64,
+            "positives": 55,
+            "groups": 54,
+            "largest": 2,
+            "classGroups": [
+              9,
+              46
+            ],
+            "sources": {
+              "Martins": 7,
+              "Atlas": 57
+            },
+            "membership": "4ed4d44d69e697341923a2ecace52439a845963141b3e68ecb525314295d7365"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 18,
+            "groups": 16,
+            "largest": 3,
+            "classGroups": [
+              2,
+              15
+            ],
+            "sources": {
+              "Martins": 1,
+              "Atlas": 20
+            },
+            "membership": "dd19cc37182580a2d50b894e4cb81ce1808ccba304172a9fc5e651c1ed92725b"
+          }
+        },
+        {
+          "fit": {
+            "n": 64,
+            "positives": 55,
+            "groups": 52,
+            "largest": 3,
+            "classGroups": [
+              8,
+              46
+            ],
+            "sources": {
+              "Martins": 7,
+              "Atlas": 57
+            },
+            "membership": "f96790bb2b5476d44b74181636514dae36d248bb6d40000c304d7297db713037"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 18,
+            "groups": 18,
+            "largest": 2,
+            "classGroups": [
+              3,
+              15
+            ],
+            "sources": {
+              "Martins": 1,
+              "Atlas": 20
+            },
+            "membership": "06291682f84a110d6431aef508038ae2ba24479237033e99aefa58dc3e8b26c0"
+          }
+        },
+        {
+          "fit": {
+            "n": 63,
+            "positives": 54,
+            "groups": 52,
+            "largest": 3,
+            "classGroups": [
+              8,
+              45
+            ],
+            "sources": {
+              "Martins": 4,
+              "Atlas": 59
+            },
+            "membership": "baf931b4927cb50c71b4ead8b0b288379ed8aa9de87023d417157999bc28a388"
+          },
+          "validation": {
+            "n": 22,
+            "positives": 19,
+            "groups": 18,
+            "largest": 2,
+            "classGroups": [
+              3,
+              16
+            ],
+            "sources": {
+              "Martins": 4,
+              "Atlas": 18
+            },
+            "membership": "4c17dada14f3396ca049544c7c455213ffed50d9402444af1e89869bb2699027"
+          }
+        },
+        {
+          "fit": {
+            "n": 64,
+            "positives": 55,
+            "groups": 52,
+            "largest": 3,
+            "classGroups": [
+              8,
+              46
+            ],
+            "sources": {
+              "Martins": 6,
+              "Atlas": 58
+            },
+            "membership": "6778f7cbd18a41207c773e64e33628f9f2d69582386cea433b56fda4b4b6d6f9"
+          },
+          "validation": {
+            "n": 21,
+            "positives": 18,
+            "groups": 18,
+            "largest": 2,
+            "classGroups": [
+              3,
+              15
+            ],
+            "sources": {
+              "Martins": 2,
+              "Atlas": 19
+            },
+            "membership": "d2951f4baa492a457151833e31598f824469b525c5c4e5fa4be40deff2eb2743"
+          }
+        }
+      ],
+      "auc": {
+        "linear": 0.5833333333333333,
+        "forest": 0.7009132420091324,
+        "extraTrees": 0.6221461187214612
+      },
+      "selected": "forest",
+      "floor": 0.1434991974317817,
+      "transforms": {
+        "raw": {
+          "limits": [
+            0.0,
+            1.0
+          ],
+          "slope": 1.0
+        },
+        "sigmoid": {
+          "slope": 0.6159840232551539,
+          "intercept": 1.306885632323291,
+          "limits": [
+            0.7869915428291128,
+            0.8724580959541451
+          ]
+        },
+        "logit": {
+          "slope": 1.2096887611170142,
+          "intercept": 0.3383285184235685,
+          "limits": [
+            1.2545706170245145e-06,
+            0.9999993622845152
+          ]
+        }
+      }
+    }
+  ],
+  "scores": {
+    "raw": {
+      "n": 132,
+      "positives": 114,
+      "auc": 0.6739766081871345,
+      "averagePrecision": 0.9134512302487284,
+      "brier": 0.10104232899282983,
+      "bins": [
+        {
+          "lower": 0.3,
+          "n": 1,
+          "mean": 0.3666007025382026,
+          "observed": 0.0,
+          "sparse": true
+        },
+        {
+          "lower": 0.4,
+          "n": 2,
+          "mean": 0.46072972081703717,
+          "observed": 0.5,
+          "sparse": true
+        },
+        {
+          "lower": 0.5,
+          "n": 4,
+          "mean": 0.5552517822647083,
+          "observed": 0.25,
+          "sparse": true
+        },
+        {
+          "lower": 0.6,
+          "n": 10,
+          "mean": 0.6708148929587257,
+          "observed": 0.7,
+          "sparse": true
+        },
+        {
+          "lower": 0.7,
+          "n": 7,
+          "mean": 0.7392859605448827,
+          "observed": 0.8571428571428571,
+          "sparse": true
+        },
+        {
+          "lower": 0.8,
+          "n": 30,
+          "mean": 0.8590571624355172,
+          "observed": 0.9333333333333333,
+          "sparse": false
+        },
+        {
+          "lower": 0.9,
+          "n": 78,
+          "mean": 0.9431858102891828,
+          "observed": 0.9102564102564102,
+          "sparse": false
+        }
+      ]
+    },
+    "sigmoid": {
+      "n": 132,
+      "positives": 114,
+      "auc": 0.6549707602339181,
+      "averagePrecision": 0.9050353008228937,
+      "brier": 0.11637210732719934,
+      "bins": [
+        {
+          "lower": 0.8,
+          "n": 132,
+          "mean": 0.8590699366056408,
+          "observed": 0.8636363636363636,
+          "sparse": false
+        }
+      ]
+    },
+    "logit": {
+      "n": 132,
+      "positives": 114,
+      "auc": 0.662280701754386,
+      "averagePrecision": 0.9078526145153466,
+      "brier": 0.10840202435631745,
+      "bins": [
+        {
+          "lower": 0.1,
+          "n": 1,
+          "mean": 0.17632253306412743,
+          "observed": 0.0,
+          "sparse": true
+        },
+        {
+          "lower": 0.2,
+          "n": 1,
+          "mean": 0.28511898296536137,
+          "observed": 1.0,
+          "sparse": true
+        },
+        {
+          "lower": 0.3,
+          "n": 1,
+          "mean": 0.384688070185765,
+          "observed": 1.0,
+          "sparse": true
+        },
+        {
+          "lower": 0.4,
+          "n": 1,
+          "mean": 0.49500914117826994,
+          "observed": 0.0,
+          "sparse": true
+        },
+        {
+          "lower": 0.5,
+          "n": 9,
+          "mean": 0.5578485915300425,
+          "observed": 0.5555555555555556,
+          "sparse": true
+        },
+        {
+          "lower": 0.6,
+          "n": 4,
+          "mean": 0.6610137403730512,
+          "observed": 1.0,
+          "sparse": true
+        },
+        {
+          "lower": 0.7,
+          "n": 6,
+          "mean": 0.7734170820363424,
+          "observed": 0.5,
+          "sparse": true
+        },
+        {
+          "lower": 0.8,
+          "n": 40,
+          "mean": 0.8602230453372343,
+          "observed": 0.95,
+          "sparse": false
+        },
+        {
+          "lower": 0.9,
+          "n": 69,
+          "mean": 0.9498232674367351,
+          "observed": 0.8985507246376812,
+          "sparse": false
+        }
+      ]
+    },
+    "prevalence": {
+      "n": 132,
+      "positives": 114,
+      "auc": 0.4610136452241716,
+      "averagePrecision": 0.8529797246778379,
+      "brier": 0.11800337597272353,
+      "bins": [
+        {
+          "lower": 0.8,
+          "n": 132,
+          "mean": 0.8649611432743963,
+          "observed": 0.8636363636363636,
+          "sparse": false
+        }
+      ]
+    }
+  },
+  "policies": {
+    "raw-0.70": {
+      "paired": {
+        "schema": "oxiranyl-bbb-pairs/1",
+        "order": [
+          "negative",
+          "positive",
+          "deferred"
+        ],
+        "rows": "baseline",
+        "columns": "candidate",
+        "trueNegativeClass": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            9,
+            0
+          ],
+          [
+            0,
+            0,
+            9
+          ]
+        ],
+        "truePositiveClass": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            102,
+            0
+          ],
+          [
+            0,
+            0,
+            12
+          ]
+        ],
+        "rosterSHA256": "600fd3d27f803eb165dff12a1c40984d5de169fec926ec420408e2dd2c85b934",
+        "baseline": {
+          "n": 132,
+          "tn": 0,
+          "fp": 9,
+          "fn": 0,
+          "tp": 102,
+          "uncertain": 21,
+          "uncertainPositive": 12,
+          "reasons": {
+            "lowSimilarity": 7,
+            "intermediateScore": 14
+          },
+          "coverage": {
+            "numerator": 111,
+            "denominator": 132,
+            "rate": 0.8409090909090909
+          },
+          "positiveCoverage": {
+            "numerator": 102,
+            "denominator": 114,
+            "rate": 0.8947368421052632
+          },
+          "negativeCoverage": {
+            "numerator": 9,
+            "denominator": 18,
+            "rate": 0.5
+          },
+          "precision": {
+            "numerator": 102,
+            "denominator": 111,
+            "rate": 0.918918918918919
+          },
+          "calledSpecificity": {
+            "numerator": 0,
+            "denominator": 9,
+            "rate": 0.0
+          },
+          "calledSensitivity": {
+            "numerator": 102,
+            "denominator": 102,
+            "rate": 1.0
+          },
+          "eligibleRecall": {
+            "numerator": 102,
+            "denominator": 114,
+            "rate": 0.8947368421052632
+          },
+          "eligibleFPR": {
+            "numerator": 9,
+            "denominator": 18,
+            "rate": 0.5
+          },
+          "eligibleTNR": {
+            "numerator": 0,
+            "denominator": 18,
+            "rate": 0.0
+          }
+        },
+        "candidate": {
+          "n": 132,
+          "tn": 0,
+          "fp": 9,
+          "fn": 0,
+          "tp": 102,
+          "uncertain": 21,
+          "uncertainPositive": 12,
+          "reasons": {
+            "lowSimilarity": 7,
+            "intermediateScore": 14
+          },
+          "coverage": {
+            "numerator": 111,
+            "denominator": 132,
+            "rate": 0.8409090909090909
+          },
+          "positiveCoverage": {
+            "numerator": 102,
+            "denominator": 114,
+            "rate": 0.8947368421052632
+          },
+          "negativeCoverage": {
+            "numerator": 9,
+            "denominator": 18,
+            "rate": 0.5
+          },
+          "precision": {
+            "numerator": 102,
+            "denominator": 111,
+            "rate": 0.918918918918919
+          },
+          "calledSpecificity": {
+            "numerator": 0,
+            "denominator": 9,
+            "rate": 0.0
+          },
+          "calledSensitivity": {
+            "numerator": 102,
+            "denominator": 102,
+            "rate": 1.0
+          },
+          "eligibleRecall": {
+            "numerator": 102,
+            "denominator": 114,
+            "rate": 0.8947368421052632
+          },
+          "eligibleFPR": {
+            "numerator": 9,
+            "denominator": 18,
+            "rate": 0.5
+          },
+          "eligibleTNR": {
+            "numerator": 0,
+            "denominator": 18,
+            "rate": 0.0
+          }
+        }
+      },
+      "deltaVsRaw": {
+        "eligibleFPR": {
+          "undefined": 0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "eligibleRecall": {
+          "undefined": 0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "coverage": {
+          "undefined": 0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "brier": {
+          "undefined": 0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "failed": [
+        "negativeCoverage",
+        "eligibleFPR",
+        "callDirections"
+      ],
+      "unreachableFolds": [],
+      "missingDirectionFolds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "sigmoid-0.70": {
+      "paired": {
+        "schema": "oxiranyl-bbb-pairs/1",
+        "order": [
+          "negative",
+          "positive",
+          "deferred"
+        ],
+        "rows": "baseline",
+        "columns": "candidate",
+        "trueNegativeClass": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            9,
+            0
+          ],
+          [
+            0,
+            8,
+            1
+          ]
+        ],
+        "truePositiveClass": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            102,
+            0
+          ],
+          [
+            0,
+            6,
+            6
+          ]
+        ],
+        "rosterSHA256": "600fd3d27f803eb165dff12a1c40984d5de169fec926ec420408e2dd2c85b934",
+        "baseline": {
+          "n": 132,
+          "tn": 0,
+          "fp": 9,
+          "fn": 0,
+          "tp": 102,
+          "uncertain": 21,
+          "uncertainPositive": 12,
+          "reasons": {
+            "lowSimilarity": 7,
+            "intermediateScore": 14
+          },
+          "coverage": {
+            "numerator": 111,
+            "denominator": 132,
+            "rate": 0.8409090909090909
+          },
+          "positiveCoverage": {
+            "numerator": 102,
+            "denominator": 114,
+            "rate": 0.8947368421052632
+          },
+          "negativeCoverage": {
+            "numerator": 9,
+            "denominator": 18,
+            "rate": 0.5
+          },
+          "precision": {
+            "numerator": 102,
+            "denominator": 111,
+            "rate": 0.918918918918919
+          },
+          "calledSpecificity": {
+            "numerator": 0,
+            "denominator": 9,
+            "rate": 0.0
+          },
+          "calledSensitivity": {
+            "numerator": 102,
+            "denominator": 102,
+            "rate": 1.0
+          },
+          "eligibleRecall": {
+            "numerator": 102,
+            "denominator": 114,
+            "rate": 0.8947368421052632
+          },
+          "eligibleFPR": {
+            "numerator": 9,
+            "denominator": 18,
+            "rate": 0.5
+          },
+          "eligibleTNR": {
+            "numerator": 0,
+            "denominator": 18,
+            "rate": 0.0
+          }
+        },
+        "candidate": {
+          "n": 132,
+          "tn": 0,
+          "fp": 17,
+          "fn": 0,
+          "tp": 108,
+          "uncertain": 7,
+          "uncertainPositive": 6,
+          "reasons": {
+            "lowSimilarity": 7
+          },
+          "coverage": {
+            "numerator": 125,
+            "denominator": 132,
+            "rate": 0.946969696969697
+          },
+          "positiveCoverage": {
+            "numerator": 108,
+            "denominator": 114,
+            "rate": 0.9473684210526315
+          },
+          "negativeCoverage": {
+            "numerator": 17,
+            "denominator": 18,
+            "rate": 0.9444444444444444
+          },
+          "precision": {
+            "numerator": 108,
+            "denominator": 125,
+            "rate": 0.864
+          },
+          "calledSpecificity": {
+            "numerator": 0,
+            "denominator": 17,
+            "rate": 0.0
+          },
+          "calledSensitivity": {
+            "numerator": 108,
+            "denominator": 108,
+            "rate": 1.0
+          },
+          "eligibleRecall": {
+            "numerator": 108,
+            "denominator": 114,
+            "rate": 0.9473684210526315
+          },
+          "eligibleFPR": {
+            "numerator": 17,
+            "denominator": 18,
+            "rate": 0.9444444444444444
+          },
+          "eligibleTNR": {
+            "numerator": 0,
+            "denominator": 18,
+            "rate": 0.0
+          }
+        }
+      },
+      "deltaVsRaw": {
+        "eligibleFPR": {
+          "undefined": 0,
+          "ci": [
+            0.16666666666666666,
+            0.6923076923076923
+          ]
+        },
+        "eligibleRecall": {
+          "undefined": 0,
+          "ci": [
+            0.008771929824561403,
+            0.10655737704918032
+          ]
+        },
+        "coverage": {
+          "undefined": 0,
+          "ci": [
+            0.03332644628099174,
+            0.18382352941176472
+          ]
+        },
+        "brier": {
+          "undefined": 0,
+          "ci": [
+            -0.00302861765179297,
+            0.03541304172709544
+          ]
+        }
+      },
+      "failed": [
+        "eligibleFPR",
+        "scoreRange",
+        "callDirections"
+      ],
+      "unreachableFolds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "missingDirectionFolds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "logit-0.70": {
+      "paired": {
+        "schema": "oxiranyl-bbb-pairs/1",
+        "order": [
+          "negative",
+          "positive",
+          "deferred"
+        ],
+        "rows": "baseline",
+        "columns": "candidate",
+        "trueNegativeClass": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            9,
+            0
+          ],
+          [
+            1,
+            2,
+            6
+          ]
+        ],
+        "truePositiveClass": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            99,
+            3
+          ],
+          [
+            1,
+            0,
+            11
+          ]
+        ],
+        "rosterSHA256": "600fd3d27f803eb165dff12a1c40984d5de169fec926ec420408e2dd2c85b934",
+        "baseline": {
+          "n": 132,
+          "tn": 0,
+          "fp": 9,
+          "fn": 0,
+          "tp": 102,
+          "uncertain": 21,
+          "uncertainPositive": 12,
+          "reasons": {
+            "lowSimilarity": 7,
+            "intermediateScore": 14
+          },
+          "coverage": {
+            "numerator": 111,
+            "denominator": 132,
+            "rate": 0.8409090909090909
+          },
+          "positiveCoverage": {
+            "numerator": 102,
+            "denominator": 114,
+            "rate": 0.8947368421052632
+          },
+          "negativeCoverage": {
+            "numerator": 9,
+            "denominator": 18,
+            "rate": 0.5
+          },
+          "precision": {
+            "numerator": 102,
+            "denominator": 111,
+            "rate": 0.918918918918919
+          },
+          "calledSpecificity": {
+            "numerator": 0,
+            "denominator": 9,
+            "rate": 0.0
+          },
+          "calledSensitivity": {
+            "numerator": 102,
+            "denominator": 102,
+            "rate": 1.0
+          },
+          "eligibleRecall": {
+            "numerator": 102,
+            "denominator": 114,
+            "rate": 0.8947368421052632
+          },
+          "eligibleFPR": {
+            "numerator": 9,
+            "denominator": 18,
+            "rate": 0.5
+          },
+          "eligibleTNR": {
+            "numerator": 0,
+            "denominator": 18,
+            "rate": 0.0
+          }
+        },
+        "candidate": {
+          "n": 132,
+          "tn": 1,
+          "fp": 11,
+          "fn": 1,
+          "tp": 99,
+          "uncertain": 20,
+          "uncertainPositive": 14,
+          "reasons": {
+            "lowSimilarity": 7,
+            "intermediateScore": 13
+          },
+          "coverage": {
+            "numerator": 112,
+            "denominator": 132,
+            "rate": 0.8484848484848485
+          },
+          "positiveCoverage": {
+            "numerator": 100,
+            "denominator": 114,
+            "rate": 0.8771929824561403
+          },
+          "negativeCoverage": {
+            "numerator": 12,
+            "denominator": 18,
+            "rate": 0.6666666666666666
+          },
+          "precision": {
+            "numerator": 99,
+            "denominator": 110,
+            "rate": 0.9
+          },
+          "calledSpecificity": {
+            "numerator": 1,
+            "denominator": 12,
+            "rate": 0.08333333333333333
+          },
+          "calledSensitivity": {
+            "numerator": 99,
+            "denominator": 100,
+            "rate": 0.99
+          },
+          "eligibleRecall": {
+            "numerator": 99,
+            "denominator": 114,
+            "rate": 0.868421052631579
+          },
+          "eligibleFPR": {
+            "numerator": 11,
+            "denominator": 18,
+            "rate": 0.6111111111111112
+          },
+          "eligibleTNR": {
+            "numerator": 1,
+            "denominator": 18,
+            "rate": 0.05555555555555555
+          }
+        }
+      },
+      "deltaVsRaw": {
+        "eligibleFPR": {
+          "undefined": 0,
+          "ci": [
+            0.0,
+            0.29411764705882354
+          ]
+        },
+        "eligibleRecall": {
+          "undefined": 0,
+          "ci": [
+            -0.07894736842105263,
+            0.0
+          ]
+        },
+        "coverage": {
+          "undefined": 0,
+          "ci": [
+            -0.04929577464788732,
+            0.056463086808287266
+          ]
+        },
+        "brier": {
+          "undefined": 0,
+          "ci": [
+            -0.0001257481223055716,
+            0.016941731167703294
+          ]
+        }
+      },
+      "failed": [
+        "negativeCoverage",
+        "eligibleFPR",
+        "callDirections"
+      ],
+      "unreachableFolds": [],
+      "missingDirectionFolds": [
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "raw-0.85": {
+      "paired": {
+        "schema": "oxiranyl-bbb-pairs/1",
+        "order": [
+          "negative",
+          "positive",
+          "deferred"
+        ],
+        "rows": "baseline",
+        "columns": "candidate",
+        "trueNegativeClass": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            7,
+            0
+          ],
+          [
+            0,
+            0,
+            11
+          ]
+        ],
+        "truePositiveClass": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            85,
+            0
+          ],
+          [
+            0,
+            0,
+            29
+          ]
+        ],
+        "rosterSHA256": "600fd3d27f803eb165dff12a1c40984d5de169fec926ec420408e2dd2c85b934",
+        "baseline": {
+          "n": 132,
+          "tn": 0,
+          "fp": 7,
+          "fn": 0,
+          "tp": 85,
+          "uncertain": 40,
+          "uncertainPositive": 29,
+          "reasons": {
+            "intermediateScore": 33,
+            "lowSimilarity": 7
+          },
+          "coverage": {
+            "numerator": 92,
+            "denominator": 132,
+            "rate": 0.696969696969697
+          },
+          "positiveCoverage": {
+            "numerator": 85,
+            "denominator": 114,
+            "rate": 0.7456140350877193
+          },
+          "negativeCoverage": {
+            "numerator": 7,
+            "denominator": 18,
+            "rate": 0.3888888888888889
+          },
+          "precision": {
+            "numerator": 85,
+            "denominator": 92,
+            "rate": 0.9239130434782609
+          },
+          "calledSpecificity": {
+            "numerator": 0,
+            "denominator": 7,
+            "rate": 0.0
+          },
+          "calledSensitivity": {
+            "numerator": 85,
+            "denominator": 85,
+            "rate": 1.0
+          },
+          "eligibleRecall": {
+            "numerator": 85,
+            "denominator": 114,
+            "rate": 0.7456140350877193
+          },
+          "eligibleFPR": {
+            "numerator": 7,
+            "denominator": 18,
+            "rate": 0.3888888888888889
+          },
+          "eligibleTNR": {
+            "numerator": 0,
+            "denominator": 18,
+            "rate": 0.0
+          }
+        },
+        "candidate": {
+          "n": 132,
+          "tn": 0,
+          "fp": 7,
+          "fn": 0,
+          "tp": 85,
+          "uncertain": 40,
+          "uncertainPositive": 29,
+          "reasons": {
+            "intermediateScore": 33,
+            "lowSimilarity": 7
+          },
+          "coverage": {
+            "numerator": 92,
+            "denominator": 132,
+            "rate": 0.696969696969697
+          },
+          "positiveCoverage": {
+            "numerator": 85,
+            "denominator": 114,
+            "rate": 0.7456140350877193
+          },
+          "negativeCoverage": {
+            "numerator": 7,
+            "denominator": 18,
+            "rate": 0.3888888888888889
+          },
+          "precision": {
+            "numerator": 85,
+            "denominator": 92,
+            "rate": 0.9239130434782609
+          },
+          "calledSpecificity": {
+            "numerator": 0,
+            "denominator": 7,
+            "rate": 0.0
+          },
+          "calledSensitivity": {
+            "numerator": 85,
+            "denominator": 85,
+            "rate": 1.0
+          },
+          "eligibleRecall": {
+            "numerator": 85,
+            "denominator": 114,
+            "rate": 0.7456140350877193
+          },
+          "eligibleFPR": {
+            "numerator": 7,
+            "denominator": 18,
+            "rate": 0.3888888888888889
+          },
+          "eligibleTNR": {
+            "numerator": 0,
+            "denominator": 18,
+            "rate": 0.0
+          }
+        }
+      },
+      "deltaVsRaw": {
+        "eligibleFPR": {
+          "undefined": 0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "eligibleRecall": {
+          "undefined": 0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "coverage": {
+          "undefined": 0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "brier": {
+          "undefined": 0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "failed": [
+        "eligibleRecall",
+        "coverage",
+        "positiveCoverage",
+        "negativeCoverage",
+        "eligibleFPR",
+        "callDirections"
+      ],
+      "unreachableFolds": [],
+      "missingDirectionFolds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "sigmoid-0.85": {
+      "paired": {
+        "schema": "oxiranyl-bbb-pairs/1",
+        "order": [
+          "negative",
+          "positive",
+          "deferred"
+        ],
+        "rows": "baseline",
+        "columns": "candidate",
+        "trueNegativeClass": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            7,
+            0
+          ],
+          [
+            0,
+            4,
+            7
+          ]
+        ],
+        "truePositiveClass": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            85,
+            0
+          ],
+          [
+            0,
+            15,
+            14
+          ]
+        ],
+        "rosterSHA256": "600fd3d27f803eb165dff12a1c40984d5de169fec926ec420408e2dd2c85b934",
+        "baseline": {
+          "n": 132,
+          "tn": 0,
+          "fp": 7,
+          "fn": 0,
+          "tp": 85,
+          "uncertain": 40,
+          "uncertainPositive": 29,
+          "reasons": {
+            "intermediateScore": 33,
+            "lowSimilarity": 7
+          },
+          "coverage": {
+            "numerator": 92,
+            "denominator": 132,
+            "rate": 0.696969696969697
+          },
+          "positiveCoverage": {
+            "numerator": 85,
+            "denominator": 114,
+            "rate": 0.7456140350877193
+          },
+          "negativeCoverage": {
+            "numerator": 7,
+            "denominator": 18,
+            "rate": 0.3888888888888889
+          },
+          "precision": {
+            "numerator": 85,
+            "denominator": 92,
+            "rate": 0.9239130434782609
+          },
+          "calledSpecificity": {
+            "numerator": 0,
+            "denominator": 7,
+            "rate": 0.0
+          },
+          "calledSensitivity": {
+            "numerator": 85,
+            "denominator": 85,
+            "rate": 1.0
+          },
+          "eligibleRecall": {
+            "numerator": 85,
+            "denominator": 114,
+            "rate": 0.7456140350877193
+          },
+          "eligibleFPR": {
+            "numerator": 7,
+            "denominator": 18,
+            "rate": 0.3888888888888889
+          },
+          "eligibleTNR": {
+            "numerator": 0,
+            "denominator": 18,
+            "rate": 0.0
+          }
+        },
+        "candidate": {
+          "n": 132,
+          "tn": 0,
+          "fp": 11,
+          "fn": 0,
+          "tp": 100,
+          "uncertain": 21,
+          "uncertainPositive": 14,
+          "reasons": {
+            "lowSimilarity": 7,
+            "intermediateScore": 14
+          },
+          "coverage": {
+            "numerator": 111,
+            "denominator": 132,
+            "rate": 0.8409090909090909
+          },
+          "positiveCoverage": {
+            "numerator": 100,
+            "denominator": 114,
+            "rate": 0.8771929824561403
+          },
+          "negativeCoverage": {
+            "numerator": 11,
+            "denominator": 18,
+            "rate": 0.6111111111111112
+          },
+          "precision": {
+            "numerator": 100,
+            "denominator": 111,
+            "rate": 0.9009009009009009
+          },
+          "calledSpecificity": {
+            "numerator": 0,
+            "denominator": 11,
+            "rate": 0.0
+          },
+          "calledSensitivity": {
+            "numerator": 100,
+            "denominator": 100,
+            "rate": 1.0
+          },
+          "eligibleRecall": {
+            "numerator": 100,
+            "denominator": 114,
+            "rate": 0.8771929824561403
+          },
+          "eligibleFPR": {
+            "numerator": 11,
+            "denominator": 18,
+            "rate": 0.6111111111111112
+          },
+          "eligibleTNR": {
+            "numerator": 0,
+            "denominator": 18,
+            "rate": 0.0
+          }
+        }
+      },
+      "deltaVsRaw": {
+        "eligibleFPR": {
+          "undefined": 0,
+          "ci": [
+            0.05,
+            0.45454545454545453
+          ]
+        },
+        "eligibleRecall": {
+          "undefined": 0,
+          "ci": [
+            0.06956521739130435,
+            0.20175438596491227
+          ]
+        },
+        "coverage": {
+          "undefined": 0,
+          "ci": [
+            0.08148148148148149,
+            0.21583165467625892
+          ]
+        },
+        "brier": {
+          "undefined": 0,
+          "ci": [
+            -0.00302861765179297,
+            0.03541304172709544
+          ]
+        }
+      },
+      "failed": [
+        "negativeCoverage",
+        "eligibleFPR",
+        "scoreRange",
+        "callDirections"
+      ],
+      "unreachableFolds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "missingDirectionFolds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "logit-0.85": {
+      "paired": {
+        "schema": "oxiranyl-bbb-pairs/1",
+        "order": [
+          "negative",
+          "positive",
+          "deferred"
+        ],
+        "rows": "baseline",
+        "columns": "candidate",
+        "trueNegativeClass": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            7,
+            0
+          ],
+          [
+            1,
+            0,
+            10
+          ]
+        ],
+        "truePositiveClass": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            82,
+            3
+          ],
+          [
+            1,
+            3,
+            25
+          ]
+        ],
+        "rosterSHA256": "600fd3d27f803eb165dff12a1c40984d5de169fec926ec420408e2dd2c85b934",
+        "baseline": {
+          "n": 132,
+          "tn": 0,
+          "fp": 7,
+          "fn": 0,
+          "tp": 85,
+          "uncertain": 40,
+          "uncertainPositive": 29,
+          "reasons": {
+            "intermediateScore": 33,
+            "lowSimilarity": 7
+          },
+          "coverage": {
+            "numerator": 92,
+            "denominator": 132,
+            "rate": 0.696969696969697
+          },
+          "positiveCoverage": {
+            "numerator": 85,
+            "denominator": 114,
+            "rate": 0.7456140350877193
+          },
+          "negativeCoverage": {
+            "numerator": 7,
+            "denominator": 18,
+            "rate": 0.3888888888888889
+          },
+          "precision": {
+            "numerator": 85,
+            "denominator": 92,
+            "rate": 0.9239130434782609
+          },
+          "calledSpecificity": {
+            "numerator": 0,
+            "denominator": 7,
+            "rate": 0.0
+          },
+          "calledSensitivity": {
+            "numerator": 85,
+            "denominator": 85,
+            "rate": 1.0
+          },
+          "eligibleRecall": {
+            "numerator": 85,
+            "denominator": 114,
+            "rate": 0.7456140350877193
+          },
+          "eligibleFPR": {
+            "numerator": 7,
+            "denominator": 18,
+            "rate": 0.3888888888888889
+          },
+          "eligibleTNR": {
+            "numerator": 0,
+            "denominator": 18,
+            "rate": 0.0
+          }
+        },
+        "candidate": {
+          "n": 132,
+          "tn": 1,
+          "fp": 7,
+          "fn": 1,
+          "tp": 85,
+          "uncertain": 38,
+          "uncertainPositive": 28,
+          "reasons": {
+            "intermediateScore": 31,
+            "lowSimilarity": 7
+          },
+          "coverage": {
+            "numerator": 94,
+            "denominator": 132,
+            "rate": 0.7121212121212122
+          },
+          "positiveCoverage": {
+            "numerator": 86,
+            "denominator": 114,
+            "rate": 0.7543859649122807
+          },
+          "negativeCoverage": {
+            "numerator": 8,
+            "denominator": 18,
+            "rate": 0.4444444444444444
+          },
+          "precision": {
+            "numerator": 85,
+            "denominator": 92,
+            "rate": 0.9239130434782609
+          },
+          "calledSpecificity": {
+            "numerator": 1,
+            "denominator": 8,
+            "rate": 0.125
+          },
+          "calledSensitivity": {
+            "numerator": 85,
+            "denominator": 86,
+            "rate": 0.9883720930232558
+          },
+          "eligibleRecall": {
+            "numerator": 85,
+            "denominator": 114,
+            "rate": 0.7456140350877193
+          },
+          "eligibleFPR": {
+            "numerator": 7,
+            "denominator": 18,
+            "rate": 0.3888888888888889
+          },
+          "eligibleTNR": {
+            "numerator": 1,
+            "denominator": 18,
+            "rate": 0.05555555555555555
+          }
+        }
+      },
+      "deltaVsRaw": {
+        "eligibleFPR": {
+          "undefined": 0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "eligibleRecall": {
+          "undefined": 0,
+          "ci": [
+            -0.04310344827586207,
+            0.042735042735042736
+          ]
+        },
+        "coverage": {
+          "undefined": 0,
+          "ci": [
+            -0.02459016393442623,
+            0.056451612903225805
+          ]
+        },
+        "brier": {
+          "undefined": 0,
+          "ci": [
+            -0.0001257481223055716,
+            0.016941731167703294
+          ]
+        }
+      },
+      "failed": [
+        "eligibleRecall",
+        "coverage",
+        "negativeCoverage",
+        "eligibleFPR",
+        "callDirections"
+      ],
+      "unreachableFolds": [],
+      "missingDirectionFolds": [
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  },
+  "alwaysNegative": {
+    "n": 132,
+    "tn": 18,
+    "fp": 0,
+    "fn": 114,
+    "tp": 0,
+    "uncertain": 0,
+    "uncertainPositive": 0,
+    "reasons": {},
+    "coverage": {
+      "numerator": 132,
+      "denominator": 132,
+      "rate": 1.0
+    },
+    "positiveCoverage": {
+      "numerator": 114,
+      "denominator": 114,
+      "rate": 1.0
+    },
+    "negativeCoverage": {
+      "numerator": 18,
+      "denominator": 18,
+      "rate": 1.0
+    },
+    "precision": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "calledSpecificity": {
+      "numerator": 18,
+      "denominator": 18,
+      "rate": 1.0
+    },
+    "calledSensitivity": {
+      "numerator": 0,
+      "denominator": 114,
+      "rate": 0.0
+    },
+    "eligibleRecall": {
+      "numerator": 0,
+      "denominator": 114,
+      "rate": 0.0
+    },
+    "eligibleFPR": {
+      "numerator": 0,
+      "denominator": 18,
+      "rate": 0.0
+    },
+    "eligibleTNR": {
+      "numerator": 18,
+      "denominator": 18,
+      "rate": 1.0
+    }
+  }
+}

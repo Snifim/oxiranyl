@@ -87,9 +87,43 @@ class Controls(unittest.TestCase):
         forged["policy"]["domainThreshold"]=forged["policyComparison"]["rule"]["similarity"]=0.0
         with self.assertRaises(ValueError):
             pr.result_summary("bbb",forged,state)
-        for override in (dict(record=2),dict(label="Unsupported"),dict(sha256="f"*64)):
+        actual = json.loads(raw)
+        for k in ("sourceParent", "usedForFit", "nearestSimilarity", "parentSHA256"):
+            overlap = dict(actual["overlap"])
+            overlap[k] = not overlap[k]
+            with self.subTest(field=k), self.assertRaises(ValueError):
+                pr.result_summary("bbb",dict(actual,overlap=overlap),state)
+        for override in (dict(record=2),dict(record=True),dict(label="Unsupported"),dict(sha256="f"*64),
+                         dict(smiles="COC"),dict(calibrated=True),dict(backboneMatches=3),
+                         dict(trainingParent=not actual["trainingParent"])):
             with self.assertRaises(ValueError):
                 pr.result_summary("bbb",dict(json.loads(raw),**override),state)
+
+    def test_pre_upgrade_overlap_is_checked_before_display(self):
+        for smiles in ("[H]OC","C[C@H](F)O","[CH3:5][CH2:6]O"):
+            sid = self.go("import",filename="form.smi",text=smiles)["selected"]
+            self.go("bbb",state=sid)
+        data = pr.decode(self.go("export")["download"])
+        p, blobs = data["manifest"], data["blobs"]
+        result = p["results"][-1]
+        raw = pr.decode(blobs.pop(result["blob"]))
+        for key in ("logD74","research091"):
+            raw.pop(key,None)
+        def analyze():
+            result["blob"] = pr.digest(pr.encode(raw))
+            blobs[result["blob"]] = pr.encode(raw)
+            return pr.research_report(p,dict(state=sid),blobs.__getitem__)
+        self.assertEqual(analyze()["comparison"]["count"],1)
+        raw["overlap"]["sourceParent"] = not raw["overlap"]["sourceParent"]
+        from chemflow import research
+        for imported in (True,False):
+            result["imported"] = imported
+            report = analyze()
+            row = report["forms"][0]
+            self.assertEqual(row["bbb"]["status"],"Evidence withheld")
+            self.assertIsNone(row["sourceOverlap"])
+            self.assertEqual(report["comparison"]["count"],0)
+            self.assertIn("Evidence withheld",research.html(report))
 
     def test_optional_predictions_are_independent(self):
         from unittest.mock import patch
@@ -147,6 +181,15 @@ class Controls(unittest.TestCase):
         summary=self.p["results"][0]["summary"]
         self.assertEqual(summary["status"],"Withheld")
         self.assertIsNone(summary["score"])
+        data = pr.decode(self.go("export")["download"])
+        data.pop("checksum")
+        result = data["manifest"]["results"][0]
+        raw = pr.decode(data["blobs"].pop(result["blob"]))
+        raw["trainingParent"] = True
+        result["blob"] = pr.digest(pr.encode(raw))
+        data["blobs"][result["blob"]] = pr.encode(raw)
+        with self.assertRaisesRegex(ValueError, "Withheld predictions"):
+            self.go("unpack",text=pr.encode(dict(data,checksum=pr.digest(pr.encode(data)))))
 
     def test_stored_synthetic_archive(self):
         if archive is None:
@@ -189,6 +232,27 @@ class Controls(unittest.TestCase):
                 del a["row"][k]
         self.go("unpack",text=pr.encode(dict(old,checksum=pr.digest(pr.encode(old)))))
         self.assertEqual(self.p["assays"][0]["row"]["scope"],"")
+
+    def test_historical_ambiguous_label_does_not_stop_other_reports(self):
+        self.go("practice",name="Historical")
+        data=pr.decode(self.go("export")["download"])
+        data.pop("checksum")
+        data["manifest"]["assays"][0]["row"]["target"] += " "
+        self.go("unpack",text=pr.encode(dict(data,checksum=pr.digest(pr.encode(data)))))
+        sid=self.p["states"][0]["id"]
+        self.assertEqual(self.p["assays"][0]["row"]["target"],"Mock A ")
+        params=dict(state=sid,scenario=dict(mode="acid",ph=7,pka=5,logp=1,span=1,source="Mock"))
+        r=self.go("analysis",**params)["analysis"]
+        self.assertFalse(r["sar"]["rows"])
+        self.assertEqual(len(r["sar"]["exclusions"]),len(self.p["assays"]))
+        self.assertTrue(r["forms"] and r["scenario"])
+        self.assertIn("SAR withheld",self.go("report",**params)["download"])
+        current=self.p["assays"][0]
+        with self.assertRaisesRegex(ValueError,"trailing"):
+            self.go("preview",row=dict(current["row"],value="1"),replace=current["id"])
+        patch=dict(row=dict(current["row"],target="Mock A"),replace=current["id"])
+        self.go("measure",token=self.go("preview",**patch)["token"],**patch)
+        self.assertEqual(self.p["assays"][-1]["row"]["target"],"Mock A")
 
     def test_destination_and_evidence(self):
         if archive is None:
@@ -247,9 +311,59 @@ class Controls(unittest.TestCase):
                                   timeout=15,env={"OXIRANYL_SYNTHETIC_INDEX":"1"})
             d=json.loads(result.stdout.split("INDEX=",1)[1].splitlines()[0])
             self.assertEqual(d["source"]["preparationRecord"]["smiles"],r["smiles"])
+        from chemflow.dynamics.solvent_metrics import diagnostic_flags
+        for sign in (-1,1):
+            self.assertEqual(diagnostic_flags(dict(equil=25000,timestepFs=2),5*sign,2*sign,5),[])
+            self.assertEqual(len(diagnostic_flags(d["plan"],5.1*sign,2.1*sign,5)),3)
+        for bad in (True,-1,120,1.5):
+            with self.assertRaisesRegex(ValueError,"progress"):
+                self.go("evidence",state=other,data=dict(d,step=bad))
         self.go("evidence",state=other,data=d)
-        self.go("unpack",text=self.go("export")["download"])
         self.assertEqual(self.p["results"][1]["summary"]["statuses"],["Incomplete diagnostics","Pending"])
+        revision=self.p["rev"]
+        def copy_doc():
+            return pr.decode(pr.encode(dict(d,viewRevision="b"*64)))
+        partial=copy_doc()
+        partial["rows"][0]["diagnostics"]=dict(tailSamples=1,tailMeanK=None,tailMeanBar=None,
+            densityChangePct=None,offsetK=6,halfChangeK=1,flags=[])
+        with self.assertRaisesRegex(ValueError,"equilibration"):
+            self.go("evidence",state=other,data=partial)
+        partial["rows"][0]["diagnostics"]["flags"]=diagnostic_flags(d["plan"],6,None,1)
+        self.assertEqual(pr.links.evidence(partial,raw)["statuses"][0],"Incomplete diagnostics")
+        bad=copy_doc()
+        bad["source"]["preparationRecord"].update(warnings=1,notes=[])
+        with self.assertRaisesRegex(ValueError,"preparation warnings"):
+            self.go("evidence",state=other,data=bad)
+        bad=copy_doc()
+        bad["plan"]["preparation"]=bad["source"]["preparationRecord"]["preparation"]="d"*64
+        for wrong in (bad,dict(copy_doc(),originalBuild="0.17.0"),dict(copy_doc(),createdUTC="2027-01-01")):
+            with self.assertRaisesRegex(ValueError,"batch key"):
+                self.go("evidence",state=other,data=wrong)
+        later=copy_doc()
+        diag=dict(tailSamples=5,tailMeanK=299,tailMeanBar=1,densityChangePct=-3,offsetK=6,halfChangeK=2,flags=[])
+        later["rows"][0].update(status="Recorded",diagnostics=diag)
+        with self.assertRaisesRegex(ValueError,"equilibration"):
+            self.go("evidence",state=other,data=later)
+        self.assertEqual(self.p["rev"],revision)
+        diag["flags"]=diagnostic_flags(later["plan"],6,-3,5)+["Other warning"]
+        later["rows"][0]["status"]="Review flags"
+        later["step"]=119
+        self.go("evidence",state=other,data=later)
+        snapshot=self.go("export")["download"]
+        bad=pr.decode(snapshot)
+        bad.pop("checksum")
+        item=bad["manifest"]["results"][-1]
+        payload=pr.decode(bad["blobs"].pop(item["blob"]))
+        payload["rows"][0]["diagnostics"]["flags"]=["Other warning"]
+        raw=pr.encode(payload)
+        item["blob"]=pr.digest(raw)
+        bad["blobs"][item["blob"]]=raw
+        for _ in range(2):
+            bad["manifest"]["results"].reverse()
+            with self.assertRaisesRegex(ValueError,"equilibration"):
+                self.go("unpack",text=pr.encode(dict(bad,checksum=pr.digest(pr.encode(bad)))))
+        self.go("unpack",text=snapshot)
+        self.assertEqual(self.p["results"][2]["summary"]["statuses"],["Review flags","Pending"])
 
     def test_unrelated_child_and_map_labels(self):
         selected=self.go("import",filename="parent.smi",text="CCO")["selected"]

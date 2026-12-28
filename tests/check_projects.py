@@ -81,6 +81,10 @@ class Controls(unittest.TestCase):
         report=self.p["results"][0]
         state=self.p["states"][0]
         raw=self.go("download",id=report["id"])["download"]
+        forged=json.loads(raw)
+        forged["policy"]["domainThreshold"]=forged["policyComparison"]["rule"]["similarity"]=0.0
+        with self.assertRaises(ValueError):
+            pr.result_summary("bbb",forged,state)
         for override in (dict(record=2),dict(label="Unsupported"),dict(sha256="f"*64)):
             with self.assertRaises(ValueError):
                 pr.result_summary("bbb",dict(json.loads(raw),**override),state)
@@ -114,6 +118,73 @@ class Controls(unittest.TestCase):
         damaged["inputs"]["ligand"]="C"
         with self.assertRaises(ValueError):
             self.go("attach",text=json.dumps(damaged))
+
+    def test_practice(self):
+        self.go("practice",name="Mock <A>")
+        sid=self.p["states"][0]["id"]
+        r=self.go("analysis",state=sid,counter="Mock B")["analysis"]
+        self.assertEqual(len(r["forms"]),2)
+        self.assertEqual(r["forms"][1]["suggestion"],"Possible charge form")
+        self.assertEqual(len(r["sar"]["rows"]),4)
+        self.assertEqual(r["sar"]["rows"][0]["ratio"],10)
+        self.assertTrue(r["sar"]["core"])
+        self.assertTrue(any(pair["change"] for pair in r["sar"]["pairs"]))
+        self.assertIn("Mock &lt;A&gt;",self.go("report",state=sid)["download"])
+        self.go("bbb",state=sid)
+        self.go("bbb",state=self.p["states"][-1]["id"])
+        self.assertEqual(self.go("analysis",state=sid)["analysis"]["comparison"]["count"],2)
+        snap=self.go("export")["download"]
+        self.go("unpack",text=snap)
+        self.assertEqual(self.go("analysis",state=sid)["analysis"]["comparison"]["count"],0)
+        old=json.loads(snap)
+        old.pop("checksum")
+        old["schema"]="oxiranyl-project/1"
+        for a in old["manifest"]["assays"]:
+            for k in ("scope","material"):
+                del a["row"][k]
+        self.go("unpack",text=pr.encode(dict(old,checksum=pr.digest(pr.encode(old)))))
+        self.assertEqual(self.p["assays"][0]["row"]["scope"],"")
+
+    def test_destination_and_evidence(self):
+        if archive is None:
+            self.skipTest("Saved synthetic test archive required")
+        raw=archive.read_text()
+        a=json.loads(raw)
+        spec=pr.study(raw)[1]
+        sid=self.go("import",**spec)["selected"]
+        origin=self.go("open",state=sid)["origin"]
+        other=self.go("import",parent=sid,**spec)["selected"]
+        with self.assertRaisesRegex(ValueError,"Several"):
+            self.go("attach",text=raw)
+        with self.assertRaisesRegex(ValueError,"changed"):
+            self.go("attach",text=raw,origin=origin)
+        self.go("attach",text=raw,origin=self.go("open",state=other)["origin"])
+        self.assertEqual(len(self.p["states"]),2)
+        self.assertEqual(self.p["results"][0]["state"],other)
+        pose=a["poses"][1]
+        r=a["review"]
+        prep=dict(archive=a["archiveSHA256"],output=a["outputSHA256"],ligand=r["ligandSHA256"],
+            receptor=r["receptorSHA256"],model=r["modelSHA256"],graphToPose=r["topology"]["graphToPose"],
+            charge=r["charge"],smiles=r["smiles"],excluded=r["excluded"],pose=pose["id"],score=pose["score"])
+        plan=dict(preparation="c"*64,formula=r["formula"],run=pose["run"],rank=pose["rank"])
+        prep.update(plan)
+        row=dict(temperature=298,seed=42,status="Incomplete diagnostics",
+                 observed=dict(temperature=298,seed=42,samples=3))
+        seed=next(x["seed"] for x in a["attempts"] if x["run"]==pose["run"])
+        d=dict(schema="oxiranyl-study-evidence/1",scientificValidation="Unassessed",
+               key="20261212-123456-abcdef1234",viewRevision="e"*64,
+               source=dict(model="docking",matched=True,dockingSeed=seed,preparationRecord=prep),
+               plan=dict(plan,model="docking",replicates=2,temperatures=[298],seed=42,intervals=2),
+               scheduled=2,reportedComplete=1,observedRuns=1,issues=[],
+               rows=[row,dict(temperature=298,seed=43,status="Pending")])
+        for k,v in (("graphToPose",[]),("rank",999),("output","a"*64)):
+            with self.assertRaises(ValueError):
+                self.go("evidence",state=other,data=dict(d,source=dict(d["source"],preparationRecord=dict(prep,**{k:v}))))
+        with self.assertRaises(ValueError):
+            self.go("evidence",state=sid,data=d)
+        self.go("evidence",state=other,data=d)
+        self.go("unpack",text=self.go("export")["download"])
+        self.assertEqual(self.p["results"][1]["summary"]["statuses"],["Incomplete diagnostics","Pending"])
 
     def test_worker_roundtrip(self):
         script=props/"worker.py"

@@ -7,10 +7,10 @@ from pathlib import Path
 import sqlite3
 import uuid
 
-from . import project_assays as assay
+from . import project_assays as assay, project_links as links
 from .project_assays import check
 
-FORMAT = "oxiranyl-project/1"
+FORMAT = "oxiranyl-project/2"
 MAX_PORTABLE = 76_000_000
 MAX_MANIFEST = 6_000_000
 
@@ -165,8 +165,12 @@ def result_summary(kind, data, state):
                and data.get("label")), "Invalid BBB decision.")
         if data["status"] == "Exploratory":
             policy = data["policy"]
-            expected = decision(score, data["overlap"]["nearestSimilarity"],
-                                dict(negative=0.45, positive=0.70, similarity=policy["domainThreshold"]))
+            from .local_bbb import load_model, load_policy
+            _, reference = load_policy(load_model())
+            rule = reference["rule"]
+            check(data["policyComparison"] == reference and policy["domainThreshold"] == rule["similarity"],
+                  "BBB policy or category mismatch.")
+            expected = decision(score, data["overlap"]["nearestSimilarity"], rule)
             check(policy["uncertaintyBand"] == [0.45, 0.70] and policy["sha256"] == POLICY_SHA and
                   policy["domainThreshold"] == data["policyComparison"]["rule"]["similarity"] and
                   expected == (data["label"], data["reason"]), "BBB policy or category mismatch.")
@@ -187,7 +191,14 @@ def references(p):
 
 
 def portable(p, get):
-    data = dict(schema=FORMAT, manifest=p, blobs={key: get(key) for key in set(references(p))})
+    blobs = {}
+    size = len(encode(p).encode())
+    for key in set(references(p)):
+        value = get(key)
+        size += len(encode(value).encode()) + 68
+        check(size <= MAX_PORTABLE, "Snapshot exceeds 76 MB. Export individual records.")
+        blobs[key] = value
+    data = dict(schema=FORMAT, manifest=p, blobs=blobs)
     text = encode(dict(data, checksum=digest(encode(data))))
     check(len(text.encode()) <= MAX_PORTABLE, "Snapshot exceeds 76 MB. Export individual records.")
     return text
@@ -197,7 +208,7 @@ def unpack(text):
     check(len(text.encode()) <= MAX_PORTABLE, "Project exceeds 76 MB.")
     data = decode(text)
     checksum = data.pop("checksum")
-    check(data["schema"] == FORMAT and checksum == digest(encode(data)), "Project checksum or format mismatch.")
+    check(data["schema"] in (FORMAT, "oxiranyl-project/1") and checksum == digest(encode(data)), "Project checksum or format mismatch.")
     p, blobs = data["manifest"], data["blobs"]
     check(set(data) == {"manifest","schema","blobs"} and isinstance(blobs,dict) and
           all(type(p[k]) is list for k in ("states","results","assays")) and
@@ -251,14 +262,12 @@ def unpack(text):
         raw = blobs[item["blob"]]
         if item["kind"] == "study":
             expected, spec = study(raw)
-            b = s["binding"]
             archive = expected["archive"]
-            check(archive not in archives and
-                  ((spec["filename"].endswith(".smi") and digest(spec["text"]) == s["original"]
-                    and spec["record"] == 0) or
-                   (digest(spec["text"]) == b["sourceSHA256"] and spec["record"] == b["record"]
-                    and Path(spec["filename"]).suffix == b["suffix"])), "Archive binding mismatch.")
+            check(archive not in archives and links.matches(s, spec), "Archive binding mismatch.")
             archives.add(archive)
+        elif item["kind"] == "evidence":
+            check(data["schema"] == FORMAT, "Unsupported legacy evidence.")
+            expected = checked_evidence(p, item["state"], decode(raw), blobs.__getitem__, item["id"])
         else:
             expected = result_summary(item["kind"], decode(raw), s)
         check(encode(item["summary"]) == encode(expected), "Result summary mismatch.")
@@ -267,11 +276,30 @@ def unpack(text):
     for item in p["assays"]:
         identify(item["id"])
         check(set(item) == {"id","created","row"} and type(item["created"]) is str, "Invalid observation.")
+        if data["schema"] != FORMAT:
+            migrate_row(item["row"])
         assay.validate(item["row"], states)
-        key = assay.observation_key(item["row"])
+        key = assay.observation_key(item["row"], states)
         check(key not in unique, "Duplicate observation.")
         unique.add(key)
     return p, blobs
+
+
+def migrate_row(row):
+    if set(row) == set(assay.FIELDS) - {"scope","material"}:
+        row.update(scope="", material="")
+
+
+def checked_evidence(p, state, d, get, skip=None):
+    key = d["source"]["preparationRecord"]["archive"]
+    studies = [r for r in p["results"] if r["kind"] == "study" and r["state"] == state
+               and r["summary"]["archive"] == key]
+    check(len(studies) == 1, "Attach the corresponding archive to this state first.")
+    summary = links.evidence(d, get(studies[0]["blob"]))
+    check(not any(r["kind"] == "evidence" and r["id"] != skip and
+                  r["summary"]["key"] == summary["key"] and r["summary"]["revision"] == summary["revision"]
+                  for r in p["results"]), "This batch revision is already linked.")
+    return summary
 
 
 def store(db, job):
@@ -299,6 +327,8 @@ def store(db, job):
         check(row and digest(row[0]) == row[1], "Missing or damaged project revision.")
         result = decode(row[0])
         check(result["id"] == pid, "Project ID mismatch.")
+        for item in result["assays"]:
+            migrate_row(item["row"])
         return result
 
     def catalog():
@@ -311,10 +341,14 @@ def store(db, job):
     change = None
     if op == "catalog" and not key:
         return dict(reply, catalog=catalog())
-    if op == "create":
+    if op in ("create","practice"):
         p = dict(id=uid(), rev=0, archived=False, states=[], results=[], assays=[],
                  **metadata(job,"name tags notes"))
         change = "Created project"
+        if op == "practice":
+            from .research import practice
+            practice(p, put)
+            change = "Synthetic practice · fictional measurements"
     elif op == "unpack":
         p, blobs = unpack(job["text"])
         for text in blobs.values():
@@ -342,7 +376,7 @@ def store(db, job):
         if op != "catalog":
             check(p["rev"] == job.get("rev"), "Project changed in another window. Refresh before continuing.")
         if p["archived"]:
-            check(op in ("catalog","archive","duplicate","export","csv","registry","download","open","pose","original"),
+            check(op in ("catalog","archive","duplicate","export","csv","registry","download","open","pose","original","analysis","report"),
                   "Restore this project before making changes.")
         if op == "edit":
             p.update(metadata(job, "name tags notes"))
@@ -370,10 +404,28 @@ def store(db, job):
             info, spec = study(text)
             check(not any(r["summary"].get("archive") == info["archive"] for r in p["results"]),
                   "This study is already registered.")
-            selected, _ = register(p, spec, put)
+            request = job.get("origin")
+            if job.get("target"):
+                request = links.origin(p, by_id(p["states"], job["target"]))
+            selected = links.destination(p, spec, request)
+            if not selected:
+                selected, _ = register(p, spec, put)
             p["results"].append(dict(id=uid(), state=selected, kind="study", blob=put(text),
                                      created=timestamp(), summary=info))
             reply["selected"], change = selected, "Added verified archive and source ligand"
+        elif op == "evidence":
+            sid = by_id(p["states"], job["state"])["id"]
+            summary = checked_evidence(p, sid, job["data"], get)
+            p["results"].append(dict(id=uid(), state=sid, kind=op, blob=put(encode(job["data"])),
+                                     created=timestamp(), summary=summary))
+            change = "Saved historical evidence index · retain the local batch"
+        elif op in ("analysis","report"):
+            from . import research
+            report = research.analyze(p, job)
+            if op == "analysis":
+                reply.update(analysis=report)
+            else:
+                reply.update(download=research.html(report), filename="research-v"+str(p["rev"])+".html")
         elif op in ("open","annotate","bbb","conformer","original"):
             s = by_id(p["states"], job["state"])
             b = s["binding"]
@@ -386,7 +438,7 @@ def store(db, job):
                 records, graphs = read(raw.encode(), b["suffix"])
                 info = json.loads(preview(records, graphs, b["record"], raw.encode(), b["suffix"]))
                 check(info["identity"] == b, "Workspace source no longer matches registry.")
-                reply.update(text=raw, filename=s["filename"], record=b["record"], document=info,
+                reply.update(text=raw, origin=links.origin(p,s), filename=s["filename"], record=b["record"], document=info,
                              destination=job.get("destination","workspace"))
                 if job.get("id"):
                     r = by_id(p["results"], job["id"])
@@ -418,7 +470,7 @@ def store(db, job):
                 reply.update(download=text, filename=r["kind"]+"-"+r["id"][:8]+".json")
         elif op in ("preview","measure"):
             text = job["text"] if "text" in job else assay.write([job["row"]], spreadsheet=False)
-            rows = assay.parse(text, {s["id"] for s in p["states"]}, p["assays"])
+            rows = assay.parse(text, {s["id"]:s for s in p["states"]}, p["assays"])
             token = digest(encode([key,p["rev"],text]))
             if op == "preview":
                 reply.update(preview=rows, token=token)
@@ -442,7 +494,10 @@ def store(db, job):
         else:
             check(op == "catalog", "Unknown project action.")
 
+    if op in ("pose","resolve"):
+        reply["origin"] = links.origin(p, by_id(p["states"], reply["selected"]))
     if change:
+        db.execute("PRAGMA user_version=2")
         p.update(rev=p["rev"]+1, change=change, updated=timestamp())
         data = encode(p)
         check(len(data.encode()) <= MAX_MANIFEST, "Project metadata exceeds 6 MB. Split the project.")
@@ -465,12 +520,12 @@ def dispatch(job, root):
     try:
         with closing(sqlite3.connect(path, timeout=3)) as db, db:
             db.execute("PRAGMA trusted_schema=OFF")
-            if job["op"] in ("catalog","resolve","open","pose","download","original","csv","registry","preview","export") and db.execute("PRAGMA user_version").fetchone()[0] == 1:
+            if job["op"] in ("catalog","resolve","open","pose","download","original","csv","registry","preview","export","analysis","report") and db.execute("PRAGMA user_version").fetchone()[0] in (1,2):
                 db.execute("BEGIN")
             else:
                 db.execute("BEGIN IMMEDIATE")
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            check(version in (0, 1), "Use a compatible project reader.")
+            check(version in (0, 1, 2), "Use a compatible project reader.")
             if not version:
                 db.execute("CREATE TABLE history(pid TEXT, rev INTEGER, data TEXT, sha TEXT, updated TEXT, change TEXT, PRIMARY KEY(pid,rev))")
                 db.execute("CREATE TABLE heads(pid TEXT PRIMARY KEY, rev INTEGER, name TEXT, tags TEXT, archived INTEGER, count INTEGER)")

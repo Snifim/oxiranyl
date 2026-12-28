@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 
 FIELDS = ("state", "endpoint", "qualifier", "value", "unit", "target", "assay", "species",
           "construct", "conditions", "time", "source", "replicate", "n",
-          "uncertainty_type", "uncertainty", "notes")
+          "uncertainty_type", "uncertainty", "notes", "scope", "material")
 REQUIRED = ("state", "endpoint", "qualifier", "value", "unit", "target", "assay", "source")
 
 
@@ -31,6 +31,9 @@ def validate(row, states):
           "Invalid assay fields.")
     check(all(row[x].strip() for x in REQUIRED), "Fill all required assay fields.")
     check(row["state"] in states, "Unknown state ID. Copy the full ID from the registry.")
+    check(row["scope"] in ("", "state", "compound"), "Select compound or state scope.")
+    if row["scope"] == "compound":
+        check(row["material"].strip(), "Describe the tested material for a whole compound.")
     check(row["qualifier"] in ("=", "<", ">", "<=", ">=", "~", "≤", "≥"), "Invalid qualifier.")
     check(row["unit"] in ("M", "mM", "µM", "μM", "uM", "nM", "pM", "fM", "%", "ratio",
                           "log10", "unitless", "mg/mL", "µg/mL", "ng/mL", "nm/s", "cm/s"),
@@ -44,11 +47,14 @@ def validate(row, states):
            number(row["uncertainty"]) >= 0), "Specify SD or SE and its magnitude for an exact value.")
 
 
-def observation_key(row):
+def observation_key(row, states=None):
     # A declared replicate is one observation even if two values disagree.
     fields = FIELDS if not row["replicate"].strip() else (
-        "state","endpoint","target","assay","species","construct","conditions","time","source","replicate")
-    return tuple(row[k] for k in fields)
+        "state","endpoint","target","assay","species","construct","conditions","time","source","replicate","scope","material")
+    row = dict(row, scope=row.get("scope") or "state")
+    if row["scope"] == "compound" and isinstance(states, dict):
+        row["state"] = states[row["state"]]["compound"]
+    return tuple(row.get(k, "") for k in fields)
 
 
 def escaped(cell):
@@ -58,7 +64,7 @@ def escaped(cell):
 def parse(text, states, existing):
     check(len(text.encode()) <= 2_000_000, "Use a CSV under 2 MB.")
     reader = csv.DictReader(io.StringIO(text.removeprefix("\ufeff"), newline=""), strict=True)
-    seen = {observation_key(item["row"]) for item in existing}
+    seen = {observation_key(item["row"], states) for item in existing}
     result = []
     try:
         columns = reader.fieldnames or []
@@ -74,7 +80,7 @@ def parse(text, states, existing):
                     if cell.startswith("'") and escaped(cell[1:]):
                         row[k] = cell[1:]
             validate(row, states)
-            key = observation_key(row)
+            key = observation_key(row, states)
             check(key not in seen, "Duplicate or conflicting observation. Give distinct replicates a replicate ID.")
             seen.add(key)
             result.append(row)

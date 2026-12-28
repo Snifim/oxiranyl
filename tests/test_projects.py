@@ -74,7 +74,7 @@ class Projects(unittest.TestCase):
 
     def test_incompatible_store(self):
         db = sqlite3.connect(self.root/"registry.sqlite3")
-        db.execute("pragma user_version=2")
+        db.execute("pragma user_version=3")
         db.close()
         with self.assertRaisesRegex(ValueError,"compatible"):
             self.go("catalog")

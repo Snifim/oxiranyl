@@ -1,0 +1,57 @@
+"""Synthetic numerical and data-contract controls. No model or chemistry imports."""
+import math
+import unittest
+from chemflow import research as r, project_assays as assay
+
+
+class Research(unittest.TestCase):
+    def test_ph(self):
+        for mode in ("acid","base"):
+            args = dict(mode=mode,ph=5,pka=5,logp=2,span=1,source="Mock")
+            d=r.scenario(args)
+            self.assertAlmostEqual(d["point"]["neutral"],.5)
+            self.assertAlmostEqual(d["point"]["logd"],2-math.log10(2))
+            self.assertAlmostEqual(d["point"]["low"],2-math.log10(11))
+            self.assertEqual(d["curve"][0]["neutral"] > d["curve"][-1]["neutral"],mode=="acid")
+            for kw in [dict(ph="NaN"),dict(span=-1),dict(logp="inf"),dict(source="")]:
+                with self.assertRaises(ValueError):
+                    r.scenario(dict(args,**kw))
+
+    def test_ties(self):
+        self.assertIsNone(r.spearman([(1,2),(2,3)]))
+        self.assertIsNone(r.spearman([(1,2),(1,3),(1,5)]))
+        self.assertAlmostEqual(r.spearman([(1,2),(1,2),(2,1)]),-1)
+        self.assertAlmostEqual(r.spearman([(1,2),(1,3),(2,5)]),math.sqrt(.75))
+
+    def test_comparability(self):
+        p=dict(states=[],assays=[])
+        for i in range(8):
+            s=dict(id=str(i),compound=str(i),name=str(i),properties=dict(clogp=i),warnings=[])
+            p["states"].append(s)
+            row=dict.fromkeys(assay.FIELDS,"")
+            row.update(dict.fromkeys(r.CONTEXT,"synthetic"))
+            row.update(scope="compound",state=str(i),endpoint="IC50",target="A",value="10",qualifier="=",unit="nM")
+            p["assays"].append(dict(id=str(i),row=row))
+        def row(i):
+            return p["assays"][i]["row"]
+        row(1).update(unit="µM",value="0.01")
+        row(2).update(qualifier="<")
+        row(3).update(time="different")
+        row(4).update(value="0")
+        row(5).update(scope="state")
+        p["states"][7]["compound"]="6"
+        p["assays"].append(dict(id="counter",row=dict(row(0),target="B",construct="B",value="100")))
+        out=r.series(p,"0","clogp","B")
+        self.assertEqual([x["y"] for x in out["rows"]],[8,8])
+        self.assertEqual(out["rows"][0]["ratio"],10)
+        self.assertEqual(len(out["exclusions"]),6)
+        states={s["id"]:s for s in p["states"]}
+        with self.assertRaisesRegex(ValueError,"Duplicate"):
+            assay.parse(assay.write([row(6),row(7)]),states,[])
+        with self.assertRaisesRegex(ValueError,"material"):
+            assay.validate(dict(row(0),material=""),states)
+
+    def test_html(self):
+        h=r.html(dict(project="<script>",forms=[],warning="Mock",value="</pre>"))
+        self.assertNotIn("<script>",h)
+        self.assertIn("&lt;/pre&gt;",h)

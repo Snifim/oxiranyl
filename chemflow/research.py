@@ -1,0 +1,315 @@
+"""Read-only project analysis. Assay rows are never expanded to every chemical form."""
+from collections import defaultdict
+from html import escape
+from math import log10, isfinite, sqrt
+from statistics import mean
+import base64
+import json
+
+from .project_assays import check
+
+EXPONENT = {"M":0, "mM":3, "µM":6, "μM":6, "uM":6, "nM":9, "pM":12, "fM":15}
+CONTEXT = ("endpoint","target","assay","species","construct","conditions","time","source","material")
+DESCRIPTORS = ("clogp","tpsa_A2","molar_mass_g_mol","hbd","hba","rotatable_bonds","fractionCSP3")
+METHOD = ("Exact positive molar IC50, EC50, Ki or Kd only. pActivity = −log10(value in M). "
+          "One observation per entity in a complete matching context. Rank correlation uses average ties. "
+          "Counter/primary compares IC50 within the same context except target and construct. "
+          "Similarity uses Morgan radius 2, 2048 bits, chirality on. A candidate cliff requires "
+          "Tanimoto ≥ 0.80 and |Δp| ≥ 1. These are descriptive screens. "
+          "Single cuts require one unique side-chain change and ≥ 2/3 shared heavy atoms. "
+          "Compound measurements use the recorded state as a descriptor proxy only.")
+
+
+def practice(p, put):
+    from .projects import register, timestamp, uid
+    from .project_assays import validate, FIELDS
+    for group, smi, value, counter in [
+            ("Parent", "O=C(O)c1ccccc1", 120, 240),
+            ("4-Methyl", "Cc1ccc(C(=O)O)cc1", 40, 600),
+            ("4-Ethyl", "CCc1ccc(C(=O)O)cc1", 12, 120),
+            ("4-Propyl", "CCCc1ccc(C(=O)O)cc1", 240, 320)]:
+        sid, _ = register(p, dict(text=smi, filename=group+".smi"), put)
+        if group == "Parent":
+            acid = sid
+        for target, reading in [("Mock A",value),("Mock B",counter)]:
+            row = dict.fromkeys(FIELDS,"")
+            row.update(state=sid, scope="compound", material="Free acid", endpoint="IC50",
+                       unit="nM", value=str(reading), qualifier="=", target=target, assay="Demo v1",
+                       species="Synthetic", construct=target, conditions="pH 7.4", time="30 min",
+                       source="Fictional practice", notes="Invented value for software practice")
+            validate(row, {sid})
+            p["assays"].append(dict(id=uid(), row=row, created=timestamp()))
+    register(p, dict(text="O=C([O-])c1ccccc1", filename="Anion.smi", parent=acid), put)
+
+
+def scenario(q):
+    mode = q["mode"]
+    check(mode in ("acid","base") and 0 < len(q["source"].strip()) <= 160,
+          "Enter one ionization type and a source or scenario label.")
+    try:
+        ph, ka, lp, span = (float(q[k]) for k in ("ph","pka","logp","span"))
+    except (ValueError, TypeError, KeyError):
+        raise ValueError("Enter numeric pH, pKa, neutral logP and a pKa range.") from None
+    check(0 <= ph <= 14 and -10 <= ka <= 24 and -20 <= lp <= 20 and 0 <= span <= 10,
+          "Use pH 0–14, pKa −10 to 24, neutral logP −20 to 20 and pKa ±0–10.")
+    def at(x):
+        def f(k):
+            return 1 / (1 + 10**((x-k) if mode == "acid" else (k-x)))
+        neutral = f(ka)
+        lo, hi = sorted(lp+log10(f(k)) for k in (ka-span, ka+span))
+        return dict(ph=x, neutral=neutral, logd=lp+log10(neutral), low=lo, high=hi)
+    return dict(mode=mode, source=q["source"], logp=lp, pka=ka, span=span,
+                point=at(ph), curve=[at(i/4) for i in range(57)],
+                assumptions="One acid or base site, ideal aqueous equilibrium, only neutral species partition. "
+                "User assumptions, no pKa inference. Envelope varies only pKa and is not a confidence interval.")
+
+
+def ranks(values):
+    places = defaultdict(list)
+    for i, x in enumerate(sorted(values)):
+        places[x].append(i+1)
+    return [mean(places[x]) for x in values]
+
+
+def spearman(points):
+    if len(points) < 3:
+        return None
+    x, y = map(ranks, zip(*points))
+    mx, my = mean(x), mean(y)
+    den = sqrt(sum((v-mx)**2 for v in x)*sum((v-my)**2 for v in y))
+    return sum((a-mx)*(b-my) for a,b in zip(x,y))/den if den else None
+
+
+def potency(row):
+    x = float(row["value"])
+    if (row["endpoint"] in ("IC50","EC50","Ki","Kd") and row["qualifier"] == "="
+            and row["unit"] in EXPONENT and x > 0 and isfinite(x)):
+        return EXPONENT[row["unit"]] - log10(x)
+
+
+def series(p, ref, descriptor, counter):
+    from .projects import by_id
+    states = {s["id"]: s for s in p["states"]}
+    check(descriptor in DESCRIPTORS, "Choose a supported descriptor.")
+    anchor = by_id(p["assays"],ref)["row"]
+    scope = anchor["scope"] or "state"
+    groups = defaultdict(list)
+    omitted, rows = [], []
+    check(not counter or (anchor["endpoint"] == "IC50" and counter != anchor["target"]),
+          "Choose a different countertarget for IC50.")
+    def exclude(a, reason):
+        omitted.append(dict(id=a["id"], name=states[a["row"]["state"]]["name"], reason=reason))
+    for a in p["assays"]:
+        r = a["row"]
+        other = bool(counter and r["target"] == counter)
+        fields = [k for k in CONTEXT if not (other and k in ("target","construct"))]
+        if (r["scope"] or "state") != scope or any(r[k] != anchor[k] for k in fields):
+            exclude(a, "Different context or scope")
+        elif any(not r[k].strip() for k in CONTEXT):
+            exclude(a, "Incomplete context or material")
+        else:
+            sid = r["state"]
+            entity = states[sid]["compound"] if scope == "compound" else sid
+            groups[entity, other].append(a)
+    valid = {}
+    for key, items in groups.items():
+        for a in items:
+            if len(items) != 1:
+                exclude(a, "Multiple observations · resolve replicates separately")
+            elif potency(a["row"]) is None:
+                exclude(a, "Bound, unavailable or unsupported endpoint")
+            else:
+                valid[key] = a
+    constructs = {a["row"]["construct"] for (_,other),a in valid.items() if other}
+    for (entity, other), a in valid.items():
+        if other:
+            if len(constructs) != 1 or (entity, False) not in valid:
+                exclude(a, "Ambiguous construct or missing primary")
+            continue
+        r = a["row"]
+        s = states[r["state"]]
+        x = s["properties"].get(descriptor)
+        if x is None or s["warnings"]:
+            exclude(a, "Descriptor or chemistry needs review")
+            continue
+        y = potency(r)
+        paired = valid.get((entity,True)) if len(constructs) == 1 else None
+        ratio = None
+        if paired:
+            if paired["row"]["state"] != s["id"]:
+                exclude(paired, "Different representative state")
+                paired = None
+            else:
+                delta = y-potency(paired["row"])
+                if abs(delta) <= 300:
+                    ratio = 10**delta
+        rows.append(dict(id=a["id"], state=s["id"], name=s["name"], x=x, y=y, row=r,
+                         counterID=paired["id"] if paired else None, ratio=ratio))
+    rows.sort(key=lambda r: -r["y"])
+    return dict(reference=ref, context={k:anchor[k] for k in CONTEXT}, scope=scope, descriptor=descriptor,
+                counter=counter, rows=rows, exclusions=omitted, methods=METHOD,
+                rho=spearman([(r["x"],r["y"]) for r in rows]))
+
+
+def depict(mol, highlight=()):
+    from rdkit.Chem.Draw import rdMolDraw2D
+    drawing = rdMolDraw2D.MolDraw2DCairo(420,240)
+    drawing.drawOptions().padding = 0.10
+    drawing.DrawMolecule(mol, highlightAtoms=list(highlight))
+    drawing.FinishDrawing()
+    return base64.b64encode(drawing.GetDrawingText()).decode("ascii")
+
+
+def cuts(m):
+    from rdkit import Chem
+    pieces = defaultdict(set)
+    for b in m.GetBonds():
+        if b.IsInRing() or b.GetBondType() != Chem.BondType.SINGLE:
+            continue
+        frag = Chem.FragmentOnBonds(m,[b.GetIdx()],dummyLabels=[(1,1)])
+        parts = Chem.GetMolFrags(frag,asMols=True)
+        if len(parts) != 2:
+            continue
+        for core, side in (parts, parts[::-1]):
+            if 3*core.GetNumHeavyAtoms() >= 2*m.GetNumHeavyAtoms():
+                pieces[Chem.MolToSmiles(core)].add(Chem.MolToSmiles(side))
+    return pieces
+
+
+def structures(sar, molecules):
+    from rdkit import Chem, DataStructs
+    from rdkit.Chem import rdFMCS, rdFingerprintGenerator
+    rows = sar["rows"]
+    sar.update(pairs=[], core=None, structureStatus="Choose 2–32 comparable states, each up to 80 heavy atoms.")
+    mols = [molecules.get(r["state"]) for r in rows]
+    if not 2 <= len(rows) <= 32 or not all(mols):
+        return
+    common = rdFMCS.FindMCS(mols, timeout=2, ringMatchesRingOnly=True, completeRingsOnly=True,
+                            matchChiralTag=True, bondCompare=rdFMCS.BondCompare.CompareOrderExact)
+    query = None
+    if common.canceled or common.numAtoms < 3:
+        sar["structureStatus"] = "Shared core unavailable or timed out. Pair screens remain separate."
+    else:
+        sar["core"] = common.smartsString
+        query = Chem.MolFromSmarts(common.smartsString)
+        sar["structureStatus"] = "One shared substructure in blue. Symmetry may give alternative mappings."
+    fp = rdFingerprintGenerator.GetMorganGenerator(radius=2,fpSize=2048,includeChirality=True)
+    fps, fragments = [], []
+    for i,(m,row) in enumerate(zip(mols, rows)):
+        fps.append(fp.GetFingerprint(m))
+        fragments.append(cuts(m))
+        match = m.GetSubstructMatch(query) if query else ()
+        row["png"] = depict(m,match)
+        for j in range(i):
+            sim = DataStructs.TanimotoSimilarity(fps[j],fps[i])
+            delta = row["y"]-rows[j]["y"]
+            possibilities = [(core,a,b) for core in fragments[j].keys() & fragments[i].keys()
+                             for a in fragments[j][core] for b in fragments[i][core] if a != b]
+            change = possibilities[0] if len(possibilities)==1 else None
+            sar["pairs"].append(dict(a=j,b=i,tanimoto=sim,delta=delta,change=change,
+                                      ambiguous=len(possibilities)>1,cliff=sim >= .8 and abs(delta)>=1))
+    sar["pairs"].sort(key=lambda r: (not r["cliff"],not r["change"],-r["tanimoto"]))
+
+
+def relationships(molecules, focus):
+    from rdkit import Chem
+    from rdkit.Chem.MolStandardize import rdMolStandardize as standard
+    if focus not in molecules:
+        return {}
+    uncharger = standard.Uncharger()
+    enumerator = standard.TautomerEnumerator()
+    enumerator.SetMaxTautomers(64)
+    def keys(m):
+        neutral = uncharger.uncharge(Chem.Mol(m))
+        direct = Chem.MolToSmiles(m)
+        parent = Chem.MolToSmiles(neutral)
+        if any(a.GetChiralTag()!=Chem.ChiralType.CHI_UNSPECIFIED for a in m.GetAtoms()) or any(
+                b.GetStereo()!=Chem.BondStereo.STEREONONE for b in m.GetBonds()):
+            return direct, parent, None
+        return direct, parent, Chem.MolToSmiles(enumerator.Canonicalize(neutral))
+    target = keys(molecules[focus])
+    hints = {}
+    for sid, mol in molecules.items():
+        if sid == focus:
+            continue
+        other = keys(mol)
+        for a,b,label in zip(target, other, ("Same isomeric graph","Possible charge form","Possible tautomer family")):
+            if a and a == b:
+                hints[sid] = label
+                break
+    return hints
+
+
+def analyze(p, job):
+    from .projects import by_id
+    from rdkit import Chem, rdBase
+    check(len(p["states"]) <= 250, "Analyze a project of up to 250 states.")
+    selected = by_id(p["states"],job["state"])
+    mols = {}
+    for s in p["states"]:
+        if not s["warnings"]:
+            m = Chem.MolFromSmiles(s["canonical"])
+            if m and m.GetNumHeavyAtoms() <= 80:
+                mols[s["id"]] = m
+    report = dict(schema="oxiranyl-research/1", project=p["name"], id=p["id"], revision=p["rev"],
+                  selected=selected["id"], name=selected["name"], rdkit=rdBase.rdkitVersion,
+                  warning="Public or synthetic only. Descriptive, unvalidated. Imported results are historical.",
+                  observations=p["assays"], states=[{k:s[k] for k in ("id","name","compound","parent","original",
+                  "canonical","properties","binding","warnings")} for s in p["states"]], results=p["results"])
+    if job.get("scenario"):
+        report["scenario"] = scenario(job["scenario"])
+    if p["assays"]:
+        sar = series(p, job.get("reference") or p["assays"][0]["id"], job.get("descriptor","clogp"), job.get("counter",""))
+        structures(sar, mols)
+        report["sar"] = sar
+    hints = relationships(mols, selected["id"])
+    forms, local = [], []
+    for s in p["states"]:
+        sid = s["id"]
+        related = s["compound"] == selected["compound"]
+        if not related and sid not in hints:
+            continue
+        result = next((r for r in reversed(p["results"]) if r["state"] == sid and r["kind"]=="bbb"),None)
+        summary = result["summary"] if result else {}
+        imported = bool(result and result.get("imported"))
+        if related and not imported and summary.get("score") is not None:
+            local.append(summary)
+        forms.append(dict(state=sid,name=s["name"],canonical=s["canonical"],related=related,
+                          suggestion=hints.get(sid,""),properties=s["properties"],warnings=s["warnings"],
+                          imported=imported, result=result["id"] if result else None, bbb=summary,
+                          png=depict(mols[sid]) if sid in mols and (len(forms)<12 or sid==selected["id"]) else None))
+    report.update(forms=forms, comparison=dict(count=len(local),
+                  spread=max(x["score"] for x in local)-min(x["score"] for x in local) if len(local)>1 else None,
+                  disagreement=len({x["label"] for x in local})>1,
+                  limit="Latest local scores in the selected compound only. States are correlated. "
+                  "Scores are uncalibrated and cannot determine brain concentration or transport. "
+                  "Check source overlap, fitting overlap and similarity separately. No pH weighting."))
+    return report
+
+
+def html(report):
+    title = escape(report["project"])
+    parts = ['<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" '
+             'content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'">',
+             '<style>body{max-width:960px;margin:auto;padding:3em;font:16px system-ui;color:#252629}'
+             'pre{white-space:pre-wrap;overflow-wrap:anywhere}figure{display:inline-block;margin:8px}'
+             'img{width:240px}figure{max-width:250px;overflow-wrap:anywhere}</style>',
+             '<title>'+title+'</title><h1>'+title+'</h1>', '<p>'+escape(report["warning"])+'</p>']
+    def compact(obj):
+        if isinstance(obj,dict):
+            return {k:compact(v) for k,v in obj.items() if k != "png"}
+        if isinstance(obj,list):
+            return [compact(v) for v in obj]
+        return obj
+    for label, section in (("SAR", report.get("sar",{}).get("rows",[])),("Chemical forms",report["forms"])):
+        parts.append("<h2>"+label+"</h2>")
+        for row in section:
+            text = row["name"]
+            if "y" in row:
+                text += f' · pActivity {row["y"]:.3f}'
+            if row.get("png"):
+                parts.append('<figure><img alt="Structure" src="data:image/png;base64,'+row["png"]+
+                             '"><figcaption>'+escape(text)+'</figcaption></figure>')
+    parts.append("<h2>Methods, provenance and results</h2><pre>"+
+                 escape(json.dumps(compact(report),ensure_ascii=False,indent=2,allow_nan=False))+"</pre>")
+    return "".join(parts)

@@ -27,3 +27,7 @@ The user supplied the scope before implementation. Two waves used native profile
 ## Execution and holds
 
 Test with synthetic inputs only. Existing Mac tools authorized for synthetic identity, properties, conformers and existing BBB reporting. No private work, new docking, MD, data downloads or training. Rehearse metadata joins with synthetic fixtures. Record limits per path. Use python tests/verify_phase1.py and locked offline native tests. Keep independent review separate. No release or scientific promotion without required decisions. Preserve the installed 0.26.0, separate 0.27.0 and active sessions, and restore the verified backup if local replacement fails.
+
+## Implementation follow-up
+
+The native QA and UX advisors inspected the draft after integration. The lead tightened collection schemas and parent matching, made assay previews specific to a project and revision, rejected conflicting replicate IDs and made spreadsheet escaping reversible. Replacement previews clear the previous token, labels remain visible, comparison search is bounded and the Workspace shortcut selects Compounds. See the [Mac guide](projects-028.md). The next priorities are larger snapshot handling, richer project-level SAR comparisons, cross-platform support and separate qualification for confidential workflows. No new scientific method was approved.

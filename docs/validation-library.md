@@ -6,7 +6,7 @@ Frozen before the first integrated run. Use public metadata and small public exa
 * Compare analytic heavy-atom overlaps with translated and rotated pairs and reject unknown elements and nonfinite coordinates. Require distance agreement within 0.00001 Å and no positive overlap for exact contact.
 * Verify the native Mac renderer with the saved 1IEP example. Capture app-only frames for all poses, leaders and individual sticks, inspect for visible rendering and distinct geometry, and record the adapter and errors. Hardware observations apply only to this machine.
 * Check a synthetic map of known shape, spacing and voxel values, including truncated and oversized cases. Reject corrupt transfers and compare SHA-256 across save and reopen. Verify duplicate and offline behavior in temporary storage. Compare public identifiers and provenance fields against official metadata. Provider outages remain failures or unassessed checks, never negative biological results.
-* A failure blocks the affected claim. Independent Glass review remains necessary before scientific promotion. These tests do not validate pose recovery, affinity, drug activity or experimental map interpretation.
+* A failure blocks the affected claim. Independent review remains necessary before scientific promotion. These tests do not validate pose recovery, affinity, drug activity or experimental map interpretation.
 
 ## Evidence from the Apple Silicon integration
 
@@ -37,7 +37,7 @@ For display verification, the two [pinned input archives](../chemflow/public-inp
 
 The native tests passed in three groups of 21 standard tests, two hardware controls and one isolated report-pipe test. Maximum absolute CPU versus Metal field difference was 0.000002385 over 175,616 synthetic samples. On-screen SAR and BBB checks used a 980-point window. The initial Properties screenshot exposed split numeric values, corrected with measured columns and verified in the revised view.
 
-The label filter describes proximity in a saved frame. Sampling, biological effects, affinity and thermodynamics remain outside these checks. Independent Glass review remains pending.
+The label filter describes proximity in a saved frame. Sampling, biological effects, affinity and thermodynamics remain outside these checks. Independent review remains pending.
 
 ## Mac 0.5.0 software checks
 

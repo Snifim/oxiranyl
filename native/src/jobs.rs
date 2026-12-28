@@ -98,7 +98,7 @@ pub fn extended_reader() -> bool {
 
 pub(crate) fn worker_command(action: &str, project: Option<PathBuf>) -> Result<Command, String> {
     #[cfg(target_os = "macos")]
-    if action.starts_with("study_") || matches!(action, "properties" | "report" | "bundle" | "preview" | "scheme") {
+    if action == "project" || action.starts_with("study_") || matches!(action, "properties" | "report" | "bundle" | "preview" | "scheme") {
         if let Some((python, script)) = bundled_files() {
             let mut cmd = Command::new(python);
             cmd.current_dir(script.parent().unwrap())
@@ -106,7 +106,7 @@ pub(crate) fn worker_command(action: &str, project: Option<PathBuf>) -> Result<C
             return Ok(cmd);
         }
     }
-    if action.starts_with("study_") {
+    if action == "project" || action.starts_with("study_") {
         return Err("Use the packaged Apple Silicon app for local studies.".into());
     }
     let (root, python) = worker(project)?;
@@ -125,8 +125,8 @@ fn invoke(job: J, project: Option<PathBuf>) -> Result<J, String> {
     invoke_task(job, project, Default::default())
 }
 
-type Cancel = std::sync::Arc<std::sync::atomic::AtomicBool>;
-fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> Result<J, String> {
+pub(crate) type Cancel = std::sync::Arc<std::sync::atomic::AtomicBool>;
+pub(crate) fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> Result<J, String> {
     let mut cmd = worker_command(job["action"].as_str().unwrap_or_default(), project)?;
     let docking = job["action"] == "study_dock";
     #[cfg(target_os="macos")]

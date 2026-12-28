@@ -174,7 +174,7 @@ pub(super) fn index(d: &J, archive: &J) -> J {
     let protocol_hash = crate::document::source_hash(crate::validation::PROTOCOL);
     #[cfg(not(target_os = "macos"))]
     let protocol_hash = J::Null;
-    json!({"schema":"oxiranyl-study-evidence/1","protocol":{"revision":1,"sha256":protocol_hash},
+    json!({"schema":"oxiranyl-study-evidence/1","protocol":{"revision":2,"sha256":protocol_hash},
         "key":d["key"],"createdUTC":d["createdUTC"],"originalBuild":d["build"],"analysisVersion":d["analysisVersion"],
         "viewRevision":d["viewRevision"],"plan":p,"step":d["step"],"source":source,
         "scheduled":planned.as_ref().map(Vec::len),"reportedComplete":d["leg"],"observedRuns":runs.len(),

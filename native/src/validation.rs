@@ -54,7 +54,7 @@ fn plot(ui: &mut Ui, errors: &[J]) {
 impl Dashboard {
     pub fn show(&mut self, ui: &mut Ui, status: &mut String) -> Option<(usize, usize)> {
         title(ui, "Scientific validation");
-        ui.collapsing("Validation protocol  ·  Revision 1", |ui| {
+        ui.collapsing("Validation protocol  ·  Revision 2", |ui| {
             if ui.button("Save protocol…").clicked() {
                 *status = save("scientific-validation.md", PROTOCOL.as_bytes());
             }

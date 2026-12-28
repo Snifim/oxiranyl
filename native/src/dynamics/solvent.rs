@@ -237,6 +237,7 @@ impl Plan {
 }
 #[derive(Default)]
 pub(crate) struct Study {
+    pub(crate) resolve_project: bool,
     pub(crate) return_pose: Option<usize>,
     pub(crate) return_abl: Option<(usize,usize)>,
     form: Plan,
@@ -737,7 +738,12 @@ impl Study {
                 6 => self.compute_ui(ui, jobs),
                 7 => self.inspector_ui(ui),
                 8 => self.probe_ui(ui),
-                9 => evidence::show(ui, jobs, &self.result),
+                9 => {
+                    if self.result["startingPose"]["archive"].is_string() && ui.button("Find starting pose in My Projects…").clicked() {
+                        self.resolve_project = true;
+                    }
+                    evidence::show(ui, jobs, &self.result)
+                },
                 _ => self.contacts_ui(ui),
             });
     }
@@ -990,5 +996,19 @@ mod timestep_tests {
         p.equil=27;
         assert!(!p.change_step(2));
         assert_eq!(p.equil,27);
+    }
+}
+
+impl Study {
+    pub(crate) fn project_archive(&self) -> J {
+        self.result["startingPose"]["archive"].clone()
+    }
+
+    pub(crate) fn project_pose(&self, archive: &J) -> Result<usize, &'static str> {
+        report::checked_pose(&self.result, archive).map(|(i, _)| i)
+    }
+
+    pub(crate) fn worker_active(&self) -> bool {
+        self.session.is_some()
     }
 }

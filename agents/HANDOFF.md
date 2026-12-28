@@ -1,6 +1,14 @@
-# Active handoff · 26 December 2026
+# Active handoff · 27 December 2026
 
-Check the branch, revision, working changes and [map](MAP.md) before resuming.
+## 0.28.0 build 54 · Mac development candidate
+
+Use the [standing build cycle](../docs/build-cycle.md) for every build. The current native Codex workflow supersedes all historical assignment instructions in older entries and archives. Keep independent approvals outside the implementation team.
+
+Read the [specification and critiques](../docs/projects-028-spec.md) and [user guide](../docs/projects-028.md). The lead added project persistence, source and record identity, checked portable archives, saved conformers and BBB decisions, exact pose lookup and separate measured observations. Eight advisory assignments across three waves covered the design and draft. They confer no release authority.
+
+On arm64 macOS the development checks recorded 161 native passes with three ignored, 11 storage controls, five source-level synthetic checks and a packaging check reserved for the staged app. The first isolated app check created the same temporary home twice. The setup now tolerates its own existing test folder. Six staged controls passed on retry, including the actual worker. The display smoke check captured five project screens using in-memory layout fixtures on Apple M5 Metal. An additional relabelled-report control was added for the final build. Two loopback tests failed in the restricted sandbox. Outside it, python tests/verify_phase1.py passed 117 with 17 optional skips against the working tree. Initial source checks needed the bundled properties module path as well as the packaged interpreter. Build logs and the final staged checks belong under ignored build/v028. Use the frozen revision for final evidence. Existing Rust dependency block 0.1.6 still reports a future incompatibility warning. No new packages, models, downloads, docking, simulations or private studies. Independent review and scientific promotion remain pending.
+
+## Historical handoffs
 
 ## 0.27.0 build 53 · Mac development candidate
 

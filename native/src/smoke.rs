@@ -3,6 +3,7 @@ use super::{egui, orientations::Scope, App};
 mod design;
 #[derive(Default)]
 pub struct Capture {
+    projects: bool,
     design: bool,
     appearance_snapshot:Option<Vec<u8>>,
     #[cfg(target_os = "macos")]
@@ -104,7 +105,8 @@ impl Capture {
         let layout = layers || dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
         let design = std::env::args_os().any(|s| s == "--check-design");
-        (design || motion || contacts || typing || files || worksheet || update || interface
+        let projects=std::env::args_os().any(|s|s=="--check-projects");
+        (projects || design || motion || contacts || typing || files || worksheet || update || interface
             || repeatability
             || layout
             || study
@@ -114,7 +116,7 @@ impl Capture {
         .then_some(Self {
             #[cfg(target_os = "macos")]
             files,
-            design,motion,contacts,typing, worksheet,interface,repeatability,
+            projects,design,motion,contacts,typing, worksheet,interface,repeatability,
             layers,
             dashboard,
             cp17,
@@ -131,6 +133,35 @@ impl Capture {
 }
 impl App {
     pub fn render_check(&mut self, ctx: &egui::Context) {
+        if self.capture.as_ref().is_some_and(|s| s.projects) {
+            use std::io::Write;
+            let t=self.capture.as_mut().unwrap();
+            ctx.request_repaint();
+            if t.frames==0 {
+                self.projects.sample_page(t.step);
+                self.tab=9;
+            }
+            t.frames+=1;
+            if t.frames < 14 {return;}
+            if !t.pending {
+                t.pending=true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+                return;
+            }
+            let Some(image)=ctx.input(|i|i.events.iter().find_map(|e|match e {
+                egui::Event::Screenshot{image,..}=>Some(image.clone()),_=>None
+            })) else {assert!(t.frames<250);return;};
+            let bytes=super::picture::encode(&image,ctx.screen_rect(),ctx.pixels_per_point()).unwrap();
+            let name=format!("project-{}.png",t.step);
+            std::fs::File::create_new(&name).unwrap().write_all(&bytes).unwrap();
+            println!("{} · {name}",self.adapter);
+            t.pending=false;t.frames=0;t.step+=1;
+            if t.step==5{
+                self.capture=None;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            return;
+        }
         if self.capture.as_ref().is_some_and(|s| s.design) {return self.design_check(ctx);}
         #[cfg(target_os = "macos")]
         if self.capture.as_ref().is_some_and(|s| s.files) {

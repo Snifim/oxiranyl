@@ -11,6 +11,7 @@ mod bbb_reporting;
 mod strain;
 mod variant;
 mod document;
+mod projects;
 mod dialogs;
 mod navigation;
 mod shell;
@@ -57,7 +58,7 @@ const SYSTEMS: [&str; 5] = [
     "Custom study",
 ];
 const EDITS: [&str; 5] = ["parent", "minusC", "plusC", "plusO", "plusF"];
-const TABS: [&str; 9] = [
+const TABS: [&str; 10] = [
     "Docking",
     "Workspace",
     "Properties",
@@ -67,6 +68,7 @@ const TABS: [&str; 9] = [
     "Validation",
     "Compute",
     "Dynamics",
+    "My Projects",
 ];
 const SAMPLE: &str = include_str!("../../chemflow/web/Aster-01.mol");
 const INK: Color32 = Color32::from_rgb(29, 29, 31);
@@ -142,6 +144,7 @@ mod chart;
 mod analysis_panel;
 
 struct App {
+    projects: projects::Projects,
     export_preview: Option<navigation::Export>,
     shell: shell::Shell,
     recovery:recovery::Recovery,
@@ -222,6 +225,7 @@ impl App {
         recovery.restore_display(&mut v);
         let mut app=Self {
             recovery,shell,
+            projects: Default::default(),
             export_preview: None,
             dashboard: Default::default(),
             editor: Default::default(),
@@ -350,6 +354,10 @@ impl App {
                 }
             });
             ui.strong(&self.file);
+            if ui.button("My Projects…").on_hover_text("Register the active record in a local project").clicked() {
+                self.projects.compounds();
+                self.destination(14);
+            }
             self.document_info(ui);
             if self.records.len() > 1 {
                 let old = self.record;
@@ -1511,6 +1519,7 @@ impl eframe::App for App {
             }
         }
         self.finish_document(ctx);
+        self.poll_projects(ctx);
 
         self.render_check(ctx);
         if !dialogs::pending() { self.shortcuts(ctx); }
@@ -1544,6 +1553,7 @@ impl eframe::App for App {
             ui.label("Choose View sample in 3D. Original, Centered and Best fit move the violet reference only. The recorded pose stays in the protein frame. Follow ligand moves the camera. Use Fit both to judge displacement in context.");
             ui.label("Docking → Ligand strain and torsions measures an isolated ligand. Pick an axis to scan, then drag across the plot. Compare contacts has Cation–π and Mixed filters. Solvent MD → Summary links back to a matching loaded archive.");
             ui.label("Atom analysis → Pin sample, advance one frame, then Freeze partners. The two middle rows move one partner while holding the other at the reference. They are coordinate substitutions only.");
+            ui.label("My Projects → Create project keeps your molecular records, measured rows and portable docking archives together. Open a saved pose in Studies and use Linked batches to return to solvent results. Project & history exports a snapshot or restores a revision.");
             ui.label("Solvent MD → Local studies reopens a saved batch. Select a Summary row for temperature and density checks. A short run cannot establish equilibrium. Motion → Fragments & RMSF shows fragment RMSD from the input pose and atomic fluctuations about each atom’s mean.");
             ui.label("New batch uses 1 fs by default. Switching to 2 fs keeps preset durations and sample times. The experimental 4 fs option changes solute hydrogen masses and requires separate consent. Compare against 1 fs before interpreting changes.");
             ui.label("Contacts outlines the highest occupancy in each run. Sort by temperature and seed, then click a residue name to inspect it across runs. Select a sample on the strip or plots. View sample in 3D opens that exact snapshot. Focus contact zooms into the nearest recorded pair.");
@@ -1673,6 +1683,7 @@ impl eframe::App for App {
                     egui::ScrollArea::vertical()
                         .id_salt(self.tab)
                         .show(ui, |ui| match self.tab {
+                            9 => self.projects_ui(ui),
                             2 => self.properties(ui),
                             3 => self.sheet.show(ui, &mut self.jobs),
                             4 => lab::assays(ui, false, &self.d.sar),

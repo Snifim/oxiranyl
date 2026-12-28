@@ -28,10 +28,10 @@ const GROUPS: &[(&str, &[(usize, &str)])] = &[
             (5, "BBB"),
         ],
     ),
-    ("Projects", &[(10, "Saved Studies"), (11, "Export Results")]),
+    ("Projects", &[(14, "My Projects"), (10, "Saved Studies"), (11, "Export Results")]),
     ("Tools", &[(7, "Compute"), (6, "Validation"), (12, "Guide")]),
 ];
-const ICONS: [&str; 14] = [
+const ICONS: [&str; 15] = [
     "cube",
     "point.3.connected.trianglepath.dotted",
     "list.bullet.rectangle",
@@ -46,6 +46,7 @@ const ICONS: [&str; 14] = [
     "square.and.arrow.up",
     "book",
     "waveform.path.ecg",
+    "folder.fill",
 ];
 const ACTIONS: &[(usize, &str)] = &[
     (27, "Toggle sidebar"),
@@ -280,7 +281,7 @@ impl App {
                 } else {
                     ui.visuals().weak_text_color()
                 };
-                let active = if self.tab == 8 {
+                let active = if self.tab == 9 { tab == 14 } else if self.tab == 8 {
                     tab == 13
                 } else if self.tab == 0
                     && (if self.system == 4 {
@@ -510,6 +511,7 @@ impl App {
             11 => self.begin_export(),
             12 => self.guide = true,
             13 => self.open_tab(8),
+            14 => self.open_tab(9),
             k => self.open_tab(k),
         }
     }

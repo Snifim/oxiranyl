@@ -56,6 +56,15 @@ pub(crate) struct Prepared {
     drawing: Option<egui::TextureHandle>,
 }
 impl Prepared {
+    pub(crate) fn show_drawing(&self, ui:&mut Ui) {
+        if let Some(drawing)=&self.drawing {
+            let w=ui.available_width().min(265.).min(ui.ctx().screen_rect().height()*0.4);
+            ui.vertical_centered(|ui|{
+                ui.add(egui::Image::new(drawing).fit_to_exact_size(egui::vec2(w,w*650./850.)).corner_radius(8));
+            });
+        }
+    }
+
     pub fn parse(
         name: &str,
         text: &str,
@@ -232,6 +241,12 @@ impl App {
             "record":self.record,"suffix":study::suffix(&self.file),"request":pending.request,"identity":pending.identity}));
         doc.conformer = Some(pending);
         doc.notice.clear();
+    }
+    pub(crate) fn reopen_conformer(&mut self, mut result: J) {
+        let pending = checks::Pending::new(&self.source, &self.document.info["identity"]);
+        result["request"] = pending.request.into();
+        self.document.conformer = Some(pending);
+        self.conformer_ready(result);
     }
     pub fn conformer_ready(&mut self, result: J) {
         let doc = &mut self.document;

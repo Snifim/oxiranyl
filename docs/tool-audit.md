@@ -6,7 +6,7 @@ Public software and documentation only. For linked GitHub projects, dates below 
 
 | Candidate and evidence | Availability and maintenance | Assessment |
 |---|---|---|
-| [Codex](https://learn.chatgpt.com/docs/agent-configuration/subagents) | Installed CLI 0.178.0-alpha.5 and desktop tools. Account service, usage limits apply. | Retain existing Glass assignments with [project profiles](../agents/README.md). Public work only. Keep the scientific runtime independent of agents. |
+| [Codex](https://learn.chatgpt.com/docs/agent-configuration/subagents) | Installed CLI 0.178.0-alpha.5 and desktop tools. Account service, usage limits apply. | Use native Codex assignments with [project profiles](../agents/README.md). Public work only. Keep the scientific runtime independent of agents. |
 | [Biomni](https://github.com/snap-stanford/Biomni) | Apache-2.0, 2026-12-14 | Biomedical retrieval and tool execution. Local code may call model APIs or services. Excessive dependencies and data pathways for the current scope. |
 | [MADDIE](https://github.com/ninglab/MADDIE) | [PolyForm Noncommercial 1.0.0](https://github.com/ninglab/MADDIE/blob/main/LICENSE), 2026-10-16 | Local multi-stage design framework. Documented Linux, containers and multi-GPU setup exceeds this desktop's demonstrated capacity. Check terms before use. |
 | [DrugAgent](https://github.com/FermiQ/drugagent) | MIT file with placeholder attribution, 2025-05-17 | The programming framework's example uses a hosted LLM. Distinct from the [similarly named DTI study](https://mlanthology.org/iclrw/2025/inoue2025iclrw-drugagent/). No method validation inherited from code generation. |

@@ -168,7 +168,7 @@ def analyze(db, doc, system, result):
     params = pair_parameters(system, split)
     residues = set(result["residues"])
     subset = [i for i, a in enumerate(atoms[:split]) if a["id"].rsplit(":", 1)[0] in residues]
-    result.update(fragments=groups, hydrogenTracks=pairs, analysisVersion="0.27.0",
+    result.update(fragments=groups, hydrogenTracks=pairs, analysisVersion="0.28.0",
                   motion=ligand_motion.describe(doc),
                   analysisUnits=dict(rmsf="Å about each atom mean, population convention",
                     fragmentRmsd="Å from input pose after protein Cα fit, no fragment fit",

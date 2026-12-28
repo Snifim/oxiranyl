@@ -1,0 +1,485 @@
+"""Offline projects. Only the packaged worker chooses the database location."""
+from contextlib import closing
+from datetime import datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+import sqlite3
+import uuid
+
+from . import project_assays as assay
+from .project_assays import check
+
+FORMAT = "oxiranyl-project/1"
+MAX_PORTABLE = 76_000_000
+MAX_MANIFEST = 6_000_000
+
+
+def encode(data):
+    return json.dumps(data, allow_nan=False, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def decode(text):
+    def unique(pairs):
+        obj = dict(pairs)
+        check(len(obj) == len(pairs), "Repeated field in project.")
+        return obj
+
+    obj = json.loads(text, object_pairs_hook=unique)
+    encode(obj)  # rejects non-finite values, including overflowing exponents
+    return obj
+
+
+def digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def uid():
+    return uuid.uuid4().hex
+
+
+def timestamp():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def by_id(items, key):
+    found = [r for r in items if r["id"] == key]
+    check(len(found) == 1, "Select an existing record.")
+    return found[0]
+
+
+def metadata(data, fields):
+    out = {}
+    for key in fields.split():
+        value = data.get(key, "")
+        check(type(value) is str and "\0" not in value and len(value) <= (4000 if key == "notes" else 160),
+              "Use short names and tags, and notes up to 4,000 characters.")
+        out[key] = value.strip()
+    check(out.get("name", "ok"), "Enter a name.")
+    return out
+
+
+def source(text, suffix):
+    from .molecules import identity, read
+    from .properties import _describe
+    from rdkit import Chem, rdBase
+    from rdkit.Chem import rdMolDescriptors as desc
+
+    data = text.encode()
+    records, graphs = read(data, suffix)
+    check(1 <= len(records) <= 250, "Import 1–250 records at a time.")
+    for i, graph in enumerate(graphs):
+        binding = identity(data, suffix, i, graph)
+        mol = Chem.Mol(graph)
+        check(not Chem.SanitizeMol(mol, catchErrors=True), f"Review valence in record {i+1}.")
+        Chem.AssignStereochemistry(mol, cleanIt=True, force=True)
+        warnings = []
+        if len(Chem.GetMolFrags(mol)) > 1:
+            warnings.append("Multiple components")
+        if mol.GetStereoGroups():
+            warnings.append("Enhanced stereo")
+        if any(t.specified != Chem.StereoSpecified.Specified for t in Chem.FindPotentialStereo(mol)):
+            warnings.append("Unassigned stereo")
+        if any(a.GetNumRadicalElectrons() for a in mol.GetAtoms()):
+            warnings.append("Radical")
+        try:
+            values, _, mass = _describe(None, None, graph)
+            values.update(exactMass=mass, rings=desc.CalcNumRings(mol), fractionCSP3=desc.CalcFractionCSP3(mol))
+        except ValueError:
+            values = dict(formula=desc.CalcMolFormula(mol))
+            warnings.append("Descriptors unavailable")
+        yield dict(binding=binding, canonical=Chem.MolToSmiles(mol, isomericSmiles=True),
+                   rdkit=rdBase.rdkitVersion, warnings=warnings, properties=values,
+                   title=records[i]["title"][:160], spatial=mol.GetConformer().Is3D())
+
+
+def smiles_mol(text):
+    from rdkit import Chem
+    check(0 < len(text.encode()) < 16000 and len(text.split()) == 1,
+          "Enter one SMILES without a title.")
+    params = Chem.SmilesParserParams()
+    params.removeHs = False
+    mol = Chem.MolFromSmiles(text.strip(), params)
+    check(mol and 0 < mol.GetNumAtoms() <= 500, "Review SMILES. Use up to 500 atoms.")
+    block = Chem.MolToMolBlock(mol, forceV3000=True)
+    check(next(source(block, ".mol"))["canonical"] == Chem.MolToSmiles(mol),
+          "SMILES did not survive conversion. Import a reviewed MOL.")
+    return block
+
+
+def register(p, job, put):
+    name, text = job["filename"], job["text"]
+    check(name == Path(name).name and len(name) <= 255 and "\\" not in name, "Invalid file name.")
+    suffix = Path(name).suffix.lower()
+    original = put(text)
+    if suffix == ".smi":
+        text, suffix, name = smiles_mol(text), ".mol", name[:-4]+".mol"
+        put(text)
+    parent = by_id(p["states"], job["parent"]) if job.get("parent") else None
+    which = job.get("record")
+    check(which is None or type(which) is int, "Check the selected record.")
+    added = 0
+    selected = None
+    for info in source(text, suffix):
+        binding = info["binding"]
+        if which is not None and binding["record"] != which:
+            continue
+        same = next((s for s in p["states"] if s["binding"] == binding and s["original"] == original
+                     and s["parent"] == (parent["id"] if parent else "")), None)
+        if same:
+            selected = same["id"]
+            continue
+        selected = uid()
+        p["states"].append(dict(info, id=selected, original=original, filename=name,
+            compound=parent["compound"] if parent else uid(), parent=parent["id"] if parent else "",
+            name=info["title"].strip() or f"{Path(name).stem[:140]} · {binding['record']+1}",
+            lab="", series="", notes="", tags="", created=timestamp()))
+        added += 1
+    check(selected, "No matching record.")
+    return selected, f"{added} new states · exact repeats reused"
+
+
+def study(text):
+    from .mac_study import restore
+    a = restore(text)
+    check(a["schema"] == "oxiranyl-mac-study/3" and a.get("inputs"),
+          "Choose a portable v3 study with verified inputs.")
+    r = a["review"]
+    ligand = a["inputs"]["ligand"]
+    check(digest(ligand) == r["ligandSHA256"], "Docking ligand checksum mismatch.")
+    info = dict(archive=a["archiveSHA256"], receptor=r["receptorSHA256"], model=r["modelSHA256"],
+                poses=[{k: pose[k] for k in ("id", "run", "rank", "score")} for pose in a["poses"]])
+    return info, dict(text=ligand, filename="Docked ligand"+r["suffix"], record=r["record"])
+
+
+def result_summary(kind, data, state):
+    b = state["binding"]
+    if kind == "bbb":
+        from .local_bbb import SHA256, POLICY_SHA, decision
+        check(data["schema"] == "oxiranyl-bbb/4" and data["sha256"] == b["sourceSHA256"]
+              and data["record"] == b["record"]+1 and data["modelSHA256"] == SHA256
+              and data["status"] in ("Withheld", "Exploratory"), "BBB provenance mismatch.")
+        score = data.get("score")
+        check((data["status"] == "Withheld" and score is None and not data.get("label")) or
+              (data["status"] == "Exploratory" and type(score) in (float, int) and 0 <= score <= 1
+               and data.get("label")), "Invalid BBB decision.")
+        if data["status"] == "Exploratory":
+            policy = data["policy"]
+            expected = decision(score, data["overlap"]["nearestSimilarity"],
+                                dict(negative=0.45, positive=0.70, similarity=policy["domainThreshold"]))
+            check(policy["uncertaintyBand"] == [0.45, 0.70] and policy["sha256"] == POLICY_SHA and
+                  policy["domainThreshold"] == data["policyComparison"]["rule"]["similarity"] and
+                  expected == (data["label"], data["reason"]), "BBB policy or category mismatch.")
+        return dict(status=data["status"], score=score, label=data.get("label"), reason=data["reason"],
+                    similarity=data["overlap"]["nearestSimilarity"], domain=data["policy"]["domain"],
+                    usedForFit=data["overlap"]["usedForFit"], model=data["modelSHA256"])
+    check(kind == "conformer" and data["identity"] == b and data["method"] == "ETKDGv3",
+          "Conformer source mismatch.")
+    return dict(method=data["method"], atoms=len(data["xyz"]), checked=data["checked"])
+
+
+def references(p):
+    for s in p["states"]:
+        yield s["original"]
+        yield s["binding"]["sourceSHA256"]
+    for item in p["results"]:
+        yield item["blob"]
+
+
+def portable(p, get):
+    data = dict(schema=FORMAT, manifest=p, blobs={key: get(key) for key in set(references(p))})
+    text = encode(dict(data, checksum=digest(encode(data))))
+    check(len(text.encode()) <= MAX_PORTABLE, "Snapshot exceeds 76 MB. Export individual records.")
+    return text
+
+
+def unpack(text):
+    check(len(text.encode()) <= MAX_PORTABLE, "Project exceeds 76 MB.")
+    data = decode(text)
+    checksum = data.pop("checksum")
+    check(data["schema"] == FORMAT and checksum == digest(encode(data)), "Project checksum or format mismatch.")
+    p, blobs = data["manifest"], data["blobs"]
+    check(set(data) == {"manifest","schema","blobs"} and isinstance(blobs,dict) and
+          all(type(p[k]) is list for k in ("states","results","assays")) and
+          type(p["archived"]) is bool, "Invalid snapshot collections.")
+    for k in ("change","updated"):
+        check(isinstance(p[k],str), "Invalid revision metadata.")
+    check(len(encode(p).encode()) <= MAX_MANIFEST and set(blobs) == set(references(p)) and
+          all(digest(v) == k for k, v in blobs.items()), "Invalid project references.")
+    check(set(p) == {"id","name","notes","tags","archived","states","results","assays","rev","updated","change"}
+          and type(p["rev"]) is int and p["rev"] > 0, "Invalid project manifest.")
+    metadata(p, "name notes tags")
+    seen, sources = set(), {}
+    def identify(key):
+        check(type(key) is str and len(key) == 32 and uuid.UUID(hex=key).hex == key and key not in seen,
+              "Repeated or invalid identifier.")
+        seen.add(key)
+    identify(p["id"])
+    states = {}
+    for s in p["states"]:
+        identify(s["id"])
+        check(set(s) == {"id","original","filename","compound","parent","name","lab","series",
+                         "notes","tags","created","binding","canonical","rdkit","warnings","properties",
+                         "title","spatial"} and type(s["created"]) is str and type(s["parent"]) is str,
+              "Invalid state fields.")
+        metadata(s, "name lab series tags notes")
+        if s["parent"]:
+            check(s["parent"] in states and states[s["parent"]]["compound"] == s["compound"],
+                  "Unknown or inconsistent state parent.")
+        else:
+            identify(s["compound"])
+        b = s["binding"]
+        key = (b["sourceSHA256"], b["suffix"])
+        name = s["filename"]
+        check(name == Path(name).name and "\\" not in name and Path(name).suffix.lower() == key[1]
+              and type(b["record"]) is int and b["record"] >= 0, "Source mismatch.")
+        if key not in sources:
+            sources[key] = list(source(blobs[key[0]], key[1]))
+        check(b["record"] < len(sources[key]), "Missing source record.")
+        expected = sources[key][b["record"]]
+        check(all(encode(s[k]) == encode(v) for k,v in expected.items()), "State or descriptor mismatch.")
+        if s["original"] != key[0]:
+            check(smiles_mol(blobs[s["original"]]) == blobs[key[0]], "SMILES source mismatch.")
+        states[s["id"]] = s
+    archives = set()
+    for item in p["results"]:
+        identify(item["id"])
+        fields = {"id","kind","state","blob","summary","created"}
+        check(set(item) in (fields,fields | {"imported"}) and type(item["created"]) is str,
+              "Invalid result fields.")
+        s = states[item["state"]]
+        raw = blobs[item["blob"]]
+        if item["kind"] == "study":
+            expected, spec = study(raw)
+            b = s["binding"]
+            archive = expected["archive"]
+            check(archive not in archives and
+                  ((spec["filename"].endswith(".smi") and digest(spec["text"]) == s["original"]
+                    and spec["record"] == 0) or
+                   (digest(spec["text"]) == b["sourceSHA256"] and spec["record"] == b["record"]
+                    and Path(spec["filename"]).suffix == b["suffix"])), "Archive binding mismatch.")
+            archives.add(archive)
+        else:
+            expected = result_summary(item["kind"], decode(raw), s)
+        check(encode(item["summary"]) == encode(expected), "Result summary mismatch.")
+        item["imported"] = True
+    unique = set()
+    for item in p["assays"]:
+        identify(item["id"])
+        check(set(item) == {"id","created","row"} and type(item["created"]) is str, "Invalid observation.")
+        assay.validate(item["row"], states)
+        key = assay.observation_key(item["row"])
+        check(key not in unique, "Duplicate observation.")
+        unique.add(key)
+    return p, blobs
+
+
+def store(db, job):
+    def put(text):
+        key = digest(text)
+        db.execute("INSERT OR IGNORE INTO blobs VALUES (?,?)", (key, text))
+        check(get(key) == text, "Existing source differs.")
+        return key
+
+    def get(key):
+        row = db.execute("SELECT data FROM blobs WHERE sha=?", (key,)).fetchone()
+        check(row and digest(row[0]) == key, "Missing or corrupt source. Recover from a portable copy.")
+        return row[0]
+
+    def checked_archive(item):
+        raw = get(item["blob"])
+        summary, _ = study(raw)
+        check(summary == item["summary"], "Study identity changed.")
+        return raw
+
+    def load(pid, rev=None):
+        query = "SELECT data,sha FROM history WHERE pid=?"
+        sql = query + (" ORDER BY rev DESC LIMIT 1" if rev is None else " AND rev=?")
+        row = db.execute(sql, (pid,) if rev is None else (pid,rev)).fetchone()
+        check(row and digest(row[0]) == row[1], "Missing or damaged project revision.")
+        result = decode(row[0])
+        check(result["id"] == pid, "Project ID mismatch.")
+        return result
+
+    def catalog():
+        return [dict(id=i, rev=r, name=n, tags=t, archived=bool(a), count=c)
+                for i,r,n,t,a,c in db.execute("SELECT pid,rev,name,tags,archived,count FROM heads ORDER BY rowid DESC")]
+
+    op = job["op"]
+    key = job.get("project")
+    reply = dict(op=op)
+    change = None
+    if op == "catalog" and not key:
+        return dict(reply, catalog=catalog())
+    if op == "create":
+        p = dict(id=uid(), rev=0, archived=False, states=[], results=[], assays=[],
+                 **metadata(job,"name tags notes"))
+        change = "Created project"
+    elif op == "unpack":
+        p, blobs = unpack(job["text"])
+        for text in blobs.values():
+            put(text)
+        change = f"Imported snapshot of {p['id']} · v{p['rev']}"
+        p.update(id=uid(), rev=0, archived=False)
+    elif op == "resolve":
+        matches = []
+        for header in catalog():
+            if header["archived"] and header["id"] != key:
+                continue
+            candidate = load(header["id"])
+            for item in candidate["results"]:
+                if item["kind"] == "study" and item["summary"]["archive"] == job["archive"]:
+                    matches.append((candidate, item))
+            if header["id"] == key and any(c["id"] == key for c,_ in matches):
+                matches = [(c,i) for c,i in matches if c["id"] == key]
+                break
+        check(matches, "No matching archive. Add the original v3 study in My Projects → Studies first.")
+        check(len(matches) == 1, "More than one project has this archive. Select one in My Projects.")
+        p, item = matches[0]
+        reply.update(archive=checked_archive(item), selected=item["state"])
+    else:
+        p = load(key)
+        if op != "catalog":
+            check(p["rev"] == job.get("rev"), "Project changed in another window. Refresh before continuing.")
+        if p["archived"]:
+            check(op in ("catalog","archive","duplicate","export","csv","registry","download","open","pose","original"),
+                  "Restore this project before making changes.")
+        if op == "edit":
+            p.update(metadata(job, "name tags notes"))
+            change = "Edited project"
+        elif op == "duplicate":
+            change = f"Duplicated {key} · v{p['rev']}"
+            p.update(id=uid(), rev=0, archived=False, name=p["name"][:150]+" · Copy")
+        elif op == "archive":
+            p["archived"] = not p["archived"]
+            change = "Archived" if p["archived"] else "Restored project"
+        elif op == "recover":
+            rev = job["version"]
+            check(type(rev) is int and 0 < rev < p["rev"], "Select an earlier revision.")
+            previous = load(key, rev)
+            for sha in set(references(previous)):
+                get(sha)
+            previous.update(rev=p["rev"], archived=False)
+            p, change = previous, f"Recovered v{rev}"
+        elif op == "import":
+            reply["selected"], change = register(p, job, put)
+            if change.startswith("0 "):
+                reply["message"], change = "Already registered · selected existing state", None
+        elif op == "attach":
+            text = job["text"]
+            info, spec = study(text)
+            check(not any(r["summary"].get("archive") == info["archive"] for r in p["results"]),
+                  "This study is already registered.")
+            selected, _ = register(p, spec, put)
+            p["results"].append(dict(id=uid(), state=selected, kind="study", blob=put(text),
+                                     created=timestamp(), summary=info))
+            reply["selected"], change = selected, "Added verified archive and source ligand"
+        elif op in ("open","annotate","bbb","conformer","original"):
+            s = by_id(p["states"], job["state"])
+            b = s["binding"]
+            raw = get(b["sourceSHA256"])
+            if op == "annotate":
+                s.update(metadata(job, "name lab series notes tags"))
+                change = "Edited state notes"
+            elif op == "open":
+                from .molecules import read, preview
+                records, graphs = read(raw.encode(), b["suffix"])
+                info = json.loads(preview(records, graphs, b["record"], raw.encode(), b["suffix"]))
+                check(info["identity"] == b, "Workspace source no longer matches registry.")
+                reply.update(text=raw, filename=s["filename"], record=b["record"], document=info,
+                             destination=job.get("destination","workspace"))
+                if job.get("id"):
+                    r = by_id(p["results"], job["id"])
+                    check(r["state"] == s["id"] and r["kind"] in ("bbb","conformer")
+                          and not r.get("imported"), "Recompute imported records locally before use.")
+                    payload = decode(get(r["blob"]))
+                    check(result_summary(r["kind"], payload, s) == r["summary"], "Result mismatch.")
+                    reply.update(destination=r["kind"], payload=payload)
+            elif op == "original":
+                reply.update(download=get(s["original"]), filename=s["filename"]
+                             if s["original"] == b["sourceSHA256"] else "original.smi")
+            else:
+                from .mac_study import process
+                check(not s["warnings"], "Resolve flagged chemistry before computing a project result.")
+                data = process(dict(action="study_"+op, ligand=raw, record=b["record"],
+                                    suffix=b["suffix"], drawReferences=False))
+                summary = result_summary(op, data, s)
+                p["results"].append(dict(id=uid(), state=s["id"], kind=op,
+                                         created=timestamp(), blob=put(encode(data)), summary=summary))
+                change = "Saved BBB report" if op == "bbb" else "Saved conformer"
+        elif op in ("download","pose"):
+            r = by_id(p["results"], job["id"])
+            text = get(r["blob"])
+            if op == "pose":
+                check(r["kind"] == "study", "Select a docking archive.")
+                by_id(r["summary"]["poses"],job["pose"])
+                reply.update(archive=checked_archive(r), pose=job["pose"], selected=r["state"])
+            else:
+                reply.update(download=text, filename=r["kind"]+"-"+r["id"][:8]+".json")
+        elif op in ("preview","measure"):
+            text = job["text"] if "text" in job else assay.write([job["row"]], spreadsheet=False)
+            rows = assay.parse(text, {s["id"] for s in p["states"]}, p["assays"])
+            token = digest(encode([key,p["rev"],text]))
+            if op == "preview":
+                reply.update(preview=rows, token=token)
+            else:
+                check(job["token"] == token, "Preview the current values again.")
+                for row in rows:
+                    p["assays"].append(dict(id=uid(), created=timestamp(), row=row))
+                change = f"Added {len(rows)} measured rows"
+        elif op == "csv":
+            reply.update(download=assay.write([a["row"] for a in p["assays"]]), filename="measurements.csv")
+        elif op == "registry":
+            rows = [dict(state=s["id"], compound=s["compound"], parent=s["parent"], name=s["name"],
+                         lab=s["lab"], series=s["series"], canonical=s["canonical"],
+                         **s["properties"], **s["binding"]) for s in p["states"]]
+            fields = ("state","compound","parent","name","lab","series","canonical","formula",
+                      "molar_mass_g_mol","exactMass","clogp","tpsa_A2","hbd","hba","rotatable_bonds",
+                      "formal_charge","rings","fractionCSP3","sourceSHA256","suffix","record","graphSHA256")
+            reply.update(download=assay.write(rows,fields), filename="registry.csv")
+        elif op == "export":
+            reply.update(download=portable(p, get), filename="project-"+p["id"][:8]+".json")
+        else:
+            check(op == "catalog", "Unknown project action.")
+
+    if change:
+        p.update(rev=p["rev"]+1, change=change, updated=timestamp())
+        data = encode(p)
+        check(len(data.encode()) <= MAX_MANIFEST, "Project metadata exceeds 6 MB. Split the project.")
+        db.execute("INSERT INTO history VALUES(?,?,?,?,?,?)",
+                   (p["id"], p["rev"], data, digest(data), p["updated"], change))
+        db.execute("INSERT OR REPLACE INTO heads VALUES(?,?,?,?,?,?)",
+                   (p["id"],p["rev"],p["name"],p["tags"],p["archived"],len(p["states"])))
+        reply["message"] = change
+    history = [dict(rev=r, updated=t, change=c) for r,t,c in db.execute(
+        "SELECT rev,updated,change FROM history WHERE pid=? ORDER BY rev DESC LIMIT 100", (p["id"],))]
+    return dict(reply, current=p, history=history, catalog=catalog())
+
+
+def dispatch(job, root):
+    path = root / "registry.sqlite3"
+    check(not root.is_symlink() and not path.is_symlink(), "Use a local project store.")
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not path.exists():
+        path.touch(mode=0o600, exist_ok=True)
+    try:
+        with closing(sqlite3.connect(path, timeout=3)) as db, db:
+            db.execute("PRAGMA trusted_schema=OFF")
+            if job["op"] in ("catalog","resolve","open","pose","download","original","csv","registry","preview","export") and db.execute("PRAGMA user_version").fetchone()[0] == 1:
+                db.execute("BEGIN")
+            else:
+                db.execute("BEGIN IMMEDIATE")
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            check(version in (0, 1), "Use a compatible project reader.")
+            if not version:
+                db.execute("CREATE TABLE history(pid TEXT, rev INTEGER, data TEXT, sha TEXT, updated TEXT, change TEXT, PRIMARY KEY(pid,rev))")
+                db.execute("CREATE TABLE heads(pid TEXT PRIMARY KEY, rev INTEGER, name TEXT, tags TEXT, archived INTEGER, count INTEGER)")
+                db.execute("CREATE TABLE blobs(sha TEXT PRIMARY KEY, data TEXT)")
+                db.execute("PRAGMA user_version=1")
+            result = store(db, job)
+            check(len(encode(result).encode()) < 95_000_000, "Result too large. Export individual records.")
+            return result
+    except sqlite3.Error:
+        raise ValueError("Local registry unavailable. Check free space, access or another window, then refresh.") from None
+    except (KeyError, IndexError, TypeError, AttributeError, RecursionError):
+        raise ValueError("Incomplete or incompatible project input. No changes saved.") from None

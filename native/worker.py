@@ -19,6 +19,12 @@ from chemflow.report import report_files
 
 def dispatch(job):
     action = job["action"]
+    if BUNDLED and action == "project":
+        from contextlib import redirect_stdout
+        from chemflow.projects import dispatch as project, encode
+        with redirect_stdout(sys.stderr):
+            root = Path.home() / "Library/Application Support/Oxiranyl/Projects"
+            return encode(project(job, root)).encode()
     if BUNDLED and action.startswith("study_"):
         from contextlib import redirect_stdout
         with redirect_stdout(sys.stderr):

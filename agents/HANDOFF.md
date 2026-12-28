@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## Component correspondence after build 60
+
+The [component comparison protocol](../docs/component-audit.md) covers synthetic records only. Source base 1b6f3e78bef1345cc41bd564249fe22d9a27aa1a. Structure and chemistry advisers critiqued the design. Chemistry and QA separately found an empty graph ambiguity and a numeric range issue during implementation. Added seven controls to the required software roster. This does not replace the release or scientific review. Report the exact application revision separately from the software control revision.
+
 ## 0.95.0 · receptor selection and traceability
 
 Base 5fba40e1cd3a8b0981929061eed12e16427e45c7. See [specification](../docs/roadmap-095-spec.md) and [guide](../docs/evidence-095.md). Structure and QA advisors reviewed public source twice. Historical data stays readable. Recheck chain choices before reuse. The Mac parser control tests reconstruction and rejects mismatched anchors and excluded inventories even after recalculating checksums. No search or MD was run. Role selection does not verify assembly or graph identity. Legacy single-chain worker requests still receive complete coverage checks without an inferred role.

@@ -14,6 +14,9 @@ from verify_phase1 import ROOT, git, require, sha, snapshot
 
 # Named highlights for the handoff. Every test is checked against the full roster.
 FEATURES = {
+    "components": ("test_component_audit.Components.test_reference_peptide_marked_protein",
+                   "test_component_audit.Components.test_contract_and_covalent_boundary",
+                   "test_component_audit.Components.test_unresolved_graphs_and_malformed_data"),
     "receptor": ("test_receptor_scope.ChainSelection.test_excluded_peptide_and_distant_omission",
                  "test_receptor_scope.ChainSelection.test_portable_source_reconstruction"),
     "ranking": ("test_ranking_study.RankingStudy.test_prior_receipts_and_coordinate_identity",
@@ -25,7 +28,7 @@ FEATURES = {
             "test_intake_093.Intake.test_block_transitive_prior_even_via_excluded_rows"),
     "checkpoints": ("test_solvent_controls.SolventControls.test_atom_inspector_upgrade_preserves_timestep_and_checkpoint",),
 }
-BASE = "5fba40e1cd3a8b0981929061eed12e16427e45c7"
+BASE = "1b6f3e78bef1345cc41bd564249fe22d9a27aa1a"
 
 
 def check_log(text, run, relative_root):

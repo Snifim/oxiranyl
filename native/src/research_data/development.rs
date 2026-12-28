@@ -264,13 +264,14 @@ fn intake_page(ui: &mut Ui, excluded:&mut u32, inflation:&mut u32) {
 
 fn readiness() -> &'static J {
     static R: OnceLock<J> = OnceLock::new();
-    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0103.json")))
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0104.json")))
 }
 
 fn roadmap_page(ui:&mut Ui) {
     block(ui, |ui| {
         ui.heading("Evidence needed for 1.0");
-        ui.label("Development snapshot   ·   0.103.0   ·   Independent decisions pending");
+        ui.label(format!("Development snapshot   ·   {}   ·   Independent decisions pending",
+                         readiness()["version"].as_str().expect("snapshot version")));
         small(ui,"Each claim needs its own evidence. Open a claim for the next check and the responsible role. The snapshot does not inspect local studies.");
     });
     for item in list(&readiness()["claims"]) {
@@ -396,6 +397,9 @@ mod tests {
         assert_eq!(packet["selection"]["method"], "logit");
         assert_eq!(packet["selection"]["page"], "Earlier models");
         assert_eq!(packet["sourceAudit"]["admitted"], 0);
+        assert_eq!(packet["readiness"]["version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(packet["readiness"]["scientificPromotion"],false);
+        assert!(list(&packet["readiness"]["claims"]).iter().any(|r| r["id"]=="perfusion"));
         let repeats = &packet["ratRepeatAudit"];
         assert_eq!(repeats["admitted"], 0);
         assert_eq!(repeats["independentReplicationVerified"], 0);

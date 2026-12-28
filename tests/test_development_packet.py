@@ -55,7 +55,31 @@ class Inventory(unittest.TestCase):
         data=packet.readiness()
         self.assertFalse(data["scientificPromotion"])
         import json
+        import tomllib
+        cargo = tomllib.loads((packet.ROOT / "native/Cargo.toml").read_text(encoding="utf-8"))
+        self.assertEqual(data["version"], cargo["package"]["version"])
+        with patch.object(packet.review_gate, "record", return_value=dict(data, version="0.103.0")):
+            with self.assertRaisesRegex(ValueError, "Outdated inventory"):
+                packet.readiness()
+        pins = data["perfusionEvidence"]
         aggregate=packet.ROOT/"benchmarks"
+        audit = json.loads((aggregate / "perfusion-0104.json").read_bytes())
+        for altered in ({}, dict(pins, extra="x"), {**pins, "benchmarks/perfusion.py": "0"*64}):
+            original = packet.review_gate.read
+            def altered_read(path):
+                if path == aggregate / "readiness-0104.json":
+                    return json.dumps(dict(data, perfusionEvidence=altered)).encode()
+                return original(path)
+            with patch.object(packet.review_gate, "read", side_effect=altered_read):
+                with self.assertRaisesRegex(ValueError, "Endpoint evidence"):
+                    packet.readiness()
+        for field in ("admittedForTraining", "admittedForValidation", "independentReplicationsVerified"):
+            with self.assertRaises(ValueError):
+                packet.check_perfusion({**audit, field: 1})
+        with patch.dict(audit["jointChecks"], completeCompatible=68), self.assertRaises(ValueError):
+            packet.check_perfusion(audit)
+        with patch.dict(audit["comparatorReview"][0], matchedReplicationVerified=True), self.assertRaises(ValueError):
+            packet.check_perfusion(audit)
         m=json.loads((aggregate/"representation-0103.json").read_bytes())
         candidate=next(r for r in m["rows"] if r["method"]=="learned")
         paired=candidate["comparisons"]["bits"]["transitions"]

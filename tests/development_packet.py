@@ -82,9 +82,27 @@ def corroborate_log(root, run):
     return check_log(current.decode(), run, root.relative_to(ROOT).as_posix())
 
 
+def check_perfusion(audit):
+    """Verify the frozen audit and its zero admissions without touching any study data."""
+    require(audit.get("schema") == "oxiranyl-perfusion-audit/1" and audit.get("primary") == "0.24"
+            and audit.get("table2") == audit.get("table3") == 78 and audit.get("units") == "mL/s/g",
+            "Unexpected perfusion endpoint")
+    for key in ("independentReplicationsVerified", "admittedForTraining", "admittedForValidation"):
+        require(type(audit.get(key)) is int and audit[key] == 0, "Unsupported perfusion admission")
+    joint = audit["jointChecks"]
+    require([joint.get(k) for k in ("completeCompatible", "completeWithFlag",
+             "incompleteWithoutFlag", "incompleteWithFlag")] == [67, 8, 2, 1],
+            "Changed perfusion coverage")
+    require(len(audit["comparatorReview"]) == 6 and
+            all(x.get("matchedReplicationVerified") is False for x in audit["comparatorReview"]),
+            "Unexpected replication claim")
+
+
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0103.json"))
-    expected={"reproducibility","SAR","BBB","auxiliary","poses","selection","sampling","release"}
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0104.json"))
+    version = tomllib.loads((ROOT / "native/Cargo.toml").read_text(encoding="utf8"))["package"]["version"]
+    require(claims.get("version") == version, "Outdated inventory")
+    expected={"reproducibility","SAR","BBB","auxiliary","perfusion","poses","selection","sampling","release"}
     rows=claims["claims"]
     require(claims["schema"]=="oxiranyl-readiness/1" and len(rows)==len(expected)
             and {row["id"] for row in rows}==expected and claims["releaseAuthorized"] is False
@@ -109,6 +127,13 @@ def readiness():
         "exposure-sources-0103.json":sha(review_gate.read(ROOT/"benchmarks/exposure-sources-0103.json"))},
         "Exposure review changed")
     exposure_packet.check(ROOT)
+    endpoint_files = ("benchmarks/perfusion.py", "benchmarks/perfusion-0104.json",
+                      "benchmarks/bbb-atlas.json", "benchmarks/bbb-atlas-sources.json",
+                      "benchmarks/bbb-rat-repeats.json", "tests/check_perfusion.py", "docs/evidence-0104.md")
+    content = {name: review_gate.read(ROOT / name) for name in endpoint_files}
+    require(claims.get("perfusionEvidence") == {k: sha(v) for k, v in content.items()},
+            "Endpoint evidence changed")
+    check_perfusion(review_gate.record(content["benchmarks/perfusion-0104.json"]))
     return claims
 
 

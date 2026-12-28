@@ -84,7 +84,8 @@ class Properties(unittest.TestCase):
                 server.shutdown()
                 thread.join()
             target = Path(tmp) / "out"
-            cmd = [sys.executable, "-m", "oxiranyl", "properties", source, "--output", target]
+            # This can be a signed app interpreter. Never write bytecode to its resources.
+            cmd = [sys.executable, "-B", "-m", "oxiranyl", "properties", source, "--output", target]
             self.assertEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
             self.assertEqual(subprocess.run(cmd, capture_output=True).returncode, 1)
             self.assertEqual(gui, (target / "properties.json").read_bytes())

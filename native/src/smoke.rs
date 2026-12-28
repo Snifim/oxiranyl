@@ -4,6 +4,8 @@ mod design;
 #[derive(Default)]
 pub struct Capture {
     projects: bool,
+    capture_request: Option<std::time::Instant>,
+    capture_started: Option<std::time::Instant>,
     design: bool,
     appearance_snapshot:Option<Vec<u8>>,
     #[cfg(target_os = "macos")]
@@ -136,7 +138,9 @@ impl App {
         if self.capture.as_ref().is_some_and(|s| s.projects) {
             use std::io::Write;
             let research=std::env::args_os().any(|s|s=="--check-091-data");
-            let t=self.capture.as_ref().unwrap();
+            let t=self.capture.as_mut().unwrap();
+            let elapsed=t.capture_started.get_or_insert_with(std::time::Instant::now).elapsed();
+            assert!(elapsed.as_secs()<45,"Timed out checking app screen {}",t.step);
             ctx.request_repaint();
             if research {
                 let (step,frame)=(t.step,t.frames);
@@ -188,19 +192,24 @@ impl App {
             let t=self.capture.as_mut().unwrap();
             t.frames+=1;
             if t.frames < 14 {return;}
-            if !t.pending {
-                t.pending=true;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
-                return;
-            }
+            // A GPU callback can arrive after the frame that requested it.
+            // Retry dropped captures by elapsed time and discard stale replies.
             let Some(image)=ctx.input(|i|i.events.iter().find_map(|e|match e {
-                egui::Event::Screenshot{image,..}=>Some(image.clone()),_=>None
-            })) else {assert!(t.frames<250);return;};
+                egui::Event::Screenshot{image,user_data,..}
+                    if user_data.data.as_ref()?.downcast_ref::<usize>()==Some(&t.step)=>Some(image.clone()),
+                _=>None
+            })) else {
+                if t.capture_request.is_none_or(|at|at.elapsed().as_millis()>=500) {
+                    t.capture_request=Some(std::time::Instant::now());
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(t.step)));
+                }
+                return;
+            };
             let bytes=super::picture::encode(&image,ctx.screen_rect(),ctx.pixels_per_point()).unwrap();
             let name=format!("project-{}.png",t.step);
             std::fs::File::create_new(&name).unwrap().write_all(&bytes).unwrap();
             println!("{} · {name}",self.adapter);
-            t.pending=false;t.frames=0;t.step+=1;
+            t.capture_started=None;t.capture_request=None;t.frames=0;t.step+=1;
             if t.step==8 {
                 self.capture=None;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);

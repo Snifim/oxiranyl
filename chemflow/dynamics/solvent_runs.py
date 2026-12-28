@@ -19,7 +19,7 @@ from . import solvent_device as device
 from .records import digest, require
 
 VERSION = 'oxiranyl-solvent/1'
-BUILD = "0.90.0"
+BUILD = "0.91.0"
 
 
 def encode(value):
@@ -221,9 +221,9 @@ def restore(db,key):
     text, checkpoint, h = db.execute("SELECT data,checkpoint,hash FROM state WHERE id=1").fetchone()
     require(hashlib.sha256(text.encode()+checkpoint).hexdigest()==h, "Damaged checkpoint.")
     state = json.loads(text)
-    require((state["build"] in ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", BUILD) or state["plan"].get("timestepFs") == 1)
+    require((state["build"] in ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0", BUILD) or state["plan"].get("timestepFs") == 1)
             and state["key"]==key and state["plan"]==plan_for(state["plan"]) and
-            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.20.1", "0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", BUILD), "Incompatible checkpoint.")
+            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.20.1", "0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0", BUILD), "Incompatible checkpoint.")
     return state, checkpoint
 
 
@@ -267,10 +267,14 @@ def load(root,key,left=0,right=None,focus=None):
                 require(hashlib.sha256(coords+text.encode()).hexdigest()==h, "Damaged sample.")
                 f=json.loads(text)
                 require(f["leg"]==i and f["sample"]==len(frames), "Frame order mismatch.")
+                # The summary only reads traces and contacts. The playback
+                # reader reloads selected shells from the original checked bytes.
+                f.pop("shell", None)
                 frames.append(f)
             require(len(frames)==plan["intervals"]+1, "Incomplete production samples.")
             rows.append((job,frames))
         result.update(analysis.report(doc,rows))
+        del rows, frames
         from . import solvent_metrics
         solvent_metrics.analyze(db, doc, system, result)
         result["viewRevision"] = view_revision(db, s)

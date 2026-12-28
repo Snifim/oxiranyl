@@ -29,6 +29,9 @@ def destination(p, spec, request):
     return choices[0]["id"] if choices else None
 
 
+PROTOCOL_SHA256 = "bc1dba92540191b33668587444df5f18792571cf6aa94b4d95a5b9004b7af6fa"
+
+
 def evidence(d, raw):
     from .projects import by_id, encode
     from .mac_study import restore
@@ -40,7 +43,7 @@ def evidence(d, raw):
               "scheduled reportedComplete observedRuns issues rows scientificValidation scope")
     check(set(d) == set(fields.split()) and d["protocol"]["revision"] == 2
           and set(d["protocol"]) == {"revision","sha256"}
-          and re.fullmatch("[a-f0-9]{64}",d["protocol"]["sha256"])
+          and d["protocol"]["sha256"] == PROTOCOL_SHA256
           and all(re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", d[k]) for k in ("originalBuild","analysisVersion"))
           and isinstance(d["createdUTC"],str) and d["createdUTC"]
           and set(d["source"]) == {"model","preparationRecord","matched","dockingSeed","link"},

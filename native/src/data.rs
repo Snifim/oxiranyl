@@ -250,6 +250,12 @@ impl Molecule {
                 m.sphere(a, 0.32, TEAL);
                 m.dash(a, b)
             }
+            if self.highlights.is_empty() {
+                return;
+            }
+            let layout = crate::chemistry::BondLayout::from_topology(
+                self.xyz.len(), &self.bonds, &self.topology,
+            );
             for &[a, b] in &self.highlights {
                 if let Some(id) = self
                     .bonds
@@ -257,11 +263,7 @@ impl Molecule {
                     .position(|edge| *edge == [a, b] || *edge == [b, a])
                 {
                     let order = self.topology.order(id);
-                    let perp = crate::chemistry::perpendicular(
-                        &self.xyz,
-                        [a, b],
-                        &crate::chemistry::adjacency(self.xyz.len(), &self.bonds),
-                    );
+                    let perp = layout.offset(&self.xyz, [a, b], order);
                     crate::chemistry::bond(
                         m,
                         [self.xyz[a], self.xyz[b]],

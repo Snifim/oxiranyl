@@ -6,6 +6,7 @@ mod cp17;
 mod validation;
 mod overlays;
 mod bbb;
+mod research_data;
 mod bbb_panel;
 mod bbb_reporting;
 mod strain;
@@ -1555,6 +1556,9 @@ impl eframe::App for App {
             ui.label("Atom analysis → Pin sample, advance one frame, then Freeze partners. The two middle rows move one partner while holding the other at the reference. They are coordinate substitutions only.");
             ui.label("My Projects → New SAR practice creates a separate fictional series. Choose Compare series, then pick a point. Use this state opens its registry entry. Open Switch project to create or select another project.");
             ui.label("Measurements can describe one state or the whole compound. Include the material, assay, species, construct, conditions, time and source. SAR lists exclusions and compares exact compatible observations.");
+            ui.label("BBB → Research & logD separates distribution at pH 7.4 from the historical class. Validation → Data & evidence shows exclusions, false positives and coverage. The 0.91 score cannot support a negative decision.");
+            ui.label("Solvent MD → Contacts shows the spread across complete runs for each residue. Compare matched seeds at two temperatures. Check diagnostics and pending runs first.");
+            ui.label("Docking → Validation → Current study separates recovery at the top rank from recovery in lower ranks when a reference is available. A recovery score cannot establish binding affinity.");
             ui.label("Ionization shows a one-site scenario from your own inputs. BBB forms compares saved predictions and separates similarity from overlap. Export research report includes the entire project. Keep the portable snapshot for recovery.");
             ui.label("My Projects → Create project keeps your molecular records, measured rows and portable docking archives together. Open a saved pose in Studies and use Linked batches to return to solvent results. Project & history exports a snapshot or restores a revision.");
             ui.label("Solvent MD → Local studies reopens a saved batch. Select a Summary row for temperature and density checks. A short run cannot establish equilibrium. Motion → Fragments & RMSF shows fragment RMSD from the input pose and atomic fluctuations about each atom’s mean.");

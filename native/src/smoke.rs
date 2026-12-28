@@ -105,7 +105,7 @@ impl Capture {
         let layout = layers || dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
         let design = std::env::args_os().any(|s| s == "--check-design");
-        let projects=std::env::args_os().any(|s|s=="--check-projects");
+        let projects=std::env::args_os().any(|s|s=="--check-projects" || s=="--check-091-data");
         (projects || design || motion || contacts || typing || files || worksheet || update || interface
             || repeatability
             || layout
@@ -135,12 +135,57 @@ impl App {
     pub fn render_check(&mut self, ctx: &egui::Context) {
         if self.capture.as_ref().is_some_and(|s| s.projects) {
             use std::io::Write;
-            let t=self.capture.as_mut().unwrap();
+            let research=std::env::args_os().any(|s|s=="--check-091-data");
+            let t=self.capture.as_ref().unwrap();
             ctx.request_repaint();
-            if t.frames==0 {
+            if research {
+                let (step,frame)=(t.step,t.frames);
+                if frame==0 {
+                    ctx.set_theme(if step==1 || step==4 {egui::Theme::Light} else {egui::Theme::Dark});
+                    match step {
+                        0|1=>{
+                            self.tab=6;
+                            self.dashboard.inventory=true;
+                            self.dashboard.panel=true;
+                        }
+                        2|3|6|7=>{
+                            self.tab=0; self.system=2; self.pose=0; self.trial=0;
+                            self.pocket.active=false;
+                            self.v.style=if step==2 || step==6 {4} else {0};
+                            if step>=6 { self.pocket.recenter(); self.v.reset(); }
+                            self.v.overlay=false;
+                            self.v.wire_overlay=step==3 || step==7;
+                            self.v.camera.surface=0.3;
+                        }
+                        4=>{
+                            self.tab=5;
+                            self.load("Benzoic-acid.mol".into(),include_str!("../../chemflow/web/Benzoic-acid.mol").into());
+                            self.predict_bbb();
+                            self.bbb_section=3;
+                        }
+                        _=>{}
+                    }
+                }
+                if (step==2 || step==3) && frame>=3 {
+                    let m=&self.d.abl["results"];
+                    let mol=super::Molecule::from(m, &m["runs"][0]["poses"][0]["xyz"]);
+                    let p=&mol.xyz;
+                    let normal=(p[2]-p[1]).cross(p[3]-p[2]).normalize();
+                    self.v.camera.rot=glam::Quat::from_rotation_arc(normal,glam::Vec3::Z);
+                    self.v.camera.zoom=2.3;
+                    self.pocket.center=Some((p[1]+p[4])*0.5);
+                }
+                if (step==4 || step==5) && frame>=1 {
+                    if self.jobs.busy() {return}
+                    assert_eq!(self.bbb["research091"]["status"],"Exploratory","{:?}",self.bbb_error);
+                    assert_eq!(self.bbb["logD74"]["status"],"Exploratory");
+                    self.bbb_section=3;
+                }
+            } else if t.frames==0 {
                 self.projects.sample_page(t.step);
                 self.tab=9;
             }
+            let t=self.capture.as_mut().unwrap();
             t.frames+=1;
             if t.frames < 14 {return;}
             if !t.pending {
@@ -156,7 +201,7 @@ impl App {
             std::fs::File::create_new(&name).unwrap().write_all(&bytes).unwrap();
             println!("{} · {name}",self.adapter);
             t.pending=false;t.frames=0;t.step+=1;
-            if t.step==8{
+            if t.step==8 {
                 self.capture=None;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }

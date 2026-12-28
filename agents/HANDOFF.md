@@ -1,5 +1,9 @@
 # Active handoff · 27 December 2026
 
+## 0.91.0 build 56 · Mac development candidate
+
+[Build and critique](../docs/build-091.md) and [guide](../docs/data-091.md). The 0.91 model defers 441 of 867 known cases and cannot reach its negative threshold. Preserve its evidence and the 0.24 primary decision. Keep personal studies, restricted data and new model bundles out of Git. No additional simulation or docking was requested. Maintain 0.90.0 backup, version 2 registry, prior solvent analysis and controller holds. The next scientific priority is source-level resolution of discordant labels, followed by a fresh grouped calibration design and independent evaluation.
+
 ## 0.90.0 build 55 · Mac development candidate
 
 The [specification and critique record](../docs/research-090-spec.md) and [guide](../docs/research-090.md) cover project analysis, migration, corrections and evidence. Preserve 0.28.0 checkpoint compatibility and the separately versioned solvent analysis. Keep the 0.24 BBB model primary. Scientific validation, independent review and authorization for confidential use remain outstanding. No private inputs or new searches were authorized here.

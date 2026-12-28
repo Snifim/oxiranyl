@@ -455,6 +455,7 @@ impl Analysis {
         }
     }
     fn forms(&mut self, ui: &mut Ui, p: &J, job: &mut J) {
+        ui.strong("Saved chemical forms   ·   0.24 raw scores");
         let c = &self.report["comparison"];
         ui.strong(format!(
             "{} local scores    ·    Range width {}    ·    {} uncertain    ·    Opposing calls {}",
@@ -503,6 +504,13 @@ impl Analysis {
                             flag(&b["usedForFit"])
                         ));
                         ui.weak(val(&b["reason"]));
+                        let d=&f["logD74"];
+                        if d["status"]=="Exploratory" {
+                            ui.label(format!("Predicted logD 7.4   {}   ·   Similarity {}   ·   Fit overlap {}",
+                                number(&d["estimate"]),number(&d["similarity"]),flag(&d["usedForFit"])));
+                        } else if d.is_object() {
+                            ui.weak(format!("logD 7.4   ·   {}",val(&d["status"])));
+                        }
                     }
                     if f["state"] != self.report["selected"]
                         && f["related"] == true
@@ -528,6 +536,22 @@ impl Analysis {
         ui.collapsing("Methods and inclusion rules", |ui| {
             ui.label(val(&d["methods"]));
         });
+        if !list(&d["replicates"]).is_empty() {
+            ui.group(|ui| {
+                ui.strong("Replicate ranges");
+                ui.weak("Same state, construct and assay. Observed spread only. These rows stay out of the correlation and cliff screen.");
+                for row in list(&d["replicates"]) {
+                    ui.push_id(val(&row["observations"][0]["id"]), |ui| ui.collapsing(format!("{} · {} · {}   n={}   pActivity {}–{}",
+                        val(&row["name"]), val(&row["target"]), val(&row["construct"]), row["n"],
+                        number(&row["low"]), number(&row["high"])), |ui| {
+                        for a in list(&row["observations"]) {
+                            ui.label(format!("{}   ·   {}   ·   {}", val(&a["replicate"]),
+                                             number(&a["pActivity"]), val(&a["id"])));
+                        }
+                    }));
+                }
+            });
+        }
         if let Some(i) = chart(
             ui,
             rows,

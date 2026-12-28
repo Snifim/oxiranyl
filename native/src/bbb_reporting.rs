@@ -181,7 +181,7 @@ pub fn calibration(ui: &mut Ui, score: Option<f64>, bins: &J) {
             }
         }
     }
-    small(ui,"● Selected range    * Fewer than 30 records. The last interval includes 1.00. Group frequencies cannot establish an individual outcome.");
+    small(ui,"● Selected range    * Fewer than 30 records. Only nonempty intervals are shown. Group frequencies cannot establish an individual outcome.");
 }
 
 pub fn details(ui: &mut Ui, r: &J, c: &J) {

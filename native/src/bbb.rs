@@ -13,8 +13,8 @@ impl App {
             }
         }
         ui.separator();
-        ui.strong("Two BBB models");
-        ui.label("0.24 uses connectivity. The 0.25 candidate uses stereochemistry, molecular properties and one generated 3D conformer.");
+        ui.strong("BBB models and logD");
+        ui.label("0.24 remains primary. Compare 0.25 with the legacy result. Research & logD shows the 0.91 experiments.");
         small(
             ui,
             "Runs on this Mac. Use public or synthetic molecules only.",
@@ -96,12 +96,14 @@ impl App {
                         if r["panel"]["neighbors"].is_array() {
                             ui.selectable_value(&mut self.bbb_section, 1, "Measured neighbors");
                         }
-                        ui.selectable_value(&mut self.bbb_section, 2, "Performance");
+                        ui.selectable_value(&mut self.bbb_section, 2, "0.25 performance");
+                        ui.selectable_value(&mut self.bbb_section, 3, "Research & logD");
                     });
                     ui.add_space(6.);
                     match self.bbb_section {
                         1 => bbb_panel::references(ui, r, &self.bbb_images),
                         2 => bbb_panel::review(ui,r),
+                        3 => research_data::predictions(ui,r),
                         _ => bbb_panel::results(ui, r),
                     }
                     ui.add_space(6.);
@@ -111,7 +113,7 @@ impl App {
                 ui.heading("Molecule profile");
                 small(
                     ui,
-                    "The candidate also uses stereochemical fingerprints and 3D shape. See the JSON report for descriptors and model details.",
+                    "The 0.25 candidate also uses stereochemical fingerprints and 3D shape. See the JSON report for descriptors and model details.",
                 );
                 let rows = [
                     ("Formula", "formula"),

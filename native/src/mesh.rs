@@ -538,6 +538,52 @@ mod display_tests {
     use serde_json::json;
 
     #[test]
+    fn imatinib_aromatic_dashes_face_inward_in_the_docking_mesh() {
+        // Inspect the rendered vertices of the saved drawing, including the
+        // methyl-substituted edge (1, 2). No preparation or docking.
+        let mut saved = crate::data::json(include_str!("../data/docking.json"));
+        let graph = crate::data::json(include_str!("../../chemflow/imatinib-graph.json"));
+        saved["results"]["ligandDisplay"] = graph;
+        let xyz = &saved["results"]["runs"][0]["poses"][0]["xyz"];
+        let mol = Molecule::from(&saved["results"], xyz);
+        for ring in [
+            [1, 2, 3, 4, 22, 23],
+            [8, 9, 10, 11, 20, 21],
+            [25, 26, 27, 28, 29, 36],
+            [30, 31, 32, 33, 34, 35],
+        ] {
+            let center = ring.iter().map(|&i| mol.xyz[i]).sum::<V>() / 6.;
+            let mut mesh = Mesh::default();
+            mol.draw_bonds(&mut mesh, &mol.xyz, &[], 0.165, Some(GOLD), false);
+            let mut checked = 0;
+            // Each tube has two vertices per side including the closing seam.
+            let mut tubes = mesh.v.chunks_exact(2 * (16 + 1));
+            for (id, &[i, j]) in mol.bonds.iter().enumerate() {
+                let order = mol.topology.order(id);
+                let count = match order {
+                    Order::Single | Order::Unknown => 2,
+                    Order::Double => 4,
+                    Order::Triple | Order::Aromatic => 6,
+                };
+                let parts = tubes.by_ref().take(count).collect::<Vec<_>>();
+                assert_eq!(parts.len(), count);
+                if order == Order::Aromatic && ring.contains(&i) && ring.contains(&j) {
+                    let a = mol.xyz[i];
+                    let axis = (mol.xyz[j] - a).normalize();
+                    let inward = (center - a).reject_from_normalized(axis).normalize();
+                    for p in parts[2..].iter().flat_map(|part| part.iter()) {
+                        assert!((p.p - a).dot(inward) > 0., "outside edge {i}–{j}");
+                    }
+                    checked += 1;
+                }
+            }
+            assert_eq!(checked, 6);
+            assert!(tubes.next().is_none());
+            assert!(tubes.remainder().is_empty());
+        }
+    }
+
+    #[test]
     fn lane_geometry_is_distinct_and_stays_in_the_drawing_plane() {
         let a = V::ZERO;
         let b = V::X * 1.5;

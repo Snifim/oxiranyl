@@ -11,6 +11,7 @@ mod explore;
 mod handoff;
 mod links;
 mod evidence;
+mod replicates;
 use explore::*;
 mod playback;
 mod report;
@@ -510,7 +511,7 @@ impl Study {
     }
     fn history(&mut self, ui: &mut Ui) {
         ui.heading("Local studies");
-        muted(ui,"Saved automatically in Application Support → Oxiranyl → SolventMD. Reopening does not run dynamics.");
+        muted(ui,"Open a saved batch to view Summary and Evidence. No simulation will start.");
         let mut load = None;
         for i in self.filtered_catalog(ui) {
             let row=&self.catalog["studies"][i];
@@ -526,9 +527,10 @@ impl Study {
                     }
                     ui.strong(plan_name(p));
                     ui.label(format!(
-                        "{} / {} runs complete  ·  {} steps × {} fs  ·  {}",
+                        "{} / {} runs complete  ·  {:.3} ps per run  ·  {} steps × {} fs  ·  {}",
                         row["leg"],
                         total(p),
+                        num(&p["steps"])*num(&p["timestepFs"])*0.001,
                         p["steps"], p["timestepFs"],
                         resources::mode_name(p)
                     ));

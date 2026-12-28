@@ -151,6 +151,13 @@ def predict(job):
     candidate = panel(smiles)
     if job.get("drawReferences") is True and "neighbors" in candidate:
         result["drawings"] = drawings(candidate["neighbors"])
-    return dict(result, panel=candidate, status="Exploratory", score=s, label=category, reason=reason,
+    try:
+        from . import bbb_research
+    except ImportError:
+        # Older packages can still report the primary prediction.
+        research = {}
+    else:
+        research = dict(research091=bbb_research.predict(smiles), logD74=bbb_research.logd(smiles))
+    return dict(result, panel=candidate, **research, status="Exploratory", score=s, label=category, reason=reason,
                 baselineLabel="BBB+" if s >= THRESHOLD else "BBB−", policyComparison=comparison,
                 trainingParent=seen, benchmark=model["benchmark"])

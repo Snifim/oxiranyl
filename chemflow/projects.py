@@ -159,6 +159,9 @@ def result_summary(kind, data, state):
         check(data["schema"] == "oxiranyl-bbb/4" and data["sha256"] == b["sourceSHA256"]
               and data["record"] == b["record"]+1 and data["modelSHA256"] == SHA256
               and data["status"] in ("Withheld", "Exploratory"), "BBB provenance mismatch.")
+        if "research091" in data or "logD74" in data:
+            from .bbb_research import validate_report
+            validate_report(data)
         score = data.get("score")
         check((data["status"] == "Withheld" and score is None and not data.get("label")) or
               (data["status"] == "Exploratory" and type(score) in (float, int) and 0 <= score <= 1
@@ -424,12 +427,19 @@ def store(db, job, before_upgrade=None):
             from . import research
             # Older summaries omit parent overlap. Read original result bytes
             # without changing stored summaries or trusting imported decisions.
-            evidence = {}
+            evidence, distribution = {}, {}
             for item in reversed(p["results"]):
                 if item["kind"] == "bbb" and item["state"] not in evidence:
                     payload = decode(get(item["blob"]))
                     evidence[item["state"]] = payload["overlap"].get("sourceParent")
+                    if not item.get("imported") and "logD74" in payload:
+                        record = by_id(p["states"], item["state"])
+                        check(result_summary("bbb",payload,record)==item["summary"],"Result mismatch.")
+                        distribution[item["state"]] = payload["logD74"]
             report = research.analyze(p, job, evidence)
+            for form in report["forms"]:
+                if form["state"] in distribution:
+                    form["logD74"] = distribution[form["state"]]
             if op == "analysis":
                 reply.update(analysis=report)
             else:

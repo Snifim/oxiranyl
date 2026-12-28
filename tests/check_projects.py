@@ -1,5 +1,6 @@
 """Opt-in, offline Mac synthetic controls. Run in the packaged isolated interpreter."""
 from pathlib import Path
+import hashlib
 import json
 import os
 import subprocess
@@ -90,6 +91,49 @@ class Controls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pr.result_summary("bbb",dict(json.loads(raw),**override),state)
 
+    def test_optional_predictions_are_independent(self):
+        from unittest.mock import patch
+        from chemflow import bbb_research as model
+        sid=self.go("import",filename="test.smi",text="O=C(O)c1ccccc1")["selected"]
+        self.go("bbb",state=sid)
+        obj=self.p["results"][-1]
+        data=json.loads(self.go("download",id=obj["id"])["download"])
+        state=self.p["states"][0]
+        form=self.go("analysis",state=sid)["analysis"]["forms"][0]
+        self.assertEqual(form["logD74"],data["logD74"])
+        self.assertIn("Predicted logD at pH 7.4",self.go("report",state=sid)["download"])
+        for key,field in [("research091","reason"),("logD74","units")]:
+            tampered=dict(data)
+            tampered[key]=dict(data[key],**{field:"wrong"})
+            if data[key]["status"]=="Unavailable":
+                tampered[key]["score"]=1.
+            with self.assertRaises(ValueError):
+                pr.result_summary("bbb",tampered,state)
+        legacy={k:v for k,v in data.items() if k not in ("research091","logD74")}
+        self.assertEqual(pr.result_summary("bbb",legacy,state),obj["summary"])
+        missing=self.root/"absent"
+        broken=self.root/"broken"
+        broken.write_bytes(b"not a model")
+        for a,b in [(missing,model.LOGD),(model.BUNDLE,missing),(missing,missing),(broken,self.root),(self.root,broken)]:
+            with patch.object(model,"BUNDLE",a),patch.object(model,"LOGD",b):
+                self.go("bbb",state=sid)
+                item=self.p["results"][-1]
+                self.assertEqual(item["summary"],obj["summary"])
+                result=json.loads(self.go("download",id=item["id"])["download"])
+                for key,path in [("research091",a),("logD74",b)]:
+                    expected="Withheld" if path in (broken,self.root) else "Unavailable" if path==missing else data[key]["status"]
+                    self.assertEqual(result[key]["status"],expected)
+        if model.LOGD.is_file() and model.BUNDLE.is_file():
+            self.assertEqual(data["research091"]["status"],"Exploratory")
+            self.assertEqual(data["logD74"]["status"],"Exploratory")
+            self.assertAlmostEqual(data["research091"]["score"],.8368228905053567,places=9)
+            self.assertAlmostEqual(data["logD74"]["estimate"],1.488116377103923,places=9)
+            data["logD74"].update(status="Outside domain",similarity=.2)
+            for neighbor in data["logD74"]["neighbors"]:
+                neighbor["similarity"]=.2
+            with self.assertRaises(ValueError):
+                pr.result_summary("bbb",data,state)
+
     def test_unresolved(self):
         s=self.go("import",filename="ambiguous.smi",text="CC(F)O")["selected"]
         self.assertIn("Unassigned stereo",self.p["states"][0]["warnings"])
@@ -174,15 +218,19 @@ class Controls(unittest.TestCase):
         row=dict(temperature=298,seed=42,status="Incomplete diagnostics",diagnostics={},
                  observed=dict(temperature=298,seed=42,samples=3))
         seed=next(x["seed"] for x in a["attempts"] if x["run"]==pose["run"])
+        protocol=hashlib.sha256(Path("docs/scientific-validation.md").read_bytes()).hexdigest()
+        self.assertEqual(protocol,pr.links.PROTOCOL_SHA256)
         d=dict(schema="oxiranyl-study-evidence/1",scientificValidation="Unassessed",
                key="20261212-123456-abcdef1234",viewRevision="e"*64,
-               protocol=dict(revision=2,sha256="d"*64),createdUTC="2026-12-12T12:34:56+00:00",
+               protocol=dict(revision=2,sha256=protocol),createdUTC="2026-12-12T12:34:56+00:00",
                originalBuild="0.28.0",analysisVersion="0.28.0",step=0,scope="Test index",
                source=dict(model="docking",link="Matched",matched=True,dockingSeed=seed,preparationRecord=prep),
                plan=dict(plan,model="docking",replicates=2,temperatures=[298],seed=42,intervals=2,steps=20,timestepFs=2,
                          schema="oxiranyl-solvent/1",salt=100,equil=50,bar=1,friction=1,barostatSteps=12),
                scheduled=2,reportedComplete=1,observedRuns=1,issues=[],
                rows=[row,dict(temperature=298,seed=43,status="Pending")])
+        with self.assertRaisesRegex(ValueError, "provenance"):
+            self.go("evidence",state=other,data=dict(d,protocol=dict(revision=2,sha256="d"*64)))
         for k,v in (("graphToPose",[]),("rank",999),("output","a"*64)):
             with self.assertRaises(ValueError):
                 self.go("evidence",state=other,data=dict(d,source=dict(d["source"],preparationRecord=dict(prep,**{k:v}))))

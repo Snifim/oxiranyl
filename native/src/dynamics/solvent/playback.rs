@@ -288,11 +288,16 @@ impl Playback {
                     }
                 }
             }
-            let edges:Vec<_>=list(&doc["bonds"]).iter().filter_map(|b|{
-                let (i,j)=(count(&b[0]),count(&b[1]));
-                (i>=split && j>=split && i<x.len() && j<x.len()).then_some([i,j])
-            }).collect();
-            let adjacent=crate::chemistry::adjacency(x.len(),&edges);
+            let display_order = |edge: usize, b: &serde_json::Value| {
+                let v = &doc["displayOrders"][edge];
+                crate::chemistry::Order::value(if v.is_number() { v } else { &b[2] })
+            };
+            let edges = list(&doc["bonds"]).iter().enumerate().filter_map(|(edge, b)| {
+                let (i, j) = (count(&b[0]), count(&b[1]));
+                (i >= split && j >= split && i < x.len() && j < x.len())
+                    .then(|| ([i, j], display_order(edge, b)))
+            });
+            let layout = crate::chemistry::BondLayout::new(x.len(), edges);
             for (edge,b) in list(&doc["bonds"]).iter().enumerate() {
                 let (i, j) = (count(&b[0]), count(&b[1]));
                 if i >= x.len() || j >= x.len() || !visible(i) || !visible(j) {
@@ -307,9 +312,8 @@ impl Playback {
                     0.055
                 };
                 if i>=split && j>=split {
-                    let v=&doc["displayOrders"][edge];
-                    let order=crate::chemistry::Order::value(if v.is_number(){v}else{&b[2]});
-                    let off=crate::chemistry::perpendicular(&x,[i,j],&adjacent);
+                    let order = display_order(edge, b);
+                    let off = layout.offset(&x, [i, j], order);
                     crate::chemistry::bond(&mut mesh,[x[i],x[j]],[color(i),color(j)],rad,order,off,12);
                 } else {
                     for k in [i,j]{mesh.cylinder(x[k], center, rad, color(k));}

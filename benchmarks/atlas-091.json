@@ -1,0 +1,10 @@
+{
+  "source": "BBBP-Atlas · CADD Research Group, College of Pharmaceutical Sciences, Zhejiang University",
+  "homepage": "https://cadd.zju.edu.cn/bbbp/",
+  "terms": "Academic research only. Local use with attribution. No redistribution included.",
+  "accessedUTC": "2026-12-28",
+  "tables": {
+    "qualitative": {"rows": 9116, "sha256": "ba7e7063f3f42544fbef23a57850ba7800ca36785ced2fc8984d59cb8344124d"},
+    "quantitative": {"rows": 1574, "sha256": "33e49e5798dac9610d09bf5f661558a6f6d1b9e9713a1756f1ce2bd25120e95a"}
+  }
+}

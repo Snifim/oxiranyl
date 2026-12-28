@@ -913,6 +913,7 @@ impl App {
             }
         }
         if self.pose < list(&r["poses"]).len() {
+            small(ui,"Bond orders describe the original docked pose. Edits stay separate.");
             Molecule::pose(r,self.pose).inspect_topology(ui);
         }
         ui.checkbox(&mut self.study.cloud, "Thermal cloud");

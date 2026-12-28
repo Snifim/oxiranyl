@@ -21,6 +21,13 @@ def identity(mol):
     return hashlib.sha256(key.encode()).hexdigest(), scaffold
 
 
+def descriptors2d(mol):
+    return [Descriptors.MolWt(mol), Crippen.MolLogP(mol), md.CalcTPSA(mol),
+              Lipinski.NumHDonors(mol), Lipinski.NumHAcceptors(mol),
+              Lipinski.NumRotatableBonds(mol), Chem.GetFormalCharge(mol),
+              md.CalcFractionCSP3(mol), md.CalcNumAromaticRings(mol), mol.GetNumHeavyAtoms()]
+
+
 def features(smiles):
     # Canonical atom order prevents a different input order/orientation changing the embed.
     mol = Chem.MolFromSmiles(smiles)
@@ -34,11 +41,7 @@ def features(smiles):
     graph = Chem.AddHs(mol)
     if rdDistGeom.EmbedMolecule(graph, params) < 0:
         raise ValueError("Unable to generate a reproducible conformer.")
-    values = [Descriptors.MolWt(mol), Crippen.MolLogP(mol), md.CalcTPSA(mol),
-              Lipinski.NumHDonors(mol), Lipinski.NumHAcceptors(mol),
-              Lipinski.NumRotatableBonds(mol), Chem.GetFormalCharge(mol),
-              md.CalcFractionCSP3(mol), md.CalcNumAromaticRings(mol), mol.GetNumHeavyAtoms(),
-              md.CalcNPR1(graph), md.CalcNPR2(graph), md.CalcRadiusOfGyration(graph),
+    values = descriptors2d(mol) + [md.CalcNPR1(graph), md.CalcNPR2(graph), md.CalcRadiusOfGyration(graph),
               md.CalcAsphericity(graph)]
     if not all(map(math.isfinite, values)):
         raise ValueError("Invalid molecular descriptors.")

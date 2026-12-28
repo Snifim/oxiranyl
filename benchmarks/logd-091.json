@@ -1,0 +1,18 @@
+{
+  "source": "aed41590cb30609d51d8e08ad3ff06495a76e80e211358801f596b10da69bacd",
+  "rows": 4200,
+  "audit": {
+    "unsupported": 772,
+    "duplicate": 0
+  },
+  "fit": 2776,
+  "test": 652,
+  "digest": "b52224072a92ca64f78c4a93f7b343b51e854da9fcd593b009fafaeac08bebde",
+  "mae": 0.7278715509200769,
+  "supported": 548,
+  "supportedMAE": 0.6945441126276288,
+  "parity": 2.220446049250313e-15,
+  "medianMAE": 0.9414110429447852,
+  "floor": 0.35,
+  "plan": "136cc439b3892523016cecb8b5c407a2fa76f3c930a66eec782bb7e69c084b92"
+}

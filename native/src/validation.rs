@@ -7,6 +7,7 @@ const AUDIT: &str = include_str!("../../benchmarks/pose-audit.json");
 #[derive(Default)]
 pub struct Dashboard {
     pub panel: bool,
+    pub(crate) inventory: bool,
     current: bool,
     external: External,
     cp: bool,
@@ -246,14 +247,29 @@ impl Dashboard {
         self.external.report = output;
     }
     pub fn controls(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
-        if jobs::extended_reader() {
-            ui.horizontal_wrapped(|ui| {
-                if ui.selectable_label(!self.panel,"Public pilots").clicked(){self.panel=false;self.current=false;}
-                if ui.selectable_label(self.panel && !self.current,"External panel").clicked(){self.panel=true;self.current=false;}
-                if ui.selectable_label(self.current,"Current study").clicked(){self.panel=true;self.current=true;}
-            });
-        }
-        if self.current{
+        ui.horizontal_wrapped(|ui| {
+            if ui.selectable_label(!self.panel,"Public pilots").clicked() {
+                self.panel=false;
+                self.current=false;
+                self.inventory=false;
+            }
+            if jobs::extended_reader() {
+                if ui.selectable_label(self.panel && !self.current && !self.inventory,"External panel").clicked() {
+                    self.panel=true;
+                    self.current=false;
+                    self.inventory=false;
+                }
+                if ui.selectable_label(self.current,"Current study").clicked() { self.open_current(); }
+            }
+            if ui.selectable_label(self.inventory,"Data & evidence").clicked() {
+                self.panel=true;
+                self.current=false;
+                self.inventory=true;
+            }
+        });
+        if self.inventory {
+            research_data::inventory(ui);
+        } else if self.current {
             study::dashboard(ui,&jobs.custom,&mut jobs.status);
         }else if self.panel {
             self.external.show(ui, jobs);
@@ -265,18 +281,21 @@ impl Dashboard {
     pub fn open_cp(&mut self){
         self.panel=false;
         self.current=false;
+        self.inventory=false;
         self.cp=true;
     }
 
     pub fn open_current(&mut self){
         self.panel=true;
         self.current=true;
+        self.inventory=false;
     }
 
     pub fn check_rerank(&mut self,jobs:&mut Jobs,start:bool)->bool{
         if start{
             self.panel=true;
             self.current=false;
+            self.inventory=false;
             self.external.load_rerank();
             self.external.evaluate(jobs);
             return false;
@@ -291,6 +310,7 @@ impl Dashboard {
     pub fn try_example(&mut self, jobs: &mut Jobs) {
         self.panel = true;
         self.current = false;
+        self.inventory=false;
         self.external.load_example();
         self.external.evaluate(jobs);
     }

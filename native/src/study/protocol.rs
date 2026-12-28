@@ -428,15 +428,16 @@ pub(crate) fn dashboard(ui: &mut Ui, r: &J, status: &mut String) {
     let a = &r["analysis"];
     support(ui, a, &r["review"]["reference"]);
     ui.add_space(8.);
-    let mut headers = vec!["Seed", "Status", "Poses", "Leader family"];
+    let mut headers = vec!["Run", "Seed", "Status", "Poses", "Leader family"];
     let show_rmsd = a["anyHits"].is_number();
     if show_rmsd {
-        headers.extend(["Top Å", "Best Å", "Best rank"]);
+        headers.extend(["Top Å", "Best Å", "Best rank", "Reference recovery"]);
     }
     let runs = list(&a["runs"])
         .iter()
         .map(|x| {
             let mut cells = vec![
+                x["run"].to_string(),
                 x["seed"].to_string(),
                 x["status"].as_str().unwrap_or("—").to_owned(),
                 x["count"].to_string(),
@@ -449,12 +450,16 @@ pub(crate) fn dashboard(ui: &mut Ui, r: &J, status: &mut String) {
                     measure(&x["leaderRmsd"]),
                     measure(&x["bestRmsd"]),
                     x["bestRank"].as_u64().map_or("—".into(), |i| i.to_string()),
+                    recovery_outcome(x).to_owned(),
                 ]);
             }
             cells
         })
         .collect::<Vec<_>>();
     table::show(ui, "batch attempts", &headers, &runs, None);
+    if show_rmsd {
+        small(ui, "Lower rank only means the search sampled a reference-like pose but did not rank it first. Recovery measures geometry, not affinity.");
+    }
     ui.add_space(8.);
     ui.heading("Pose families");
     small(
@@ -857,4 +862,31 @@ fn independent_run_and_rank_fit_and_select_at_different_scales() {
             }
         }
     }
+}
+
+fn recovery_outcome(run: &J) -> &'static str {
+    if run["status"] != "complete" || run["count"].as_u64().unwrap_or(0) == 0 {
+        return "Incomplete";
+    }
+    if !run["leaderRmsd"].is_number() || !run["bestRmsd"].is_number() {
+        return "Unavailable";
+    }
+    match run["firstHit"].as_u64() {
+        Some(1) => "Top rank",
+        Some(rank) if rank > 1 && rank <= run["count"].as_u64().unwrap_or(0) => "Lower rank only",
+        None if run.get("firstHit").is_some_and(J::is_null) => "No hit",
+        _ => "Unavailable",
+    }
+}
+
+#[test]
+fn missing_attempt_is_not_failed_recovery() {
+    let mut row = serde_json::json!({"status":"complete","count":3,"bestRmsd":1.1,"leaderRmsd":3.5,"firstHit":2});
+    assert_eq!(recovery_outcome(&row),"Lower rank only");
+    row["firstHit"] = 1.into();
+    assert_eq!(recovery_outcome(&row),"Top rank");
+    row["firstHit"] = J::Null;
+    assert_eq!(recovery_outcome(&row),"No hit");
+    row["status"] = "failed".into();
+    assert_eq!(recovery_outcome(&row),"Incomplete");
 }

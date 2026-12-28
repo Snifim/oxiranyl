@@ -51,6 +51,26 @@ class Research(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"material"):
             assay.validate(dict(row(0),material=""),states)
 
+    def test_replicate_ranges_are_scoped_and_excluded(self):
+        state=dict(id="s",compound="s",name="Sample",properties=dict(clogp=1),warnings=[])
+        a=dict.fromkeys(assay.FIELDS,"")
+        a.update(dict.fromkeys(r.CONTEXT,"synthetic"))
+        a.update(scope="state",state="s",endpoint="IC50",target="A",value="10",qualifier="=",unit="nM",replicate="1")
+        b=dict(a,replicate="2",value="0.1",unit="µM")
+        p=dict(states=[state],assays=[dict(id="one",row=a),dict(id="two",row=b)])
+        def compare():
+            return r.series(p,"one","clogp","")
+        result=compare()
+        self.assertFalse(result["rows"])
+        row,=result["replicates"]
+        self.assertEqual((row["low"],row["high"],row["n"],row["spread"]),(7,8,2,1))
+        report=r.html(dict(project="test",forms=[],warning="Mock",name="A",rdkit="Mock",revision=1,
+                           comparison=dict(limit="Test"),sar=result))
+        self.assertIn("one, two",report)
+        for change in [dict(replicate="1"),dict(construct="B"),dict(qualifier="<")]:
+            p["assays"][1]["row"]=dict(b,**change)
+            self.assertFalse(compare()["replicates"])
+
     def test_html(self):
         h=r.html(dict(project="<script>",forms=[],warning="Mock",value="</pre>",name="A",rdkit="Mock",revision=1,comparison=dict(limit="Test")))
         self.assertNotIn("<script>",h)

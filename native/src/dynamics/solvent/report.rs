@@ -323,12 +323,12 @@ impl Study {
                 metric(
                     ui,
                     "Mean − target",
-                    format!("{:+.1} K", num(&tail["offsetK"])),
+                    tail["offsetK"].as_f64().map_or_else(|| "Unavailable".into(), |v| format!("{v:+.1} K")),
                 );
                 metric(
                     ui,
                     "Second half − first",
-                    format!("{:+.1} K", num(&tail["halfChangeK"])),
+                    tail["halfChangeK"].as_f64().map_or_else(|| "Unavailable".into(), |v| format!("{v:+.1} K")),
                 );
                 if let (Some(change), Some(temp), Some(pressure)) = (
                     tail["densityChangePct"].as_f64(),
@@ -454,6 +454,10 @@ impl Study {
                 _ => "Any heavy pair within 4 Å. Each residue counts once per sample.",
             },
         );
+        if !replicates::valid_records(d) {
+            ui.label("Contact ranking unavailable. Check the run order, sampling grid and contact records.");
+            return;
+        }
         let runs = list(&d["runs"]);
         let keys = list(&d["residues"]);
         if keys.is_empty() {
@@ -642,6 +646,9 @@ impl Study {
                     raw(&d["names"][k])
                 ),
             );
+            if !replicates::show(ui,d,k,bit) {
+                return;
+            }
             for (slot, r) in runs.iter().enumerate() {
                 let row = &r["fp"][k];
                 let missing = vec![J::Null; n];

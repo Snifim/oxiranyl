@@ -1,0 +1,667 @@
+{
+  "plan": "2a85dbf4cf00123b083af1cea81696b1e6ec98d8027143a86e1867521e5ed2b6",
+  "pins": "c2dc3ad988a8920d9f3989f551abc565850159da1aad007946c031023025b021",
+  "bundle": "a80661b759306e78e3c30d37a836d2d8985f970a7777535e7e80c844ead22285",
+  "ledger": "c71709f19b032952f47113b65604cc3451656a428cbdb8e44bb7cf52904d173b",
+  "decisions": "067379a232e63b6ea7b094a89ec97eb37a1dd6d42024bfb6912326c2cd926842",
+  "environment": {
+    "sklearn": "1.10.0",
+    "rdkit": "2026.09.3",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1"
+  },
+  "audit": {
+    "legacyEligible": 3491,
+    "binary": {
+      "priorParent": 4902,
+      "unsupportedOrUnresolved": 3921,
+      "comparisonScaffold": 42,
+      "eligible": 251
+    },
+    "logBB": {
+      "sharedParent": 928,
+      "unsupportedOrUnresolved": 633,
+      "otherParent": 13
+    },
+    "priorOverlap": {
+      "parents": 3292,
+      "discordant": 190,
+      "discordantRetained": 49
+    },
+    "filtered": {
+      "tautomerFailure": 33,
+      "linkedComparison": 878,
+      "conflict": 93
+    },
+    "retained": 2738,
+    "unresolvedComparison": 11,
+    "newParents": 187
+  },
+  "model": {
+    "fit": 2464,
+    "calibration": 274,
+    "rule": {
+      "negative": 0.35,
+      "positive": 0.85,
+      "similarity": 0.2298856548856549
+    },
+    "algorithm": "linear",
+    "development": {
+      "linear": {
+        "n": 2464,
+        "positives": 1940,
+        "auc": 0.9215068466199732,
+        "averagePrecision": 0.9730044057323656,
+        "brier": 0.0767706353702331,
+        "bins": [
+          {
+            "lower": 0.0,
+            "n": 230,
+            "mean": 0.030012139237104916,
+            "observed": 0.013043478260869565
+          },
+          {
+            "lower": 0.1,
+            "n": 44,
+            "mean": 0.14492244148573707,
+            "observed": 0.06818181818181818
+          },
+          {
+            "lower": 0.2,
+            "n": 28,
+            "mean": 0.24861686782194228,
+            "observed": 0.39285714285714285
+          },
+          {
+            "lower": 0.3,
+            "n": 25,
+            "mean": 0.3521764556590225,
+            "observed": 0.4
+          },
+          {
+            "lower": 0.4,
+            "n": 39,
+            "mean": 0.45468414700595405,
+            "observed": 0.41025641025641024
+          },
+          {
+            "lower": 0.5,
+            "n": 57,
+            "mean": 0.5546076081073852,
+            "observed": 0.6666666666666666
+          },
+          {
+            "lower": 0.6,
+            "n": 88,
+            "mean": 0.6536891661996034,
+            "observed": 0.6136363636363636
+          },
+          {
+            "lower": 0.7,
+            "n": 119,
+            "mean": 0.7514553250590159,
+            "observed": 0.7647058823529411
+          },
+          {
+            "lower": 0.8,
+            "n": 248,
+            "mean": 0.8579873837720966,
+            "observed": 0.7903225806451613
+          },
+          {
+            "lower": 0.9,
+            "n": 1586,
+            "mean": 0.9714507613749271,
+            "observed": 0.957124842370744
+          }
+        ]
+      },
+      "forest": {
+        "n": 2464,
+        "positives": 1940,
+        "auc": 0.9168735736208388,
+        "averagePrecision": 0.9716801279529546,
+        "brier": 0.08077530894146163,
+        "bins": [
+          {
+            "lower": 0.0,
+            "n": 69,
+            "mean": 0.05501140154764485,
+            "observed": 0.0
+          },
+          {
+            "lower": 0.1,
+            "n": 103,
+            "mean": 0.15007475650634083,
+            "observed": 0.009708737864077669
+          },
+          {
+            "lower": 0.2,
+            "n": 58,
+            "mean": 0.23987103993080777,
+            "observed": 0.034482758620689655
+          },
+          {
+            "lower": 0.3,
+            "n": 26,
+            "mean": 0.3452805090400432,
+            "observed": 0.0
+          },
+          {
+            "lower": 0.4,
+            "n": 34,
+            "mean": 0.44949371133536736,
+            "observed": 0.14705882352941177
+          },
+          {
+            "lower": 0.5,
+            "n": 33,
+            "mean": 0.5439094483895376,
+            "observed": 0.2727272727272727
+          },
+          {
+            "lower": 0.6,
+            "n": 82,
+            "mean": 0.6535462397168159,
+            "observed": 0.6097560975609756
+          },
+          {
+            "lower": 0.7,
+            "n": 170,
+            "mean": 0.755216186205636,
+            "observed": 0.6529411764705882
+          },
+          {
+            "lower": 0.8,
+            "n": 619,
+            "mean": 0.8642361544427087,
+            "observed": 0.8594507269789984
+          },
+          {
+            "lower": 0.9,
+            "n": 1270,
+            "mean": 0.9369040133595873,
+            "observed": 0.968503937007874
+          }
+        ]
+      },
+      "extraTrees": {
+        "n": 2464,
+        "positives": 1940,
+        "auc": 0.9156045880223499,
+        "averagePrecision": 0.9716041110340545,
+        "brier": 0.08352192709408526,
+        "bins": [
+          {
+            "lower": 0.0,
+            "n": 95,
+            "mean": 0.04652782606545983,
+            "observed": 0.0
+          },
+          {
+            "lower": 0.1,
+            "n": 72,
+            "mean": 0.1436630157397561,
+            "observed": 0.0
+          },
+          {
+            "lower": 0.2,
+            "n": 33,
+            "mean": 0.23598504137491677,
+            "observed": 0.09090909090909091
+          },
+          {
+            "lower": 0.3,
+            "n": 30,
+            "mean": 0.35753554799182824,
+            "observed": 0.0
+          },
+          {
+            "lower": 0.4,
+            "n": 43,
+            "mean": 0.4480678377717424,
+            "observed": 0.023255813953488372
+          },
+          {
+            "lower": 0.5,
+            "n": 41,
+            "mean": 0.5503977290373551,
+            "observed": 0.36585365853658536
+          },
+          {
+            "lower": 0.6,
+            "n": 72,
+            "mean": 0.6649608565068394,
+            "observed": 0.3611111111111111
+          },
+          {
+            "lower": 0.7,
+            "n": 146,
+            "mean": 0.7594791630314374,
+            "observed": 0.678082191780822
+          },
+          {
+            "lower": 0.8,
+            "n": 749,
+            "mean": 0.8632619006495866,
+            "observed": 0.8664886515353805
+          },
+          {
+            "lower": 0.9,
+            "n": 1183,
+            "mean": 0.9336596157949874,
+            "observed": 0.9695688926458157
+          }
+        ]
+      }
+    },
+    "sigmoid": [
+      2.365637986736379,
+      -0.2553918253315231
+    ],
+    "scoreRange": [
+      0.4364968351032391,
+      0.891895069980636
+    ],
+    "positives": 1940,
+    "calibrationPositives": 216,
+    "groups": 849,
+    "calibrationGroups": 37,
+    "largestGroup": 224,
+    "serializationMaxError": 2.220446049250313e-16,
+    "fitSources": {
+      "B3DB": 1533,
+      "Martins": 762,
+      "Atlas": 169
+    }
+  },
+  "comparison": {
+    "transitions": {
+      "schema": "oxiranyl-bbb-pairs/1",
+      "order": [
+        "negative",
+        "positive",
+        "deferred"
+      ],
+      "rows": "baseline",
+      "columns": "candidate",
+      "trueNegativeClass": [
+        [
+          0,
+          2,
+          50
+        ],
+        [
+          0,
+          119,
+          109
+        ],
+        [
+          0,
+          15,
+          94
+        ]
+      ],
+      "truePositiveClass": [
+        [
+          0,
+          2,
+          6
+        ],
+        [
+          0,
+          268,
+          122
+        ],
+        [
+          0,
+          20,
+          60
+        ]
+      ],
+      "rosterSHA256": "8a0f737798518f68b67116b31817685226797a3c4c9a8a951a45491a620cc52b",
+      "baseline": {
+        "n": 867,
+        "tn": 52,
+        "fp": 228,
+        "fn": 8,
+        "tp": 390,
+        "uncertain": 189,
+        "uncertainPositive": 80,
+        "reasons": {
+          "intermediateScore": 144,
+          "lowSimilarity": 45
+        },
+        "coverage": {
+          "numerator": 678,
+          "denominator": 867,
+          "rate": 0.7820069204152249
+        },
+        "positiveCoverage": {
+          "numerator": 398,
+          "denominator": 478,
+          "rate": 0.8326359832635983
+        },
+        "negativeCoverage": {
+          "numerator": 280,
+          "denominator": 389,
+          "rate": 0.7197943444730077
+        },
+        "precision": {
+          "numerator": 390,
+          "denominator": 618,
+          "rate": 0.6310679611650486
+        },
+        "calledSpecificity": {
+          "numerator": 52,
+          "denominator": 280,
+          "rate": 0.18571428571428572
+        },
+        "calledSensitivity": {
+          "numerator": 390,
+          "denominator": 398,
+          "rate": 0.9798994974874372
+        },
+        "eligibleRecall": {
+          "numerator": 390,
+          "denominator": 478,
+          "rate": 0.8158995815899581
+        },
+        "eligibleFPR": {
+          "numerator": 228,
+          "denominator": 389,
+          "rate": 0.5861182519280206
+        },
+        "eligibleTNR": {
+          "numerator": 52,
+          "denominator": 389,
+          "rate": 0.13367609254498714
+        }
+      },
+      "candidate": {
+        "n": 867,
+        "tn": 0,
+        "fp": 136,
+        "fn": 0,
+        "tp": 290,
+        "uncertain": 441,
+        "uncertainPositive": 188,
+        "reasons": {
+          "intermediateScore": 347,
+          "lowSimilarity": 83,
+          "featureFailure": 11
+        },
+        "coverage": {
+          "numerator": 426,
+          "denominator": 867,
+          "rate": 0.4913494809688581
+        },
+        "positiveCoverage": {
+          "numerator": 290,
+          "denominator": 478,
+          "rate": 0.606694560669456
+        },
+        "negativeCoverage": {
+          "numerator": 136,
+          "denominator": 389,
+          "rate": 0.3496143958868895
+        },
+        "precision": {
+          "numerator": 290,
+          "denominator": 426,
+          "rate": 0.6807511737089202
+        },
+        "calledSpecificity": {
+          "numerator": 0,
+          "denominator": 136,
+          "rate": 0.0
+        },
+        "calledSensitivity": {
+          "numerator": 290,
+          "denominator": 290,
+          "rate": 1.0
+        },
+        "eligibleRecall": {
+          "numerator": 290,
+          "denominator": 478,
+          "rate": 0.606694560669456
+        },
+        "eligibleFPR": {
+          "numerator": 136,
+          "denominator": 389,
+          "rate": 0.3496143958868895
+        },
+        "eligibleTNR": {
+          "numerator": 0,
+          "denominator": 389,
+          "rate": 0.0
+        }
+      },
+      "policiesSHA256": "e4947cd9bcea23a4955cb8f38bbe659324503a63d7982d8c00583d2da094333a",
+      "baselineModelSHA256": "459471e03d007af59f6d005457f46987a3dfedaa3d1d1ee1b4e4682a806964ea",
+      "decisionsSHA256": "067379a232e63b6ea7b094a89ec97eb37a1dd6d42024bfb6912326c2cd926842"
+    },
+    "eligible": 867,
+    "excluded": 557,
+    "groups": 674,
+    "featureFailures": 11,
+    "baseline": {
+      "n": 867,
+      "tp": 390,
+      "tn": 52,
+      "fp": 228,
+      "fn": 8,
+      "uncertain": 189,
+      "uncertainPositive": 80,
+      "coverage": 0.7820069204152249,
+      "precision": 0.6310679611650486,
+      "npv": 0.8666666666666667,
+      "positiveRecall": 0.8158995815899581,
+      "falsePositiveRate": 0.5861182519280206
+    },
+    "candidate": {
+      "n": 867,
+      "tp": 290,
+      "tn": 0,
+      "fp": 136,
+      "fn": 0,
+      "uncertain": 441,
+      "uncertainPositive": 188,
+      "coverage": 0.4913494809688581,
+      "precision": 0.6807511737089202,
+      "npv": null,
+      "positiveRecall": 0.606694560669456,
+      "falsePositiveRate": 0.3496143958868895
+    },
+    "simBelow": 83,
+    "paired95": {
+      "falsePositiveRate": {
+        "baseline": [
+          0.5115598191848877,
+          0.6593750531706736
+        ],
+        "candidate": [
+          0.2979572038878421,
+          0.4015182563338301
+        ],
+        "difference": [
+          -0.3103792243529109,
+          -0.16272304197269463
+        ],
+        "defined": 1000,
+        "undefined": 0
+      },
+      "precision": {
+        "baseline": [
+          0.5878391780064706,
+          0.6733335901386749
+        ],
+        "candidate": [
+          0.6340737773614671,
+          0.7257458709965405
+        ],
+        "difference": [
+          0.016978900577788066,
+          0.08232710945741234
+        ],
+        "defined": 1000,
+        "undefined": 0
+      },
+      "positiveRecall": {
+        "baseline": [
+          0.7711832375443863,
+          0.8542149689392561
+        ],
+        "candidate": [
+          0.5478541794191661,
+          0.6659258637660518
+        ],
+        "difference": [
+          -0.27942105542578044,
+          -0.14384265498652293
+        ],
+        "defined": 1000,
+        "undefined": 0
+      },
+      "coverage": {
+        "baseline": [
+          0.7423683473389356,
+          0.8149872744024573
+        ],
+        "candidate": [
+          0.446969087985969,
+          0.5334115363715022
+        ],
+        "difference": [
+          -0.3539262702277311,
+          -0.23396534947437725
+        ],
+        "defined": 1000,
+        "undefined": 0
+      }
+    },
+    "baselineCommon": {
+      "n": 856,
+      "positives": 476,
+      "auc": 0.6602277753206545,
+      "averagePrecision": 0.6780268339620507,
+      "brier": 0.2615104880581516,
+      "bins": [
+        {
+          "lower": 0.0,
+          "n": 6,
+          "mean": 0.07166666666666667,
+          "observed": 0.0
+        },
+        {
+          "lower": 0.1,
+          "n": 14,
+          "mean": 0.1442857142857143,
+          "observed": 0.0
+        },
+        {
+          "lower": 0.2,
+          "n": 14,
+          "mean": 0.2523809523809523,
+          "observed": 0.14285714285714285
+        },
+        {
+          "lower": 0.3,
+          "n": 11,
+          "mean": 0.33181818181818185,
+          "observed": 0.18181818181818182
+        },
+        {
+          "lower": 0.4,
+          "n": 18,
+          "mean": 0.45722222222222225,
+          "observed": 0.5555555555555556
+        },
+        {
+          "lower": 0.5,
+          "n": 51,
+          "mean": 0.5516339869281045,
+          "observed": 0.29411764705882354
+        },
+        {
+          "lower": 0.6,
+          "n": 96,
+          "mean": 0.6584027777777778,
+          "observed": 0.46875
+        },
+        {
+          "lower": 0.7,
+          "n": 245,
+          "mean": 0.7518367346938776,
+          "observed": 0.5346938775510204
+        },
+        {
+          "lower": 0.8,
+          "n": 293,
+          "mean": 0.8441638225255973,
+          "observed": 0.6689419795221843
+        },
+        {
+          "lower": 0.9,
+          "n": 108,
+          "mean": 0.9295370370370372,
+          "observed": 0.6944444444444444
+        }
+      ]
+    },
+    "candidateCommon": {
+      "n": 856,
+      "positives": 476,
+      "auc": 0.6802465723131359,
+      "averagePrecision": 0.716665824954806,
+      "brier": 0.2903443770027572,
+      "bins": [
+        {
+          "lower": 0.4,
+          "n": 38,
+          "mean": 0.4564421395841613,
+          "observed": 0.10526315789473684
+        },
+        {
+          "lower": 0.5,
+          "n": 30,
+          "mean": 0.5418540055849623,
+          "observed": 0.3
+        },
+        {
+          "lower": 0.6,
+          "n": 49,
+          "mean": 0.6548026908577559,
+          "observed": 0.32653061224489793
+        },
+        {
+          "lower": 0.7,
+          "n": 119,
+          "mean": 0.759773231730368,
+          "observed": 0.5378151260504201
+        },
+        {
+          "lower": 0.8,
+          "n": 620,
+          "mean": 0.8641076971151015,
+          "observed": 0.617741935483871
+        }
+      ]
+    }
+  },
+  "diagnostic070": {
+    "n": 867,
+    "tp": 418,
+    "tn": 0,
+    "fp": 261,
+    "fn": 0,
+    "uncertain": 188,
+    "uncertainPositive": 60,
+    "coverage": 0.7831603229527105,
+    "precision": 0.6156111929307806,
+    "npv": null,
+    "positiveRecall": 0.8744769874476988,
+    "falsePositiveRate": 0.6709511568123393
+  },
+  "status": "Previously inspected B3DB comparison. No external validation or promotion."
+}

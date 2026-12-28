@@ -28,6 +28,14 @@ def accepted(smiles):
     return Chem.MolToSmiles(mol)
 
 
+def martins_lines(stream):
+    for i, line in enumerate(stream):
+        if i in (93, 387):
+            name, smiles, y = line.split("\t")
+            line = '"' + name.replace('"', '""') + '"\t' + smiles + "\t" + y
+        yield line
+
+
 def read(folder):
     sources = verify(folder)
     training, _ = legacy.read_table(folder/"bbb_martins.tab", True)
@@ -78,6 +86,10 @@ def read(folder):
             refs.append([s, name, y, str(row)])
     def records(name, columns, delimiter="\t"):
         with (folder/name).open(encoding="utf-8-sig", newline="") as stream:
+            if name == "bbb_martins.tab":
+                # In the pinned three-column TSV two display names use malformed
+                # quotes. Keep the literal name, parse Drug and Y strictly.
+                stream = martins_lines(stream)
             yield from table(stream, delimiter, columns)
 
     def observe(name, i, task, row, definition, units, **extra):

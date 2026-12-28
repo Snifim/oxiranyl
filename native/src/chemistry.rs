@@ -5,6 +5,7 @@ use crate::{
     J,
 };
 use glam::Vec3 as V;
+use std::collections::{BTreeMap, VecDeque};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Order {
@@ -133,32 +134,91 @@ pub fn stretch_color(penalty: f32) -> V {
     }
 }
 
-// Offset each lane in the local bond plane. For isolated or linear edges
-// the XY perpendicular keeps flat MOL drawings legible. No atoms move.
-pub fn perpendicular(points: &[V], edge: [usize; 2], neighbors: &[Vec<usize>]) -> V {
-    let [i, j] = edge;
-    let axis = (points[j] - points[i]).normalize_or_zero();
-    for (u, v) in [(i, j), (j, i)] {
-        for &other in &neighbors[u] {
-            if other == v {
-                continue;
-            }
-            let d = points[other] - points[u];
-            let perp = d - axis * axis.dot(d);
-            if perp.length_squared() > 1e-5 {
-                return perp.normalize();
+/// Keep display adjacency separate from source neighbor and stereo order.
+pub struct BondLayout {
+    neighbors: Vec<Vec<usize>>,
+    aromatic: BTreeMap<usize, Vec<usize>>,
+}
+
+impl BondLayout {
+    pub fn new(n: usize, edges: impl IntoIterator<Item = ([usize; 2], Order)>) -> Self {
+        let mut neighbors = vec![vec![]; n];
+        let mut aromatic = BTreeMap::<usize, Vec<usize>>::new();
+        for ([a, b], order) in edges {
+            for (u, v) in [(a, b), (b, a)] {
+                if u >= n || v >= n { continue; }
+                neighbors[u].push(v);
+                if order == Order::Aromatic {
+                    aromatic.entry(u).or_default().push(v);
+                }
             }
         }
+        for adjacent in aromatic.values_mut() {
+            adjacent.sort_unstable();
+        }
+        Self { neighbors, aromatic }
     }
-    V::Z.cross(axis).try_normalize().unwrap_or(V::X)
-}
-pub fn adjacency(n: usize, bonds: &[[usize; 2]]) -> Vec<Vec<usize>> {
-    let mut out = vec![vec![]; n];
-    for &[a, b] in bonds {
-        out[a].push(b);
-        out[b].push(a);
+
+    pub fn from_topology(n: usize, bonds: &[[usize; 2]], topology: &Topology) -> Self {
+        let edges = bonds.iter().enumerate().map(|(id, &edge)| (edge, topology.order(id)));
+        Self::new(n, edges)
     }
-    out
+
+    // Find the shortest aromatic return path excluding the bond being drawn.
+    // Canonical endpoints and sorted neighbors break ties on fused rings.
+    // Only the small aromatic component is visited, even in a full complex.
+    fn inward(&self, points: &[V], [a, b]: [usize; 2]) -> Option<V> {
+        let (start, end) = (a.min(b), a.max(b));
+        let axis = (points[end] - points[start]).try_normalize()?;
+        let mut queue = VecDeque::from([start]);
+        let mut parent = BTreeMap::from([(start, start)]);
+        while let Some(u) = queue.pop_front() {
+            for &v in self.aromatic.get(&u)? {
+                if (u == start && v == end) || v >= points.len() || parent.contains_key(&v) {
+                    continue;
+                }
+                if v == end {
+                    // Sum relative coordinates to avoid cancellation at large
+                    // world offsets. Endpoints project to zero on this axis.
+                    let mut delta = V::ZERO;
+                    let mut k = u;
+                    while k != start {
+                        delta += points[k] - points[start];
+                        k = parent[&k];
+                    }
+                    let side = delta.reject_from_normalized(axis);
+                    return (side.length_squared() > 1e-6).then(|| side.normalize());
+                }
+                parent.insert(v, u);
+                queue.push_back(v);
+            }
+        }
+        None
+    }
+
+    pub fn offset(&self, points: &[V], edge @ [i, j]: [usize; 2], order: Order) -> V {
+        if i >= points.len().min(self.neighbors.len()) || j >= points.len().min(self.neighbors.len()) { return V::ZERO; }
+        match order {
+            Order::Single | Order::Unknown => return V::ZERO,
+            Order::Aromatic => return self.inward(points, edge).unwrap_or(V::ZERO),
+            Order::Double | Order::Triple => {}
+        }
+        // Double and triple lanes are symmetric about the atom axis.
+        let axis = (points[j] - points[i]).normalize_or_zero();
+        for (u, v) in [(i, j), (j, i)] {
+            for &other in &self.neighbors[u] {
+                if other == v || other >= points.len() {
+                    continue;
+                }
+                let d = points[other] - points[u];
+                let perp = d - axis * axis.dot(d);
+                if perp.length_squared() > 1e-5 {
+                    return perp.normalize();
+                }
+            }
+        }
+        V::Z.cross(axis).try_normalize().unwrap_or(V::X)
+    }
 }
 
 // Aromatic bonds have one solid lane and one short dashed lane. A thin
@@ -200,10 +260,14 @@ pub fn bond(
             }
         }
         Order::Aromatic => {
-            segment(-0.57, 0.52, 0., 1.);
+            segment(0., 0.52, 0., 1.);
+            // An incomplete or collapsed cycle has no reliable inner side.
+            if offset == V::ZERO {
+                return;
+            }
             for idx in 0..3 {
                 let start = 0.16 + idx as f32 * 0.26;
-                segment(0.67, 0.35, start, start + 0.16);
+                segment(1.24, 0.35, start, start + 0.16);
             }
         }
     }
@@ -226,11 +290,9 @@ impl Molecule {
                 m.sphere(h,0.13,color);
             }
         }
-        let neighbors = if self.topology.orders.is_empty() {
-            vec![]
-        } else {
-            adjacency(xyz.len(), &self.bonds)
-        };
+        let layout = (!self.topology.orders.is_empty()).then(||
+            BondLayout::from_topology(xyz.len(), &self.bonds, &self.topology)
+        );
         for (id, &edge @ [i, j]) in self.bonds.iter().enumerate() {
             let order = self.topology.order(id);
             let penalty = self
@@ -244,11 +306,7 @@ impl Molecule {
                 .or(tint)
                 .map(|c| [c, c])
                 .unwrap_or_else(|| [colors[i], colors[j]]);
-            let offset = if matches!(order, Order::Single | Order::Unknown) {
-                V::ZERO
-            } else {
-                perpendicular(xyz, edge, &neighbors)
-            };
+            let offset = layout.as_ref().map_or(V::ZERO, |l| l.offset(xyz, edge, order));
             bond(
                 m,
                 [xyz[i], xyz[j]],
@@ -263,7 +321,10 @@ impl Molecule {
     pub fn inspect_topology(&self, ui: &mut eframe::egui::Ui) {
         crate::small(ui, self.topology_note());
         ui.collapsing("Atom labels and bond orders",|ui|{
-            crate::small(ui,"Source atom numbers start at 1. Stereo tags refer to the source graph. Hybridization requires a checked assignment.");
+            crate::small(ui,"Displayed atom numbers start at 1. Stereo tags refer to the source graph. Hybridization requires a checked assignment.");
+            if self.topology.orders.contains(&Order::Aromatic) {
+                crate::small(ui,"Aromatic dashes face the ring interior. An incomplete or collapsed ring can show only its central link.");
+            }
             for (i,a) in self.symbols.iter().enumerate(){
                 ui.label(format!("{} {}   ·   {}",i+1,mesh::symbol(a),self.topology.atom(i)));
             }
@@ -294,4 +355,18 @@ impl Molecule {
             "Supplied bond orders"
         }
     }
+}
+
+#[test]
+fn shared_aromatic_edge_uses_a_stable_cycle_and_needs_complete_coordinates() {
+    let xyz = [V::ZERO,V::X,V::X+V::Y,V::Y,V::X-V::Y,-V::Y];
+    let edges = [[0,1],[1,4],[4,5],[5,0],[1,2],[2,3],[3,0]];
+    let a = BondLayout::new(6,edges.map(|e|(e,Order::Aromatic)));
+    let b = BondLayout::new(6,edges.into_iter().rev().map(|[u,v]|([v,u],Order::Aromatic)));
+    assert_eq!(a.offset(&xyz,[0,1],Order::Aromatic),V::Y);
+    assert_eq!(b.offset(&xyz,[1,0],Order::Aromatic),V::Y);
+    for n in 0..4 {
+        assert_eq!(a.offset(&xyz[..n],[0,1],Order::Aromatic),V::ZERO);
+    }
+    assert_eq!(a.offset(&[V::ZERO;6],[0,1],Order::Aromatic),V::ZERO);
 }

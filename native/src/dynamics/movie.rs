@@ -353,7 +353,13 @@ impl Movie {
         }
         let refs = list(&r["reference"][self.frame]);
         let bonds:Vec<_>=list(&r["bonds"]).iter().map(|e|[num(&e[0]) as usize,num(&e[1]) as usize]).collect();
-        let neighbors=crate::chemistry::adjacency(x.len(),&bonds);
+        let layout = crate::chemistry::BondLayout::from_topology(x.len(), &bonds, &self.topology);
+        // A saved reference may cover only the ligand prefix of a pocket frame.
+        let reference: Vec<_> = if self.reference {
+            refs.iter().map(vec3).collect()
+        } else {
+            Vec::new()
+        };
         for (id,&[i,j]) in bonds.iter().enumerate() {
             if !self.context && r["kind"] == "poses" && !(lig[i] && lig[j]) {
                 continue;
@@ -364,7 +370,7 @@ impl Movie {
                     let mid=(ends[0]+ends[1])*0.5;
                     for side in 0..2 {model.tube(ends[side],mid,width,ink[side],sides.max(16));}
                 } else {
-                    let perp=crate::chemistry::perpendicular(points,[i,j],&neighbors);
+                    let perp=layout.offset(points, [i, j], order);
                     crate::chemistry::bond(model,ends,ink,width,order,perp,sides.max(16));
                 }
             };
@@ -373,8 +379,8 @@ impl Movie {
                 let base = &self.frames[self.baseline];
                 draw(&mut model,[base[i],base[j]],base,[mesh::VIOLET;2],0.065);
             }
-            if self.reference && i < refs.len() && j < refs.len() {
-                draw(&mut model,[vec3(&refs[i]),vec3(&refs[j])],x,[mesh::TEAL;2],0.065);
+            if i < reference.len() && j < reference.len() {
+                draw(&mut model,[reference[i],reference[j]],&reference,[mesh::TEAL;2],0.065);
             }
         }
         if guided {

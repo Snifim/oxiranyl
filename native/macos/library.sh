@@ -61,10 +61,22 @@ install -m 755 "$cache/vina-1.2.7-arm64" "$bundle/Contents/MacOS/vina"
 test "$(lipo -archs "$bundle/Contents/MacOS/vina")" = arm64
 codesign --verify --strict "$bundle/Contents/MacOS/vina"
 cp "$cache/vina-license" "$props/Vina-LICENSE.txt"
-cp docs/bbb-025-credits.md benchmarks/bbb-sources.json "$bundle/Contents/Resources/"
-cp benchmarks/mac-bbb-024.json chemflow/{bbb_features.py,bbb_panel.py,bbb-panel.json.gz,imatinib-graph.json,bbb-policy.json.gz,ligand_review.py} "$props/chemflow/"
+cp docs/bbb-025-credits.md docs/data-091.md benchmarks/atlas-091.json benchmarks/bbb-sources.json "$bundle/Contents/Resources/"
+cp benchmarks/mac-bbb-024.json chemflow/{bbb_features.py,bbb_research.py,bbb_panel.py,bbb-panel.json.gz,imatinib-graph.json,bbb-policy.json.gz,ligand_review.py} "$props/chemflow/"
 cp benchmarks/mac-bbb.json "$props/chemflow/"
 cp chemflow/{custom.py,mac_study.py,study_plan.py,study_record.py,pose_families.py,local_bbb.py,atom_preview.py,bbb-forest.json.gz,studies.py,sar.py,public-inputs.json} "$props/chemflow/"
+
+# Explicit local academic build only. Keep the optional data out of public builds.
+if [[ -n "${OXIRANYL_ACADEMIC_091:-}" ]]; then
+    for f in bbb-research-091.json.gz logd-091.json.gz; do
+        case "$f" in
+            bbb-*) pin=a80661b759306e78e3c30d37a836d2d8985f970a7777535e7e80c844ead22285 ;;
+            logd-*) pin=b52224072a92ca64f78c4a93f7b343b51e854da9fcd593b009fafaeac08bebde ;;
+        esac
+        cp "$OXIRANYL_ACADEMIC_091/$f" "$props/chemflow/$f"
+        test "$(shasum -a 256 "$props/chemflow/$f" | awk '{print $1}')" = "$pin"
+    done
+fi
 
 # CPU dynamics. Load only from the isolated app worker.
 fetch 'https://files.pythonhosted.org/packages/b7/e3/6186297d001c6107d1615f3f8b9b5d06a38de991cfa2fa987467a448e848/openmm-8.6.1-cp312-cp312-macosx_10_12_universal2.whl' openmm-1ab4a634ae.whl 1ab4a634ae3d0b0784dc5731ae5efb658ec92baf0e4a139c72f6510309791d22

@@ -17,7 +17,7 @@ pub(super) fn diagnosed(d: &J) -> bool {
         .all(|&k| d[k].is_number())
 }
 
-fn schedule(p: &J) -> Option<Vec<(usize, usize)>> {
+pub(super) fn schedule(p: &J) -> Option<Vec<(usize, usize)>> {
     let temps = list(&p["temperatures"]);
     let reps = count(&p["replicates"]);
     let first = count(&p["seed"]);
@@ -43,7 +43,7 @@ fn schedule(p: &J) -> Option<Vec<(usize, usize)>> {
     )
 }
 
-fn samples(p: &J, r: &J) -> bool {
+pub(super) fn samples(p: &J, r: &J) -> bool {
     let n = count(&p["intervals"]);
     let stride = count(&p["steps"]) / n * count(&p["timestepFs"]);
     let traces = &r["traces"];

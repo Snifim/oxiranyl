@@ -22,7 +22,8 @@ fn valid(r: &J, record: usize) -> bool {
         return r["reason"].is_string()
             && r["score"].is_null()
             && r["label"].is_null()
-            && r["panel"].is_null();
+            && r["panel"].is_null()
+            && r["research091"].is_null() && r["logD74"].is_null();
     }
     let p = &r["panel"];
     static PRIOR: std::sync::OnceLock<J> = std::sync::OnceLock::new();
@@ -41,6 +42,7 @@ fn valid(r: &J, record: usize) -> bool {
         "Uncertain"
     };
     if r["status"] != "Exploratory"
+        || !research_data::valid(r)
         || !bounded(&r["score"])
         || r["label"] != expected
         || !bounded(&r["policy"]["domainThreshold"])
@@ -354,7 +356,7 @@ pub fn results(ui: &mut Ui, r: &J) {
         card(ui, r, false);
         card(ui, r, true);
     }
-    small(ui,"Both scores refer to historical BBB labels. Neither establishes brain penetration in humans. The candidate missed its precision target.");
+    small(ui,"Both scores refer to historical BBB labels. Neither establishes brain penetration in humans. 0.25 missed its precision target. Open Research & logD for pH 7.4 and the 0.91 experiment.");
     if p["status"] == "Withheld" {
         return;
     }

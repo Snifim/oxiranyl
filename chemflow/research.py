@@ -111,8 +111,21 @@ def series(p, ref, descriptor, counter, graphs=None):
             sid = r["state"]
             entity = states[sid]["compound"] if scope == "compound" else sid
             groups[entity, other].append(a)
+    replicates = []
     valid = {}
     for key, items in groups.items():
+        if len(items) > 1:
+            source = [a["row"] for a in items]
+            ids = [r["replicate"].strip() for r in source]
+            values = [potency(r) for r in source]
+            if (all(ids) and len(set(ids)) == len(items) and None not in values
+                    and len({(r["state"],r["construct"]) for r in source}) == 1):
+                row = source[0]
+                replicates.append(dict(state=row["state"], name=states[row["state"]]["name"],
+                    target=row["target"], construct=row["construct"], n=len(values),
+                    low=min(values), high=max(values), spread=max(values)-min(values),
+                    observations=[dict(id=a["id"],replicate=label,pActivity=v)
+                                  for a,label,v in zip(items,ids,values,strict=True)]))
         for a in items:
             if len(items) != 1:
                 exclude(a, "Multiple observations · resolve replicates separately")
@@ -165,7 +178,7 @@ def series(p, ref, descriptor, counter, graphs=None):
     check(sorted(ledger)==sorted(a["id"] for a in p["assays"]), "Unaccounted assay observation.")
     rows.sort(key=lambda r: -r["y"])
     return dict(reference=ref, context={k:anchor[k] for k in CONTEXT}, scope=scope, descriptor=descriptor,
-                counter=counter, rows=rows, exclusions=omitted, methods=METHOD,
+                counter=counter, rows=rows, exclusions=omitted, replicates=replicates, methods=METHOD,
                 rho=spearman([(r["x"],r["y"]) for r in rows]))
 
 
@@ -245,7 +258,10 @@ def relationships(molecules, focus):
         if any(a.GetChiralTag()!=Chem.ChiralType.CHI_UNSPECIFIED for a in m.GetAtoms()) or any(
                 b.GetStereo()!=Chem.BondStereo.STEREONONE for b in m.GetBonds()):
             return direct, parent, None
-        return direct, parent, Chem.MolToSmiles(enumerator.Canonicalize(neutral))
+        variants = enumerator.Enumerate(neutral)
+        if variants.status != standard.TautomerEnumeratorStatus.Completed:
+            return direct, parent, None
+        return direct, parent, Chem.MolToSmiles(enumerator.PickCanonical(variants))
     target = keys(molecules[focus])
     hints = {}
     for sid, mol in molecules.items():
@@ -354,7 +370,12 @@ def html(report):
                      " · Spearman ρ "+display(sar["rho"])+"</p>")
         table("Compared measurements",["State",sar["descriptor"],"Original","pActivity","Counter / primary"],
               ((r["name"],r["x"],r["row"]["value"]+" "+r["row"]["unit"],r["y"],r["ratio"]) for r in rows))
-        if sar["pairs"]:
+        if sar.get("replicates"):
+            table("Replicates excluded from pooled comparisons",
+                  ["State","Target","Construct","n","Low pActivity","High pActivity","Observation IDs"],
+                  ((a["name"],a["target"],a["construct"],a["n"],a["low"],a["high"],
+                    ", ".join(r["id"] for r in a["observations"])) for a in sar["replicates"]))
+        if sar.get("pairs"):
             table("Structural comparisons",["A","B","Δp (B − A)","Tanimoto","Change","Candidate cliff"],
                   ((rows[r["a"]]["name"],rows[r["b"]]["name"],r["delta"],r["tanimoto"],
                     " → ".join(r["change"][1:]) if r["change"] else None,r["cliff"]) for r in sar["pairs"]))
@@ -367,9 +388,15 @@ def html(report):
                      "</p><p>"+display(d["assumptions"])+"</p>")
         table("At the specified pH",["pH","Neutral fraction","logD","Low","High"],
               [[d["point"][k] for k in ("ph","neutral","logd","low","high")]])
-    table("BBB input sensitivity",["State","Status","Score","Similarity","Source overlap","Fit overlap","Imported"],
+    table("BBB input sensitivity · 0.24 raw scores",["State","Status","Score","Similarity","Source overlap","Fit overlap","Imported"],
           ((f["name"],f["bbb"].get("label") or f["bbb"].get("status","No result"),f["bbb"].get("score"),
             f["bbb"].get("similarity"),f["sourceOverlap"],f["bbb"].get("usedForFit"),f["imported"]) for f in report["forms"]))
+    if any("logD74" in f for f in report["forms"]):
+        parts.append("<p>Separate local predictions for the pH 7.4 endpoint. Ionization scenarios and BBB calls are unchanged. "
+                     "Model trained on AstraZeneca measurements from ChEMBL via MoleculeNet.</p>")
+        table("Predicted logD at pH 7.4",["State","Status","Estimate","Similarity","Parent in fit"],
+              ((f["name"],f["logD74"]["status"],f["logD74"].get("estimate"),f["logD74"].get("similarity"),
+                f["logD74"].get("usedForFit")) for f in report["forms"] if "logD74" in f))
     parts.append("<p>"+display(report["comparison"]["limit"])+"</p>")
     for label, section in (("SAR", report.get("sar",{}).get("rows",[])),("Chemical forms",report["forms"])):
         parts.append("<h2>"+label+"</h2>")

@@ -45,7 +45,8 @@ class Analyzer:
         # image of its closest pair for the explicit-H geometry calculation.
         def tree(ids):
             return cKDTree(np.mod(x[ids], side) % side, boxsize=side)
-        pairs = tree(self.rec).sparse_distance_matrix(tree(self.lig), 4., output_type="coo_matrix")
+        ligand_tree = tree(self.lig)
+        pairs = tree(self.rec).sparse_distance_matrix(ligand_tree, 4., output_type="coo_matrix")
         contacts = {}
         local = x.copy()
         shifts = {}
@@ -79,7 +80,7 @@ class Analyzer:
         rmsd = np.sqrt(np.mean(((fitted[self.lig]-self.ref[self.lig])**2).sum(1)))
         shell = []
         if len(bath):
-            distance, nearest = tree(self.lig).query(np.mod(bath,side)%side, distance_upper_bound=6.)
+            distance, nearest = ligand_tree.query(np.mod(bath,side)%side, distance_upper_bound=6.)
             for i in np.flatnonzero(distance<=6.):
                 anchor = x[self.lig[nearest[i]]]
                 image = bath[i]-side*np.rint((bath[i]-anchor)/side)
@@ -127,7 +128,9 @@ def report(doc, records):
         for i, f in enumerate(frames):
             for k, hit in f["contacts"].items():
                 names[k] = hit["name"]
-                row = fp.setdefault(k, dict(bins=[0]*n, triples={}))
+                if k not in fp:
+                    fp[k] = dict(bins=[0]*n, triples={})
+                row = fp[k]
                 mask = 1 + 2*hit["polar"] + 4*hit["packing"] + 8*bool(hit["hb"])
                 row["bins"][i] = mask
                 for triple in hit["hb"]:

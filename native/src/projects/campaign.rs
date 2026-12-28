@@ -388,6 +388,37 @@ fn cell(ui: &mut Ui, p: &J, c: &J) {
     }
 }
 
+fn sar_heading(sar: &J) -> Option<String> {
+    let reason = val(&sar["withheld"]).trim();
+    if !reason.is_empty() {
+        return Some(format!("Comparison withheld · {reason}"));
+    }
+    let c = &sar["context"];
+    if !c.is_object() {
+        return None;
+    }
+    let mut fields = vec!["Reference measurement"];
+    for key in ["target", "endpoint", "assay", "species", "construct", "conditions", "time", "material", "source"] {
+        let field = val(&c[key]).trim();
+        if !field.is_empty() {
+            fields.push(field);
+        }
+    }
+    if let Some(scope) = sar["scope"].as_str() {
+        fields.push(scope);
+    }
+    Some(fields.join("   ·   "))
+}
+
+#[test]
+fn withheld_reference_has_priority_over_context() {
+    let mut sar = serde_json::json!({"context":{"target":"Mock","species":"synthetic"},"withheld":"Review units"});
+    assert_eq!(sar_heading(&sar).unwrap(), "Comparison withheld · Review units");
+    sar["withheld"] = J::Null;
+    assert!(sar_heading(&sar).unwrap().contains("synthetic"));
+    assert!(sar_heading(&J::Null).is_none());
+}
+
 fn series(ui: &mut Ui, r: &J, job: &mut J, status: &mut String) {
     ui.add_space(8.);
     ui.horizontal_wrapped(|ui| {
@@ -395,14 +426,8 @@ fn series(ui: &mut Ui, r: &J, job: &mut J, status: &mut String) {
         export(ui, status, "series-evidence", r);
     });
     ui.weak(val(&r["limits"]));
-    if r["sar"]["context"].is_object() {
-        let c = &r["sar"]["context"];
-        ui.label(format!(
-            "Matched context   ·   {}   ·   {}   ·   {}",
-            val(&c["target"]),
-            val(&c["endpoint"]),
-            val(&c["assay"])
-        ));
+    if let Some(heading) = sar_heading(&r["sar"]) {
+        ui.label(heading);
     }
     for s in list(&r["states"]) {
         ui.add_space(6.);

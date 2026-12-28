@@ -211,7 +211,34 @@ def result_summary(kind, data, state):
                     usedForFit=data["overlap"]["usedForFit"], model=data["modelSHA256"])
     check(kind == "conformer" and data["identity"] == b and data["method"] == "ETKDGv3",
           "Conformer source mismatch.")
-    return dict(method=data["method"], atoms=len(data["xyz"]), checked=data["checked"])
+    xyz, labels = data["xyz"], data["labels"]
+    check(isinstance(xyz, list) and 1 <= len(xyz) <= 4096
+          and all(isinstance(row, list) and len(row) == 3
+                  and all(type(c) in (float, int) and abs(c) <= 1e6 for c in row) for row in xyz),
+          "Invalid conformer coordinates.")
+    check(isinstance(labels, list) and type(data["checked"]) is int and data["checked"] == len(labels)
+          and all(isinstance(label, list) and len(label) == 3
+                  and all(type(i) is int and 0 <= i < len(xyz) for i in label[:2])
+                  and label[2] in (("R","S","r","s") if label[0] == label[1] else ("E","Z"))
+                  for label in labels)
+          and len({tuple(sorted(label[:2])) for label in labels}) == len(labels),
+          "Invalid conformer stereo labels.")
+    # Earlier records have no attempt details. Preserve their original summaries.
+    if "embedding" in data:
+        from .mac_study import _PREVIEW_ATTEMPTS
+        attempts = data["embedding"]
+        check(isinstance(attempts, list) and 1 <= len(attempts) <= len(_PREVIEW_ATTEMPTS),
+              "Invalid conformer attempt count.")
+        for i, item in enumerate(attempts):
+            seed, random_start, iterations = _PREVIEW_ATTEMPTS[i]
+            expected = dict(seed=seed, randomStart=random_start, iterations=iterations)
+            if i + 1 < len(attempts):
+                counts = item.get("failures") if isinstance(item, dict) else None
+                check(isinstance(counts, list) and all(type(n) is int and n >= 0 for n in counts),
+                      "Invalid conformer failure counts.")
+                expected["failures"] = counts
+            check(encode(item) == encode(expected), "Invalid conformer attempt details.")
+    return dict(method=data["method"], atoms=len(xyz), checked=data["checked"])
 
 
 def research_report(p, job, get):
@@ -630,6 +657,10 @@ def store(db, job, before_upgrade=None, tasks=None):
                           and not r.get("imported"), "Recompute imported records locally before use.")
                     payload = decode(get(r["blob"]))
                     check(result_summary(r["kind"], payload, s) == r["summary"], "Result mismatch.")
+                    if r["kind"] == "conformer":
+                        check(len(payload["xyz"]) == len(info["records"][b["record"]]["atoms"])
+                              and payload["labels"] == info.get("expectedStereo"),
+                              "Saved conformer does not match the selected atoms or stereochemistry.")
                     reply.update(destination=r["kind"], payload=payload)
             elif op == "original":
                 reply.update(download=get(s["original"]), filename=s["filename"]

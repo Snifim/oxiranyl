@@ -123,10 +123,25 @@ function download(url,name){
 function blob(data,type,name){
  const url=URL.createObjectURL(new Blob([data],{type}));download(url,name);setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
-function metadata(x,csv){
- const name=x.source+"-"+x.accession;
+function shareMetadata(x){
+ if(!["RCSB","EMDB","Zenodo","PubChem","AlphaFold"].includes(x.source)){
+  // Imported titles are filenames and accessions are content hashes.
+  return {source:"Import",kind:"Local file",fileCount:Array.isArray(x.local)?x.local.length:0};
+ }
+ const fields=["source","accession","kind","title","method","resolution","mass","organism",
+               "date","version","authors","publication","doi"];
+ return Object.fromEntries(fields.filter(k=>["string","number"].includes(typeof x[k])).map(k=>[k,x[k]]));
+}
+function metadata(record,csv,full=false){
+ const x=full?record:shareMetadata(record);
+ const name=full?"Oxiranyl-full-record":x.source==="Import"?"Oxiranyl-local-summary":
+  x.source+"-"+String(x.accession||"record").replace(/[^A-Za-z0-9_-]/g,"_");
  if(!csv)return blob(JSON.stringify(x,null,2),"application/json",name+".json");
- const cell=v=>{let s=typeof v==="object"?JSON.stringify(v):String(v);if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
+ const cell=v=>{
+  let s=typeof v==="object"?JSON.stringify(v):String(v);
+  if(/^\s*[=+@\-]|^[\t\r\n]/.test(s))s="'"+s;
+  return '"'+s.replaceAll('"','""')+'"'
+ };
  blob([Object.keys(x),Object.values(x)].map(row=>row.map(cell).join(",")).join("\r\n"),"text/csv",name+".csv");
 }
 async function edit(x,fields){
@@ -169,10 +184,17 @@ function details(x){
  panel.append(dl);
  if(x.link)panel.append(link("Original entry",x.link));
  if(x.doi)panel.append(link("Publication","https://doi.org/"+x.doi));
- for(const [label,text] of [["Copy accession",x.accession],["Copy citation",[x.authors,x.publication||x.title,x.date,x.doi||x.link,x.source+" "+x.accession].filter(Boolean).join(". ")]]){
+ for(const [label,text] of [[x.source==="Import"?"Copy file hash":"Copy accession",x.accession],[x.source==="Import"?"Copy filename and hash":"Copy citation",[x.authors,x.publication||x.title,x.date,x.doi||x.link,x.source+" "+x.accession].filter(Boolean).join(". ")]]){
   panel.append(action(label,async()=>{await navigator.clipboard.writeText(text);statusLine("Copied")}))
  }
- panel.append(action("JSON",()=>metadata(x,false)),action("CSV",()=>metadata(x,true)),...Object.values(fields).map(f=>f.parentNode));
+ panel.append(node("h3","Export summary"),node("small",x.source==="Import"?
+  "Local imports include only the record type and file count.":
+  "Public reference fields only. Excludes local paths, tags, notes and history."),
+  action("JSON",()=>metadata(x,false)),action("CSV",()=>metadata(x,true)));
+ const full=node("details");
+ full.append(node("summary","Full record for local use"),node("p","Includes identifiers, file locations, saved notes and history. Check before sharing."),
+  action("Full JSON",()=>metadata(x,false,true)),action("Full CSV",()=>metadata(x,true,true)));
+ panel.append(full,...Object.values(fields).map(f=>f.parentNode));
  panel.append(node("h3","History"));
  for(const event of x.history)panel.append(node("p",event.stamp.slice(0,19).replace("T"," ")+" UTC · "+event.action+" · "+event.name))
 }
@@ -269,7 +291,7 @@ function render(){
    e.preventDefault();choose();const menu=$("context");
    const option=(label,fn)=>action(label,()=>{menu.hidden=true;return fn()});
    put("context",option(x.favorite?"Remove favorite":"Add favorite",()=>edit(x,{favorite:!x.favorite})),
-     option("Copy accession",()=>navigator.clipboard.writeText(x.accession)),option("Export JSON",()=>metadata(x,false)));
+     option(x.source==="Import"?"Copy file hash":"Copy accession",()=>navigator.clipboard.writeText(x.accession)),option("Export summary JSON",()=>metadata(x,false)));
    menu.style.left=Math.max(0,Math.min(innerWidth-176,e.clientX))+"px";
    menu.style.top=Math.max(0,Math.min(innerHeight-148,e.clientY))+"px";menu.hidden=false
   };

@@ -15,7 +15,7 @@ SOURCES = {
 def key_for(mol):
     from rdkit import Chem
     # Never equate salts, tautomers, isotopologues or unresolved stereoisomers.
-    if (len(Chem.GetMolFrags(mol)) != 1 or
+    if (mol.GetStereoGroups() or len(Chem.GetMolFrags(mol)) != 1 or
             any(a.GetIsotope() or a.GetNumRadicalElectrons() or a.GetFormalCharge()
                 for a in mol.GetAtoms()) or
             any(s.specified != Chem.StereoSpecified.Specified for s in Chem.FindPotentialStereo(mol))):

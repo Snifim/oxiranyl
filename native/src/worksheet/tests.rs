@@ -92,6 +92,33 @@ fn limiting_is_independent_of_reference_and_order() {
     assert!(s.calculate(&[]).limits.is_empty());
 }
 #[test]
+fn export_keeps_plan_percent_separate_from_yield() {
+    let mut b = example();
+    b.steps[0].rows[2].isolated = "120".into();
+    b.steps[0].rows[2].purity = "100".into();
+    let csv = b.csv();
+    assert!(csv.lines().next().unwrap().ends_with("Of planned theoretical mass (%)"));
+    let product: Vec<_> = csv.lines().nth(3).unwrap().split(',').map(|x| x.trim_matches('"')).collect();
+    assert_eq!(product[13], "");
+    assert_eq!(product.last().unwrap().parse::<f64>().unwrap(), 25.);
+    let plan = b.steps[0].clone();
+    let s = &mut b.steps[0];
+    s.reconcile = true;
+    for (r, amount) in s.rows.iter_mut().zip(["2","0.5"]) {
+        r.unit = Unit::Mmol;
+        r.measured = amount.into();
+    }
+    b.steps.push(plan);
+    let csv = b.csv();
+    let row = csv.lines().nth(3).unwrap();
+    assert_eq!(row.split(',').nth(13).unwrap().trim_matches('"').parse::<f64>().unwrap(),50.);
+    let planned = csv.lines().nth(7).unwrap();
+    assert_eq!(planned.split(',').nth(13).unwrap().trim_matches('"'), "");
+    assert_eq!(planned.split(',').next_back().unwrap().trim_matches('"').parse::<f64>().unwrap(),25.);
+    assert_eq!(row.split(',').next_back().unwrap().trim_matches('"'),"");
+}
+
+#[test]
 fn reconcile_stocks_masses_volume_and_zero() {
     let mut b = example();
     let s = &mut b.steps[0];

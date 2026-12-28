@@ -4,6 +4,8 @@ import gzip
 import hashlib
 from importlib.metadata import version
 import json
+import math
+import time
 from pathlib import Path
 import sqlite3
 
@@ -68,31 +70,77 @@ def graph(job, binding=None):
     return mol
 
 
-def conformer(mol):
+# The first profile is also used by atom editing. Recovery is opt-in for previews.
+_PREVIEW_ATTEMPTS = ((1700, False, 80), (1701, False, 160), (1702, True, 240))
+
+
+def _embed(tagged, recover):
     from rdkit import Chem
     from rdkit.Chem import AllChem
+
+    deadline = time.monotonic() + 25
+    attempts = []
+    for seed, random_start, iterations in (_PREVIEW_ATTEMPTS if recover else _PREVIEW_ATTEMPTS[:1]):
+        work = Chem.AddHs(tagged)
+        check(all(work.GetAtomWithIdx(i).GetIntProp("_sourceIndex") == i
+                  for i in range(tagged.GetNumAtoms())), "Atom order changed during preparation.")
+        work.RemoveAllConformers()
+        params = AllChem.ETKDGv3()
+        params.randomSeed = seed
+        params.enforceChirality = True
+        params.maxIterations = iterations
+        params.useRandomCoords = random_start
+        if recover:
+            remaining = int(deadline - time.monotonic())
+            if remaining < 1:
+                break
+            params.timeout = min(remaining, 10)
+        else:
+            params.timeout = 25
+        params.numThreads = 1
+        params.trackFailures = True
+        attempts.append(dict(seed=seed, randomStart=random_start, iterations=iterations))
+        if AllChem.EmbedMolecule(work, params) == 0:
+            return work, attempts
+        attempts[-1]["failures"] = list(params.GetFailureCounts())
+    if not recover:
+        raise ValueError("3D embedding failed. Original coordinates retained.")
+    reason = "Time limit reached" if time.monotonic() + 1 > deadline else "No conformer found"
+    noun = "attempt" if len(attempts) == 1 else "attempts"
+    raise ValueError(f"{reason} after {len(attempts)} {noun}. Original retained. "
+                     "Check ring connections and stereo, or open an independently checked 3D SDF.")
+
+
+def conformer(mol, *, recover=False):
+    from rdkit import Chem
     check(1 <= mol.GetNumHeavyAtoms() <= 200 and len(Chem.GetMolFrags(mol)) == 1,
           "Generate 3D for one connected molecule up to 200 heavy atoms.")
     check(not mol.GetStereoGroups(), "Resolve enhanced stereochemistry before generating 3D.")
     stereo = Chem.FindPotentialStereo(mol)
-    check(all(t.specified == Chem.StereoSpecified.Specified for t in stereo),
-          "Unassigned stereochemistry. Specify the center or double bond in the drawing first.")
+    missing = [t for t in stereo if t.specified != Chem.StereoSpecified.Specified]
+    if missing:
+        if not recover:
+            raise ValueError("Unassigned stereochemistry. Specify the center or double bond in the drawing first.")
+        sites = []
+        for t in missing[:4]:
+            if t.type == Chem.StereoType.Atom_Tetrahedral:
+                sites.append(f"atom {t.centeredOn + 1}")
+            elif t.type == Chem.StereoType.Bond_Double:
+                bond = mol.GetBondWithIdx(t.centeredOn)
+                sites.append(f"bond {bond.GetBeginAtomIdx()+1}–{bond.GetEndAtomIdx()+1}")
+        detail = ", ".join(sites) if sites else "the input drawing"
+        if len(missing) > len(sites) and sites:
+            detail += " and other sites"
+        raise ValueError(f"Unassigned stereochemistry. Review {detail} in the source. "
+                         "Specify only known configurations before generating 3D.")
     check(all(t.type in (Chem.StereoType.Atom_Tetrahedral, Chem.StereoType.Bond_Double) for t in stereo),
           "Unsupported stereochemistry. Original coordinates retained.")
     tagged = Chem.Mol(mol)
     for atom in tagged.GetAtoms():
         atom.SetIntProp("_sourceIndex", atom.GetIdx())
-    work = Chem.AddHs(tagged)
-    check(all(work.GetAtomWithIdx(i).GetIntProp("_sourceIndex") == i
-              for i in range(mol.GetNumAtoms())), "Atom order changed during preparation.")
-    work.RemoveAllConformers()
-    params = AllChem.ETKDGv3()
-    params.randomSeed = 1700
-    params.enforceChirality = True
-    params.maxIterations = 80
-    params.timeout = 25
-    check(AllChem.EmbedMolecule(work, params) == 0,
-          "3D embedding failed. Original coordinates retained.")
+    work, attempts = _embed(tagged, recover)
+    check(all(math.isfinite(c) for row in work.GetConformer().GetPositions() for c in row),
+          "Nonfinite generated coordinates. Original retained.")
     # Re-read the actual spatial configuration independently of the input tags.
     verify = Chem.Mol(work)
     Chem.RemoveStereochemistry(verify)
@@ -103,7 +151,11 @@ def conformer(mol):
     from .molecules import stereo_labels
     labels = stereo_labels(mol)
     check(len(labels) == len(stereo), "Incomplete stereochemical assignment.")
-    return dict(xyz=xyz, checked=len(stereo), labels=labels, method="ETKDGv3", rdkit=version("rdkit"))
+    result = dict(xyz=xyz, checked=len(stereo), labels=labels, method="ETKDGv3", rdkit=version("rdkit"))
+    if recover:
+        check(stereo_labels(verify) == labels, "Generated atom or bond stereo changed. Preview withheld.")
+        result["embedding"] = attempts
+    return result
 
 
 def model_for(job):
@@ -158,7 +210,7 @@ def process(job):
         if "request" in job or "identity" in job:
             check(type(job.get("request")) is int and job["request"] > 0 and
                   job.get("identity") == binding, "Structure changed. Reopen the selected record.")
-        return dict(conformer(molecule), identity=binding, request=job.get("request"))
+        return dict(conformer(molecule, recover=True), identity=binding, request=job.get("request"))
     check(action in ("study_structure", "study_review", "study_dock"), "Unsupported study operation.")
     model, lookup = model_for(job)
     if action == "study_structure":

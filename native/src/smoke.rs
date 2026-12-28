@@ -93,7 +93,7 @@ impl Capture {
         let contacts=std::env::args_os().any(|s|s=="--check-090"||s=="--check-091"||s=="--check-092"||s=="--check-093"||s=="--check-viewer");
         let motion = std::env::args_os().any(|s|s=="--check-solvent"||s=="--check-refinement"||s=="--check-complex"||s=="--check-abl" || s=="--check-motion" || s=="--check-water");
         let typing = std::env::args_os().any(|s| s == "--check-086");
-        let worksheet=std::env::args_os().any(|s|s=="--check-084"||s=="--check-bbb"||s=="--check-026");
+        let worksheet=std::env::args_os().any(|s|s=="--check-084"||s=="--check-bbb"||s=="--check-026"||s=="--check-workspace-101");
         let interface=std::env::args_os().any(|s|s=="--check-083");
         let properties = std::env::args_os().any(|s| s == "--check-properties");
         let workspace = properties || std::env::args_os().any(|s| s == "--check-workspace");
@@ -264,7 +264,7 @@ impl App {
             return;
         }
         if self.capture.as_ref().is_some_and(|s|s.worksheet){
-            if std::env::args_os().any(|s|s=="--check-026"){return self.integrity_check(ctx);}
+            if std::env::args_os().any(|s|s=="--check-026"||s=="--check-workspace-101"){return self.integrity_check(ctx);}
             self.worksheet_check(ctx);
             return;
         }
@@ -1477,7 +1477,8 @@ M  END
         }
         let state = self.capture.as_mut().unwrap();
         let step = state.step;
-        if (2..=7).contains(&step) {
+        let workspace = std::env::args_os().any(|s| s == "--check-workspace-101");
+        if (2..=7).contains(&step) && !(workspace && step == 4) {
             state.frames += 1;
             if state.frames < 12 {
                 return;
@@ -1498,14 +1499,16 @@ M  END
             }) else {
                 return;
             };
-            let name = [
+            let name = if workspace {
+                ["generated", "descriptors", "unused", "stereo-review"][step - 2]
+            } else { [
                 "structure",
                 "prediction",
                 "performance",
                 "export",
                 "light",
                 "withheld",
-            ][step - 2];
+            ][step - 2] };
             let bytes =
                 super::picture::encode(&image, ctx.screen_rect(), ctx.pixels_per_point()).unwrap();
             std::fs::File::create_new(format!("{name}.png"))
@@ -1522,6 +1525,44 @@ M  END
         state.frames = 0;
         state.pending = false;
         state.step += 1;
+        if workspace {
+            const MOL: &str = include_str!("../../examples/tutorial/06-stereo-demo.mol");
+            match step {
+                0 => {
+                    ctx.set_theme(egui::Theme::Dark);
+                    self.tab = 1;
+                    self.inspector = true;
+                    self.request_file("Synthetic.mol".into(), MOL.into(), 0);
+                }
+                1 | 4 => {
+                    assert!(self.file_error.is_none() && self.source.contains("V3000"));
+                    self.generate_conformer();
+                }
+                2 => {
+                    assert_eq!(self.document.generated_points().unwrap().len(), 5);
+                    assert_eq!(self.source, MOL);
+                    self.destination(2);
+                    self.jobs.file("properties", &self.file, &self.source);
+                    ctx.set_theme(egui::Theme::Light);
+                }
+                3 => {
+                    assert!(self.jobs.props["records"][0]["values"].is_object());
+                    self.destination(1);
+                    assert!(self.document.has_3d());
+                    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(920., 720.)));
+                    self.request_file("Unassigned.mol".into(), MOL.replace(" CFG=1", ""), 0);
+                }
+                5 => {
+                    self.document.check_stereo_refusal();
+                    assert_eq!(self.source, MOL.replace(" CFG=1", ""));
+                    println!("Synthetic Workspace checks complete");
+                    self.capture = None;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+                _ => unreachable!(),
+            }
+            return;
+        }
         match step {
             0 => {
                 ctx.set_theme(egui::Theme::Dark);

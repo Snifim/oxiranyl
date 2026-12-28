@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.101.0 · build 69
+
+Base 1192174425dbc94cf13edde7ab14688fd4496f37. Read the [Workspace guide](../docs/evidence-0101.md) and [specification](../docs/roadmap-0101-spec.md). The researcher authorized offline synthetic molecules and worksheets and a checked Mac development replacement preserving the open session. No private reproducer, model calls, docking, simulation, new dependencies or downloads. Keep the 0.24 predictor and the 8P0T and 9SDR holds. Older conformer records have no start history. Keep original result summaries and source coordinates intact. Plan percentages now have a separate CSV column. Use the selected record number and atom indices when triaging stereo questions.
+
 ## 0.100.0 · build 68
 
 Base dbb9d0093e34b768b7d77e001c5b1f05abf558cd. See [scope](../docs/roadmap-0100-spec.md) and [guide](../docs/evidence-0100.md). Preserve the 0.24 primary and unresolved 8P0T chemistry. Keep assay metadata out of training. Test with temporary mock projects only. Preserve existing signed apps, user sessions and archives. Validate source, storage and display separately. The 0.100.0 trajectory format includes optional raw frames. Do not downgrade the study files.

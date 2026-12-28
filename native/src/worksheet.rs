@@ -268,7 +268,11 @@ impl Row {
                         .zip(self.active_mass())
                         .map(|(t, p)| 100. * p / t);
                 if a.yield_pct.is_some_and(|p| p > 100. + 1e-10) {
-                    a.checks.push("Check yield above 100%");
+                    a.checks.push(if reconcile {
+                        "Check yield above 100%"
+                    } else {
+                        "Isolated amount exceeds planned theoretical mass"
+                    });
                 }
             }
         } else if reconcile {
@@ -461,7 +465,11 @@ impl Step {
                 } else if r.role.product() {
                     *a = r.quantities(positive(&r.ratio).map(|c| c * x), self.reconcile);
                     if x == 0. {
-                        a.checks.push("Zero theoretical amount. Yield undefined.");
+                        a.checks.push(if self.reconcile {
+                            "Zero theoretical amount. Yield undefined."
+                        } else {
+                            "Zero planned mass. Percentage undefined."
+                        });
                     }
                 }
             }

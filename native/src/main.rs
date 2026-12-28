@@ -12,6 +12,7 @@ mod bbb_reporting;
 mod strain;
 mod variant;
 mod document;
+mod reference_observations;
 mod projects;
 mod dialogs;
 mod navigation;
@@ -355,10 +356,24 @@ impl App {
                 }
             });
             ui.strong(&self.file);
-            if ui.button("My Projects…").on_hover_text("Register the active record in a local project").clicked() {
-                self.projects.compounds();
-                self.destination(14);
-            }
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("My Projects…").on_hover_text("Register the active record in a local project").clicked() {
+                    self.projects.compounds();
+                    self.destination(14);
+                }
+                if self.file_error.is_none() && !self.editor.active() {
+                    let next = match self.tab {
+                        1 => Some(("Properties", 2)),
+                        2 => Some(("View structure", 1)),
+                        _ => None,
+                    };
+                    if let Some((label, tab)) = next {
+                        if ui.button(label).on_hover_text("Keep the same file and selected record").clicked() {
+                            self.destination(tab);
+                        }
+                    }
+                }
+            });
             self.document_info(ui);
             if self.records.len() > 1 {
                 let old = self.record;
@@ -400,8 +415,8 @@ impl App {
             ui,
             if self.editor.active() {
                 "The table and inspection tools below use the source file. Apply the copy to inspect it."
-            } else if self.document.has_3d() {
-                "Showing a generated conformer. The table below retains the original coordinates."
+            } else if self.document.generated_points().is_some() {
+                "Table follows the generated conformer. Inspection and ZIP use the original file."
             } else {
                 "Source coordinates only. Check stereochemistry and units against the drawing."
             },
@@ -422,14 +437,17 @@ impl App {
                 ui.add(egui::Label::new(RichText::new(&self.source).monospace()).extend());
             });
         });
-        ui.strong("Original atom coordinates");
+        let generated = if self.editor.active() { None } else { self.document.generated_points() };
+        let basis = if generated.is_some() { "Generated 3D · Å" } else { "Source coordinates" };
+        ui.strong(format!("{basis}   ·   Record {}", self.record + 1));
+        let mut reveal = false;
         egui::ScrollArea::horizontal().id_salt("coordinate columns").show(ui, |ui| {
             egui::Grid::new("coords").striped(true).show(ui, |ui| {
                 for s in ["Atom", "X", "Y", "Z"] {
                     ui.strong(s);
                 }
                 ui.end_row();
-                for (i, p) in m.xyz.iter().enumerate() {
+                for (i, p) in generated.unwrap_or(&m.xyz).iter().enumerate() {
                     if ui
                         .add_enabled(!self.editor.active() && !self.jobs.busy(), egui::SelectableLabel::new(
                             self.selected == Some(i),
@@ -438,7 +456,7 @@ impl App {
                         .clicked()
                     {
                         self.editor.select(&m.symbols[i]);
-                        self.document.reveal_coordinates();
+                        reveal = true;
                         self.selected = if self.selected == Some(i) {
                             None
                         } else {
@@ -452,6 +470,9 @@ impl App {
                 }
             });
         });
+        if reveal {
+            self.document.reveal_coordinates();
+        }
     }
     fn header(&mut self, ctx: &egui::Context) {
         self.navigation(ctx);
@@ -1226,6 +1247,23 @@ impl App {
     }
     fn properties(&mut self, ui: &mut Ui) {
         title(ui, "Molecular properties");
+        if ui.available_width() >= 840. {
+            ui.columns(2, |cols| {
+                self.property_source(&mut cols[0]);
+                if self.file_error.is_none() {
+                    self.document.property_drawing(&mut cols[0], self.record);
+                    self.property_values(&mut cols[1]);
+                }
+            });
+        } else {
+            self.property_source(ui);
+            if self.file_error.is_none() {
+                ui.separator();
+                self.property_values(ui);
+            }
+        }
+    }
+    fn property_source(&mut self, ui: &mut Ui) {
         self.files(ui);
         if self.file_error.is_some() {
             if ui.button("Continue with the previous structure").clicked() {
@@ -1243,6 +1281,9 @@ impl App {
         {
             self.jobs.file("properties", &self.file, &self.source)
         }
+    }
+    fn property_values(&mut self, ui: &mut Ui) {
+        ui.heading(format!("Descriptors   ·   Record {}", self.record + 1));
         let obj = &self.jobs.props;
         if obj.is_null() {
             if let Some(reason) = &self.jobs.property_error {
@@ -1256,12 +1297,17 @@ impl App {
             return;
         }
         let rec = &obj["records"][self.record];
-        ui.label(rec["status"].as_str().unwrap_or_default());
         if let Some(reason) = rec["reason"].as_str() {
             ui.colored_label(appearance::error(ui.visuals().dark_mode), reason);
         }
         if let Some(values) = rec["values"].as_object() {
-            let rows = values.iter().map(|(key,val)| {
+            small(ui, "Calculated from the supplied chemical form. No 3D conformer required.");
+            ui.collapsing("Methods and chemical form", |ui| {
+                ui.label("RDKit   ·   Average molar mass for the supplied form. Check salts, hydrates and assay fraction before using a mass in the worksheet.");
+                ui.label("Crippen cLogP describes the input graph. For pH-dependent distribution, review the form and logD separately.");
+                ui.label("Topological polar surface area uses N and O contributions. Rotatable bonds use the strict RDKit definition.");
+            });
+            let mut rows = values.iter().map(|(key,val)| {
                 let label = match key.as_str() {
                     "formula" => "Formula",
                     "formal_charge" => "Formal charge",
@@ -1273,32 +1319,29 @@ impl App {
                     "rotatable_bonds" => "Rotatable bonds",
                     other => other,
                 };
-                vec![label.to_owned(), val.to_string().trim_matches('"').to_owned()]
+                let display = match (key.as_str(), val.as_f64()) {
+                    ("clogp" | "molar_mass_g_mol", Some(n)) => format!("{n:.3}"),
+                    ("tpsa_A2", Some(n)) => format!("{n:.2}"),
+                    _ => val.to_string().trim_matches('"').to_owned(),
+                };
+                vec![label.to_owned(), display]
             }).collect::<Vec<_>>();
+            if let Some(exact) = rec["exact_mass_Da"].as_f64() {
+                rows.push(vec!["Exact mass (Da)".into(), format!("{exact:.5}")]);
+            }
             ui.scope(|ui| {
-                ui.set_width(ui.available_width().min(475.));
+                ui.set_width(ui.available_width().min(600.));
                 table::show(ui,"properties",&["Descriptor","Value"],&rows,None);
             });
         }
         if let Some(key) = rec["lab_key"].as_str() {
-            let lab = &obj["lab_references"][key];
-            ui.heading("Laboratory observations");
-            for b in list(&lab["boiling"]) {
-                ui.label(format!(
-                    "Boiling point    {} °C    ·   pressure unspecified",
-                    b["temperature_C"]
-                ));
-            }
-            for s in list(&lab["solubility"]) {
-                ui.label(format!(
-                    "{}    {:.1} °C    ·   {} mole fraction",
-                    s["solvent"].as_str().unwrap_or("?"),
-                    num(&s["temperature_K"]) - 273.15,
-                    s["mole_fraction"]
-                ));
-            }
-        } else {
-            small(ui, "No eligible laboratory reference match.")
+            reference_observations::show(ui, key, &obj["lab_references"][key]);
+        } else if rec["values"].is_object() {
+            small(ui, match rec["lab_status"].as_str() {
+                Some("no_match") => "No exact match in the bundled reference tables.",
+                Some("review") => "Reference lookup withheld. Review fragments, charge, isotopes and stereochemistry.",
+                _ => "Reference data unavailable. Calculated descriptors are still shown.",
+            });
         }
         export(ui, obj, "properties.json", &mut self.jobs.status);
         ui.collapsing("Methods and full record", |ui| report(ui, obj));
@@ -1539,7 +1582,7 @@ impl eframe::App for App {
             ui.heading("Create a study on Mac");
             ui.label("Docking → New study. Select a local model from Structure Library or disk and pair it with a reviewed rigid PDBQT. In Box, choose a chain to preview it. Select a residue or a verified entry in Ligands & extras to center the box. The full receptor stays loaded. Check the chain, box size and position. Review preparation, seeds and limits before running. Save the study before starting over. Open Validation → Current study for recurrence and reference ranks. Scores are exploratory.");
             ui.label("Pick a residue, then choose a specific atom if needed. Fit side to selection adds padding on each face. Drag an amber corner for manual sizing. Save box keeps coordinates for the same file and model. Verify the site and authorize the search separately.");
-            ui.label("In Molecular Workspace, Generate 3D makes a separate conformer and checks its stereochemistry. An ambiguous drawing needs review first.");
+            ui.label("Generate 3D checks specified stereo and tries up to three embedding starts. Select Source XY to inspect flat input after a failure. The coordinate table follows the selected view. Inspection ZIP keeps the original source.");
             ui.heading("Whole-complex refinement on Mac");
             ui.label("Docking → Refine pose opens a copy of the selected noncovalent pose. For imatinib use 1IEP dynamics… → Open prepared complex. Authorize Release & relax, choose End and run Short MD. Select a residue to track a specific pair. Explore geometric contacts or match an independently reviewed AMBER pair. Use Dynamics → Refine → Helix + ligand for a fully synthetic demonstration. Choose the mobile region and drag the gold ligand. Minimize, play recorded iterations, then Release & relax. Only a converged, released result enables short MD. Use End before editing and save branches before switching.");
             ui.label("Review → Add reviewed state to ensemble stages up to four separately reviewed receptors. Verify the common frame, then Dock ensemble. Save each study independently. No score is transferred to a moved pose.");

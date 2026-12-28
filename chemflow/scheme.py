@@ -186,6 +186,8 @@ def _read(text, suffix, Chem):
 def _describe(mol, Chem):
     from rdkit.Chem import Descriptors, rdMolDescriptors, rdDepictor
     from rdkit.Chem.Draw import rdMolDraw2D
+    if mol is not None and mol.GetStereoGroups():
+        raise ValueError("Review enhanced stereochemistry before using a worksheet participant.")
     if (mol is None or not 1 <= mol.GetNumAtoms() <= 300 or len(Chem.GetMolFrags(mol)) != 1 or
             any(a.HasQuery() or not a.GetAtomicNum() or a.GetNumRadicalElectrons() or
                 a.GetIsotope() or a.GetFormalCharge() for a in mol.GetAtoms()) or

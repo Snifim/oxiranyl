@@ -17,9 +17,27 @@ pub struct Document {
     conformer: Option<checks::Pending>,
     generate_after_preview: bool,
     notice: String,
+    failed: bool,
 }
 
 impl Document {
+    fn flat_with_drawing(&self, record: usize) -> bool {
+        self.drawing.is_some() && self.info["records"][record]["spatial"] == false
+    }
+    fn generation_failed(&mut self, flat_drawing: bool, reason: String) {
+        self.failed = true;
+        self.notice = reason;
+        if flat_drawing && self.generated.is_none() {
+            self.mode = 1;
+        }
+    }
+    pub(super) fn generated_points(&self) -> Option<&[glam::Vec3]> {
+        if self.use_generated && self.mode != 1 {
+            self.generated.as_deref()
+        } else {
+            None
+        }
+    }
     pub fn reveal_original(&mut self) {
         self.use_generated = false;
         self.mode = 0;
@@ -30,6 +48,18 @@ impl Document {
         }
     }
 
+    pub(super) fn property_drawing(&self, ui: &mut Ui, index: usize) {
+        if let Some(texture) = &self.drawing {
+            ui.add_space(16.);
+            let w = ui.available_width().min(410.).min(ui.ctx().screen_rect().height() * 0.52);
+            ui.add(egui::Image::new((texture.id(), egui::vec2(w, w * 650. / 850.))).corner_radius(12));
+            small(ui, &format!("Record {}   ·   2D drawing", index + 1));
+        }
+    }
+    pub(super) fn check_stereo_refusal(&self) {
+        assert!(self.failed && self.generated.is_none() && self.mode == 1);
+        assert!(self.notice.contains("Unassigned stereochemistry"), "{}", self.notice);
+    }
     pub fn has_3d(&self) -> bool {
         self.generated.is_some() && self.use_generated
     }
@@ -241,6 +271,7 @@ impl App {
         self.jobs.submit(serde_json::json!({"action":"study_conformer","ligand":self.source,
             "record":self.record,"suffix":study::suffix(&self.file),"request":pending.request,"identity":pending.identity}));
         doc.conformer = Some(pending);
+        doc.failed = false;
         doc.notice.clear();
     }
     pub(crate) fn reopen_conformer(&mut self, mut result: J) {
@@ -261,12 +292,13 @@ impl App {
             &doc.info,
             self.records[self.record].xyz.len(),
         ) else {
-            doc.notice = if result.is_null() {
+            let reason = if result.is_null() && !self.jobs.status.trim().is_empty() {
                 self.jobs.status.clone()
             } else {
-                "3D result did not match this structure. Original coordinates retained.".into()
+                "3D result did not match this structure. Original retained.".into()
             };
-            self.jobs.status = doc.notice.clone();
+            doc.generation_failed(doc.flat_with_drawing(self.record), reason);
+            self.jobs.status.clear();
             return;
         };
         doc.generated = Some(coords);
@@ -274,9 +306,13 @@ impl App {
         doc.use_generated = true;
         doc.show_stereo = true;
         doc.mode = 0;
+        doc.failed = false;
+        let provenance = result["embedding"].as_array().and_then(|a| {
+            let seed = a.last()?["seed"].as_u64()?;
+            Some(format!("   ·   Seed {seed}   ·   Attempt {}", a.len()))
+        }).unwrap_or_default();
         doc.notice = format!(
-            "ETKDGv3   ·   Stereo features checked   {}   ·   Original unchanged",
-            doc.stereo.len()
+            "ETKDGv3{provenance}   ·   {} stereo checks   ·   Original unchanged", doc.stereo.len()
         );
         self.shell.reset_workspace();
         self.v.revision += 1;
@@ -307,9 +343,11 @@ impl App {
         let doc = &mut self.document;
         let mut generate = false;
         let wide = ui.available_width() >= 510.;
+        let flat = doc.flat_with_drawing(self.record);
         ui.horizontal_wrapped(|ui| {
             if doc.drawing.is_some() {
-                for (i, label) in ["Both", "2D drawing", "Coordinates"].iter().enumerate() {
+                let coords = if flat && !doc.use_generated { "Source XY" } else { "Coordinates" };
+                for (i, label) in ["Both", "2D drawing", coords].iter().enumerate() {
                     ui.selectable_value(&mut doc.mode, i, *label);
                 }
             }
@@ -323,7 +361,7 @@ impl App {
                     && ui
                         .add_enabled(
                             !self.jobs.busy() && self.file_error.is_none(),
-                            primary_button(ui, "Generate 3D"),
+                            primary_button(ui, if doc.conformer.is_some() { "Building 3D…" } else { "Generate 3D" }),
                         )
                         .on_hover_text(
                             "Build a separate conformer and check specified stereochemistry",
@@ -333,7 +371,7 @@ impl App {
                     generate = true;
                 }
             }
-            if ui.button("Reset view").clicked() {
+            if doc.mode != 1 && ui.button("Reset view").clicked() {
                 self.v.camera.reset_view();
                 self.v.camera.rot = glam::Quat::IDENTITY;
             }
@@ -342,8 +380,16 @@ impl App {
             self.generate_conformer();
             return;
         }
-        if !doc.notice.is_empty() && (doc.use_generated || doc.generated.is_none()) {
+        if doc.failed {
+            ui.colored_label(appearance::error(ui.visuals().dark_mode), "3D generation unavailable");
+            ui.label(&doc.notice);
+            if flat && doc.mode == 1 {
+                small(ui, "Showing the 2D drawing. Source XY inspects the original flat coordinates.");
+            }
+        } else if !doc.notice.is_empty() && doc.use_generated && doc.mode != 1 {
             small(ui, &doc.notice);
+        } else if flat && !doc.use_generated && doc.conformer.is_none() {
+            small(ui, "2D input   ·   Generate 3D creates a separate conformer and checks the specified stereo.");
         }
         self.v.stereo.clear();
         let descriptor = if doc.use_generated {
@@ -359,7 +405,7 @@ impl App {
         } else if doc.info["records"][self.record]["spatial"] == true {
             "Supplied 3D   ·   Drag to rotate"
         } else {
-            "Flat input   ·   Supplied coordinates"
+            "Flat source   ·   No 3D geometry"
         };
         if let Some(i) = self.selected {
             m.guides.push((m.xyz[i], m.xyz[i]));
@@ -443,4 +489,22 @@ fn stage_selected_record_and_atom_for_both_readers() {
     assert!(parse(J::Null, 1, 0).is_err());
     info["records"][0]["bonds"][0][0] = json!(5);
     assert!(parse(info, 1, 0).is_err());
+}
+
+#[test]
+fn coordinate_basis_tracks_display_and_failure() {
+    let mut doc = Document::default();
+    doc.generation_failed(true, "flat".into());
+    assert!(doc.failed && doc.mode == 1);
+    assert!(doc.generated_points().is_none());
+    doc.reveal_coordinates();
+    doc.generation_failed(false, "spatial".into());
+    assert_eq!(doc.mode, 0);
+    doc.generated = Some(vec![glam::Vec3::Z]);
+    doc.use_generated = true;
+    assert_eq!(doc.generated_points().unwrap()[0], glam::Vec3::Z);
+    doc.mode = 1;
+    assert!(doc.generated_points().is_none());
+    doc.reveal_original();
+    assert!(doc.generated_points().is_none());
 }

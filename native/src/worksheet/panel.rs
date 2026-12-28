@@ -85,6 +85,16 @@ fn yield_number(v: f64) -> String {
     }
 }
 
+fn product_label(r: &Row, a: &Amounts, reconcile: bool) -> String {
+    if reconcile {
+        return yield_label(r, a);
+    }
+    a.yield_pct.map_or_else(
+        || "Use Reconcile for measured yield".into(),
+        |v| format!("{}% of planned theoretical mass", yield_number(v)),
+    )
+}
+
 fn yield_label(r: &Row, a: &Amounts) -> String {
     if let Some(v) = a.yield_pct {
         return format!("{}% yield", yield_number(v));
@@ -347,8 +357,8 @@ impl Sheet {
                 let names=result.limits.iter().filter_map(|id|step.row(Some(*id)).map(Row::title)).collect::<Vec<_>>();
                 ui.strong(format!("{}   ·   {}",if names.len()>1{"Co-limiting"}else{"Limiting"},names.join("  +  ")));
                 if let Some((r,a))=step.rows.iter().zip(&result.rows).find(|(r,_)|Some(r.id)==step.desired){
-                    ui.label(format!("{}   ·   {} mmol   ·   {} mg theoretical   ·   {}",r.title(),display(a.mmol),display(a.mg),yield_label(r, a)));
-                    if a.yield_pct.is_some_and(|p|p>100.+1e-10){ui.colored_label(crate::appearance::error(ui.visuals().dark_mode),"Check yield above 100%");}
+                    ui.label(format!("{}   ·   {} mmol   ·   {} mg theoretical   ·   {}",r.title(),display(a.mmol),display(a.mg),product_label(r, a, step.reconcile)));
+                    if a.yield_pct.is_some_and(|p|p>100.+1e-10){ui.colored_label(crate::appearance::error(ui.visuals().dark_mode),if step.reconcile {"Check yield above 100%"} else {"Isolated amount exceeds planned theoretical mass"});}
                 }
             }
             if step.rows.len()>1 {
@@ -356,8 +366,13 @@ impl Sheet {
                     let rows=step.rows.iter().zip(&result.rows).map(|(r,a)|vec![
                         r.title(),format!("{:?}",r.role),display(a.mmol),display(a.mg),display(a.ml),a.yield_pct.map_or_else(||"—".into(),yield_number)
                     ]).collect::<Vec<_>>();
-                    crate::table::show(ui,"quantities",&["Participant","Role","mmol","mg","mL","Yield %"],&rows,None);
-                    small(ui,"Product mass is theoretical. Other entries reflect the selected mode. A dash means unavailable or unused.");
+                    crate::table::show(ui,"quantities",&["Participant","Role","mmol","mg","mL",if step.reconcile {"Yield %"} else {"% of plan"}],&rows,None);
+                    small(ui, "Product mg is theoretical. A dash means unavailable or unused.");
+                    small(ui, if step.reconcile {
+                        "Yield uses assay-adjusted isolated mass and the limiting measured reactant."
+                    } else {
+                        "% of plan compares assay-adjusted isolated mass with planned theoretical mass. Switch to Reconcile for measured yield."
+                    });
                 });
             }
             let mut remove=None;
@@ -396,7 +411,7 @@ impl Sheet {
                             });
                         }
                     }
-                    r.details(ui,a,&mut j.status);
+                    r.details(ui,a,&mut j.status,step.reconcile);
                 }));
             }
             if let Some(k)=remove {step.rows.remove(k);}
@@ -664,14 +679,14 @@ impl Row {
             }
         });
     }
-    fn details(&self, ui: &mut Ui, a: &Amounts, status: &mut String) {
+    fn details(&self, ui: &mut Ui, a: &Amounts, status: &mut String, reconcile: bool) {
         ui.horizontal_wrapped(|ui| {
             ui.strong(format!("{} mmol", display(a.mmol)));
             if self.role.product() {
                 ui.label(format!(
                     "{} mg theoretical   ·   {}",
                     display(a.mg),
-                    yield_label(self, a)
+                    product_label(self, a, reconcile)
                 ));
             } else {
                 if a.mg.is_some() {
@@ -740,7 +755,13 @@ fn yield_readout_preserves_unknown_zero_and_overrun() {
         sample.isolated = mg.into();
         sample.purity = assay.into();
         let a = sample.quantities(Some(1.2), true);
-        assert_eq!(yield_label(&sample, &a), expected);
+        assert_eq!(product_label(&sample, &a, true), expected);
+        let plan = product_label(&sample, &a, false);
+        if a.yield_pct.is_some() {
+            assert!(plan.ends_with("% of planned theoretical mass"));
+        } else {
+            assert_eq!(plan, "Use Reconcile for measured yield");
+        }
     }
     assert_eq!(
         yield_label(&sample, &sample.quantities(Some(0.), true)),

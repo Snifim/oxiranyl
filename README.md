@@ -8,6 +8,8 @@ For the Mac, start with the [illustrated Structure Library and Thermal Cloud gui
 
 **0.104.0 Mac lab build · build 72** adds [BBB → Endpoint guide](docs/evidence-0104.md) before prediction. Compare eight questions, trace the perfusion calculations and export the selected interpretation. Of 78 perfusion rows, 67 are complete and compatible across seven arithmetic checks. Independent matched replication remains unverified. The primary 0.24 predictor and training set are unchanged. A [follow-up source audit](docs/perfusion-transfer.md) traces the original experiments behind an 85-row published comparison. The [membrane audit](docs/membrane-panels.md) separates transporter retests from reused values and checks brain-lipid control measurements.
 
+The [transporter source audit](docs/assay-arms.md) traces the 17 screened structure and paper-pair comparisons behind this build. None has verified directional measurements on both sides. The research report is separate from the installed app.
+
 The [BBB endpoint audit](docs/bbb-atlas.md) separates gastrointestinal permeability from brain-lipid assays. **BBB → ChEMBL exposure** now flags repeated sources and a conflict between wild-type and knockout rat data. No new labels entered training.
 
 **0.103.0 Mac lab build · build 71** adds [ChEMBL exposure and ZINC-22 learning](docs/evidence-0103.md) under **BBB** and **Validation → Data & evidence**. Inspect paired rat observations, assay exclusions, coverage and false-positive transitions. The encoder improved reconstruction but missed BBB criteria. The primary 0.24 predictor is unchanged. The [completed source review](docs/exposure-followup.md) covers all 47 follow-up pairs in 20 publications. All remain outside training.

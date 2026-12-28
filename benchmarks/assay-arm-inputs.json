@@ -1,0 +1,116 @@
+{
+  "abstractSHA256": {
+    "16": "0f530d32058272ce65f199ec6e2b523ea4cc7014daa3319c0b572e5ee91c4ed0",
+    "19": "eb604b54a94efc5eeba93d0fd9f819cf55ecf1ce552b45a0e4c1fcc7445aac67",
+    "27": "f0d6c3f3db1d44c253d77e2b4198db1ffb86180559de81f06d17ba74ece05e4a",
+    "30": "2663b0a4193399fce2a93a92fcf37048a6abc55f0b196eec717f82df49a0ca38",
+    "31": "3232bda20ec14a02de2e1b37ea4bc94dd36b5f02c0fa3a568a019028dde62213",
+    "33": "e8a188471f4733e5172b247571ec7200c55c33901847904cc05079f1a9f81bde",
+    "37": "5877ebb424d683abe003865f66e7dec7b2e91d9d743fd3343159497fb73c5651",
+    "49": "ea7a3edf47b4772ba0323d31a4ca6cb599fb8916671779564ad615fa4b5af94c",
+    "51": "1db4617e1df7d75f01aa1bd93a702a375fdd8c5337a939c281a942ac0375cda0",
+    "6": "fc4b6742c54455ffc24a245b8585ec57a5043b8a992b90dcf41012451bc80cb2",
+    "8": "dcf2673728c3ac11002f7cdc9803a95c4f164830b9791799b29bf659b6b1a410",
+    "9": "aecb99432ae851803c334f9b0d845964df05f92a25a0cc434f4ddc44a1f72e67"
+  },
+  "base": "3e1ad617aec8518bc787f7fd805151c1382fb5e3",
+  "checked": "2026-12-28",
+  "codeInputs": {
+    "efflux_reference.py": "9fc8dfa66b06ed16b04e3ddee3181f747a5e67631900ca1bd6528cb477754b43"
+  },
+  "companionSources": {
+    "hellinger.pdf": {
+      "location": "Table 2, page 16",
+      "sha256": "c4e09f04da1e78d2ae0491da5f23e799b667abdfcf24dfb8c5fc20ae4603e3fa",
+      "url": "https://repo.lib.semmelweis.hu/bitstream/handle/123456789/259/hellingereva.t%C3%A9zis_angol.pdf?sequence=5"
+    },
+    "thesis.pdf": {
+      "location": "Table 13, page 81",
+      "sha256": "cb8b2cf1d1aeea5c303ec73a77a180fa1fe84ca0166d2a7260358264400ee477",
+      "url": "https://repo.lib.semmelweis.hu/bitstream/handle/123456789/259/hellingereva.d2.pdf?sequence=1"
+    }
+  },
+  "indexSnapshot": {
+    "16": {
+      "doi": "10.1124/dmd.107.017434",
+      "hasSuppl": "N",
+      "openLocation": false,
+      "pmid": "17962372"
+    },
+    "19": {
+      "doi": "10.1016/j.ejpb.2012.07.020",
+      "hasSuppl": "N",
+      "openLocation": false,
+      "pmid": "22906709"
+    },
+    "27": {
+      "doi": "10.1124/jpet.102.039255",
+      "hasSuppl": "N",
+      "openLocation": false,
+      "pmid": "12438524"
+    },
+    "30": {
+      "doi": "10.1007/s11095-008-9632-1",
+      "hasSuppl": "N",
+      "openLocation": false,
+      "pmid": "18523872"
+    },
+    "31": {
+      "doi": "10.2174/1389201019666180308091855",
+      "hasSuppl": "N",
+      "openLocation": false,
+      "pmid": "29521222"
+    },
+    "33": {
+      "doi": "10.1007/s11095-006-9149-4",
+      "hasSuppl": "N",
+      "openLocation": false,
+      "pmid": "17180728"
+    },
+    "37": {
+      "doi": "10.1124/dmd.114.058248",
+      "hasSuppl": "N",
+      "openLocation": false,
+      "pmid": "24989889"
+    },
+    "49": {
+      "doi": "10.1016/j.xphs.2020.09.039",
+      "hasSuppl": "N",
+      "openLocation": true,
+      "pmid": "33007277"
+    },
+    "51": {
+      "doi": "10.1021/mp050088t",
+      "hasSuppl": "N",
+      "openLocation": false,
+      "pmid": "16686368"
+    },
+    "6": {
+      "doi": "10.1016/j.ijpharm.2007.05.057",
+      "hasSuppl": "N",
+      "openLocation": false,
+      "pmid": "17624703"
+    },
+    "8": {
+      "doi": "10.1124/dmd.31.3.312",
+      "hasSuppl": "N",
+      "openLocation": false,
+      "pmid": "12584158"
+    },
+    "9": {
+      "doi": "10.1124/dmd.104.002477",
+      "hasSuppl": "N",
+      "openLocation": false,
+      "pmid": "15616150"
+    }
+  },
+  "linkRosterSHA256": "af81d13542e61b2d26f0b2427a31b0bb4fa1db590124b2c9ba0d4ae92352356e",
+  "publicInputs": {
+    "bbb-atlas-sources.json": "62b1c0ab8c6f906ccb236627a29f7b07efa2e252ee69e50fa10d1b0fba5efab1",
+    "efflux-reference.json": "38ea218213c424d0fda6bbb4fba98fd0efbba9aa266d368eae5ba86def234bb9",
+    "membrane-citations.json": "eea3d7ca878babf6b73d5fe62d5887b6f510ce2f08802123e8912b985684ccca",
+    "membrane-panels.json": "178606aa31937c40f40b0dbc282617d9c8d6db0128ed36fb8dc315039e591b6c"
+  },
+  "schema": "oxiranyl-arm-inputs/1",
+  "transcriptionSHA256": "45e1707d93f1a996b98d578b9175658f7da8757e22f863b438d0baeae9b49e01"
+}

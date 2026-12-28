@@ -4,6 +4,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Current state
 
+* [Original assay trace](../docs/assay-arms.md) after the installed 0.105.0 build at `3e1ad61`. All 12 publication records were reconciled. Only one of 28 observations inherits a complete directional check. No fully documented pair among 17 links. Keep the differing abstract value and the raw versus corrected tie unresolved. No eligibility or installation changes. Start with the [audit scope](../docs/roadmap-assay-arms.md) before any new approvals.
+
 * **0.105.0 (73)** · [Compare assays](../docs/evidence-0105.md) and [checks](../docs/roadmap-0105-spec.md). New route 55 and evidence page 11. Editable invented pairs and reviewed membrane summaries only. Keep controls out of projects, models and historical evidence. The 0.105.0 readiness inventory adds one assay claim to the prior nine. All admissions remain zero. Next priority is independent matched observations. Never infer replication from a publication count. Confirm installed metadata against the delivery report before resuming.
 
 * [Membrane and efflux evidence](../docs/membrane-panels.md) follows [the audit plan](../docs/roadmap-membrane.md). Of 29 historical links to 18 MDR1 retests, one has a confirmed nominal concentration match. The primary paper confirms 10 µM by visual inspection on p. 318. All nine linked ratios check out. This is arithmetic agreement. Protocol transfer and independent validation remain unverified. Source-only, no new predictions or installation.

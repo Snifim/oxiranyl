@@ -1,0 +1,75 @@
+{
+  "abstract": {
+    "correctedAutomatically": false,
+    "differentAtPrintedPrecision": 1,
+    "observations": 1,
+    "sameCutoffSide": 1
+  },
+  "admissions": 0,
+  "byTarget": {
+    "BCRP": {
+      "bothSidesDocumented": 0,
+      "completeRawDirections": 0,
+      "links": 5,
+      "neitherSideDocumented": 5,
+      "observations": 10,
+      "onlyPartial": 0,
+      "paperPairs": 3,
+      "rowPairings": 5,
+      "structures": 4,
+      "unresolvedLinks": 5
+    },
+    "MDR1/Pgp": {
+      "bothSidesDocumented": 0,
+      "completeRawDirections": 1,
+      "links": 12,
+      "neitherSideDocumented": 11,
+      "observations": 18,
+      "onlyPartial": 1,
+      "paperPairs": 6,
+      "rowPairings": 12,
+      "structures": 8,
+      "unresolvedLinks": 12
+    }
+  },
+  "companion": {
+    "independentlyIdentifiedColumns": 0,
+    "matchesBoth": 1,
+    "matchesCorrected": 1,
+    "matchesDirect": 4,
+    "observations": 4
+  },
+  "coverage": {
+    "bothSidesDocumented": 0,
+    "completeRawDirections": 1,
+    "links": 17,
+    "neitherSideDocumented": 16,
+    "observations": 28,
+    "onlyPartial": 1,
+    "rowPairings": 17,
+    "unresolvedLinks": 17
+  },
+  "independentPairsEstablished": 0,
+  "inputsSHA256": "d3954eb00a03932fe06f57938a9466239caf078486a40cf96ecef25fee6001ec",
+  "publications": {
+    "fullTextFlaggedOpen": 1,
+    "papers": 12,
+    "supplementalFlags": {
+      "N": 12
+    }
+  },
+  "readingOrder": {
+    "choices": 792,
+    "highestLinkCoverage": 12,
+    "oneSet": [
+      6,
+      19,
+      27,
+      37,
+      49
+    ],
+    "tiedSets": 1
+  },
+  "schema": "oxiranyl-assay-arms/1",
+  "scope": "Open source review plus one earlier arithmetic check. No new complete directional arms."
+}

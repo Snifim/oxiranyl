@@ -1,0 +1,147 @@
+{
+  "confirmedInterventionPairs": 0,
+  "crosswalk": {
+    "blankIntervention": 18,
+    "deficientLogPsExact": {
+      "compatible": 17,
+      "review": 0,
+      "total": 18,
+      "unassessed": 1
+    },
+    "names": 18,
+    "originalDeficientRows": 18,
+    "originalWithoutUniqueLink": 1,
+    "rows": 36
+  },
+  "earlierStudy": {
+    "doi": "10.1016/j.ejps.2009.06.009",
+    "reference": "R11",
+    "sha256": "eda34749eb0423e05cdc8d32de836c66dae8e3ee31463a8cac3d976625751a8c"
+  },
+  "external": {
+    "blankIntervention": 77,
+    "distinctNames": 45,
+    "explicitMdr1aDeficient": 4,
+    "nameReferenceLinks": 75,
+    "psLogCheck": {
+      "compatible": 85,
+      "review": 0,
+      "total": 85,
+      "unassessed": 0
+    },
+    "references": 28,
+    "rows": 85
+  },
+  "externalR11": 6,
+  "externalRowDisposition": {
+    "bothSeparately": 4,
+    "citationOnly": 47,
+    "nameOnly": 0,
+    "neither": 11,
+    "sameLink": 23
+  },
+  "independentReplicationsVerified": 0,
+  "neitherAlsoInSmith": {
+    "distinctNames": 2,
+    "rows": 7
+  },
+  "neitherNames": 6,
+  "neitherSourceTriage": {
+    "R29": {
+      "evidence": "Abstract",
+      "rows": 2,
+      "unresolved": "Multiple media and perfusion flows. Resolve the exact arm and prior reuse.",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/6476141/"
+    },
+    "R78": {
+      "evidence": "Abstract",
+      "rows": 1,
+      "unresolved": "Intracarotid injection. Distinguish uptake kinetics from perfusion PS.",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/1190324/"
+    },
+    "R79": {
+      "evidence": "Bibliographic record",
+      "rows": 1,
+      "unresolved": "Protocol, animal provenance and specific table unresolved.",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/827606/"
+    },
+    "R80": {
+      "evidence": "Methods overview, abstract",
+      "rows": 1,
+      "unresolved": "Trace the observation to its primary experiment.",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/24981621/"
+    },
+    "R81": {
+      "evidence": "Bibliographic record",
+      "rows": 3,
+      "unresolved": "Original method and provenance unresolved for the three observations.",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/466480/"
+    },
+    "R82": {
+      "evidence": "Abstract",
+      "rows": 1,
+      "unresolved": "Separate rat perfusion from mouse injection, formulation and verapamil arm.",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/10727512/"
+    },
+    "R84": {
+      "evidence": "Abstract",
+      "rows": 1,
+      "unresolved": "Verify parent control versus analogue and the rat perfusion readout.",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/15689167/"
+    },
+    "R87": {
+      "evidence": "Abstract",
+      "rows": 1,
+      "unresolved": "Disambiguate IV and carotid perfusion arms and marker corrections.",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/9593963/"
+    }
+  },
+  "pooled": {
+    "blankIntervention": 190,
+    "distinctNames": 109,
+    "explicitMdr1aDeficient": 58,
+    "nameReferenceLinks": 194,
+    "psLogCheck": {
+      "compatible": 282,
+      "review": 0,
+      "total": 282,
+      "unassessed": 0
+    },
+    "references": 47,
+    "rows": 282
+  },
+  "primary": "0.24",
+  "propertyRoster": 108,
+  "schema": "oxiranyl-perfusion-lineage/1",
+  "scope": "Article-local case-folded names and citations. Blank intervention is unknown. D and L labels remain separate. Shared sources cannot establish sample reuse. No predictions tested.",
+  "sharedCitations": 20,
+  "sharedLinks": 22,
+  "sharedNames": 17,
+  "smithSource": {
+    "doi": "10.1186/s12987-024-00584-y",
+    "sha256": "795122eecc03fe3c983e7a5c1c6d736b42290f8ea021aeef255a9381e6d374b6"
+  },
+  "source": {
+    "archive": "https://pmc-oa-opendata.s3.amazonaws.com/PMC3034772.1/PMC3034772.1.xml",
+    "doi": "10.1007/s11095-010-0280-x",
+    "sha256": "d9bd8f5ec9384c98b2ff7ec48dc891733bdb6cd323a0babb3493c00e82851303"
+  },
+  "training": {
+    "blankIntervention": 113,
+    "distinctNames": 81,
+    "explicitMdr1aDeficient": 54,
+    "nameReferenceLinks": 141,
+    "psLogCheck": {
+      "compatible": 197,
+      "review": 0,
+      "total": 197,
+      "unassessed": 0
+    },
+    "references": 39,
+    "rows": 197
+  },
+  "trainingAdmissions": 0,
+  "trainingDeficientExternalBlankLinks": 16,
+  "trainingR11": 30,
+  "validationAdmissions": 0
+}

@@ -4,6 +4,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Current state
 
+* The tested 0.104.0 app at `72955e3` is installed with a verified 0.103.0 backup. The [perfusion follow-up](../docs/perfusion-transfer.md) is a source audit only. Of 85 published comparison observations, 74 share a cited source with the training set. Keep all 85 out of any independent evaluation pending experiment-level review. No additional installation.
+
 * **0.104.0 (72)** · [Guide and methods](../docs/evidence-0104.md), [design and checks](../docs/roadmap-0104-spec.md). Main implemented the BBB guide and audit after Science and Graphics advice. Direct QA checked numerical failure paths. No change to predictor 0.24, sealed inputs, installer runtime or CP-17 hold. No private studies.
 * [Endpoint survey](../docs/bbb-atlas.md) and [rat audit](../docs/bbb-repeats.md) from after 0.103.0 now included. Seventeen recurring rat structures gave 23 comparisons without verified matched replication. Smith Tables 2 and 3 have 78 rows each. Sixty-seven Table 3 rows are complete and arithmetically compatible throughout. No training or validation admissions. Preserve the three missing comparisons and eight complete rows with flags. Recover experiment provenance, media, sample origins and uncertainty before considering an independent evaluation.
 * Keep the [ChEMBL and ZINC-22 research](../docs/evidence-0103.md) separate. The 0.104.0 readiness snapshot adds the perfusion claim and preserves all eight prior claims. It is a development inventory. Confirm local bundle version from actual delivery evidence before any installation.

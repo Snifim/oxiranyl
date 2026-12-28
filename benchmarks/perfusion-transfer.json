@@ -1,0 +1,76 @@
+{
+  "clearanceRatio": {
+    "compatible": 19,
+    "review": 0,
+    "total": 19,
+    "unassessed": 0
+  },
+  "comparator": {
+    "doi": "10.1186/s12987-024-00584-y",
+    "sha256": "795122eecc03fe3c983e7a5c1c6d736b42290f8ea021aeef255a9381e6d374b6"
+  },
+  "durationInRange": {
+    "compatible": 3,
+    "review": 1,
+    "total": 4,
+    "unassessed": 0
+  },
+  "explicitNameAliases": 1,
+  "flowAssumption": 430,
+  "flowChecks": {
+    "deficient": {
+      "atOrAboveHistorical": 3,
+      "inversionUnavailable": 0,
+      "meanAtOrAboveAssumption": 0,
+      "meanPlusSDAtOrAboveAssumption": 1
+    },
+    "wildType": {
+      "atOrAboveHistorical": 3,
+      "inversionUnavailable": 0,
+      "meanAtOrAboveAssumption": 0,
+      "meanPlusSDAtOrAboveAssumption": 0
+    }
+  },
+  "forwardArithmetic": "Matched paired counts by mapping printed log PS back to clearance with expm1.",
+  "genotypePairs": 19,
+  "historicalMarker": 255,
+  "matchedIndependentReplicationsVerified": 0,
+  "noDerivedRow": 1,
+  "noUptakePair": 0,
+  "postHocHistorical": {
+    "scope": "Exploratory sensitivity only. Never choose a separate flow by row.",
+    "studyLogPs": {
+      "compatible": 15,
+      "review": 0,
+      "total": 18,
+      "unassessed": 3
+    },
+    "transitions430to255": {
+      "compatible/compatible": 9,
+      "compatible/unassessed": 1,
+      "review/compatible": 6,
+      "review/unassessed": 2
+    }
+  },
+  "primary": "0.24",
+  "schema": "oxiranyl-perfusion-transfer/1",
+  "scope": "Retrospective arithmetic and protocol screen. Conditional on a fixed assumed flow. SD stress checks are descriptive. Neither distinct genotypes nor derived values count as replication.",
+  "sharedCasefoldedNames": 4,
+  "smithTable2": 78,
+  "source": {
+    "doi": "10.1016/j.ejps.2009.06.009",
+    "pdf": "https://www.richardbeliveau.org/wp-content/uploads/245.Dagenais.pdf",
+    "reader": "pdfplumber 0.11.9",
+    "sha256": "eda34749eb0423e05cdc8d32de836c66dae8e3ee31463a8cac3d976625751a8c"
+  },
+  "studyLogPs": {
+    "compatible": 10,
+    "review": 8,
+    "total": 18,
+    "unassessed": 0
+  },
+  "timeMassDivisor": 6000,
+  "trainingAdmissions": 0,
+  "units": "Kin in mL/100 g/min. PS in mL/g/s before taking log10.",
+  "validationAdmissions": 0
+}

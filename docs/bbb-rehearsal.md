@@ -48,3 +48,11 @@ An authorized party must resolve the following outside this development workspac
 | Decision | Independent scientific assessment, signed review of the exact revision and explicit researcher authorization. Keep all unresolved claims on hold |
 
 Do not repurpose an inspected source as an untouched holdout. A later predictor needs its own prospective assessment. The [existing source audit](evidence-093.md) and research restrictions remain in force.
+
+## Lab exercise in 0.99.1
+
+For the [interactive display](evidence-0991.md) append `--display` to the approved invented-only CLI. Compare its JSON to [the packaged projection](../benchmarks/paired-0991.json). The claim inventory binds the exercise source, frozen protocol, test files and projection by digest. The standard suite checks these bindings without resampling.
+
+The mock plan contains an opaque batch identifier, IDs, invented structure tokens and protocol identity. No digest of hidden labels goes to the analyst. A separate fictional witness retains the original crosswalk commitment and both receipts. Cross-batch replay, conflicting parent identity for the same object, altered hidden rows and inconsistent scores for one object invalidate a comparison. A developer could replace the entire witness. Only independent custody can address this limitation.
+
+The two permitted mock assay definitions are fixed before screening. The full crosswalk enters linkage first. Ineligible bridges can hold records in either stratum. Only then are duplicate representatives and separate eligible strata reported. The lab display uses the first mock assay only. Bounds are also withheld for metrics with fewer than two contributing components. This is a reporting safeguard. It does not establish replication, power or effective sample size. The frozen protocol and sensitivity question remain unchanged.

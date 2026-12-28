@@ -61,7 +61,7 @@ FEATURES = {
                     "test_solvent_controls.SolventControls.test_planned_temperatures_and_reviewed_seeds",
                     "test_solvent_controls.SolventControls.test_npt_readings_are_distinct_and_scoped"),
 }
-BASE = "1e5d4db75c910456d3d2591774b8ba8232c81ec6"
+BASE = "5ddf1afc0bf940361ab8827dd6dac2ab167840b0"
 
 
 def check_log(text, run, relative_root):
@@ -78,7 +78,7 @@ def corroborate_log(root, run):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-099.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0991.json"))
     expected={"reproducibility","SAR","BBB","auxiliary","poses","selection","sampling","release"}
     rows=claims["claims"]
     require(claims["schema"]=="oxiranyl-readiness/1" and len(rows)==len(expected)
@@ -92,6 +92,13 @@ def readiness():
         require(not path.is_absolute() and ".." not in path.parts and path.parts[0] in
                 ("docs","tests","benchmarks","examples","native"),"Expected repository evidence")
         require(sha(review_gate.read(ROOT/path))==row["sha256"],"Stale claim source")
+    exercise = claims["fictionalControls"]
+    expected = {"benchmarks/paired-0991.json","tests/bbb_rehearsal.py","tests/check_bbb_rehearsal.py",
+                "benchmarks/bbb_intake.py","benchmarks/bbb_reporting.py","docs/bbb-026-protocol.md"}
+    require(exercise["confirmatoryEligible"] is False and set(exercise["files"]) == expected,
+            "Unexpected lab exercise scope")
+    for path in expected:
+        require(sha(review_gate.read(ROOT/path)) == exercise["files"][path], "Stale exercise artifact")
     return claims
 
 

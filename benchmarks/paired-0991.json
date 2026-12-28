@@ -1,0 +1,1910 @@
+{
+  "candidate": "0.25",
+  "cases": {
+    "allCandidateDeferred": {
+      "bootstrapDraws": 10000,
+      "bootstrapSeed": 260,
+      "calibration": {
+        "candidate": {
+          "auc": 0.7916666666666666,
+          "brier": 0.22464285714285714,
+          "tenths": [
+            {
+              "components": 0,
+              "index": 0,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 1,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 2,
+              "largestComponent": 1,
+              "majorityFromOneComponent": true,
+              "n": 1,
+              "observed": 0.0,
+              "predicted": 0.2,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 3,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 4,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 5,
+              "largestComponent": 1,
+              "majorityFromOneComponent": true,
+              "n": 1,
+              "observed": 0.0,
+              "predicted": 0.5,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 6,
+              "largestComponent": 1,
+              "majorityFromOneComponent": true,
+              "n": 1,
+              "observed": 0.0,
+              "predicted": 0.6,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 7,
+              "largestComponent": 1,
+              "majorityFromOneComponent": true,
+              "n": 1,
+              "observed": 1.0,
+              "predicted": 0.75,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 8,
+              "largestComponent": 1,
+              "majorityFromOneComponent": true,
+              "n": 1,
+              "observed": 1.0,
+              "predicted": 0.8,
+              "sparse": true
+            },
+            {
+              "components": 2,
+              "index": 9,
+              "largestComponent": 1,
+              "majorityFromOneComponent": false,
+              "n": 2,
+              "observed": 0.5,
+              "predicted": 0.9,
+              "sparse": true
+            }
+          ]
+        },
+        "primary": {
+          "auc": 0.5416666666666666,
+          "brier": 0.33285714285714285,
+          "tenths": [
+            {
+              "components": 0,
+              "index": 0,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 1,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 2,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 3,
+              "largestComponent": 2,
+              "majorityFromOneComponent": true,
+              "n": 2,
+              "observed": 0.5,
+              "predicted": 0.3,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 4,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 5,
+              "largestComponent": 1,
+              "majorityFromOneComponent": true,
+              "n": 1,
+              "observed": 0.0,
+              "predicted": 0.5,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 6,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 7,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 8,
+              "largestComponent": 2,
+              "majorityFromOneComponent": true,
+              "n": 2,
+              "observed": 0.5,
+              "predicted": 0.8,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 9,
+              "largestComponent": 2,
+              "majorityFromOneComponent": true,
+              "n": 2,
+              "observed": 0.5,
+              "predicted": 0.9,
+              "sparse": true
+            }
+          ]
+        }
+      },
+      "cellReasons": {
+        "0-0-2": {
+          "candidate": {
+            "lowSimilarity": 1
+          },
+          "primary": {}
+        },
+        "0-1-2": {
+          "candidate": {
+            "lowSimilarity": 2
+          },
+          "primary": {}
+        },
+        "0-2-2": {
+          "candidate": {
+            "lowSimilarity": 1
+          },
+          "primary": {
+            "intermediateScore": 1
+          }
+        },
+        "1-0-2": {
+          "candidate": {
+            "lowSimilarity": 1
+          },
+          "primary": {}
+        },
+        "1-1-2": {
+          "candidate": {
+            "lowSimilarity": 2
+          },
+          "primary": {}
+        },
+        "1-2-2": {
+          "candidate": {
+            "featureFailure": 1
+          },
+          "primary": {
+            "intermediateScore": 1
+          }
+        }
+      },
+      "classSupport": [
+        {
+          "components": 4,
+          "effectiveSizeVerified": false,
+          "label": 0,
+          "largestFraction": 0.25,
+          "minimumParentShortfall": 381,
+          "necessarilyBelowMinimum": true,
+          "parents": 4,
+          "parentsPerComponent": {
+            "mock-015": 1,
+            "mock-231": 1,
+            "mock-357": 1,
+            "mock-602": 1
+          }
+        },
+        {
+          "components": 4,
+          "effectiveSizeVerified": false,
+          "label": 1,
+          "largestFraction": 0.25,
+          "minimumParentShortfall": 381,
+          "necessarilyBelowMinimum": true,
+          "parents": 4,
+          "parentsPerComponent": {
+            "mock-015": 1,
+            "mock-231": 1,
+            "mock-357": 1,
+            "mock-602": 1
+          }
+        }
+      ],
+      "commonFinite": 7,
+      "conditionalIntervals": {
+        "candidate": {
+          "auc": {
+            "bounds": [
+              0.25,
+              1.0
+            ],
+            "defined": 9967,
+            "undefined": 33
+          },
+          "brier": {
+            "bounds": [
+              0.06874999999999999,
+              0.3771875
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "calledSensitivity": {
+            "bounds": null,
+            "defined": 0,
+            "undefined": 10000
+          },
+          "calledSpecificity": {
+            "bounds": null,
+            "defined": 0,
+            "undefined": 10000
+          },
+          "coverage": {
+            "bounds": [
+              0.0,
+              0.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleFPR": {
+            "bounds": [
+              0.0,
+              0.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleRecall": {
+            "bounds": [
+              0.0,
+              0.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleTNR": {
+            "bounds": [
+              0.0,
+              0.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "negativeCoverage": {
+            "bounds": [
+              0.0,
+              0.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "positiveCoverage": {
+            "bounds": [
+              0.0,
+              0.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "precision": {
+            "bounds": null,
+            "defined": 0,
+            "undefined": 10000
+          }
+        },
+        "delta": {
+          "auc": {
+            "bounds": [
+              -0.15625,
+              0.5
+            ],
+            "defined": 9967,
+            "undefined": 33
+          },
+          "brier": {
+            "bounds": [
+              -0.32375000000000004,
+              0.09750000000000003
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "calledSensitivity": {
+            "bounds": null,
+            "defined": 0,
+            "undefined": 10000
+          },
+          "calledSpecificity": {
+            "bounds": null,
+            "defined": 0,
+            "undefined": 10000
+          },
+          "coverage": {
+            "bounds": [
+              -1.0,
+              -0.25
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleFPR": {
+            "bounds": [
+              -1.0,
+              0.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleRecall": {
+            "bounds": [
+              -1.0,
+              0.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleTNR": {
+            "bounds": [
+              -0.75,
+              0.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "negativeCoverage": {
+            "bounds": [
+              -1.0,
+              -0.25
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "positiveCoverage": {
+            "bounds": [
+              -1.0,
+              -0.25
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "precision": {
+            "bounds": null,
+            "defined": 0,
+            "undefined": 10000
+          }
+        },
+        "primary": {
+          "auc": {
+            "bounds": [
+              0.25,
+              0.875
+            ],
+            "defined": 9967,
+            "undefined": 33
+          },
+          "brier": {
+            "bounds": [
+              0.27666666666666667,
+              0.3871428571428571
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "calledSensitivity": {
+            "bounds": [
+              0.0,
+              1.0
+            ],
+            "defined": 9967,
+            "undefined": 33
+          },
+          "calledSpecificity": {
+            "bounds": [
+              0.0,
+              1.0
+            ],
+            "defined": 9967,
+            "undefined": 33
+          },
+          "coverage": {
+            "bounds": [
+              0.25,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleFPR": {
+            "bounds": [
+              0.0,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleRecall": {
+            "bounds": [
+              0.0,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleTNR": {
+            "bounds": [
+              0.0,
+              0.75
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "negativeCoverage": {
+            "bounds": [
+              0.25,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "positiveCoverage": {
+            "bounds": [
+              0.25,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "precision": {
+            "bounds": null,
+            "defined": 9360,
+            "undefined": 640
+          }
+        }
+      },
+      "controls": {
+        "alwaysNegative": {
+          "allEligible": {
+            "calledSensitivity": 0.0,
+            "calledSpecificity": 1.0,
+            "coverage": 1.0,
+            "eligibleFPR": 0.0,
+            "eligibleRecall": 0.0,
+            "eligibleTNR": 1.0,
+            "negativeCoverage": 1.0,
+            "positiveCoverage": 1.0,
+            "precision": null
+          },
+          "auc": 0.5,
+          "brier": 0.42857142857142855,
+          "tenths": [
+            {
+              "index": 0,
+              "n": 7,
+              "observed": 0.42857142857142855,
+              "predicted": 0.0,
+              "sparse": true
+            },
+            {
+              "index": 1,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 2,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 3,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 4,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 5,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 6,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 7,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 8,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 9,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            }
+          ]
+        },
+        "inventedDevelopmentPrevalence": {
+          "auc": 0.5,
+          "brier": 0.2742857142857143,
+          "tenths": [
+            {
+              "index": 0,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 1,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 2,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 3,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 4,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 5,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 6,
+              "n": 7,
+              "observed": 0.42857142857142855,
+              "predicted": 0.6,
+              "sparse": true
+            },
+            {
+              "index": 7,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 8,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 9,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            }
+          ]
+        }
+      },
+      "deltaDirection": "candidate minus primary",
+      "effectiveN": null,
+      "eligible": 8,
+      "holds": [
+        "Invented labels and scores",
+        "No independent custody or external study",
+        "Effective size, component adequacy and paired power unverified",
+        "Sensitivity denominator needs adjudication before disclosure"
+      ],
+      "intervalUnit": "intact fictional component",
+      "missed": [
+        "upperDeltaFPRBelowZero",
+        "precision",
+        "coverage",
+        "eligibleRecall",
+        "calledSensitivity"
+      ],
+      "pairedPower": null,
+      "scoreAvailability": [
+        {
+          "bothFailed": 0,
+          "candidateOnly": 0,
+          "common": 4,
+          "eligible": 4,
+          "label": 0,
+          "primaryOnly": 0
+        },
+        {
+          "bothFailed": 0,
+          "candidateOnly": 0,
+          "common": 3,
+          "eligible": 4,
+          "label": 1,
+          "primaryOnly": 1
+        }
+      ],
+      "transitions": {
+        "baseline": {
+          "calledSensitivity": {
+            "denominator": 3,
+            "numerator": 2,
+            "rate": 0.6666666666666666
+          },
+          "calledSpecificity": {
+            "denominator": 3,
+            "numerator": 1,
+            "rate": 0.3333333333333333
+          },
+          "coverage": {
+            "denominator": 8,
+            "numerator": 6,
+            "rate": 0.75
+          },
+          "eligibleFPR": {
+            "denominator": 4,
+            "numerator": 2,
+            "rate": 0.5
+          },
+          "eligibleRecall": {
+            "denominator": 4,
+            "numerator": 2,
+            "rate": 0.5
+          },
+          "eligibleTNR": {
+            "denominator": 4,
+            "numerator": 1,
+            "rate": 0.25
+          },
+          "fn": 1,
+          "fp": 2,
+          "n": 8,
+          "negativeCoverage": {
+            "denominator": 4,
+            "numerator": 3,
+            "rate": 0.75
+          },
+          "positiveCoverage": {
+            "denominator": 4,
+            "numerator": 3,
+            "rate": 0.75
+          },
+          "precision": {
+            "denominator": 4,
+            "numerator": 2,
+            "rate": 0.5
+          },
+          "reasons": {
+            "intermediateScore": 2
+          },
+          "tn": 1,
+          "tp": 2,
+          "uncertain": 2,
+          "uncertainPositive": 1
+        },
+        "candidate": {
+          "calledSensitivity": {
+            "denominator": 0,
+            "numerator": 0,
+            "rate": null
+          },
+          "calledSpecificity": {
+            "denominator": 0,
+            "numerator": 0,
+            "rate": null
+          },
+          "coverage": {
+            "denominator": 8,
+            "numerator": 0,
+            "rate": 0.0
+          },
+          "eligibleFPR": {
+            "denominator": 4,
+            "numerator": 0,
+            "rate": 0.0
+          },
+          "eligibleRecall": {
+            "denominator": 4,
+            "numerator": 0,
+            "rate": 0.0
+          },
+          "eligibleTNR": {
+            "denominator": 4,
+            "numerator": 0,
+            "rate": 0.0
+          },
+          "fn": 0,
+          "fp": 0,
+          "n": 8,
+          "negativeCoverage": {
+            "denominator": 4,
+            "numerator": 0,
+            "rate": 0.0
+          },
+          "positiveCoverage": {
+            "denominator": 4,
+            "numerator": 0,
+            "rate": 0.0
+          },
+          "precision": {
+            "denominator": 0,
+            "numerator": 0,
+            "rate": null
+          },
+          "reasons": {
+            "featureFailure": 1,
+            "lowSimilarity": 7
+          },
+          "tn": 0,
+          "tp": 0,
+          "uncertain": 8,
+          "uncertainPositive": 4
+        },
+        "columns": "candidate",
+        "order": [
+          "negative",
+          "positive",
+          "deferred"
+        ],
+        "rosterSHA256": "4263011a82b4bedb84b85efefb3373a111e836e3c3303edfb59e76c172cde45c",
+        "rows": "baseline",
+        "schema": "oxiranyl-bbb-pairs/1",
+        "trueNegativeClass": [
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            2
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "truePositiveClass": [
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            2
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "values": {
+        "candidate": {
+          "auc": 0.7916666666666666,
+          "brier": 0.22464285714285714,
+          "calledSensitivity": null,
+          "calledSpecificity": null,
+          "coverage": 0.0,
+          "eligibleFPR": 0.0,
+          "eligibleRecall": 0.0,
+          "eligibleTNR": 0.0,
+          "negativeCoverage": 0.0,
+          "positiveCoverage": 0.0,
+          "precision": null
+        },
+        "delta": {
+          "auc": 0.25,
+          "brier": -0.10821428571428571,
+          "calledSensitivity": null,
+          "calledSpecificity": null,
+          "coverage": -0.75,
+          "eligibleFPR": -0.5,
+          "eligibleRecall": -0.5,
+          "eligibleTNR": -0.25,
+          "negativeCoverage": -0.75,
+          "positiveCoverage": -0.75,
+          "precision": null
+        },
+        "primary": {
+          "auc": 0.5416666666666666,
+          "brier": 0.33285714285714285,
+          "calledSensitivity": 0.6666666666666666,
+          "calledSpecificity": 0.3333333333333333,
+          "coverage": 0.75,
+          "eligibleFPR": 0.5,
+          "eligibleRecall": 0.5,
+          "eligibleTNR": 0.25,
+          "negativeCoverage": 0.75,
+          "positiveCoverage": 0.75,
+          "precision": 0.5
+        }
+      }
+    },
+    "mixed": {
+      "bootstrapDraws": 10000,
+      "bootstrapSeed": 260,
+      "calibration": {
+        "candidate": {
+          "auc": 0.7916666666666666,
+          "brier": 0.22464285714285714,
+          "tenths": [
+            {
+              "components": 0,
+              "index": 0,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 1,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 2,
+              "largestComponent": 1,
+              "majorityFromOneComponent": true,
+              "n": 1,
+              "observed": 0.0,
+              "predicted": 0.2,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 3,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 4,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 5,
+              "largestComponent": 1,
+              "majorityFromOneComponent": true,
+              "n": 1,
+              "observed": 0.0,
+              "predicted": 0.5,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 6,
+              "largestComponent": 1,
+              "majorityFromOneComponent": true,
+              "n": 1,
+              "observed": 0.0,
+              "predicted": 0.6,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 7,
+              "largestComponent": 1,
+              "majorityFromOneComponent": true,
+              "n": 1,
+              "observed": 1.0,
+              "predicted": 0.75,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 8,
+              "largestComponent": 1,
+              "majorityFromOneComponent": true,
+              "n": 1,
+              "observed": 1.0,
+              "predicted": 0.8,
+              "sparse": true
+            },
+            {
+              "components": 2,
+              "index": 9,
+              "largestComponent": 1,
+              "majorityFromOneComponent": false,
+              "n": 2,
+              "observed": 0.5,
+              "predicted": 0.9,
+              "sparse": true
+            }
+          ]
+        },
+        "primary": {
+          "auc": 0.5416666666666666,
+          "brier": 0.33285714285714285,
+          "tenths": [
+            {
+              "components": 0,
+              "index": 0,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 1,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 2,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 3,
+              "largestComponent": 2,
+              "majorityFromOneComponent": true,
+              "n": 2,
+              "observed": 0.5,
+              "predicted": 0.3,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 4,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 5,
+              "largestComponent": 1,
+              "majorityFromOneComponent": true,
+              "n": 1,
+              "observed": 0.0,
+              "predicted": 0.5,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 6,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 0,
+              "index": 7,
+              "largestComponent": 0,
+              "majorityFromOneComponent": false,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 8,
+              "largestComponent": 2,
+              "majorityFromOneComponent": true,
+              "n": 2,
+              "observed": 0.5,
+              "predicted": 0.8,
+              "sparse": true
+            },
+            {
+              "components": 1,
+              "index": 9,
+              "largestComponent": 2,
+              "majorityFromOneComponent": true,
+              "n": 2,
+              "observed": 0.5,
+              "predicted": 0.9,
+              "sparse": true
+            }
+          ]
+        }
+      },
+      "cellReasons": {
+        "0-1-2": {
+          "candidate": {
+            "intermediateScore": 1
+          },
+          "primary": {}
+        },
+        "0-2-2": {
+          "candidate": {
+            "intermediateScore": 1
+          },
+          "primary": {
+            "intermediateScore": 1
+          }
+        },
+        "1-1-2": {
+          "candidate": {
+            "lowSimilarity": 1
+          },
+          "primary": {}
+        },
+        "1-2-2": {
+          "candidate": {
+            "featureFailure": 1
+          },
+          "primary": {
+            "intermediateScore": 1
+          }
+        }
+      },
+      "classSupport": [
+        {
+          "components": 4,
+          "effectiveSizeVerified": false,
+          "label": 0,
+          "largestFraction": 0.25,
+          "minimumParentShortfall": 381,
+          "necessarilyBelowMinimum": true,
+          "parents": 4,
+          "parentsPerComponent": {
+            "mock-015": 1,
+            "mock-231": 1,
+            "mock-357": 1,
+            "mock-602": 1
+          }
+        },
+        {
+          "components": 4,
+          "effectiveSizeVerified": false,
+          "label": 1,
+          "largestFraction": 0.25,
+          "minimumParentShortfall": 381,
+          "necessarilyBelowMinimum": true,
+          "parents": 4,
+          "parentsPerComponent": {
+            "mock-015": 1,
+            "mock-231": 1,
+            "mock-357": 1,
+            "mock-602": 1
+          }
+        }
+      ],
+      "commonFinite": 7,
+      "conditionalIntervals": {
+        "candidate": {
+          "auc": {
+            "bounds": [
+              0.25,
+              1.0
+            ],
+            "defined": 9967,
+            "undefined": 33
+          },
+          "brier": {
+            "bounds": [
+              0.06874999999999999,
+              0.3771875
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "calledSensitivity": {
+            "bounds": null,
+            "defined": 9395,
+            "undefined": 605
+          },
+          "calledSpecificity": {
+            "bounds": null,
+            "defined": 9395,
+            "undefined": 605
+          },
+          "coverage": {
+            "bounds": [
+              0.0,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleFPR": {
+            "bounds": [
+              0.0,
+              0.75
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleRecall": {
+            "bounds": [
+              0.0,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleTNR": {
+            "bounds": [
+              0.0,
+              0.75
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "negativeCoverage": {
+            "bounds": [
+              0.0,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "positiveCoverage": {
+            "bounds": [
+              0.0,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "precision": {
+            "bounds": null,
+            "defined": 9395,
+            "undefined": 605
+          }
+        },
+        "delta": {
+          "auc": {
+            "bounds": [
+              -0.15625,
+              0.5
+            ],
+            "defined": 9967,
+            "undefined": 33
+          },
+          "brier": {
+            "bounds": [
+              -0.32375000000000004,
+              0.09750000000000003
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "calledSensitivity": {
+            "bounds": null,
+            "defined": 9395,
+            "undefined": 605
+          },
+          "calledSpecificity": {
+            "bounds": null,
+            "defined": 9395,
+            "undefined": 605
+          },
+          "coverage": {
+            "bounds": [
+              -0.75,
+              0.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleFPR": {
+            "bounds": [
+              -1.0,
+              0.5
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleRecall": {
+            "bounds": [
+              -0.75,
+              0.75
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleTNR": {
+            "bounds": [
+              -0.75,
+              0.75
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "negativeCoverage": {
+            "bounds": [
+              -0.75,
+              0.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "positiveCoverage": {
+            "bounds": [
+              -0.75,
+              0.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "precision": {
+            "bounds": null,
+            "defined": 8788,
+            "undefined": 1212
+          }
+        },
+        "primary": {
+          "auc": {
+            "bounds": [
+              0.25,
+              0.875
+            ],
+            "defined": 9967,
+            "undefined": 33
+          },
+          "brier": {
+            "bounds": [
+              0.27666666666666667,
+              0.3871428571428571
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "calledSensitivity": {
+            "bounds": [
+              0.0,
+              1.0
+            ],
+            "defined": 9967,
+            "undefined": 33
+          },
+          "calledSpecificity": {
+            "bounds": [
+              0.0,
+              1.0
+            ],
+            "defined": 9967,
+            "undefined": 33
+          },
+          "coverage": {
+            "bounds": [
+              0.25,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleFPR": {
+            "bounds": [
+              0.0,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleRecall": {
+            "bounds": [
+              0.0,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "eligibleTNR": {
+            "bounds": [
+              0.0,
+              0.75
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "negativeCoverage": {
+            "bounds": [
+              0.25,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "positiveCoverage": {
+            "bounds": [
+              0.25,
+              1.0
+            ],
+            "defined": 10000,
+            "undefined": 0
+          },
+          "precision": {
+            "bounds": null,
+            "defined": 9360,
+            "undefined": 640
+          }
+        }
+      },
+      "controls": {
+        "alwaysNegative": {
+          "allEligible": {
+            "calledSensitivity": 0.0,
+            "calledSpecificity": 1.0,
+            "coverage": 1.0,
+            "eligibleFPR": 0.0,
+            "eligibleRecall": 0.0,
+            "eligibleTNR": 1.0,
+            "negativeCoverage": 1.0,
+            "positiveCoverage": 1.0,
+            "precision": null
+          },
+          "auc": 0.5,
+          "brier": 0.42857142857142855,
+          "tenths": [
+            {
+              "index": 0,
+              "n": 7,
+              "observed": 0.42857142857142855,
+              "predicted": 0.0,
+              "sparse": true
+            },
+            {
+              "index": 1,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 2,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 3,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 4,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 5,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 6,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 7,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 8,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 9,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            }
+          ]
+        },
+        "inventedDevelopmentPrevalence": {
+          "auc": 0.5,
+          "brier": 0.2742857142857143,
+          "tenths": [
+            {
+              "index": 0,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 1,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 2,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 3,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 4,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 5,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 6,
+              "n": 7,
+              "observed": 0.42857142857142855,
+              "predicted": 0.6,
+              "sparse": true
+            },
+            {
+              "index": 7,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 8,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            },
+            {
+              "index": 9,
+              "n": 0,
+              "observed": null,
+              "predicted": null,
+              "sparse": true
+            }
+          ]
+        }
+      },
+      "deltaDirection": "candidate minus primary",
+      "effectiveN": null,
+      "eligible": 8,
+      "holds": [
+        "Invented labels and scores",
+        "No independent custody or external study",
+        "Effective size, component adequacy and paired power unverified",
+        "Sensitivity denominator needs adjudication before disclosure"
+      ],
+      "intervalUnit": "intact fictional component",
+      "missed": [
+        "upperDeltaFPRBelowZero",
+        "precision",
+        "eligibleFPR",
+        "coverage",
+        "eligibleRecall"
+      ],
+      "pairedPower": null,
+      "scoreAvailability": [
+        {
+          "bothFailed": 0,
+          "candidateOnly": 0,
+          "common": 4,
+          "eligible": 4,
+          "label": 0,
+          "primaryOnly": 0
+        },
+        {
+          "bothFailed": 0,
+          "candidateOnly": 0,
+          "common": 3,
+          "eligible": 4,
+          "label": 1,
+          "primaryOnly": 1
+        }
+      ],
+      "transitions": {
+        "baseline": {
+          "calledSensitivity": {
+            "denominator": 3,
+            "numerator": 2,
+            "rate": 0.6666666666666666
+          },
+          "calledSpecificity": {
+            "denominator": 3,
+            "numerator": 1,
+            "rate": 0.3333333333333333
+          },
+          "coverage": {
+            "denominator": 8,
+            "numerator": 6,
+            "rate": 0.75
+          },
+          "eligibleFPR": {
+            "denominator": 4,
+            "numerator": 2,
+            "rate": 0.5
+          },
+          "eligibleRecall": {
+            "denominator": 4,
+            "numerator": 2,
+            "rate": 0.5
+          },
+          "eligibleTNR": {
+            "denominator": 4,
+            "numerator": 1,
+            "rate": 0.25
+          },
+          "fn": 1,
+          "fp": 2,
+          "n": 8,
+          "negativeCoverage": {
+            "denominator": 4,
+            "numerator": 3,
+            "rate": 0.75
+          },
+          "positiveCoverage": {
+            "denominator": 4,
+            "numerator": 3,
+            "rate": 0.75
+          },
+          "precision": {
+            "denominator": 4,
+            "numerator": 2,
+            "rate": 0.5
+          },
+          "reasons": {
+            "intermediateScore": 2
+          },
+          "tn": 1,
+          "tp": 2,
+          "uncertain": 2,
+          "uncertainPositive": 1
+        },
+        "candidate": {
+          "calledSensitivity": {
+            "denominator": 2,
+            "numerator": 2,
+            "rate": 1.0
+          },
+          "calledSpecificity": {
+            "denominator": 2,
+            "numerator": 1,
+            "rate": 0.5
+          },
+          "coverage": {
+            "denominator": 8,
+            "numerator": 4,
+            "rate": 0.5
+          },
+          "eligibleFPR": {
+            "denominator": 4,
+            "numerator": 1,
+            "rate": 0.25
+          },
+          "eligibleRecall": {
+            "denominator": 4,
+            "numerator": 2,
+            "rate": 0.5
+          },
+          "eligibleTNR": {
+            "denominator": 4,
+            "numerator": 1,
+            "rate": 0.25
+          },
+          "fn": 0,
+          "fp": 1,
+          "n": 8,
+          "negativeCoverage": {
+            "denominator": 4,
+            "numerator": 2,
+            "rate": 0.5
+          },
+          "positiveCoverage": {
+            "denominator": 4,
+            "numerator": 2,
+            "rate": 0.5
+          },
+          "precision": {
+            "denominator": 3,
+            "numerator": 2,
+            "rate": 0.6666666666666666
+          },
+          "reasons": {
+            "featureFailure": 1,
+            "intermediateScore": 2,
+            "lowSimilarity": 1
+          },
+          "tn": 1,
+          "tp": 2,
+          "uncertain": 4,
+          "uncertainPositive": 2
+        },
+        "columns": "candidate",
+        "order": [
+          "negative",
+          "positive",
+          "deferred"
+        ],
+        "rosterSHA256": "4263011a82b4bedb84b85efefb3373a111e836e3c3303edfb59e76c172cde45c",
+        "rows": "baseline",
+        "schema": "oxiranyl-bbb-pairs/1",
+        "trueNegativeClass": [
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            1,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "truePositiveClass": [
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            1,
+            1
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "values": {
+        "candidate": {
+          "auc": 0.7916666666666666,
+          "brier": 0.22464285714285714,
+          "calledSensitivity": 1.0,
+          "calledSpecificity": 0.5,
+          "coverage": 0.5,
+          "eligibleFPR": 0.25,
+          "eligibleRecall": 0.5,
+          "eligibleTNR": 0.25,
+          "negativeCoverage": 0.5,
+          "positiveCoverage": 0.5,
+          "precision": 0.6666666666666666
+        },
+        "delta": {
+          "auc": 0.25,
+          "brier": -0.10821428571428571,
+          "calledSensitivity": 0.33333333333333337,
+          "calledSpecificity": 0.16666666666666669,
+          "coverage": -0.25,
+          "eligibleFPR": -0.25,
+          "eligibleRecall": 0.0,
+          "eligibleTNR": 0.0,
+          "negativeCoverage": -0.25,
+          "positiveCoverage": -0.25,
+          "precision": 0.16666666666666663
+        },
+        "primary": {
+          "auc": 0.5416666666666666,
+          "brier": 0.33285714285714285,
+          "calledSensitivity": 0.6666666666666666,
+          "calledSpecificity": 0.3333333333333333,
+          "coverage": 0.75,
+          "eligibleFPR": 0.5,
+          "eligibleRecall": 0.5,
+          "eligibleTNR": 0.25,
+          "negativeCoverage": 0.75,
+          "positiveCoverage": 0.75,
+          "precision": 0.5
+        }
+      }
+    }
+  },
+  "controlsOnly": true,
+  "independentValidation": false,
+  "mockPrevalence": 0.6,
+  "models": {
+    "candidate": "f304f8f6c687c2f2364a3c5b533d254f106060310bbc2434dc6e426e9813ab0b",
+    "primary": "459471e03d007af59f6d005457f46987a3dfedaa3d1d1ee1b4e4682a806964ea"
+  },
+  "primary": "0.24",
+  "promotionAllowed": false,
+  "protocolDigest": "4e6e4bab44771f319c74f1a3b8d20ffe4f9615202b50e0ef5211bbd95dbce8b6",
+  "rules": {
+    "candidate": {
+      "negative": 0.35,
+      "positive": 0.7,
+      "similarity": 0.21428571428571427
+    },
+    "primary": {
+      "negative": 0.45,
+      "positive": 0.7,
+      "similarity": 0.2177754677754678
+    }
+  },
+  "schema": "oxiranyl-invented-decisions/1",
+  "scope": "Invented scores and labels only. No models run or external validation."
+}

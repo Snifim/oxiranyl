@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.99.1 · build 66
+
+Base 5ddf1afc0bf940361ab8827dd6dac2ab167840b0. Prioritize lab usability. The user has deferred formal release. Read the [lab instructions](../docs/evidence-0991.md) and [decisions](../docs/roadmap-0991-spec.md). Do not move private records into the development build. The new projection uses invented controls only. Software evidence and human feedback cannot authorize model replacement or release. No launch, network service or investigator contact is needed to read the [PI brief](../docs/lab-pilot.html). Keep 0.24 primary and all existing holds.
+
 ## 0.99.0 · build 65
 
 Base 1e5d4db75c910456d3d2591774b8ba8232c81ec6. See [scope and critique](../docs/roadmap-099-spec.md) and [Studies](../docs/evidence-099.md). The packaged offline integration control is `Controls.test_destination_and_evidence` in `tests/check_projects.py`. Use the isolated bundled interpreter and the matching native test executable via `OXIRANYL_INDEX_TEST_BINARY` with the approved synthetic tutorial archive only. No live registry or new searches. Revisions of the same batch are correlated. Scientific claims, reserved cohorts, private use and release remain on hold. Keep 0.24 primary. The local 0.95.0 bundle backup is separate from project backups.

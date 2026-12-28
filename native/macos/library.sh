@@ -61,7 +61,7 @@ install -m 755 "$cache/vina-1.2.7-arm64" "$bundle/Contents/MacOS/vina"
 test "$(lipo -archs "$bundle/Contents/MacOS/vina")" = arm64
 codesign --verify --strict "$bundle/Contents/MacOS/vina"
 cp "$cache/vina-license" "$props/Vina-LICENSE.txt"
-cp docs/bbb-025-credits.md docs/data-091.md docs/evidence-092.md docs/evidence-093.md docs/evidence-094.md docs/evidence-095.md docs/evidence-096.md docs/evidence-097.md docs/evidence-098.md docs/evidence-099.md benchmarks/atlas-091.json benchmarks/bbb-sources.json "$bundle/Contents/Resources/"
+cp docs/bbb-025-credits.md docs/data-091.md docs/evidence-092.md docs/evidence-093.md docs/evidence-094.md docs/evidence-095.md docs/evidence-096.md docs/evidence-097.md docs/evidence-098.md docs/evidence-099.md docs/evidence-0991.md benchmarks/atlas-091.json benchmarks/bbb-sources.json "$bundle/Contents/Resources/"
 cp benchmarks/mac-bbb-024.json chemflow/{bbb_features.py,bbb_research.py,bbb_panel.py,bbb-panel.json.gz,imatinib-graph.json,bbb-policy.json.gz,ligand_review.py} "$props/chemflow/"
 cp benchmarks/mac-bbb.json "$props/chemflow/"
 cp chemflow/{custom.py,mac_study.py,study_plan.py,study_record.py,pose_families.py,local_bbb.py,atom_preview.py,bbb-forest.json.gz,studies.py,sar.py,public-inputs.json} "$props/chemflow/"

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oxiranyl | Lab pilot discussion</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#202528;margin:0 auto;max-width:750px;padding:5% 24px}
+header{border-top:4px solid #235f58;padding-top:1em}header,footer{color:#235f58;font-weight:600}
+h1{font-size:2.05em;line-height:1.12;letter-spacing:-.03em;margin:.5em 0}
+h2{font-size:1.16em;line-height:1.22;margin:1.3em 0 .5em}p{margin:.4em 0}
+section{border-left:3px solid #55847e;padding:.2em 1em;margin-top:1.2em}
+ul{margin:.5em 0;padding-left:1.3em}li{padding-bottom:.36em}
+footer{border-top:1px solid #adc4bf;margin-top:1.5em;padding-top:.8em;font-size:.85em}
+@page{margin:18mm}@media print{body{font-size:11pt;padding:0;max-width:none}h1{font-size:23pt}}
+</style>
+<header>OXIRANYL &nbsp; / &nbsp; PI DISCUSSION BRIEF</header>
+<main>
+<h1>Could we pilot Oxiranyl in the lab?</h1>
+<p>Oxiranyl is a development Mac app for comparing chemical structures, assay measurements, docking poses, molecular dynamics and blood–brain barrier (BBB) predictions. The immediate question is whether it helps us inspect evidence and catch mistakes.</p>
+<section><b>Proposed first step</b>
+<p>Try one exercise with invented records. Have two lab members independently count which false positives were corrected, which were deferred and which were introduced. Compare their counts with the exported report and record anything unclear. No unpublished structures, external labels or model training are needed.</p></section>
+<h2>What can we conclude?</h2>
+<p>The exercise tests whether the report accounts for every example and can be interpreted consistently. Model accuracy on our chemistry remains unknown. Neither a BBB call nor a docking score establishes brain exposure or affinity. The current 0.24 classifier stays primary. Other candidates remain exploratory.</p>
+<h2>Before using our own compounds</h2>
+<ul>
+<li>Which classes of data may be processed, on which institution-approved devices, and under which agreements?</li>
+<li>Where should structures, derived results, exports and backups live? Who may access them and how long should they be kept?</li>
+<li>Who can check local isolation, diagnostics, network access and recovery before sensitive inputs are allowed? Keep unpublished data out of the development checkout, source control, chat and shared reports.</li>
+</ul>
+<h2>If we later want to test a prediction claim</h2>
+<p>An assay specialist could define the endpoint. A statistician could review study grouping, sample size and error thresholds before disclosure. A custodian outside development would need written appointment to hold unseen labels separately until predictions are locked. Those scientific roles are separate from formal software release review.</p>
+</main>
+<footer>Discussion only &nbsp; · &nbsp; No release or research approval requested &nbsp; · &nbsp; Public or synthetic examples only</footer>
+</html>

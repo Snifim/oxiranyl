@@ -54,6 +54,11 @@ class Inventory(unittest.TestCase):
     def test_claim_sources_are_complete_and_unchanged(self):
         data=packet.readiness()
         self.assertFalse(data["scientificPromotion"])
+        for field,value in (("files",{}),("confirmatoryEligible",True)):
+            bad=dict(data,fictionalControls=dict(data["fictionalControls"],**{field:value}))
+            with patch.object(packet.review_gate,"record",return_value=bad):
+                with self.assertRaises(ValueError):
+                    packet.readiness()
         for field,value in [("sha256","0"*64),("owner","")]:
             with patch.object(packet.review_gate,"record",return_value=dict(data,
                     claims=[dict(data["claims"][0],**{field:value}),*data["claims"][1:]])):

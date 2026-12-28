@@ -159,6 +159,14 @@ impl Panel {
         }
     }
 
+    pub fn key(&mut self, key: egui::Key, mut draw: impl FnMut(&mut Ui)) {
+        for pressed in [true, false] {
+            self.frame_events(&mut draw, None, vec![Event::Key {
+                key, physical_key: None, pressed, repeat: false, modifiers: Default::default(),
+            }]);
+        }
+    }
+
     pub fn click(&mut self, name: &str, mut draw: impl FnMut(&mut Ui)) {
         self.show(&mut draw);
         self.click_at(self.label(name).center(), draw);

@@ -11,7 +11,7 @@ from tests import bbb_rehearsal as demo
 
 class InventedComparison(unittest.TestCase):
     def assert_display(self, report, index):
-        display=json.loads(Path("benchmarks/readiness-099.json").read_text())["fictionalControls"]
+        display=json.loads(Path("benchmarks/readiness-0991.json").read_text())["fictionalControls"]
         self.assertIs(display["confirmatoryEligible"],False)
         row=display["cases"][index]
         self.assertEqual(row["called"],report["values"]["candidate"]["coverage"]*report["eligible"])
@@ -22,7 +22,7 @@ class InventedComparison(unittest.TestCase):
         self.assertEqual(row["missed"],report["missed"])
 
     def test_commitments_reject_truth_and_post_lock_changes(self):
-        rows, forecasts, receipts = demo.fiction()
+        rows, forecasts, receipts, prior = demo.fiction()
         plan, _, _ = demo.screen(rows)
         for arm, values in forecasts.items():
             self.assertEqual(demo.freeze(plan,arm,list(reversed(values))),receipts[arm])
@@ -34,10 +34,10 @@ class InventedComparison(unittest.TestCase):
             self.assertNotEqual(target.get(field),value)
             target[field] = value
             with self.subTest(field=field, value=value), self.assertRaises(ValueError):
-                demo.assess(rows,changed,receipts)
+                demo.assess(rows,changed,receipts,prior)
         for case in (forecasts["candidate"][:-1], forecasts["candidate"]+[forecasts["candidate"][0]]):
             with self.assertRaises(ValueError):
-                demo.assess(rows,dict(forecasts,candidate=case),receipts)
+                demo.assess(rows,dict(forecasts,candidate=case),receipts,prior)
         for field, value in (("label",1),("units","different"),("history","unknown"),
                              ("rights",False),("study","paper-0")):
             changed = deepcopy(rows)
@@ -45,12 +45,12 @@ class InventedComparison(unittest.TestCase):
             self.assertNotEqual(target[field],value)
             target[field] = value
             with self.subTest(field=field), self.assertRaises(ValueError):
-                demo.assess(changed,forecasts,receipts)
+                demo.assess(changed,forecasts,receipts,prior)
 
     def test_decision_transitions_and_controls(self):
-        rows, forecasts, receipts = demo.fiction()
-        report = demo.assess(rows,forecasts,receipts)
-        shuffled = demo.assess(list(reversed(rows)),{k:list(reversed(v)) for k,v in forecasts.items()},receipts)
+        rows, forecasts, receipts, prior = demo.fiction()
+        report = demo.assess(rows,forecasts,receipts,prior)
+        shuffled = demo.assess(list(reversed(rows)),{k:list(reversed(v)) for k,v in forecasts.items()},receipts,prior)
         self.assertEqual(report,shuffled)
         self.assert_display(report,0)
         self.assertFalse(report["confirmatoryEligible"])
@@ -134,6 +134,128 @@ class InventedComparison(unittest.TestCase):
         self.assertTrue(bins[0]["sparse"])
         self.assertFalse(bins[1]["sparse"])
         self.assertIsNone(bins[2]["observed"])
+
+
+class PairedControls(unittest.TestCase):
+    def test_separate_roles_swap_and_replay(self):
+        rows, forecasts, receipts, prior = demo.fiction()
+        plan = demo.screen(rows)[0]
+        self.assertEqual(set(plan), {"scope","ids","batch","objects","protocolDigest"})
+        changed = deepcopy(rows)
+        changed[1]["label"] = 1
+        self.assertEqual(demo.screen(changed)[0],plan)
+        with self.assertRaisesRegex(ValueError, "prior lock"):
+            demo.reveal(changed,forecasts,receipts,prior)
+        switched = deepcopy(rows)
+        switched[1]["object"],switched[2]["object"] = switched[2]["object"],switched[1]["object"]
+        with self.assertRaises(ValueError):
+            demo.reveal(switched,forecasts,receipts,prior)
+        with self.assertRaises(ValueError):
+            demo.screen([dict(r, units="MOCK") for r in rows])
+        changed_forecasts = deepcopy(forecasts)
+        for arm in demo.ARMS:
+            changed_forecasts[arm][0]["score"] = .51
+        for batch in ("mock-001","mock-002"):
+            replacement = demo.screen(rows, batch)[0]
+            pair = {a:demo.freeze(replacement,a,values) for a,values in changed_forecasts.items()}
+            with self.assertRaisesRegex(ValueError,"prior lock"):
+                demo.reveal(rows,changed_forecasts,pair,prior)
+        with self.assertRaises(ValueError):
+            demo.freeze(dict(plan,truthDigest="forbidden"),"primary",forecasts["primary"])
+
+    def test_held_object_and_batch_substitution(self):
+        rows, forecasts, receipts, prior = demo.fiction()
+        rows[-1]["object"] = rows[1]["object"]
+        with self.assertRaisesRegex(ValueError,"Conflicting parent"):
+            demo.screen(rows)
+        rows, forecasts, pair, lock = demo.fiction(True)
+        self.assertNotEqual(pair["primary"], receipts["primary"])
+        with self.assertRaisesRegex(ValueError,"prior lock"):
+            demo.reveal(rows,forecasts,dict(pair,primary=receipts["primary"]),lock)
+
+    def test_called_denominator_support(self):
+        for y, measure in ((0,"calledSpecificity"), (1,"calledSensitivity")):
+            rows = [("a",y,0,1,.2,.8),("b",y,2,2,.6,.6)]
+            for arm in (*demo.ARMS,"delta"):
+                self.assertEqual(demo.independent_support(rows,arm,measure),1)
+
+    def test_cross_stratum_screen_and_late_contamination(self):
+        rows, forecasts, _, _ = demo.fiction()
+        rows.append(dict(rows[0], id="mock-900", assay="Other"))
+        plan, ledger, groups = demo.screen(rows)
+        self.assertEqual([len(g) for g in groups.values()],[8,1])
+        self.assertEqual(next(r for r in ledger["rows"] if r["id"]=="mock-998")["representative"],
+                         "mock-805")
+        for a in demo.ARMS:
+            forecasts[a].append(dict(next(v for v in forecasts[a] if v["id"]=="mock-805"),
+                                     id="mock-900"))
+            with self.assertRaisesRegex(ValueError,"Different predictions"):
+                demo.freeze(plan,a,forecasts[a][:-1]+[dict(forecasts[a][-1],score=.42)])
+        pair = {a:demo.freeze(plan,a,values) for a,values in forecasts.items()}
+        prior = demo.witness(rows,plan,pair)
+        strata = demo.reveal(rows,forecasts,pair,prior)["strata"]
+        self.assertEqual([s["eligible"] for s in strata],[8,1])
+        self.assertIsNone(strata[1]["report"]["values"]["primary"]["calledSensitivity"])
+        self.assertIsNone(strata[1]["report"]["values"]["candidate"]["auc"])
+        with self.assertRaises(ValueError):
+            demo.assess(rows,forecasts,pair,prior)
+        rows.append(dict(rows[-1],id="mock-901",study="old",rights=False))
+        with self.assertRaisesRegex(ValueError, "prior lock"):
+            demo.reveal(rows,forecasts,pair,prior)
+        plan, ledger, groups = demo.screen(rows)
+        self.assertEqual([len(g) for g in groups.values()], [6,0])
+        self.assertNotIn("mock-805",plan["ids"])
+        for row in ledger["rows"]:
+            if row["id"] in {"mock-805","mock-900","mock-602"}:
+                self.assertIn("seen or unknown history",row["reasons"])
+
+    def test_no_replication_no_precision(self):
+        neg = ("shared",0,1,0,.9,.1)
+        pos = ("shared",1,1,1,.95,.95)
+        ci = demo.bootstrap([neg,pos])
+        self.assertEqual(ci["delta"]["eligibleFPR"]["defined"],10000)
+        self.assertIsNone(ci["delta"]["eligibleFPR"]["bounds"])
+        self.assertFalse(demo.checks(demo.metrics([neg,pos]),ci)["upperDeltaFPRBelowZero"])
+        self.assertEqual(demo.independent_support([neg]*385+[pos]*385,"delta","eligibleFPR"),1)
+        part = demo.calibration_bins([neg]*31,0)["tenths"][9]
+        self.assertFalse(part["sparse"])
+        self.assertTrue(part["majorityFromOneComponent"])
+
+    def test_asymmetric_missing_scores(self):
+        p = ("a",0,1,2,.9,None)
+        c = ("b",0,2,0,None,.1)
+        neither = ("x",0,2,2,None,None)
+        only_pos = ("d",1,2,1,.55,.9)
+        cases = [p,c,neither]
+        self.assertEqual(demo.availability(cases,0),dict(label=0,eligible=3,common=0,
+            primaryOnly=1,candidateOnly=1,bothFailed=1))
+        self.assertIsNone(demo.metrics(cases)["candidate"]["brier"])
+        self.assertIsNone(demo.metrics(cases+[only_pos])["primary"]["auc"])
+        self.assertAlmostEqual(demo.metrics(cases+[only_pos])["candidate"]["brier"],.01)
+        self.assertAlmostEqual(demo.metrics(cases+[only_pos])["primary"]["eligibleFPR"],1/3)
+
+    def test_exact_boundaries_both_arms(self):
+        for r in demo.RULES.values():
+            lo,hi,sim = r["negative"],r["positive"],r["similarity"]
+            for score, expected in [(lo,0),(math.nextafter(lo,1),2),(math.nextafter(lo,0),0),
+                                    (hi,1),(math.nextafter(hi,0),2),(math.nextafter(hi,1),1)]:
+                self.assertEqual(demo.decision(score,sim,r)[0],expected)
+                self.assertEqual(demo.decision(score,math.nextafter(sim,1),r)[0],expected)
+                self.assertEqual(demo.decision(score,math.nextafter(sim,0),r),(2,"lowSimilarity"))
+            self.assertEqual(demo.decision(None,0.,r),(2,"featureFailure"))
+        limits = dict(precision=.85,coverage=.75,eligibleFPR=.2,eligibleRecall=.8,calledSensitivity=.8)
+        ci = {"delta":{"eligibleFPR":{"bounds":[-.5,-.1]}}}
+        self.assertTrue(all(demo.checks({"candidate":limits},ci).values()))
+
+    def test_display_matches_entire_generated_projection(self):
+        data = json.loads(Path("benchmarks/paired-0991.json").read_bytes())
+        examples = demo.examples()
+        self.assertEqual(json.loads(json.dumps(demo.display(examples),allow_nan=False)),data)
+        self.assertEqual(data["cases"]["mixed"]["cellReasons"]["0-1-2"]["candidate"],
+                         {"intermediateScore":1})
+        for name, example in examples.items():
+            self.assertEqual(example["transitions"]["truePositiveClass"][0],[0,1,0] if name=="mixed" else [0,0,1])
+            self.assertFalse(example["promotionAllowed"])
 
 
 if __name__ == "__main__":

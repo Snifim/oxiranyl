@@ -107,7 +107,7 @@ impl Capture {
         let layout = layers || dashboard || cp17 || header || std::env::args_os().any(|s| s == "--check-052");
         let update = std::env::args_os().any(|s| s == "--check-060");
         let design = std::env::args_os().any(|s| s == "--check-design");
-        let projects=std::env::args_os().any(|s|s=="--check-projects" || s=="--check-091-data");
+        let projects=std::env::args_os().any(|s|s=="--check-projects" || s=="--check-091-data" || s=="--check-bbb-lab");
         (projects || design || motion || contacts || typing || files || worksheet || update || interface
             || repeatability
             || layout
@@ -137,12 +137,21 @@ impl App {
     pub fn render_check(&mut self, ctx: &egui::Context) {
         if self.capture.as_ref().is_some_and(|s| s.projects) {
             use std::io::Write;
+            let lab=std::env::args_os().any(|s|s=="--check-bbb-lab");
             let research=std::env::args_os().any(|s|s=="--check-091-data");
             let t=self.capture.as_mut().unwrap();
             let elapsed=t.capture_started.get_or_insert_with(std::time::Instant::now).elapsed();
             assert!(elapsed.as_secs()<45,"Timed out checking app screen {}",t.step);
             ctx.request_repaint();
-            if research {
+            if lab {
+                if t.frames==0 {
+                    ctx.set_theme(if t.step%2==1 {egui::Theme::Light} else {egui::Theme::Dark});
+                    self.dashboard.evidence.capture_lab(t.step);
+                    self.tab=6;
+                    self.dashboard.inventory=true;
+                    self.dashboard.panel=true;
+                }
+            } else if research {
                 let (step,frame)=(t.step,t.frames);
                 if frame==0 {
                     ctx.set_theme(if step==1 || step==4 {egui::Theme::Light} else {egui::Theme::Dark});
@@ -224,7 +233,7 @@ impl App {
             std::fs::File::create_new(&name).unwrap().write_all(&bytes).unwrap();
             println!("{} · {name}",self.adapter);
             t.capture_started=None;t.capture_request=None;t.frames=0;t.step+=1;
-            if t.step==if research {16} else {8} {
+            if t.step==if lab {4} else if research {16} else {8} {
                 self.capture=None;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }

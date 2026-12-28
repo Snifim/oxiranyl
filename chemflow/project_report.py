@@ -121,6 +121,9 @@ def html(r):
     def h(x):
         return escape(str(x))
 
+    def count(n, singular, plural):
+        return f"{n} {singular if n == 1 else plural}"
+
     counts = r["counts"]
     out = ["""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -134,8 +137,8 @@ small{display:block}h2,h3,h4,h5,small{break-after:avoid}h5{font-size:1rem;margin
            f'<p>{h(r["title"])} · revision {r["rev"]}{" · archived" if r["archived"] else ""}<br>',
            f'Project {h(r["project"])} · State {h(r["state"])} · Record {r["record"]}</p>',
            f'<small>Source SHA-256 {h(r["source"])}<br>Original SHA-256 {h(r["original"])}</small>',
-           f'<h2>{counts["archives"]} archives · {counts["linkedPoses"]} of {counts["poses"]} poses linked</h2>',
-           f'<p>{counts["batches"]} MD batches · {counts["revisions"]} saved revisions</p>',
+           f'<h2>{count(counts["archives"], "archive", "archives")} · {counts["linkedPoses"]} of {count(counts["poses"], "pose", "poses")} linked</h2>',
+           f'<p>{count(counts["batches"], "MD batch", "MD batches")} · {count(counts["revisions"], "saved revision", "saved revisions")}</p>',
            '<p>Saved links in registry order. Revisions can repeat the same runs. Live progress and original '
            'trajectories were not checked. A Vina score cannot establish affinity. Diagnostics cannot '
            'establish equilibration or convergence. Scientific validity remains unassessed.</p>']
@@ -152,7 +155,7 @@ small{display:block}h2,h3,h4,h5,small{break-after:avoid}h5{font-size:1rem;margin
         provenance(a)
         out.append(f'<small>Receptor {h(a["receptor"])}<br>Model {h(a["model"])}</small><ul>')
         for t in a["attempts"]:
-            out.append(f'<li>Run {t["run"]} · Docking seed {t["seed"]} · {h(t["status"])} · {t["count"]} poses</li>')
+            out.append(f'<li>Run {t["run"]} · Docking seed {t["seed"]} · {h(t["status"])} · {count(t["count"], "pose", "poses")}</li>')
         out.append('</ul>')
         for p in a["poses"]:
             out.append(f'<section><h3>Run {p["run"]} · Pose {p["rank"]} · Vina {h(p["score"])} kcal/mol</h3>'
@@ -160,7 +163,7 @@ small{display:block}h2,h3,h4,h5,small{break-after:avoid}h5{font-size:1rem;margin
             if not p["batches"]:
                 out.append("<p>No saved MD link</p>")
             for b in p["batches"]:
-                out.append(f'<h4>Batch {h(b["key"])} · {len(b["snapshots"])} saved revisions</h4>'
+                out.append(f'<h4>Batch {h(b["key"])} · {count(len(b["snapshots"]), "saved revision", "saved revisions")}</h4>'
                            f'<small>Prepared in {h(b["build"])} · {h(b["field"] or "Force field unavailable")}'
                            f'<br>Preparation {h(b["preparation"])}</small>')
                 if b["notes"] is None:

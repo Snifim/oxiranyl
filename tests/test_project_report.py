@@ -69,6 +69,8 @@ class StudyReport(unittest.TestCase):
         for label in ("&lt;script&gt; &amp;", "&lt;warning&gt;", "No saved MD link", "failed", "Historical summary",
                       "Pending", "Warnings unavailable", "default-src 'none'", "Vina -1.2 kcal/mol"):
             self.assertIn(label,html)
+        self.assertIn("1 MD batch · 2 saved revisions", html)
+        self.assertIn("1 archive · 1 of 2 poses linked", html)
         self.assertEqual(html.count("of 5 late NPT readings"),1)
         self.assertNotIn("<script>",html)
         self.assertNotIn("<warning>",html)

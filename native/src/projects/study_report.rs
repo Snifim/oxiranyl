@@ -14,6 +14,17 @@ pub(super) fn matches(reply: &J, project: &J, selected: &str) -> bool {
         && !val(&reply["document"]).is_empty()
 }
 
+fn count(n: &J, singular: &str, plural: &str) -> String {
+    format!(
+        "{n} {}",
+        if n.as_u64() == Some(1) {
+            singular
+        } else {
+            plural
+        }
+    )
+}
+
 pub(super) fn show(ui: &mut Ui, p: &J, state: &J, reply: &J, job: &mut J) {
     let ready = matches(reply, p, val(&state["id"]));
     ui.horizontal_wrapped(|ui| {
@@ -29,21 +40,24 @@ pub(super) fn show(ui: &mut Ui, p: &J, state: &J, reply: &J, job: &mut J) {
         }
     });
     if !ready {
-        ui.weak("Saved records · Check study links to verify this state and see poses with and without MD.");
+        ui.weak("Saved summaries · Unchecked. Choose Check study links to verify this state and see poses with and without MD.");
         results(ui, p, state, true, job);
         return;
     }
     let r = &reply["studyReport"];
     let c = &r["counts"];
     ui.strong(format!(
-        "{} of {} poses linked   ·   {} MD batches   ·   {} saved revisions",
-        c["linkedPoses"], c["poses"], c["batches"], c["revisions"]
+        "{} of {} linked   ·   {}   ·   {}",
+        c["linkedPoses"],
+        count(&c["poses"], "pose", "poses"),
+        count(&c["batches"], "MD batch", "MD batches"),
+        count(&c["revisions"], "saved revision", "saved revisions")
     ));
     ui.weak(format!(
-        "Project v{}   ·   State {}   ·   {} docking archives",
+        "Project v{}   ·   State {}   ·   {}",
         r["rev"],
         short(&r["state"]),
-        c["archives"]
+        count(&c["archives"], "docking archive", "docking archives")
     ));
     ui.weak("Registry order. Revisions can repeat runs. Open Linked batches for current progress. Vina scores cannot establish affinity.");
     if list(&r["archives"]).is_empty() {
@@ -57,8 +71,8 @@ pub(super) fn show(ui: &mut Ui, p: &J, state: &J, reply: &J, job: &mut J) {
                 ui.label("Imported archive · origin unverified");
             }
             for t in list(&a["attempts"]) {
-                ui.label(format!("Run {}   ·   Docking seed {}   ·   {}   ·   {} poses",
-                          t["run"],t["seed"],val(&t["status"]),t["count"]));
+                ui.label(format!("Run {}   ·   Docking seed {}   ·   {}   ·   {}",
+                          t["run"],t["seed"],val(&t["status"]),count(&t["count"], "pose", "poses")));
             }
             for pose in list(&a["poses"]) {
                 ui.push_id(val(&pose["id"]), |ui| {
@@ -75,7 +89,7 @@ pub(super) fn show(ui: &mut Ui, p: &J, state: &J, reply: &J, job: &mut J) {
                         for batch in list(&pose["batches"]) {
                             ui.push_id(val(&batch["key"]), |ui| {
                                 let snapshots = list(&batch["snapshots"]);
-                                ui.strong(format!("MD   ·   {}   ·   {} revisions",val(&batch["key"]),snapshots.len()));
+                                ui.strong(format!("MD   ·   {}",val(&batch["key"])));
                                 if batch["field"].is_string() { ui.weak(val(&batch["field"])); }
                                 if batch["notes"].is_null() { ui.weak("Preparation warnings unavailable"); }
                                 for note in list(&batch["notes"]) { ui.label(val(note)); }

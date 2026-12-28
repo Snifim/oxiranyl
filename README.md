@@ -4,7 +4,7 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
-**0.103.0 Mac lab build · build 71** adds [ChEMBL exposure and ZINC-22 learning](docs/evidence-0103.md) under **BBB** and **Validation → Data & evidence**. Inspect paired rat observations, assay exclusions, coverage and false-positive transitions. The encoder improved reconstruction but missed BBB criteria. The primary 0.24 predictor is unchanged.
+**0.103.0 Mac lab build · build 71** adds [ChEMBL exposure and ZINC-22 learning](docs/evidence-0103.md) under **BBB** and **Validation → Data & evidence**. Inspect paired rat observations, assay exclusions, coverage and false-positive transitions. The encoder improved reconstruction but missed BBB criteria. The primary 0.24 predictor is unchanged. The separate [five-paper source audit](docs/exposure-papers.md) explains why 19 candidate exposure pairs remain outside training.
 
 **0.102.0 Mac lab build · build 70** adds [backbone tubes, traceable ligand edits and a neural comparison](docs/evidence-0102.md). The preview uses isolated MMFF94 relaxation. A changed molecule needs a new docking review and separate parameter checks for MD. The neural candidate missed its development criteria. The 0.24 predictor remains primary.
 

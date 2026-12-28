@@ -1,0 +1,248 @@
+{
+  "aggregate": {
+    "arithmetic": {
+      "jointMouseTable": {
+        "compatible": 2,
+        "disjoint": 3,
+        "examined": 5
+      },
+      "mixedBindingRatioOfMeans": {
+        "compatible": 2,
+        "disjoint": 0,
+        "examined": 2
+      },
+      "mixedBindingReportedRatio": {
+        "compatible": 1,
+        "disjoint": 1,
+        "examined": 2
+      },
+      "reportedFreeConcentrations": {
+        "compatible": 7,
+        "disjoint": 0,
+        "examined": 7
+      },
+      "sameSpeciesBinding": {
+        "compatible": 10,
+        "disjoint": 3,
+        "examined": 13
+      }
+    },
+    "context": {
+      "cassetteContext": 1,
+      "earlySample": 1,
+      "labelConflict": 1,
+      "oralMouseTable": 5,
+      "serialPeakPlasma": 1,
+      "singleAnimalProtocol": 5,
+      "strainInconsistent": 1,
+      "timeConflict": 1,
+      "timeWindow": 2,
+      "unassignedArm": 1
+    },
+    "disposition": {
+      "withhold": 19
+    },
+    "groups": 19,
+    "pair": {
+      "exact": 17,
+      "rounded": 1,
+      "unresolved": 1
+    },
+    "structure": {
+      "match": 10,
+      "unavailable": 9
+    },
+    "total": {
+      "exact": 17,
+      "rounded": 2
+    },
+    "unbound": {
+      "exact": 18,
+      "unresolved": 1
+    }
+  },
+  "independentValidation": false,
+  "ledger": "de7ab25aa1c93ca150a3ad40d1be5636aa76092b80d3219c1ebe890a07f4d12e",
+  "papers": {
+    "a": {
+      "arithmetic": {
+        "sameSpeciesBinding": {
+          "compatible": 6,
+          "disjoint": 0,
+          "examined": 6
+        }
+      },
+      "context": {
+        "cassetteContext": 1,
+        "singleAnimalProtocol": 5
+      },
+      "disposition": {
+        "withhold": 6
+      },
+      "document": "CHEMBL5576133",
+      "doi": "10.1021/acs.jmedchem.4c01193",
+      "groups": 6,
+      "pair": {
+        "exact": 6
+      },
+      "structure": {
+        "match": 6
+      },
+      "total": {
+        "exact": 6
+      },
+      "unbound": {
+        "exact": 6
+      }
+    },
+    "b": {
+      "arithmetic": {
+        "jointMouseTable": {
+          "compatible": 2,
+          "disjoint": 3,
+          "examined": 5
+        },
+        "reportedFreeConcentrations": {
+          "compatible": 5,
+          "disjoint": 0,
+          "examined": 5
+        },
+        "sameSpeciesBinding": {
+          "compatible": 2,
+          "disjoint": 3,
+          "examined": 5
+        }
+      },
+      "context": {
+        "oralMouseTable": 5
+      },
+      "disposition": {
+        "withhold": 5
+      },
+      "document": "CHEMBL5634193",
+      "doi": "10.1021/acsmedchemlett.4c00035",
+      "groups": 5,
+      "pair": {
+        "exact": 5
+      },
+      "structure": {
+        "unavailable": 5
+      },
+      "total": {
+        "exact": 5
+      },
+      "unbound": {
+        "exact": 5
+      }
+    },
+    "c": {
+      "arithmetic": {},
+      "context": {
+        "labelConflict": 1,
+        "serialPeakPlasma": 1,
+        "timeConflict": 1,
+        "unassignedArm": 1
+      },
+      "disposition": {
+        "withhold": 4
+      },
+      "document": "CHEMBL5584303",
+      "doi": "10.1021/acs.jmedchem.4c00190",
+      "groups": 4,
+      "pair": {
+        "exact": 2,
+        "rounded": 1,
+        "unresolved": 1
+      },
+      "structure": {
+        "match": 4
+      },
+      "total": {
+        "exact": 2,
+        "rounded": 2
+      },
+      "unbound": {
+        "exact": 3,
+        "unresolved": 1
+      }
+    },
+    "d": {
+      "arithmetic": {
+        "sameSpeciesBinding": {
+          "compatible": 2,
+          "disjoint": 0,
+          "examined": 2
+        }
+      },
+      "context": {
+        "timeWindow": 2
+      },
+      "disposition": {
+        "withhold": 2
+      },
+      "document": "CHEMBL5252666",
+      "doi": "10.1021/acsmedchemlett.2c00529",
+      "groups": 2,
+      "pair": {
+        "exact": 2
+      },
+      "structure": {
+        "unavailable": 2
+      },
+      "total": {
+        "exact": 2
+      },
+      "unbound": {
+        "exact": 2
+      }
+    },
+    "e": {
+      "arithmetic": {
+        "mixedBindingRatioOfMeans": {
+          "compatible": 2,
+          "disjoint": 0,
+          "examined": 2
+        },
+        "mixedBindingReportedRatio": {
+          "compatible": 1,
+          "disjoint": 1,
+          "examined": 2
+        },
+        "reportedFreeConcentrations": {
+          "compatible": 2,
+          "disjoint": 0,
+          "examined": 2
+        }
+      },
+      "context": {
+        "earlySample": 1,
+        "strainInconsistent": 1
+      },
+      "disposition": {
+        "withhold": 2
+      },
+      "document": "CHEMBL5625242",
+      "doi": "10.1016/j.ejmech.2023.115725",
+      "groups": 2,
+      "pair": {
+        "exact": 2
+      },
+      "structure": {
+        "unavailable": 2
+      },
+      "total": {
+        "exact": 2
+      },
+      "unbound": {
+        "exact": 2
+      }
+    }
+  },
+  "plan": "42f7c5282e148d3a0061fab6c6e157fa452717b3c261095e495519b5de76d27c",
+  "queue": "604cebd806b32f0285c1748dff1b1d302b6f7372afe4a4060133d88d4c9c4005",
+  "rdkit": "2026.09.3",
+  "schema": "oxiranyl-public-exposure-check/1",
+  "sources": "613e718cd891ced9d9e5bdd03ef019394c000bcb9726103b54a1019a3bc59dbc",
+  "trainingAdmissions": 0,
+  "transcription": "33b4313f3190e2e0fb72c08145bfac88744b3f6be13f4ba4a67debe18ae92de0"
+}

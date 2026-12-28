@@ -1,0 +1,94 @@
+{
+  "files": {
+    "a-ident.csv": {
+      "sha256": "3a9eb4a7c3e9d4fdcf3f552b1e9b16355322b28ab70a349181a0a3e7411e1591",
+      "url": "https://ndownloader.figshare.com/files/48203331"
+    },
+    "a-pmc.pdf": {
+      "sha256": "19eaa6537590d852870f87c5a39aff0ce3d86f209fc325f5117f1a107ad8c7ed",
+      "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC11345818.1/PMC11345818.1.pdf"
+    },
+    "a-rec.json": {
+      "sha256": "dc6f5460d3b2f3eeeb454c2d3e1e4c5df11598d5dbf4fd9bb115ba4a45734659",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL5576133&limit=1000"
+    },
+    "a-si.pdf": {
+      "sha256": "aa3fc5f49f0355d09a924411d8fff1d2471dd203791e7d32ab6f9a6195322b47",
+      "url": "https://ndownloader.figshare.com/files/48203328"
+    },
+    "b-main.pdf": {
+      "sha256": "89ff9c2082b459694a11445425f83076a24361af29a4e46cbded0922030fac1a",
+      "url": "https://assets-global.website-files.com/6486ebbeeb4d608c86f87606/6614323e96b72a04777cd292_Burli%20et%20al%202024%20ACS%20MCL%20-%20CVN293.pdf"
+    },
+    "b-rec.json": {
+      "sha256": "be71b4393883ccd475d6db1b007a63b9762b27c18cc277063fb8a55bf4b0bb6e",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL5634193&limit=1000"
+    },
+    "b-si.pdf": {
+      "sha256": "d7110206140bf8e040b80beec7562b7f7f1a5c5e0f54da1a969de4e23bc16aba",
+      "url": "https://ndownloader.figshare.com/files/45483626"
+    },
+    "c-ident.csv": {
+      "sha256": "a83d7ff78f5ce363fcd94fb4ab5619adb9c63b0ff1a7ded896648abdd1496bac",
+      "url": "https://ndownloader.figshare.com/files/48154237"
+    },
+    "c-rec.json": {
+      "sha256": "b05e4af259bc29fdce8a1264e1a1545736e731cfbcfbf42335180ad12ba3f2e1",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL5584303&limit=1000"
+    },
+    "c-si.pdf": {
+      "sha256": "f69d307d0099b7601eaf36c11227780e377af9894e41b6961d107d3c4e56a6cc",
+      "url": "https://ndownloader.figshare.com/files/48154234"
+    },
+    "d-pmc.pdf": {
+      "sha256": "63380a223789ccb05bf0a854fe9b861724c5b74093f87e9b738c2b5da2d6b1b8",
+      "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC10107911.1/PMC10107911.1.pdf"
+    },
+    "d-rec.json": {
+      "sha256": "a99af78c78e06a0e8cd99b96bca99e4b72c0da7f6614576468a798ae168c637f",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL5252666&limit=1000"
+    },
+    "d-si.pdf": {
+      "sha256": "e93ed75c5e87c1cf8db3cad2b4b3a69c749c4e55ddaf35ca857d68f066eb428d",
+      "url": "https://ndownloader.figshare.com/files/39461049"
+    },
+    "e-author.pdf": {
+      "sha256": "d670fb7231733a0a07013e84004562abeeb6650655c9551dc49936eaf275908d",
+      "url": "https://discovery.ucl.ac.uk/10176323/1/De%20Strooper_Bicyclooctanesulfonamides%20as%20PSEN-1%20selective%20GSIs_Revised.pdf"
+    },
+    "e-main.pdf": {
+      "sha256": "ff7cb3247f1ccbc14b4f2662494247bd2672cb1ea1b4380afa509f43a20b20c0",
+      "url": "https://lirias.kuleuven.be/retrieve/82933896-7753-401b-9dac-c0266d821253"
+    },
+    "e-rec.json": {
+      "sha256": "b9eae917c3d648a47d3774d1b1ad48b54384a5051dd4b2bc88b41f934bcf20a4",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL5625242&limit=1000"
+    },
+    "e-si.pdf": {
+      "sha256": "d31bbb39b8e27dc6c211b183df834e0397605c4c70bc48de9c66f14b9a27c754",
+      "url": "https://ars.els-cdn.com/content/image/1-s2.0-S022352342300692X-mmc1.pdf"
+    }
+  },
+  "papers": {
+    "a": {
+      "document": "CHEMBL5576133",
+      "doi": "10.1021/acs.jmedchem.4c01193"
+    },
+    "b": {
+      "document": "CHEMBL5634193",
+      "doi": "10.1021/acsmedchemlett.4c00035"
+    },
+    "c": {
+      "document": "CHEMBL5584303",
+      "doi": "10.1021/acs.jmedchem.4c00190"
+    },
+    "d": {
+      "document": "CHEMBL5252666",
+      "doi": "10.1021/acsmedchemlett.2c00529"
+    },
+    "e": {
+      "document": "CHEMBL5625242",
+      "doi": "10.1016/j.ejmech.2023.115725"
+    }
+  }
+}

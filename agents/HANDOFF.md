@@ -1,12 +1,16 @@
 # Active handoff · 28 December 2026
 
+## Public paper audit after build 71
+
+Base 8adbf3f243c0a152636cda2ff96a18bcea5c2728. The [five-source check](../docs/exposure-papers.md) covered the 19 groups with corroborated fields. Seventeen exact numeric pairs, one rounded pair and one unresolved assignment. All 19 remain withheld. Reconcile compound labels, time points and binding calculations before any future use. Preserve the frozen queue and original article files. No training, cohort access, model installation, app change or scientific promotion. The full main text for source C remains unavailable in the open material checked.
+
 ## Public method audit after build 71
 
 The Mac application is pinned to 5b5bd564e0b76f3fe15b39b0b4b4ec1f961ff590. Post hoc [assay method checks](../docs/exposure-methods.md) are offline tools separate from the installed bundle. Of 47 groups, 31 agree on point dose, route and sampling time. Only 19 also have corroborating structured fields on both sides. Require primary evidence before any further interpretation. Training admissions remain zero. The local review sheet never ships.
 
 ## 0.103.0 · build 71
 
-Base eb09bc9e3ec3e4455dd685219bc52c5bb7992fe1. [Scope and checks](../docs/roadmap-0103-spec.md), [guide](../docs/evidence-0103.md), [frozen analysis](../docs/bbb-0103-plan.md). Keep the 0.24 predictor primary. No candidate met the development criteria. Keep source snapshots and the local review queue out of version control. No training labels came from ChEMBL. Do not combine the older catalog with this inventory. The new panels and exports use aggregate evidence only. Preserve the sealed cohorts, method holds, 0.102.0 backup and open window. No model installation. Seek a separately approved primary-source review of the 47 co-reports outside the two featured assay sets before further modeling. An independent controller and scientific review are outstanding.
+Base eb09bc9e3ec3e4455dd685219bc52c5bb7992fe1. [Scope and checks](../docs/roadmap-0103-spec.md), [guide](../docs/evidence-0103.md), [frozen analysis](../docs/bbb-0103-plan.md). Keep the 0.24 predictor primary. No candidate met the development criteria. Keep source snapshots and the local review queue out of version control. No training labels came from ChEMBL. Do not combine the older catalog with this inventory. The new panels and exports use aggregate evidence only. Preserve the sealed cohorts, method holds, 0.102.0 backup and open window. No model installation. Follow the later paper audit above. The remaining 28 co-reports outside the two featured sets still lack a primary-source review. An independent controller and scientific review are outstanding.
 
 ## 0.102.0 · build 70
 

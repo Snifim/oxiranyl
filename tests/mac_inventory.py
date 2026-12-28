@@ -60,6 +60,8 @@ def sources(rev):
         add("docs/evidence-0102.md", RES+"evidence-0102.md")
     if "evidence-0103.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
         add("docs/evidence-0103.md", RES+"evidence-0103.md")
+    if "evidence-0104.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
+        add("docs/evidence-0104.md", RES+"evidence-0104.md")
     if "evidence-0101.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
         add("docs/evidence-0101.md", RES+"evidence-0101.md")
     if "campaign.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():

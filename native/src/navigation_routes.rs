@@ -15,6 +15,7 @@ pub(crate) const QUICK: &[(usize, &str)] = &[
     (51, "Custom docking  ·  Choose protein or resume setup"),
     (52, "ChEMBL exposure  ·  Brain and plasma"),
     (53, "ZINC-22 learning  ·  BBB comparison"),
+    (54, "Endpoint guide  ·  BBB evidence"),
 ];
 
 fn aliases(id: usize) -> &'static str {
@@ -43,6 +44,7 @@ fn aliases(id: usize) -> &'static str {
         50 => "beta5 beta 5 b5 proteasome subunit",
         51 => "new docking study receptor site",
         52 => "bbb bpr k(p,uu,brain) kpuu kp uu brain exposure unbound partition rat mouse total",
+        54 => "perfusion transport efflux kp passive pampa permeability unbound brain guide",
         53 => "zinc22 representation learning fingerprint encoder neural model",
         _ => "",
     }
@@ -149,9 +151,9 @@ impl App {
                 }
                 self.inspector = true;
             }
-            40 | 49 | 52 | 53 => {
+            40 | 49 | 52 | 53 | 54 => {
                 self.dashboard.open_evidence();
-                self.dashboard.evidence.page = match id { 40 => 7, 52 => 8, 53 => 9, _ => 6 };
+                self.dashboard.evidence.page = match id { 40 => 7, 52 => 8, 53 => 9, 54 => 10, _ => 6 };
                 self.destination(6);
             }
             41 | 42 | 43 | 47 => {
@@ -220,6 +222,8 @@ fn task_search_handles_aliases_and_word_order() {
         (52, "k(p,uu,brain)"),
         (52, "bpr"),
         (53, "zinc22 representation"),
+        (54, "bbb perfusion"),
+        (54, "pampa guide"),
     ] {
         let name = QUICK.iter().find(|p| p.0 == id).unwrap().1;
         assert!(matches(id, name, q));

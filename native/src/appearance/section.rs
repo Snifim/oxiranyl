@@ -32,7 +32,10 @@ pub(crate) fn sections(
             }
             dropdown(ui, id, 218., RichText::new(names[*index]).strong(), |ui| {
                 for (i, label) in names.iter().enumerate() {
-                    ui.selectable_value(index, i, *label);
+                    if ui.selectable_value(index, i, *label).clicked() {
+                        // Keyboard activation has no outside pointer click to dismiss the popup.
+                        ui.memory_mut(|memory| memory.close_popup());
+                    }
                 }
             });
         });

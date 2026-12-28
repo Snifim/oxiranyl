@@ -3,6 +3,7 @@ use super::*;
 mod paired;
 mod balance;
 mod transfer;
+mod endpoints;
 
 const METHODS: [(&str, &str); 3] = [
     ("raw", "Uncalibrated"),
@@ -15,6 +16,7 @@ pub(crate) struct Evidence {
     pub(crate) page: usize,
     exercise: paired::Exercise,
     transfer: transfer::State,
+    guide: endpoints::Guide,
     method: usize,
     choice: usize,
     high: bool,
@@ -304,7 +306,7 @@ fn roadmap_page(ui:&mut Ui) {
     }
 }
 
-const PAGES: [&str; 10] = [
+const PAGES: [&str; 11] = [
     "BBB development",
     "Study limits",
     "logD controls",
@@ -315,6 +317,7 @@ const PAGES: [&str; 10] = [
     "BBB comparison",
     "ChEMBL exposure",
     "ZINC-22 learning",
+    "Endpoint guide",
 ];
 
 impl Evidence {
@@ -330,6 +333,7 @@ impl Evidence {
             "comparisonSelection":balance::selection(self.choice),
             "neuralDevelopment":balance::neural(),
             "brainExposure":transfer::exposure(), "coReportedExposure":transfer::review(), "representationLearning":transfer::learning(),
+            "endpointGuide":self.guide.packet(), "perfusionAudit":endpoints::perfusion(),
             "endpointAudit":transfer::atlas(), "ratRepeatAudit":transfer::rat_repeats(),
             "endpointSources":data::json(include_str!("../../../benchmarks/bbb-atlas-sources.json")),
             "transferSelection":self.transfer.selection(),
@@ -369,6 +373,7 @@ impl Evidence {
             7 => balance::show(ui,&mut self.choice),
             8 => self.transfer.assays(ui),
             9 => self.transfer.models(ui),
+            10 => self.guide.show(ui),
             4 => intake_page(ui,&mut self.excluded_pct,&mut self.extra_design_pct),
             _ => inventory(ui),
         }
@@ -466,6 +471,7 @@ mod tests {
                     "BBB comparison",
                     "ChEMBL exposure",
                     "ZINC-22 learning",
+                    "Endpoint guide",
                     "BBB development",
                 ] {
                     p.section(current,page, &mut draw);

@@ -8,7 +8,7 @@ Public source audit 1 · 28 December 2026 · development work after build 71
 
 * **BBB → Transport and exposure → GI PAMPA** estimates the High class of a gastrointestinal membrane assay. A score is dimensionless. Neither the score nor the laboratory cutoff measures brain concentrations. New reports give the assay ID and units. Historic project downloads keep their original wording.
 * **BBB → ChEMBL exposure** shows repeated molecular structures as you switch between total and unbound ratios. The four-hour infusion card reports animal and citation limitations. Select **Unbound ratio** for the genotype warning. Open **Which membrane was measured?** for study overlap. The preexisting ChEMBL counts are preserved as an inventory, including flagged records.
-* **Export all evidence** includes the aggregate `endpointAudit` and its `endpointSources`. Recheck any conflict in the linked primary tables before interpreting the assay. The runtime uses no network. This describes the source revision and does not replace the installed app.
+* **Export all evidence** includes the aggregate `endpointAudit` and its `endpointSources`. Recheck any conflict in the linked primary tables before interpreting the assay. The runtime uses no network. Build 72 includes this report and the [endpoint guide](evidence-0104.md).
 
 ## Search and selection
 

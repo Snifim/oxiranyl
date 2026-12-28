@@ -4,7 +4,7 @@ Public BBB audit 2 · 28 December 2026 · development source after build 71
 
 **We could verify no independent, protocol-matched replication in this queue.** That conclusion applies to the 17 recurring rat structures identified in the [endpoint survey](bbb-atlas.md). It does not rule out independent experiments elsewhere. The comparison was retrospective. No observations entered model development, evaluation or promotion.
 
-In **BBB → ChEMBL exposure → Unbound ratio**, expand **How were the rat comparisons checked?** The display and the exported `ratRepeatAudit` share the [aggregate](../benchmarks/bbb-rat-repeats.json). The current installed version predates these changes.
+In **BBB → ChEMBL exposure → Unbound ratio**, expand **How were the rat comparisons checked?** The display and the exported `ratRepeatAudit` share the [aggregate](../benchmarks/bbb-rat-repeats.json). This view is included in [build 72](evidence-0104.md).
 
 ## What counted
 

@@ -1,0 +1,173 @@
+{
+  "absentNeutral": 2,
+  "abstractSolutes": 125,
+  "adaptations": "Table extraction, name linkage and arithmetic audit",
+  "admittedForTraining": 0,
+  "admittedForValidation": 0,
+  "assumedSurfaceAreaCm2PerG": 100,
+  "checks": {
+    "PcToPcS": {
+      "assessed": 77,
+      "compatible": 75,
+      "review": 2,
+      "unassessed": 1
+    },
+    "PoToPoS": {
+      "assessed": 78,
+      "compatible": 77,
+      "review": 1,
+      "unassessed": 0
+    },
+    "cvAssumingSD": {
+      "assessed": 78,
+      "compatible": 68,
+      "review": 10,
+      "unassessed": 0
+    },
+    "cvAssumingSE": {
+      "assessed": 78,
+      "compatible": 0,
+      "review": 78,
+      "unassessed": 0
+    },
+    "logPc": {
+      "assessed": 78,
+      "compatible": 78,
+      "review": 0,
+      "unassessed": 0
+    },
+    "logPo": {
+      "assessed": 78,
+      "compatible": 77,
+      "review": 1,
+      "unassessed": 0
+    },
+    "logPoS": {
+      "assessed": 78,
+      "compatible": 78,
+      "review": 0,
+      "unassessed": 0
+    },
+    "neutralPc": {
+      "assessed": 75,
+      "compatible": 69,
+      "review": 6,
+      "unassessed": 3
+    },
+    "neutralPcS": {
+      "assessed": 75,
+      "compatible": 68,
+      "review": 7,
+      "unassessed": 3
+    }
+  },
+  "citation": "Smith et al. 2024",
+  "comparatorReview": [
+    {
+      "evidence": "Full text and tables",
+      "label": "Same paper",
+      "matchedReplicationVerified": false,
+      "reason": "The four diazepam estimates include different flow and protein conditions in one study. Table 7 compares half-times, a different endpoint.",
+      "url": "https://doi.org/10.1186/s12987-024-00584-y"
+    },
+    {
+      "evidence": "Selection methods and Table I",
+      "label": "Earlier compilation",
+      "matchedReplicationVerified": false,
+      "reason": "The 282 selected values cover 108 molecules. Inhibited or knockout and wild-type observations can share compounds across groups. Verify original cohorts and transporter state.",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3034772/"
+    },
+    {
+      "evidence": "Results, Figure 3 and Table 1",
+      "label": "Uptake rate",
+      "matchedReplicationVerified": false,
+      "reason": "The sucrose study compares inflammatory pain with controls using a time slope. Neither an intervention nor an uptake clearance alone replicates permeability.",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4638185/"
+    },
+    {
+      "evidence": "Reported clearance comparison",
+      "label": "Flow marker",
+      "matchedReplicationVerified": false,
+      "reason": "The glyburide study cites diazepam uptake clearance as a flow marker. It does not supply a separate flow-corrected diazepam permeability estimate in that comparison.",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3787228/"
+    },
+    {
+      "evidence": "Abstract",
+      "label": "Tracer identity",
+      "matchedReplicationVerified": false,
+      "reason": "A rat study found radiolabel that did not represent intact sucrose. This raises an analytical check without establishing contamination in the surveyed data.",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28238901/"
+    },
+    {
+      "evidence": "Abstract",
+      "label": "Sampling matrix",
+      "matchedReplicationVerified": false,
+      "reason": "In mice, microdialysate and whole tissue gave different tracer interpretations. Resolve analyte identity and sampling matrix before pooling.",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/30115645/"
+    }
+  ],
+  "comparison": "Closed half-unit intervals on the last printed digit. Case-folded names only. No imputation.",
+  "denominator": "Table 2 for conditional CV arithmetic. Table 3 for logarithms and surface/neutral conversions.",
+  "discussionAdditionalSolutes": 50,
+  "doi": "10.1186/s12987-024-00584-y",
+  "endpoint": "Cerebrovascular permeability-surface area product",
+  "fluids": {
+    "AB": 3,
+    "S": 68,
+    "S+AB": 6,
+    "missing": 1
+  },
+  "independentReplicationsVerified": 0,
+  "interpretation": "The abstract, additional arms and series selected for little evidence of active efflux have different denominators. Species, dispersion type and transporter contributions are unresolved by row. PcS alone establishes neither uptake clearance nor unbound partition.",
+  "jointChecks": {
+    "completeCompatible": 67,
+    "completeWithFlag": 8,
+    "incompleteWithFlag": 1,
+    "incompleteWithoutFlag": 2,
+    "scope": "Table 3 rows across seven transformations, excluding both CV scenarios."
+  },
+  "linkedWithoutNeutral": 2,
+  "missingLink": 1,
+  "namesCasefolded": 77,
+  "namesExact": 75,
+  "pH": 7.4,
+  "primary": "0.24",
+  "reviewScope": "Selected public contrasts only. Manual reading notes separate from calculated checks.",
+  "sampleN": {
+    "max": 189,
+    "median": 18.0,
+    "min": 4
+  },
+  "schema": "oxiranyl-perfusion-audit/1",
+  "scope": "Post hoc audit of printed precision. A compatible transformation is not a replicate.",
+  "sourceLicense": "CC BY 4.0",
+  "sourceLicenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "sources": {
+    "11650849.xml": {
+      "sha256": "795122eecc03fe3c983e7a5c1c6d736b42290f8ea021aeef255a9381e6d374b6",
+      "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC11650849/fullTextXML"
+    },
+    "perf.pdf": {
+      "sha256": "a15e3664c4d034ae4896bc799f95444830ca7869083f3469791242368c0476b6",
+      "source": "https://pmc-oa-opendata.s3.amazonaws.com/PMC11650849.1/PMC11650849.1.pdf"
+    },
+    "perf.txt": {
+      "sha256": "220db8d3a7537605b8164f9abedd18c083a39b3670923fc4c2903d73ff3b0329",
+      "source": "Local text from perf.pdf, pdfplumber 0.11.9, page.extract_text()"
+    },
+    "perfusion.xlsx": {
+      "sha256": "8710d4b07d0f96523b9ce65df0365c12121a3deaebc40389227bb58d8463808c",
+      "source": "https://pmc-oa-opendata.s3.amazonaws.com/PMC11650849.1/12987_2024_584_MOESM1_ESM.xlsx"
+    }
+  },
+  "table2": 78,
+  "table3": 78,
+  "table5Rows": 26,
+  "table7HalfTimeSource": {
+    "externalCitation": 9,
+    "internal": 5,
+    "mixed": 2
+  },
+  "units": "mL/s/g",
+  "verification": "Pinned XML table headers and 156 printed PDF row sequences. Supplement header only."
+}

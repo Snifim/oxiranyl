@@ -4,7 +4,9 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
-**After build 71** · The [BBB endpoint audit](docs/bbb-atlas.md) separates gastrointestinal permeability from brain-lipid assays. **BBB → ChEMBL exposure** now flags repeated sources and a conflict between wild-type and knockout rat data. No new labels entered training.
+**0.104.0 Mac lab build · build 72** adds [BBB → Endpoint guide](docs/evidence-0104.md) before prediction. Compare eight questions, trace the perfusion calculations and export the selected interpretation. Of 78 perfusion rows, 67 are complete and compatible across seven arithmetic checks. Independent matched replication remains unverified. The primary 0.24 predictor and training set are unchanged.
+
+The [BBB endpoint audit](docs/bbb-atlas.md) separates gastrointestinal permeability from brain-lipid assays. **BBB → ChEMBL exposure** now flags repeated sources and a conflict between wild-type and knockout rat data. No new labels entered training.
 
 **0.103.0 Mac lab build · build 71** adds [ChEMBL exposure and ZINC-22 learning](docs/evidence-0103.md) under **BBB** and **Validation → Data & evidence**. Inspect paired rat observations, assay exclusions, coverage and false-positive transitions. The encoder improved reconstruction but missed BBB criteria. The primary 0.24 predictor is unchanged. The [completed source review](docs/exposure-followup.md) covers all 47 follow-up pairs in 20 publications. All remain outside training.
 

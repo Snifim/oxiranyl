@@ -1,5 +1,6 @@
 //! An isolated worked example. Never read structures, projects or predictions.
 use super::*;
+const COLUMN: f32 = 82.;
 const CASES: [&str; 2] = ["mixed", "allCandidateDeferred"];
 const NAMES: [&str; 2] = ["Mixed calls", "Candidate defers all"];
 const CLASSES: [&str; 2] = ["Known negatives", "Known positives"];
@@ -118,14 +119,21 @@ impl Exercise {
             );
             let m = self.counts();
             let totals: [usize; 3] = std::array::from_fn(|j| m.iter().map(|r| r[j]).sum());
-            let wide = ui.available_width() >= 485.;
+            let wide = ui.available_width() >= 5. * COLUMN + 4. * 12. + 4.;
             if wide {
                 egui::Grid::new("paired-grid")
-                    .min_col_width(68.)
+                    .min_col_width(COLUMN)
                     .spacing(egui::vec2(12., 6.))
                     .show(ui, |ui| {
-                        for h in ["Primary", "Negative", "Positive", "Deferred", "Total"] {
-                            ui.strong(h);
+                        let heading = |ui: &mut Ui, text: &str| {
+                            ui.add_sized(
+                                [COLUMN, 24.],
+                                egui::Label::new(egui::RichText::new(text).strong()),
+                            );
+                        };
+                        ui.strong("Primary");
+                        for h in ["Negative", "Positive", "Deferred", "Total"] {
+                            heading(ui, h);
                         }
                         ui.end_row();
                         for (i, row) in m.iter().enumerate() {
@@ -133,14 +141,14 @@ impl Exercise {
                             for (j, n) in row.iter().enumerate() {
                                 self.button(ui, i, j, *n, true);
                             }
-                            ui.strong(row.iter().sum::<usize>().to_string());
+                            heading(ui, &row.iter().sum::<usize>().to_string());
                             ui.end_row();
                         }
                         ui.strong("Total");
                         for n in totals {
-                            ui.strong(n.to_string());
+                            heading(ui, &n.to_string());
                         }
-                        ui.strong(totals.iter().sum::<usize>().to_string());
+                        heading(ui, &totals.iter().sum::<usize>().to_string());
                         ui.end_row();
                     });
             } else {
@@ -202,7 +210,7 @@ impl Exercise {
             }
             let e = 1 - self.class;
             ui.label(format!(
-                "{} corrected   ·   {} errors deferred   ·   {} new   ·   {} retained",
+                "Errors   ·   {} corrected   ·   {} deferred   ·   {} new   ·   {} retained",
                 m[e][self.class],
                 m[e][2],
                 m[self.class][e] + m[2][e],
@@ -249,7 +257,8 @@ impl Exercise {
         let response = ui.add(
             egui::Button::new(text)
                 .selected(selected)
-                .min_size(egui::vec2(if wide { 68. } else { 0. }, 29.)),
+                .corner_radius(7.)
+                .min_size(egui::vec2(if wide { COLUMN } else { 0. }, 29.)),
         );
         response.widget_info(|| {
             egui::WidgetInfo::selected(
@@ -326,6 +335,21 @@ mod tests {
                                     && rect.right() <= clip.right().min(width) + 1.,
                                 "clipped {width} at {scale} {label} {rect:?} {clip:?}"
                             );
+                        }
+                        if width >= 540. {
+                            // The three buttons below each column header and the bottom
+                            // total must share its center even on a Retina display.
+                            for title in DECISIONS {
+                                let x = p.label(title).center().x;
+                                let aligned = p
+                                    .labels
+                                    .iter()
+                                    .filter(|(s, r, _)| {
+                                        s.parse::<usize>().is_ok() && (r.center().x - x).abs() < 1.5
+                                    })
+                                    .count();
+                                assert_eq!(aligned, 4, "{title} at {width} × {scale}");
+                            }
                         }
                         let select = if scenario == "Mixed calls" {
                             "Deferred 1"

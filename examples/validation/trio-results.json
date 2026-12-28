@@ -1,0 +1,144 @@
+{
+  "design": {
+    "schema": "oxiranyl-ranking/1",
+    "referenceSHA256": "a478208889490729fa375e394c3fab0fcd2aff93dc0a1a7fa6999e8b84690ae8",
+    "protocolSHA256": "5636fee7e39ef8ac41cacba29db7c63d69d03e876e82434758b446c55fbbb230",
+    "softwareSHA256": "5533ecf09270158f16f08c1c1b70d622b5747a45807ff1f4e247bbcc551cd37c",
+    "task": "redock",
+    "cases": {
+      "case-0001": {
+        "inputSHA256": "ce2da911ba1a9d6d3bb45cda2d64e3e21e388194cac6ece8031f6130f7e877c7",
+        "frameSHA256": "4d60935329041e3d1b4fe23e4176dd769a0bedf3788f0c853b1da9ca5cf149a5",
+        "atomMapSHA256": "0473ef2dc0d324ab659d3580c1134e9d812035905c4781fdd6d529b0c6860e13",
+        "residueMapSHA256": "67efc4a50536e9a36479770831662d211843e1a7d53978ae0b784ad4f03e5683",
+        "units": "angstrom",
+        "atomCount": 2
+      }
+    },
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "maxRanks": 2,
+    "primary": "trajectory-docking",
+    "methods": {
+      "docking": {
+        "settingsSHA256": "ecdc044fd5610765e14c0137eeb5c9d21987b16435052dadb140e46a95369a05",
+        "budgetSeconds": 1,
+        "order": "rank"
+      },
+      "minimization": {
+        "settingsSHA256": "b9dd5a1bbc31da4a2dae91527bf415b9214e5b4b122817d3a792ad584d56d205",
+        "budgetSeconds": 1,
+        "order": "lower"
+      },
+      "trajectory": {
+        "settingsSHA256": "6cfa8340f51bd4fb2ae8122c93583349f7e0c238470aca6970982ff6bcdc3058",
+        "budgetSeconds": 1,
+        "order": "lower"
+      }
+    }
+  },
+  "pool": {
+    "case-0001": {
+      "1": [
+        {
+          "contacts": [
+            1
+          ],
+          "xyz": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0
+            ]
+          ],
+          "stereo": true,
+          "strain": true,
+          "identity": true,
+          "clashes": 0,
+          "rank": 1
+        }
+      ],
+      "2": [
+        {
+          "contacts": [],
+          "xyz": [
+            [
+              3,
+              0,
+              0
+            ],
+            [
+              4,
+              0,
+              0
+            ]
+          ],
+          "stereo": true,
+          "strain": true,
+          "identity": true,
+          "clashes": 0,
+          "rank": 1
+        },
+        {
+          "contacts": [
+            1
+          ],
+          "xyz": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0
+            ]
+          ],
+          "stereo": true,
+          "strain": true,
+          "identity": true,
+          "clashes": 0,
+          "rank": 2
+        }
+      ],
+      "3": []
+    }
+  },
+  "scores": {
+    "minimization/case-0001/1/1": {
+      "binding": "d084fa399012b161701854cfbd1816a5921ab7f948f5d1aaa84e4f70eb24bae0",
+      "score": 1
+    },
+    "trajectory/case-0001/1/1": {
+      "binding": "348c0527295b3f718371e6f936acf5d0d5e238c533bd131de9e2ab5ff943a1d8",
+      "score": 1
+    },
+    "minimization/case-0001/2/1": {
+      "binding": "2d12acc62fb504f987a58e1657832c77b6f2355061bf6493e1da03669fe8bd0e",
+      "score": 1
+    },
+    "trajectory/case-0001/2/1": {
+      "binding": "1b292ff734e5cdbbe74b953c16c955046f6b20914c4a5ae6d1219ef936f6814f",
+      "score": 1
+    },
+    "minimization/case-0001/2/2": {
+      "binding": "565b0def660238a71789434e0ffa1567ef5a348bd0c467fc814bdbc6d39d6f91",
+      "score": 1
+    },
+    "trajectory/case-0001/2/2": {
+      "binding": "6686a9ffd9ffec6e27dbc159b10ddc65a24b3ddcebe6509105f999c7858b5ea8",
+      "score": -1
+    }
+  },
+  "designReceipt": "5f33e8d091fe8cc55aa530677b4f519e5f34bc3110573c2ae569eb32482dc2c4",
+  "poolReceipt": "9b7c43a40a3221fbcfbebec76618d3d8210562246ae197d6f7c4369c8c2f2140"
+}

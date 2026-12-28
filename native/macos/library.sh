@@ -46,7 +46,7 @@ grep -Fxq "version = \"$release\"" native/Cargo.toml
 cp "$OXIRANYL_BUILD_METADATA" "$props/chemflow/build.json"
 test "$(plutil -extract application raw "$props/chemflow/build.json")" = "$release"
 test "$(plutil -extract build raw "$props/chemflow/build.json")" = "$build"
-cp benchmarks/pose_audit.py "$props/chemflow/"
+cp benchmarks/pose_audit.py benchmarks/ranking_study.py "$props/chemflow/"
 
 # Pinned Apple Silicon components. CI stages arm64 binaries even on an Intel host.
 fetch 'https://files.pythonhosted.org/packages/b0/3e/a6497e1c2c9bc6ed2b79e0f2d31a4ce509fd2a9eed4e4f7ac63eda8113cb/gemmi-0.7.5-cp312-cp312-macosx_11_0_arm64.whl' gemmi-5682920985.whl 5682920985109c6a08616ae9aae080f8b46a9714534dc864b535e3e6d203d5b8
@@ -61,7 +61,7 @@ install -m 755 "$cache/vina-1.2.7-arm64" "$bundle/Contents/MacOS/vina"
 test "$(lipo -archs "$bundle/Contents/MacOS/vina")" = arm64
 codesign --verify --strict "$bundle/Contents/MacOS/vina"
 cp "$cache/vina-license" "$props/Vina-LICENSE.txt"
-cp docs/bbb-025-credits.md docs/data-091.md docs/evidence-092.md docs/evidence-093.md benchmarks/atlas-091.json benchmarks/bbb-sources.json "$bundle/Contents/Resources/"
+cp docs/bbb-025-credits.md docs/data-091.md docs/evidence-092.md docs/evidence-093.md docs/evidence-094.md benchmarks/atlas-091.json benchmarks/bbb-sources.json "$bundle/Contents/Resources/"
 cp benchmarks/mac-bbb-024.json chemflow/{bbb_features.py,bbb_research.py,bbb_panel.py,bbb-panel.json.gz,imatinib-graph.json,bbb-policy.json.gz,ligand_review.py} "$props/chemflow/"
 cp benchmarks/mac-bbb.json "$props/chemflow/"
 cp chemflow/{custom.py,mac_study.py,study_plan.py,study_record.py,pose_families.py,local_bbb.py,atom_preview.py,bbb-forest.json.gz,studies.py,sar.py,public-inputs.json} "$props/chemflow/"

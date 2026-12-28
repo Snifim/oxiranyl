@@ -566,6 +566,31 @@ impl Analysis {
         ui.collapsing("Methods and inclusion rules", |ui| {
             ui.label(val(&d["methods"]));
         });
+        let ready=&d["readiness"];
+        if ready.is_object() {
+            ui.collapsing(format!("Assay readiness   ·   {} of {} records flagged",ready["flagged"],ready["observations"]), |ui| {
+                ui.label(format!("Primary context   ·   {} matched records   ·   {} exact   ·   {} states",
+                    ready["primaryRecords"],ready["exactPrimaryRecords"],ready["states"]));
+                ui.label(format!("{} nonstereo graphs   ·   {} repeated   ·   {} unresolved states   ·   {} source labels",
+                    ready["identifiedParents"],ready["repeatedParents"],ready["unresolvedStates"],ready["sourceLabels"]));
+                ui.weak(val(&ready["limits"]));
+                ui.strong("Independent structure and series counts unknown");
+                ui.label("Planning floors   ·   60 structures in 6 development series and 20 in 3 additional external series. No external panel assessed.");
+                let ledger=list(&d["ledger"]).iter().map(|a|(val(&a["id"]),a)).collect::<std::collections::BTreeMap<_,_>>();
+                let mut records=list(&ready["records"]).iter().collect::<Vec<_>>();
+                records.sort_by_key(|a| list(&a["issues"]).is_empty());
+                for a in records {
+                    ui.separator();
+                    if let Some(row)=ledger.get(val(&a["id"])) {
+                        ui.strong(format!("{}   ·   {}   ·   {}",val(&row["name"]),val(&row["target"]),val(&row["reading"])));
+                    }
+                    let scope=if a["primaryContext"]==true {"Primary context"} else {"Other context"};
+                    ui.label(format!("{}   ·   {scope}",val(&a["category"])));
+                    ui.weak(format!("Observation {}   ·   state {}",val(&a["id"]),val(&a["state"])));
+                    for reason in list(&a["issues"]) {ui.label(val(reason));}
+                }
+            });
+        }
         if d["ambiguousConstruct"]==true {
             ui.label("Ratios withheld. Select one counter construct and compare again.");
         }

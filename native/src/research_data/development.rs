@@ -12,6 +12,8 @@ pub(crate) struct Evidence {
     pub(crate) page: usize,
     method: usize,
     high: bool,
+    excluded_pct: u32,
+    extra_design_pct: u32,
 }
 
 fn nested() -> &'static J {
@@ -198,7 +200,17 @@ fn source_audit() -> &'static J {
     R.get_or_init(|| data::json(include_str!("../../../benchmarks/bbb-intake-093.json")))
 }
 
-fn intake_page(ui: &mut Ui) {
+fn planning(excluded_pct:u32, extra_design_pct:u32) -> J {
+    let floor=source_audit()["minimumEffectivePerClass"].as_u64().unwrap();
+    let retained=100-u64::from(excluded_pct.min(90));
+    let inflation=100+u64::from(extra_design_pct.min(400));
+    let n=(floor*inflation).div_ceil(retained);
+    serde_json::json!({"scenarioOnly":true,"minimumEffectivePerClass":floor,
+        "excludedPercent":100-retained,"designEffect":inflation as f64 / 100.,
+        "recruitPerClass":n,"effectiveN":null,"admitted":0})
+}
+
+fn intake_page(ui: &mut Ui, excluded:&mut u32, inflation:&mut u32) {
     let audit = source_audit();
     block(ui, |ui| {
         ui.heading("Can these studies add independent BBB evidence?");
@@ -206,6 +218,22 @@ fn intake_page(ui: &mut Ui) {
         ui.label("The 18 negatives and 114 positives in the earlier development check cannot count as new external cases.");
         small(ui, &format!("The frozen comparison requires at least {} effectively independent parents per class in each compatible stratum. Study linkage, custody and paired power still need review.",audit["minimumEffectivePerClass"]));
         small(ui, "Published aggregates only. Source counts may overlap. No change to the 0.24 predictor.");
+    });
+    block(ui,|ui| {
+        ui.strong("Plan an independent cohort");
+        small(ui,"Hypothetical recruitment per class and stratum. Adjust assumptions about exclusions and clustering.");
+        ui.horizontal_wrapped(|ui| {
+            let label=ui.label("Excluded");
+            ui.add(egui::Slider::new(excluded,0..=90).suffix("%")).labelled_by(label.id);
+        });
+        ui.horizontal_wrapped(|ui| {
+            let label=ui.label("Extra for clustering");
+            ui.add(egui::Slider::new(inflation,0..=400).suffix("%")).labelled_by(label.id);
+        });
+        if ui.button("Reset assumptions").clicked() { *excluded=0; *inflation=0; }
+        let q=planning(*excluded,*inflation);
+        ui.strong(format!("Plan for {} negative and {} positive parents",q["recruitPerClass"],q["recruitPerClass"]));
+        small(ui,&format!("Assumed design effect {:.2}. Inflate 385 by this factor, divide by the retained fraction and round up. Effective size and paired power remain unknown.",num(&q["designEffect"])));
     });
     for s in list(&audit["sources"]) {
         block(ui, |ui| {
@@ -226,18 +254,51 @@ fn intake_page(ui: &mut Ui) {
     }
 }
 
-const PAGES: [&str; 5] = [
+fn readiness() -> &'static J {
+    static R: OnceLock<J> = OnceLock::new();
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-094.json")))
+}
+
+fn roadmap_page(ui:&mut Ui) {
+    block(ui, |ui| {
+        ui.heading("Evidence needed for 1.0");
+        ui.label("Development snapshot   ·   0.94.0   ·   Independent decisions pending");
+        small(ui,"Each claim needs its own evidence. Open a claim for the next check and the responsible role. The snapshot does not inspect local studies.");
+    });
+    for item in list(&readiness()["claims"]) {
+        block(ui, |ui| {
+            let txt=|key:&str| item[key].as_str().unwrap_or_default();
+            ui.strong(txt("claim"));
+            ui.label(txt("evidence"));
+            ui.label(txt("denominator"));
+            small(ui,txt("limitations"));
+            ui.push_id(txt("id"),|ui| {
+                ui.collapsing("What is missing?", |ui| {
+                    ui.strong(txt("owner"));
+                    ui.label(txt("next"));
+                    ui.label(txt("source"));
+                    if ui.button("Copy source SHA-256").clicked() {
+                        ui.ctx().copy_text(txt("sha256").to_owned());
+                    }
+                });
+            });
+        });
+    }
+}
+
+const PAGES: [&str; 6] = [
     "BBB development",
     "Study limits",
     "logD controls",
     "Earlier models",
     "Source audit",
+    "1.0 readiness",
 ];
 
 impl Evidence {
     fn packet(&self) -> J {
         serde_json::json!({"schema":"oxiranyl-evidence/1","bbb":nested(),"logD74":distribution(),
-            "sourceAudit":source_audit(), "historicalBBB":report(), "historicalLogD74":logd(),
+            "readiness":readiness(),"planning":planning(self.excluded_pct,self.extra_design_pct), "sourceAudit":source_audit(), "historicalBBB":report(), "historicalLogD74":logd(),
             "selection":{"page":PAGES[self.page],"method":METHODS[self.method].0,
                          "positive":if self.high {0.85} else {0.70},"negative":0.35},
             "primary":"0.24","scope":"Historical development only","independentValidation":false,
@@ -260,7 +321,8 @@ impl Evidence {
             0 => methods(ui, &mut self.method, &mut self.high),
             1 => limits_page(ui),
             2 => distribution_page(ui),
-            4 => intake_page(ui),
+            5 => roadmap_page(ui),
+            4 => intake_page(ui,&mut self.excluded_pct,&mut self.extra_design_pct),
             _ => inventory(ui),
         }
     }
@@ -275,6 +337,7 @@ mod tests {
             page: 3,
             method: 2,
             high: true,
+            ..Default::default()
         };
         let packet = d.packet();
         assert_eq!(packet["selection"]["positive"], 0.85);
@@ -290,6 +353,19 @@ mod tests {
             packet["logD74"]["model"]
         );
         assert_eq!(packet["bbb"]["policies"].as_object().unwrap().len(), 6);
+    }
+    #[test]
+    fn recruitment_is_a_scenario_not_an_evaluation() {
+        let mut state=Evidence::default();
+        assert_eq!(state.packet()["planning"]["recruitPerClass"],385);
+        state.excluded_pct=20;
+        state.extra_design_pct=50;
+        let p=state.packet();
+        assert_eq!(p["planning"]["recruitPerClass"],722);
+        assert_eq!(p["planning"]["admitted"],0);
+        assert!(p["planning"]["effectiveN"].is_null());
+        assert_eq!(p["primary"],"0.24");
+        assert_eq!(p["independentValidation"],false);
     }
     #[test]
     fn all_pages_fit_and_controls_switch_the_denominator_safely() {
@@ -329,6 +405,7 @@ mod tests {
                     "logD controls",
                     "Earlier models",
                     "Source audit",
+                    "1.0 readiness",
                     "BBB development",
                 ] {
                     p.click(page, &mut draw);

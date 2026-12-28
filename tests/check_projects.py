@@ -39,6 +39,13 @@ class Controls(unittest.TestCase):
         a,b,c=self.p["states"]
         self.assertEqual(len({s["id"] for s in (a,b,c)}),3)
         self.assertNotEqual(a["canonical"],b["canonical"])
+        from chemflow import research,project_assays
+        example=dict.fromkeys(project_assays.FIELDS,"")
+        example.update(dict.fromkeys(research.CONTEXT,"mock"))
+        example.update(endpoint="IC50",target="A",qualifier="=",value="10",unit="nM")
+        p=dict(self.p,assays=[dict(id=str(i),row=dict(example,state=s["id"])) for i,s in enumerate((a,b))])
+        d=research.analyze(p,dict(state=a["id"]))["sar"]["readiness"]
+        self.assertEqual((d["states"],d["identifiedParents"],d["repeatedParents"]),(2,1,1))
         self.assertEqual(a["canonical"],c["canonical"])
         self.assertEqual(a["original"],b["original"])
         self.go("import",filename="renamed.sdf",text=text)
@@ -215,6 +222,11 @@ class Controls(unittest.TestCase):
         self.assertEqual(r["forms"][1]["suggestion"],"Possible charge form")
         self.assertEqual(len(r["sar"]["rows"]),4)
         self.assertEqual(r["sar"]["rows"][0]["ratio"],10)
+        ready=r["sar"]["readiness"]
+        self.assertEqual(ready["observations"],len(self.p["assays"]))
+        self.assertGreaterEqual(ready["identifiedParents"],4)
+        self.assertFalse(ready["qualified"])
+        self.assertIn("Assay readiness",self.go("report",state=sid)["download"])
         self.assertTrue(r["sar"]["core"])
         self.assertTrue(any(pair["change"] for pair in r["sar"]["pairs"]))
         self.assertIn("Mock &lt;A&gt;",self.go("report",state=sid)["download"])

@@ -110,6 +110,8 @@ def preflight(rows):
     incomplete = any("incomplete linkage" in r for r in reasons.values())
     disposition = []
     by_class = defaultdict(lambda: [set(), Counter()])
+    by_study = defaultdict(Counter)
+    study_components = defaultdict(set)
     seen = set()
     for row in sorted(rows, key=lambda r: token(r["id"])):
         key = token(row["id"])
@@ -128,6 +130,9 @@ def preflight(rows):
             slot = by_class[strata[key],row["label"]]
             slot[0].add(parent)
             slot[1][group] += 1
+        study = link(row,"study") or "unresolved"
+        by_study[study][status] += 1
+        study_components[study].add(group)
         disposition.append(dict(id=row["id"], component=group, status=status, reasons=reason))
     if len(disposition) != len(rows):
         raise ValueError("Lost record during linkage")
@@ -139,7 +144,9 @@ def preflight(rows):
                                 parents=len(parents), components=len(groups),
                                 parentsPerComponent=dict(sorted(groups.items())),
                                 minimumParentShortfall=max(0, MINIMUM-len(parents))))
-    return dict(rows=disposition, counts=dict(Counter(r["status"] for r in disposition)),
+    studies = [dict(study=k,counts=dict(sorted(v.items())),rows=sum(v.values()),
+                    components=sorted(study_components[k])) for k,v in sorted(by_study.items())]
+    return dict(rows=disposition, studies=studies, counts=dict(Counter(r["status"] for r in disposition)),
                 support=support, independentValidation=False, effectiveN=None)
 
 

@@ -126,7 +126,68 @@ def measurement(row):
     return label
 
 
-def series(p, ref, descriptor, counter, graphs=None, counter_construct=""):
+UNRESOLVED = {"", "-", "—", "na", "n/a", "none", "unknown", "unspecified",
+              "not known", "not recorded", "not available", "not reported", "?"}
+
+
+def assay_readiness(assays, primary_ids, parents, states=None):
+    """Review every observed record. Diagnostic counts never establish study independence."""
+    from collections import Counter
+    groups = defaultdict(set)
+    records = []
+    mapped = Counter()
+    point_states = set()
+    sources = set()
+    primary_exact = 0
+    for obs in sorted(assays,key=lambda a:a["id"]):
+        r = obs["row"]
+        sid = r["state"]
+        primary = obs["id"] in primary_ids
+        flagged = []
+        unresolved = [f for f in CONTEXT if r[f].strip().casefold() in UNRESOLVED]
+        if unresolved:
+            flagged.append("Unresolved " + ", ".join(unresolved))
+        if ambiguous(r):
+            flagged.append("Whitespace in measurement identity")
+        summary = bool(r["uncertainty_type"] or (r["n"] and int(r["n"])>1))
+        category = "Summary" if summary else "Single reading"
+        if r["uncertainty_type"] and (not r["n"] or int(r["n"])<2):
+            flagged.append("Uncertainty lacks a reported n of at least two")
+        if summary and not r["uncertainty_type"]:
+            flagged.append("Summary lacks uncertainty")
+        if not summary and r["replicate"].strip().casefold() in UNRESOLVED:
+            flagged.append("No replicate identifier")
+        if not parents.get(sid):
+            flagged.append("Unresolved nonstereo graph")
+        if primary and potency(r) is not None:
+            primary_exact += 1
+            point_states.add(sid)
+            if parents.get(sid):
+                mapped[parents[sid]] += 1
+            if "source" not in unresolved:
+                sources.add(r["source"])
+        scope=r["scope"] or "state"
+        entity=states[sid]["compound"] if scope=="compound" and states else sid
+        key=(entity,scope,*(r[k] for k in CONTEXT))
+        groups[key].add(category)
+        records.append((key,dict(id=obs["id"],state=sid,primaryContext=primary,
+                                 category=category,issues=flagged)))
+    for key, item in records:
+        if len(groups[key])>1:
+            item["issues"].append("Summary and individual readings may overlap")
+    return dict(records=[item for _,item in records], observations=len(records),
+                flagged=sum(bool(item["issues"]) for _,item in records),
+                primaryRecords=len(primary_ids), exactPrimaryRecords=primary_exact,
+                states=len(point_states), identifiedParents=len(mapped), repeatedParents=sum(n>1 for n in mapped.values()),
+                unresolvedStates=sum(not parents.get(s) for s in point_states),
+                sourceLabels=len(sources), independentStructures=None, independentSeries=None,
+                observedExternal=0, developmentFloor=60, seriesFloor=6, externalFloor=20, externalSeriesFloor=3,
+                qualified=False, limits="Counts cover the full matched primary context before point exclusions. "
+                "Nonstereo graphs retain charge, isotopes and tautomers. Parent identity, series, protocol identity, experimental units, "
+                "variability, near-copy leakage and independent studies still require adjudication.")
+
+
+def series(p, ref, descriptor, counter, graphs=None, counter_construct="", parents=None):
     from .projects import by_id
     states = {s["id"]: s for s in p["states"]}
     check(descriptor in DESCRIPTORS, "Choose a supported descriptor.")
@@ -155,7 +216,7 @@ def series(p, ref, descriptor, counter, graphs=None, counter_construct=""):
             exclude(a, withheld)
         elif mismatches:
             exclude(a, "Different " + ", ".join(mismatches))
-        elif any(not r[k].strip() for k in CONTEXT):
+        elif any(r[k].strip().casefold() in UNRESOLVED for k in CONTEXT):
             exclude(a, "Incomplete context or material")
         else:
             sid = r["state"]
@@ -185,7 +246,7 @@ def series(p, ref, descriptor, counter, graphs=None, counter_construct=""):
             source = [a["row"] for a in items]
             ids = [r["replicate"].strip() for r in source]
             values = [potency(r) for r in source]
-            if (all(ids) and len(set(ids)) == len(items) and None not in values
+            if (all(label.casefold() not in UNRESOLVED for label in ids) and len(set(ids)) == len(items) and None not in values
                     and len({(r["state"],r["construct"]) for r in source}) == 1):
                 row = source[0]
                 replicates.append(dict(state=row["state"], name=states[row["state"]]["name"],
@@ -256,10 +317,12 @@ def series(p, ref, descriptor, counter, graphs=None, counter_construct=""):
                       state=a["row"]["state"], scope=a["row"]["scope"] or "state",
                       ratioNote=ratio_notes.get(a["id"],""),
                       reading=measurement(a["row"]), disposition=status[a["id"]]) for a in p["assays"]]
+    primary_ids={a["id"] for (_,other),items in groups.items() if not other for a in items}
+    readiness=assay_readiness(p["assays"],primary_ids,parents or {},states)
     rows.sort(key=lambda r: -r["y"])
     return dict(reference=ref, withheld=withheld, context={k:anchor[k] for k in CONTEXT}, scope=scope, descriptor=descriptor,
                 counter=counter, counterConstruct=counter_construct, ambiguousConstruct=len(constructs)>1,
-                ratios=ratios, ledger=decisions, rows=rows, exclusions=omitted, replicates=replicates, methods=METHOD,
+                readiness=readiness, ratios=ratios, ledger=decisions, rows=rows, exclusions=omitted, replicates=replicates, methods=METHOD,
                 rho=spearman([(r["x"],r["y"]) for r in rows]))
 
 
@@ -361,7 +424,7 @@ def analyze(p, job, verify_bbb=None):
     from rdkit import Chem, rdBase
     check(len(p["states"]) <= 250, "Analyze a project of up to 250 states.")
     selected = by_id(p["states"],job["state"])
-    mols, graphs = {}, {}
+    mols, graphs, parents = {}, {}, {}
     for s in p["states"]:
         if not s["warnings"]:
             m = Chem.MolFromSmiles(s["canonical"])
@@ -369,6 +432,9 @@ def analyze(p, job, verify_bbb=None):
                 for atom in m.GetAtoms():
                     atom.SetAtomMapNum(0)
                 graphs[s["id"]] = Chem.MolToSmiles(m)
+                parent=Chem.Mol(m)
+                Chem.RemoveStereochemistry(parent)
+                parents[s["id"]]=Chem.MolToSmiles(parent)
             if m and m.GetNumHeavyAtoms() <= 80:
                 mols[s["id"]] = m
     report = dict(schema="oxiranyl-research/1", project=p["name"], id=p["id"], revision=p["rev"],
@@ -379,7 +445,7 @@ def analyze(p, job, verify_bbb=None):
     if job.get("scenario"):
         report["scenario"] = scenario(job["scenario"])
     if p["assays"]:
-        sar = series(p, job.get("reference") or p["assays"][0]["id"], job.get("descriptor","clogp"), job.get("counter",""), graphs, job.get("counterConstruct",""))
+        sar = series(p, job.get("reference") or p["assays"][0]["id"], job.get("descriptor","clogp"), job.get("counter",""), graphs, job.get("counterConstruct",""),parents)
         structures(sar, mols)
         report["sar"] = sar
     hints = relationships(mols, selected["id"])
@@ -451,6 +517,15 @@ def html(report):
     if "sar" in report:
         sar=report["sar"]
         rows=sar["rows"]
+        if ready:=sar.get("readiness"):
+            parts.append("<h2>Assay readiness</h2><p>"+display(ready["limits"])+"</p>")
+            table("Panel inventory",["Records","Flagged","Matched","Exact","States","Nonstereo graphs","Repeated graphs","Unresolved states"],
+                  [[ready[k] for k in ("observations","flagged","primaryRecords","exactPrimaryRecords","states","identifiedParents","repeatedParents","unresolvedStates")]])
+            parts.append("<p>Independent structure and series counts unknown. No external panel assessed. "
+                         "Planning floors are 60 structures across 6 development series and 20 across 3 additional external series.</p>")
+            table("Observation review",["ID","State","Primary context","Kind","Review"],
+                  ((a["id"],a["state"],a["primaryContext"],a["category"]," · ".join(a["issues"]) or "Review provenance")
+                   for a in ready["records"]))
         if sar.get("withheld"):
             parts.append("<p>SAR withheld · "+display(sar["withheld"])+"</p>")
         parts.append("<p>"+display(sar["methods"])+"</p>")

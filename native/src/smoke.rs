@@ -147,7 +147,11 @@ impl App {
                 if frame==0 {
                     ctx.set_theme(if step==1 || step==4 {egui::Theme::Light} else {egui::Theme::Dark});
                     match step {
-                        0|1|8|9|10|11=>{
+                        13=>{
+                            self.tab=6;
+                            self.dashboard.check_trio(&mut self.jobs,true);
+                        }
+                        0|1|8|9|10|11|12=>{
                             self.dashboard.evidence.page = step.saturating_sub(7);
                             self.tab=6;
                             self.dashboard.inventory=true;
@@ -180,6 +184,7 @@ impl App {
                     self.v.camera.zoom=2.3;
                     self.pocket.center=Some((p[1]+p[4])*0.5);
                 }
+                if step==13 && frame>=1 && !self.dashboard.check_trio(&mut self.jobs,false) {return}
                 if (step==4 || step==5) && frame>=1 {
                     if self.jobs.busy() {return}
                     assert_eq!(self.bbb["research091"]["status"],"Exploratory","{:?}",self.bbb_error);
@@ -211,7 +216,7 @@ impl App {
             std::fs::File::create_new(&name).unwrap().write_all(&bytes).unwrap();
             println!("{} · {name}",self.adapter);
             t.capture_started=None;t.capture_request=None;t.frames=0;t.step+=1;
-            if t.step==if research {12} else {8} {
+            if t.step==if research {14} else {8} {
                 self.capture=None;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }

@@ -1,0 +1,63 @@
+{
+  "schema": "oxiranyl-ranking/1",
+  "reference": {
+    "chemistry": "noncovalent",
+    "task": "redock",
+    "engine": "Synthetic arithmetic fixture",
+    "settings": "No search. Two points in a fixed frame.",
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "development": {
+      "id": [],
+      "family": [],
+      "scaffold": []
+    },
+    "cases": [
+      {
+        "id": "case-0001",
+        "family": "Example",
+        "scaffold": "Two points",
+        "frame": "original",
+        "atoms": [
+          "a",
+          "b"
+        ],
+        "identityReviewed": true,
+        "referenceReviewed": true,
+        "reference": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "maps": [
+          [
+            0,
+            1
+          ]
+        ],
+        "fixed": [],
+        "contacts": [
+          "1"
+        ],
+        "inputSHA256": "ce2da911ba1a9d6d3bb45cda2d64e3e21e388194cac6ece8031f6130f7e877c7",
+        "residueMapSHA256": "67efc4a50536e9a36479770831662d211843e1a7d53978ae0b784ad4f03e5683",
+        "units": "angstrom"
+      }
+    ]
+  },
+  "receipt": {
+    "designSHA256": "5f33e8d091fe8cc55aa530677b4f519e5f34bc3110573c2ae569eb32482dc2c4",
+    "poolSHA256": "9b7c43a40a3221fbcfbebec76618d3d8210562246ae197d6f7c4369c8c2f2140",
+    "scoresSHA256": "eba1048e7bd0c9273a8526a35e9ad4fdcd2d9b335e301c0c8ceafcd22e256fec"
+  }
+}

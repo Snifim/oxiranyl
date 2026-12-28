@@ -351,14 +351,26 @@ def panel(plan, predictions):
                 comparison=comparison(rows) if rescore else None)
 
 
-def evaluate(raw, expected, data):
+def parse_document(raw):
     def unique(pairs):
         record = dict(pairs)
         require(len(record) == len(pairs), "Duplicated JSON key")
         return record
+    def invalid(_):
+        raise ValueError("Nonfinite JSON number")
+    return json.loads(raw, object_pairs_hook=unique, parse_constant=invalid)
+
+
+def evaluate(raw, expected, data):
     require(digest(raw) == expected, "Manifest changed after freeze")
-    plan = json.loads(raw, object_pairs_hook=unique)
-    ranked = json.loads(data, object_pairs_hook=unique)
+    plan = parse_document(raw)
+    ranked = parse_document(data)
+    if plan.get("schema") == "oxiranyl-ranking/1":
+        if __package__:
+            from .ranking_study import compare
+        else:
+            from ranking_study import compare
+        return dict(planSHA256=expected, resultsSHA256=digest(data), **compare(plan,ranked))
     require(isinstance(plan["engine"],str) and len(plan["engine"]) <= 150
             and isinstance(plan["cases"], list) and len(plan["cases"]) <= 5000
             and len(plan["seeds"]) <= 100 and len(plan["cases"])*len(plan["seeds"]) <= 20000,

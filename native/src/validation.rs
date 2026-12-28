@@ -227,6 +227,7 @@ fn selection_is_separate_and_uses_original_trial_order() {
 
 #[derive(Default)]
 struct External {
+    synthetic: bool,
     plan: String,
     ranked: String,
     expected: String,
@@ -301,6 +302,22 @@ impl Dashboard {
         self.inventory=false;
     }
 
+    pub fn check_trio(&mut self, jobs:&mut Jobs, start:bool) -> bool {
+        if start {
+            self.panel=true;
+            self.current=false;
+            self.inventory=false;
+            self.external.load_three();
+            self.external.evaluate(jobs);
+            return false;
+        }
+        if jobs.busy() {return false}
+        let study=&self.external.report["study"];
+        assert_eq!(study["summary"]["trajectory"]["recovered"],1,"{}",self.external.error);
+        assert_eq!(study["summary"]["minimization"]["ties"],1);
+        assert_eq!(study["custodyVerified"],false);
+        true
+    }
     pub fn check_rerank(&mut self,jobs:&mut Jobs,start:bool)->bool{
         if start{
             self.panel=true;
@@ -327,7 +344,24 @@ impl Dashboard {
 }
 
 impl External {
+    fn replace_input(&mut self, plan:bool, result:Result<String,String>) {
+        self.report=J::Null;
+        self.error.clear();
+        self.case=0;
+        self.ranked.clear();
+        if plan || self.synthetic {
+            self.expected.clear();
+            self.plan.clear();
+        }
+        self.synthetic=false;
+        match result {
+            Ok(text) if plan => self.plan=text,
+            Ok(text) => self.ranked=text,
+            Err(error) => self.error=error,
+        }
+    }
     fn load_example(&mut self) {
+        self.synthetic=true;
         self.plan = include_str!("../../examples/validation/plan.json").into();
         self.expected = include_str!("../../examples/validation/plan.sha256")
             .trim()
@@ -335,9 +369,16 @@ impl External {
         self.ranked = include_str!("../../examples/validation/ranked.json").into();
     }
     fn load_rerank(&mut self) {
+        self.synthetic=true;
         self.plan = include_str!("../../examples/validation/rerank.json").into();
         self.expected = include_str!("../../examples/validation/rerank.sha256").trim().into();
         self.ranked = include_str!("../../examples/validation/rerank-poses.json").into();
+    }
+    fn load_three(&mut self) {
+        self.synthetic=true;
+        self.plan = include_str!("../../examples/validation/trio-plan.json").into();
+        self.expected = include_str!("../../examples/validation/trio.sha256").trim().into();
+        self.ranked = include_str!("../../examples/validation/trio-results.json").into();
     }
     fn evaluate(&mut self, jobs: &mut Jobs) {
         self.error.clear();
@@ -347,7 +388,7 @@ impl External {
 
     fn show(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
         title(ui, "External pose audit");
-        small(ui,"Offline scoring of public or synthetic results. Freeze the reference plan before predictions are revealed.");
+        small(ui,"Post-disclosure audit for public or synthetic results. Keep references with the custodian until all predictions have been locked.");
         let mut run = false;
         ui.add_enabled_ui(!jobs.busy(), |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -355,29 +396,27 @@ impl External {
                     self.load_example();
                     run = true;
                 }
-                if ui.button("Try reranking").on_hover_text("Synthetic scores on the same coordinates. No docking.").clicked(){
+                if ui.button("Try synthetic reranking").on_hover_text("Synthetic scores on the same coordinates. No docking.").clicked(){
                     self.load_rerank();
                     run=true;
                 }
+                if ui.button("Try synthetic three-way comparison").on_hover_text("Synthetic example. Uses supplied scores only.").clicked() {
+                    self.load_three();
+                    run=true;
+                }
                 for (plan, label) in [(true, "Open plan…"), (false, "Open ranked results…")] {
-                    if ui.button(label).clicked() {
-                        pick(&["json"], 24_000_000, move |app, choice| match choice {
-                            Ok((_, text)) => {
-                                app.dashboard.external.report = J::Null;
-                                app.dashboard.external.error.clear();
-                                if plan {
-                                    app.dashboard.external.expected.clear();
-                                    app.dashboard.external.ranked.clear();
-                                    app.dashboard.external.plan = text;
-                                } else {
-                                    app.dashboard.external.ranked = text;
-                                }
-                            }
-                            Err(e) => app.dashboard.external.error = e,
+                    if ui.add_enabled(plan || (!self.synthetic && !self.plan.is_empty()),egui::Button::new(label)).clicked() {
+                        pick(&["json"], 24_000_000, move |app, choice| {
+                            app.dashboard.external.replace_input(plan,choice.map(|(_,text)|text));
                         });
                     }
                 }
             });
+            if self.synthetic {
+                ui.strong("Bundled synthetic example   ·   No experimental outcomes");
+            } else if !self.plan.is_empty() {
+                ui.strong("Imported plan   ·   Independent review pending");
+            }
             ui.label(format!(
                 "Plan   ·   {} bytes      Ranked results   ·   {} bytes",
                 self.plan.len(),
@@ -421,7 +460,7 @@ impl External {
         }
         ui.separator();
         ui.heading(format!(
-            "{} of {} cases met numeric criteria",
+            "Docking   ·   {} of {} cases met numeric criteria",
             report["recovered"], report["n"]
         ));
         ui.label(format!(
@@ -445,7 +484,10 @@ impl External {
         small(ui,"At least two thirds of planned top poses must pass. Missing runs count as failures. Chemical checks and contact sets are supplied by the evaluator. Independent review remains required.");
         ui.label(format!("Any rank   {} / {} cases    ·    Missing runs   {}",report["sampledRecovered"], report["n"], report["missingRuns"]));
         let pair = &report["comparison"];
-        if pair.is_object() {
+        let study=&report["study"];
+        if study.is_object() {
+            show_rankings(ui,study,report);
+        } else if pair.is_object() {
             ui.group(|ui| {
                 ui.strong(format!("Same poses   ·   Docking {} / {}    →    Reranked {} / {}",
                     report["recovered"],report["n"],pair["alternateRecovered"],report["n"]));
@@ -463,7 +505,14 @@ impl External {
         }
         ui.collapsing("Pose pool SHA-256",|ui| {
             ui.label(egui::RichText::new(raw(&report["poolSHA256"])).monospace());
-            small(ui,"Freeze the baseline digest before supplying alternative scores. It excludes alternateScore and alternateFailure.");
+            if study.is_object() {
+                for key in ["designSHA256","scoresSHA256"] {
+                    ui.label(key);
+                    ui.label(egui::RichText::new(raw(&study["receipt"][key])).monospace());
+                }
+            } else {
+                small(ui,"Freeze the baseline digest before supplying alternative scores. It excludes alternateScore and alternateFailure.");
+            }
         });
         let cases = list(&report["cases"]);
         if cases.len() > 1 {
@@ -481,7 +530,26 @@ impl External {
             ui.label(format!("Fixed atoms excluded {}   ·   Free atoms {}",case["excludedAtoms"],case["evaluatedAtoms"]));
             small(ui,if case["evidenceDeclared"]==true{"Product hashes supplied. Independent review pending."}else{"Legacy inputs without product evidence · geometry only, covalent validation withheld."});
         }
-        if report["rescore"].is_object(){
+        if study.is_object() {
+            for run in list(&case["runs"]) {
+                ui.strong(format!("Seed {}",run["seed"]));
+                if run["missing"]==true { ui.label("Missing from all rankings"); continue; }
+                for key in ["docking","minimization","trajectory"] {
+                    let choice=&run["rankings"][key];
+                    if let Some(failures)=choice["failures"].as_array().filter(|a|!a.is_empty()) {
+                        for f in failures {
+                            ui.label(format!("{key} withheld   ·   rank {}   ·   {}",f["rank"],raw(&f["reason"])));
+                        }
+                        continue;
+                    }
+                    let pose=if key=="docking" {&run["leader"]} else {&choice["selected"]};
+                    let why=list(&pose["failedChecks"]).iter().map(raw).collect::<Vec<_>>().join(", ");
+                    ui.label(format!("{key}   ·   rank {}   ·   {:.2} Å   ·   {}{}",
+                        pose["rank"],num(&pose["rmsd"]),if why.is_empty(){"Pass"}else{&why},
+                        if choice["tied"]==true {"   ·   tied"} else {""}));
+                }
+            }
+        } else if report["rescore"].is_object(){
             ui.label(format!("{}   ·   {} / {} after reranking   ·   {} tied", report["rescore"]["method"].as_str().unwrap_or("Second method"),o["rescoredFirst"],o["planned"],o["ties"]));
             small(ui,"Same coordinates. Ties retain original order.");
             ui.collapsing("Rank choices and failed checks", |ui| {
@@ -553,4 +621,45 @@ impl External {
             );
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn failed_panel_import_clears_stale_results() {
+    let mut panel=External::default();
+    panel.load_three();
+    assert!(panel.synthetic);
+    panel.replace_input(true,Ok("plan".into()));
+    assert!(!panel.synthetic && panel.expected.is_empty() && panel.ranked.is_empty());
+    panel.replace_input(false,Ok("ranked".into()));
+    panel.report=serde_json::json!({"n":1});
+    panel.replace_input(false,Err("Unreadable".into()));
+    assert!(panel.report.is_null() && panel.ranked.is_empty());
+    assert_eq!(panel.plan,"plan");
+    panel.load_rerank();
+    panel.replace_input(true,Err("Unreadable".into()));
+    assert!(!panel.synthetic && panel.plan.is_empty() && panel.ranked.is_empty());
+}
+
+fn show_rankings(ui:&mut Ui, study:&J, report:&J) {
+    ui.group(|ui| {
+        ui.heading("Three rankings of the original poses");
+        ui.label("Checksums match. Independent custody and timing remain unverified.");
+        for (name,key) in [("Minimization","minimization"),("Trajectory","trajectory")] {
+            let s=&study["summary"][key];
+            ui.strong(format!("{name}   ·   {} / {} cases",s["recovered"],report["n"]));
+            small(ui, &format!("{} failed scoring runs   ·   {} tied selections",s["failedSeeds"],s["ties"]));
+        }
+        for x in list(&study["contrasts"]) {
+            ui.separator();
+            ui.strong(format!("{}   ·   {} minus {}",
+                if x["primary"]==true {"Primary"}else{"Exploratory"},raw(&x["candidate"]),raw(&x["baseline"])));
+            ui.label(format!("{:+.1} percentage points   ·   {} gained   ·   {} lost   ·   {} both   ·   {} neither",
+                num(&x["delta"])*100.,x["gained"],x["lost"],x["both"],x["neither"]));
+            if let [a,b]=list(&x["familyDelta95"]) {
+                small(ui,&format!("Paired family interval   ·   {:+.1} to {:+.1} percentage points",100.*num(a),100.*num(b)));
+            } else { small(ui,"Interval withheld below ten families."); }
+        }
+        small(ui,"Ties retain original order. One failed score forfeits that method’s seed. No simulation is run here. These comparisons cannot establish affinity.");
+    });
 }

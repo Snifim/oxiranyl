@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.94.0 build 59 · Mac development candidate
+
+[Plan](../docs/roadmap-094-spec.md) and [guide](../docs/evidence-094.md). Check the [claim inventory](../benchmarks/readiness-094.json) against the exact candidate. It records explicit gaps and next owners. Preserve 0.24 primary, historical holds and all independent requirements. Never use a retrospective example or a software log to claim blinding. Preserve 0.93.0 checkpoint support.
+
 ## 0.93.0 build 58 · Mac development candidate
 
 [Combined plan](../docs/roadmap-093-spec.md) and [guide](../docs/evidence-093.md). Keep 0.24 primary, all reserves sealed, and CP-17 and 9SDR on hold. Review paired rankings, contact completeness, sampling limits and censored assays. No cohort admitted. Independent custody, adjudicated measurement and recovery panels, convergence evidence and independent sign-off remain outstanding. Preserve 0.92.0 checkpoints.

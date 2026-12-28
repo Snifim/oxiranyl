@@ -59,6 +59,7 @@ class Intake(TestCase):
         first=d["support"][0]
         self.assertEqual(first["minimumParentShortfall"],0)
         self.assertEqual(first["parentsPerComponent"],{"0":385})
+        self.assertEqual(d["studies"],[dict(study="one",counts={"provisional":385},rows=385,components=["0"])])
         self.assertIsNone(d["effectiveN"])
 
     def test_duplicate_conflict_clustering_and_denominators(self):

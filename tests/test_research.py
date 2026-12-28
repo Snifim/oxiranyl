@@ -183,6 +183,49 @@ class BoundControls(unittest.TestCase):
         self.assertEqual({a["state"] for a in d["ledger"]},{"s","other"})
         self.assertTrue(all("Different chemical states" in a["ratioNote"] for a in d["ledger"]))
 
+    def test_unresolved_assay_and_overlapping_summaries(self):
+        self.a.update(time="unknown",n="1",uncertainty_type="SD",uncertainty="2")
+        self.b.update(self.a,n="",uncertainty_type="SEM")
+        self.p["assays"].append(dict(id="z",row=dict(self.b,replicate="3",uncertainty="",uncertainty_type="")))
+        d=r.series(self.p,"p","clogp","",parents={"s":"x"})
+        self.assertFalse(d["rows"])
+        ready=d["readiness"]
+        self.assertEqual((ready["observations"],ready["flagged"]),(3,3))
+        for item in ready["records"]:
+            self.assertIn("Unresolved time",item["issues"])
+            self.assertTrue(any("overlap" in x for x in item["issues"]))
+        for item in ready["records"][:2]:
+            self.assertTrue(any("reported n" in x for x in item["issues"]))
+        self.p["assays"].reverse()
+        self.assertEqual(r.series(self.p,"p","clogp","",parents={"s":"x"})["readiness"],ready)
+
+    def test_representative_overlap_and_placeholder_replicates(self):
+        self.p["states"].append(dict(self.p["states"][0],id="other"))
+        self.a.update(scope="compound",n="3",replicate="R1")
+        self.b.update(self.a,state="other",n="",replicate="unknown")
+        def sar():
+            return r.series(self.p,"p","clogp","")
+        def warnings():
+            return [a["issues"] for a in sar()["readiness"]["records"]]
+        self.assertTrue(all(any("overlap" in x for x in reasons) for reasons in warnings()))
+        self.a["scope"]=self.b["scope"]="state"
+        self.assertFalse(any("overlap" in x for reasons in warnings() for x in reasons))
+        self.b["state"]="s"
+        self.assertFalse(sar()["replicates"])
+        self.assertIn("No replicate identifier",warnings()[1])
+
+    def test_full_inventory_beyond_pair_limit(self):
+        assays=[dict(id=f"row{i}",row=dict(self.a,state=f"s{i}",replicate=str(i))) for i in range(61)]
+        parents={f"s{i}":str(i) for i in range(60)}
+        ids={a["id"] for a in assays}
+        d=r.assay_readiness(assays,ids,parents)
+        self.assertEqual((d["states"],d["identifiedParents"],d["sourceLabels"],d["unresolvedStates"]),(61,60,1,1))
+        self.assertFalse(d["qualified"])
+        self.assertIsNone(d["independentSeries"])
+        parents["s60"]="1"
+        d=r.assay_readiness(assays,ids,parents)
+        self.assertEqual((d["identifiedParents"],d["repeatedParents"]),(60,1))
+
     def test_summary_rows_report_their_own_n(self):
         self.a.update(replicate="1",n="3",uncertainty="2",uncertainty_type="SD")
         self.b.update(self.a,replicate="2",n="8",uncertainty_type="SEM")

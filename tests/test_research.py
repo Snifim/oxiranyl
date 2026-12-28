@@ -136,3 +136,59 @@ class Research(unittest.TestCase):
         out=r.series(p,"A0","clogp","B",dict.fromkeys("01","CCO"))
         self.assertEqual(out["rows"],[])
         self.assertEqual(len(out["exclusions"]),6)
+
+class BoundControls(unittest.TestCase):
+    def setUp(self):
+        s = dict(id="s",compound="s",name="Example",properties=dict(clogp=2),warnings=[])
+        self.a = dict.fromkeys(assay.FIELDS,"")
+        self.a.update(dict.fromkeys(r.CONTEXT,"fixture"))
+        self.a.update(state="s",endpoint="IC50",target="A",unit="nM",value="10",qualifier="=")
+        self.b = dict(self.a,target="B",value="0.1",unit="µM",construct="beta")
+        self.p = dict(states=[s],assays=[dict(id="p",row=self.a),dict(id="q",row=self.b)])
+
+    def test_censored_direction_and_point_exclusion(self):
+        for left,right,expected in [("=" ,">",">10"),("≤","=","≥10"),(">=","<","<10"),("=","<=","≤10")]:
+            self.a["qualifier"],self.b["qualifier"]=left,right
+            d=r.series(self.p,"p","clogp","B")
+            self.assertEqual(d["ratios"][0]["display"],expected)
+            self.assertIsNone(d["ratios"][0]["point"])
+            self.assertEqual({x["id"] for x in d["ledger"]},{"p","q"})
+            self.assertTrue(all(x["ratio"] is None for x in d["rows"]))
+        for left,right in [(">",">"),("<=","<"),("=","~")]:
+            self.a["qualifier"],self.b["qualifier"]=left,right
+            self.assertIsNone(r.ratio_bound(self.a,self.b)[1])
+        self.a["value"]="3"
+        self.assertEqual(r.ratio_bound(dict(self.a,qualifier="="),dict(self.b,qualifier="<",unit="nM",value="1"))[0],"<0.33333334")
+
+    def test_construct_mismatch_is_explicit(self):
+        self.p["assays"].append(dict(id="third",row=dict(self.b,construct="gamma",value="2")))
+        self.assertTrue(r.series(self.p,"p","clogp","B")["ambiguousConstruct"])
+        for _ in range(2):
+            self.p["assays"].reverse()
+            d=r.series(self.p,"p","clogp","B",counter_construct="beta")
+            self.assertEqual(d["rows"][0]["ratio"],10)
+            self.assertEqual(d["ratios"][0]["counterID"],"q")
+            self.assertIn("construct",d["exclusions"][0]["reason"])
+        self.b["material"]="other"
+        d=r.series(self.p,"p","clogp","B",counter_construct="beta")
+        self.assertFalse(d["ratios"])
+        self.assertIn("material",next(x["reason"] for x in d["exclusions"] if x["id"]=="q"))
+
+    def test_different_states_explain_missing_bound(self):
+        self.p["states"].append(dict(self.p["states"][0],id="other"))
+        self.a.update(scope="compound",qualifier="≤")
+        self.b.update(scope="compound",state="other")
+        d=r.series(self.p,"p","clogp","B")
+        self.assertFalse(d["ratios"])
+        self.assertEqual({a["state"] for a in d["ledger"]},{"s","other"})
+        self.assertTrue(all("Different chemical states" in a["ratioNote"] for a in d["ledger"]))
+
+    def test_summary_rows_report_their_own_n(self):
+        self.a.update(replicate="1",n="3",uncertainty="2",uncertainty_type="SD")
+        self.b.update(self.a,replicate="2",n="8",uncertainty_type="SEM")
+        d=r.series(self.p,"p","clogp","")
+        self.assertFalse(d["rows"])
+        group,=d["replicates"]
+        self.assertEqual(group["n"],2)
+        self.assertIn("SD 2 nM · reported n=3",group["observations"][0]["reading"])
+        self.assertIn("SEM 2 nM · reported n=8",group["observations"][1]["reading"])

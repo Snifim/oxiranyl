@@ -60,7 +60,7 @@ pub(super) fn valid_records(d: &J) -> bool {
     ) else {
         return false;
     };
-    if runs.is_empty() || runs.len() > schedule.len() || d["leg"] != runs.len() {
+    if runs.is_empty() || !evidence::valid_progress(d, schedule.len()) {
         return false;
     }
     let Some(n) = count(&p["intervals"]).checked_add(1) else {
@@ -75,9 +75,21 @@ pub(super) fn valid_records(d: &J) -> bool {
             && r["seed"] == s
             && evidence::samples(p, r)
             && r["fp"].as_object().is_some_and(|map| {
-                map.keys().all(|k| {
-                    hydrogen_samples(&map[k], n)
-                        && occupancy(r, k, 1, n).is_some()
+                // The sparse format omits a residue with no hits. A deleted record
+                // must not be silently converted to an observed zero.
+                let mut totals = [0usize; 4];
+                for (key, record) in map {
+                    if !hydrogen_samples(record, n) || occupancy(r, key, 1, n).is_none() {
+                        return false;
+                    }
+                    for mask in list(&record["bins"]) {
+                        for (i, total) in totals.iter_mut().enumerate() {
+                            *total += (count(mask) >> i) & 1;
+                        }
+                    }
+                }
+                ["contacts","polar","packing","hb"].iter().zip(totals).all(|(&k, total)| {
+                    r["means"][k].as_f64().is_some_and(|v| (v - total as f64 / n as f64).abs() < 1e-8)
                 })
             })
     })
@@ -159,10 +171,11 @@ mod tests {
     fn fixture() -> J {
         let runs = [(350,42),(350,43),(298,42)].iter().map(|&(t,s)|
             json!({"temperature":t,"seed":s,"traces":{"ps":[0,0.02,0.04],"kelvin":[1,2,3],
-                "volume":[1,2,3],"density":[1,2,3],"rmsd":[1,2,3],"bar":[1,2,3],"potential":[1,2,3]},
+                "volume":[9,10,11],"density":[1,2,3],"rmsd":[1,2,3],"bar":[1,2,3],"potential":[1,2,3]},
+                "means":{"contacts":usize::from(t==350),"hb":if t==350 {2./3.} else {0.},"packing":0,"polar":0},
                 "fp":if t==350 {json!({"A:12":{"bins":[1,9,9],"triples":{"mock":[1,2]}}})} else {json!({})}})).collect::<Vec<_>>();
-        json!({"leg":3,"runs":runs,"residues":["A:12"],"plan":{"temperatures":[350,298],"seed":42,
-               "intervals":2,"steps":20,"timestepFs":2,"replicates":2}})
+        json!({"leg":3,"step":1,"viewRevision":"a".repeat(64),"runs":runs,"residues":["A:12"],"plan":{"temperatures":[350,298],"seed":42,
+               "equil":25,"intervals":2,"steps":20,"timestepFs":2,"replicates":2}})
     }
     #[test]
     fn identical_occupancy_can_hide_opposite_changes() {
@@ -183,6 +196,17 @@ mod tests {
         assert!(valid_records(&d));
         for keys in [json!(["A:12","A:12"]),json!(["A:12","A:13"]),json!([])] {
             d["residues"]=keys;
+            assert!(!valid_records(&d));
+        }
+    }
+    #[test]
+    fn lost_sparse_record_and_corrupt_class_means() {
+        let mut d = fixture();
+        d["runs"][0]["fp"]=json!({});
+        assert!(!valid_records(&d));
+        for k in ["contacts","polar","packing","hb"] {
+            let mut d = fixture();
+            d["runs"][0]["means"][k]=json!(0.25);
             assert!(!valid_records(&d));
         }
     }

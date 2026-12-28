@@ -19,7 +19,8 @@ from . import solvent_device as device
 from .records import digest, require
 
 VERSION = 'oxiranyl-solvent/1'
-BUILD = "0.92.0"
+BUILD = "0.93.0"
+STEP_BUILDS = ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0", "0.91.0", "0.92.0", BUILD)
 
 
 def encode(value):
@@ -221,9 +222,9 @@ def restore(db,key):
     text, checkpoint, h = db.execute("SELECT data,checkpoint,hash FROM state WHERE id=1").fetchone()
     require(hashlib.sha256(text.encode()+checkpoint).hexdigest()==h, "Damaged checkpoint.")
     state = json.loads(text)
-    require((state["build"] in ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0", "0.91.0", BUILD) or state["plan"].get("timestepFs") == 1)
+    require((state["build"] in STEP_BUILDS or state["plan"].get("timestepFs") == 1)
             and state["key"]==key and state["plan"]==plan_for(state["plan"]) and
-            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.20.1", "0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0", "0.91.0", BUILD), "Incompatible checkpoint.")
+            state["build"] in ("0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.20.1", *STEP_BUILDS), "Incompatible checkpoint.")
     return state, checkpoint
 
 

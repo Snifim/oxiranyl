@@ -19,6 +19,7 @@ pub(super) struct Analysis {
     reference: String,
     descriptor: usize,
     counter: String,
+    counter_construct: String,
     scenario: J,
     confirmed: bool,
     report: J,
@@ -272,6 +273,7 @@ impl Analysis {
                     self.reference.clone(),
                     self.descriptor,
                     self.counter.clone(),
+                    self.counter_construct.clone(),
                 );
                 ui.weak("Match this observation’s assay context across the project");
                 egui::ComboBox::from_id_salt("assay")
@@ -288,6 +290,7 @@ impl Analysis {
                     });
                 if before.0 != self.reference {
                     self.counter.clear();
+                    self.counter_construct.clear();
                 }
                 let a = assays
                     .iter()
@@ -327,11 +330,34 @@ impl Analysis {
                             });
                     }
                 });
+                if before.2 != self.counter {
+                    self.counter_construct.clear();
+                }
+                if !self.counter.is_empty() {
+                    let options = assays.iter().filter(|b| b["row"]["target"] == self.counter
+                        && b["row"]["endpoint"] == "IC50")
+                        .filter_map(|b| b["row"]["construct"].as_str())
+                        .filter(|s| !s.is_empty() && s.trim()==*s)
+                        .collect::<std::collections::BTreeSet<_>>();
+                    if !options.contains(self.counter_construct.as_str()) {self.counter_construct.clear();}
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Counter construct");
+                        egui::ComboBox::from_id_salt("counter construct")
+                            .selected_text(if self.counter_construct.is_empty() {"Only if unambiguous"} else {&self.counter_construct})
+                            .show_ui(ui,|ui| {
+                                ui.selectable_value(&mut self.counter_construct,String::new(),"Only if unambiguous");
+                                for name in options {
+                                    ui.selectable_value(&mut self.counter_construct,name.to_owned(),name);
+                                }
+                            });
+                    });
+                }
                 if before
                     != (
                         self.reference.clone(),
                         self.descriptor,
                         self.counter.clone(),
+                        self.counter_construct.clone(),
                     )
                 {
                     self.accept(J::Null);
@@ -396,7 +422,7 @@ impl Analysis {
             }
         }
         let request = json!({"op":"analysis","state":s["id"],"reference":self.reference,
-            "descriptor":DESCRIPTORS[self.descriptor].0,"counter":self.counter,
+            "descriptor":DESCRIPTORS[self.descriptor].0,"counter":self.counter,"counterConstruct":self.counter_construct,
             "scenario":if self.confirmed && (page==6 || self.report["scenario"].is_object()) {self.scenario.clone()} else {J::Null}});
         ui.horizontal_wrapped(|ui| {
             let title = match page {
@@ -532,7 +558,7 @@ impl Analysis {
             ui.label(format!("SAR withheld · {reason}"));
         }
         ui.strong(format!(
-            "{} comparable   ·   {} excluded   ·   Spearman ρ {}",
+            "{} primary points   ·   {} excluded from point analysis   ·   Spearman ρ {}",
             rows.len(),
             list(&d["exclusions"]).len(),
             number(&d["rho"])
@@ -540,16 +566,31 @@ impl Analysis {
         ui.collapsing("Methods and inclusion rules", |ui| {
             ui.label(val(&d["methods"]));
         });
+        if d["ambiguousConstruct"]==true {
+            ui.label("Ratios withheld. Select one counter construct and compare again.");
+        }
+        if !list(&d["ratios"]).is_empty() {
+            ui.collapsing(format!("Counter / primary IC₅₀   ·   {} pairs",list(&d["ratios"]).len()), |ui| {
+                ui.weak("Bounds describe the ratio of reported concentrations. They do not enter point estimates or cliff calculations. No uncertainty propagation.");
+                for row in list(&d["ratios"]) {
+                    ui.strong(format!("{}    {}",val(&row["name"]),val(&row["display"])));
+                    for (i,k,id) in [(0,"primary","primaryID"),(1,"counter","counterID")] {
+                        ui.label(format!("{}   ·   {}   ·   {}",k,val(&row["constructs"][i]),val(&row[k])));
+                        ui.weak(val(&row[id]));
+                    }
+                }
+            });
+        }
         if !list(&d["replicates"]).is_empty() {
             ui.group(|ui| {
                 ui.strong("Replicate ranges");
-                ui.weak("Same state, construct and assay. Observed spread only. These rows stay out of the correlation and cliff screen.");
+                ui.weak("Observed ranges across labeled records. A record may summarize multiple measurements. No pooling or assumption of independent experiments.");
                 for row in list(&d["replicates"]) {
-                    ui.push_id(val(&row["observations"][0]["id"]), |ui| ui.collapsing(format!("{} · {} · {}   n={}   pActivity {}–{}",
+                    ui.push_id(val(&row["observations"][0]["id"]), |ui| ui.collapsing(format!("{} · {} · {}   {} records   ·   pActivity {}–{}",
                         val(&row["name"]), val(&row["target"]), val(&row["construct"]), row["n"],
                         number(&row["low"]), number(&row["high"])), |ui| {
                         for a in list(&row["observations"]) {
-                            ui.label(format!("{}   ·   {}   ·   {}", val(&a["replicate"]),
+                            ui.label(format!("{}   ·   {}   ·   pActivity {}   ·   {}", val(&a["replicate"]), val(&a["reading"]),
                                              number(&a["pActivity"]), val(&a["id"])));
                         }
                     }));
@@ -634,9 +675,12 @@ impl Analysis {
                 }
             }
         });
-        ui.collapsing("Excluded observations", |ui| {
-            for e in list(&d["exclusions"]) {
-                ui.label(format!("{}   ·   {}", val(&e["name"]), val(&e["reason"])));
+        ui.collapsing(format!("Point analysis decisions   ·   {} records",list(&d["ledger"]).len()), |ui| {
+            for e in list(&d["ledger"]) {
+                ui.strong(format!("{}   ·   {}   ·   {}",val(&e["name"]),val(&e["target"]),val(&e["construct"])));
+                ui.label(format!("{}   ·   {}",val(&e["reading"]),val(&e["disposition"])));
+                if let Some(note)=e["ratioNote"].as_str().filter(|s|!s.is_empty()) {ui.label(note);}
+                ui.weak(format!("{} scope   ·   state {}   ·   observation {}",val(&e["scope"]),val(&e["state"]),val(&e["id"])));
             }
         });
     }

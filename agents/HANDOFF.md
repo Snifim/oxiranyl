@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.93.0 build 58 · Mac development candidate
+
+[Combined plan](../docs/roadmap-093-spec.md) and [guide](../docs/evidence-093.md). Keep 0.24 primary, all reserves sealed, and CP-17 and 9SDR on hold. Review paired rankings, contact completeness, sampling limits and censored assays. No cohort admitted. Independent custody, adjudicated measurement and recovery panels, convergence evidence and independent sign-off remain outstanding. Preserve 0.92.0 checkpoints.
+
 ## 0.92.0 build 57 · Mac development candidate
 
 [Roadmap and critique](../docs/roadmap-100.md), [locked experiment](../docs/bbb-092-plan.md) and [evidence guide](../docs/evidence-092.md). Group protection and conflict quarantine left 132 eligible parents with 18 negatives. All six procedures failed. Keep 0.24 primary and 0.91 diagnostic only. Preserve the 0.91.0 backup, project schema 2, existing checkpoints, source and run histories and all independent holds. Require adjudication, rights, an adequately powered external design and fresh approvals before more training or external evaluation. Reserved data remain sealed. No new docking or dynamics.

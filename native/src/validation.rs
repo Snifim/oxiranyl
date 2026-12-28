@@ -15,6 +15,8 @@ pub struct Dashboard {
     selected: [usize; 2],
 }
 
+fn raw(value: &J) -> &str { value.as_str().unwrap_or("") }
+
 fn report() -> &'static J {
     static REPORT: OnceLock<J> = OnceLock::new();
     REPORT.get_or_init(|| data::json(AUDIT))
@@ -441,6 +443,28 @@ impl External {
             );
         }
         small(ui,"At least two thirds of planned top poses must pass. Missing runs count as failures. Chemical checks and contact sets are supplied by the evaluator. Independent review remains required.");
+        ui.label(format!("Any rank   {} / {} cases    ·    Missing runs   {}",report["sampledRecovered"], report["n"], report["missingRuns"]));
+        let pair = &report["comparison"];
+        if pair.is_object() {
+            ui.group(|ui| {
+                ui.strong(format!("Same poses   ·   Docking {} / {}    →    Reranked {} / {}",
+                    report["recovered"],report["n"],pair["alternateRecovered"],report["n"]));
+                ui.label(format!("Both {}    ·    Gained {}    ·    Lost {}    ·    Neither {}",
+                    pair["both"],pair["gained"],pair["lost"],pair["neither"]));
+                ui.label(format!("Change {:+.1} percentage points    ·    {} families    ·    {} failed scoring runs",
+                    num(&pair["delta"])*100.,pair["families"],pair["scoringFailures"]));
+                if let [lo,hi] = list(&pair["familyDelta95"]) {
+                    small(ui,&format!("Paired family bootstrap   ·   95% interval {:+.1} to {:+.1} percentage points",num(lo)*100.,num(hi)*100.));
+                } else {small(ui,"Paired interval withheld below ten families.");}
+                small(ui,if report["poolMatched"]==true {"Pose pool matches the plan digest. Provenance requires separate verification."}
+                    else {"No frozen pool digest. Treat changes as descriptive only."});
+                small(ui,"Each case needs passes in at least two thirds of planned runs. A failed score withholds that entire reranking and counts against its success rate.");
+            });
+        }
+        ui.collapsing("Pose pool SHA-256",|ui| {
+            ui.label(egui::RichText::new(raw(&report["poolSHA256"])).monospace());
+            small(ui,"Freeze the baseline digest before supplying alternative scores. It excludes alternateScore and alternateFailure.");
+        });
         let cases = list(&report["cases"]);
         if cases.len() > 1 {
             let mut number = self.case + 1;
@@ -459,7 +483,23 @@ impl External {
         }
         if report["rescore"].is_object(){
             ui.label(format!("{}   ·   {} / {} after reranking   ·   {} tied", report["rescore"]["method"].as_str().unwrap_or("Second method"),o["rescoredFirst"],o["planned"],o["ties"]));
-            small(ui,"Same coordinates. Ties retain original order. See the exported report for each selected rank.");
+            small(ui,"Same coordinates. Ties retain original order.");
+            ui.collapsing("Rank choices and failed checks", |ui| {
+                for run in list(&case["runs"]) {
+                    if run["missing"] == true { ui.label(format!("Seed {}   ·   Missing",run["seed"])); continue; }
+                    let failed = |pose:&J| list(&pose["failedChecks"]).iter().map(raw).collect::<Vec<_>>().join(", ");
+                    ui.label(format!("Seed {}   ·   {} returned   ·   Original rank 1   {}",
+                        run["seed"],run["returned"],failed(&run["leader"])));
+                    if run["scoringFailures"].is_array() {
+                        for f in list(&run["scoringFailures"]) {
+                            ui.label(format!("Reranking withheld   ·   Rank {}   ·   {}", f["rank"],raw(&f["reason"])));
+                        }
+                    } else {
+                        ui.label(format!("Reranked choice   ·   Rank {}   {}",
+                            run["rescoredRank"],failed(&run["alternate"])));
+                    }
+                }
+            });
         }
         let rows = list(&case["runs"])
             .iter()

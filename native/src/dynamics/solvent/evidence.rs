@@ -1,6 +1,11 @@
 //! Derived index only. Keep the archive, checkpoint and full report separately.
 use super::*;
 
+pub(super) fn physical_reading(r: &J) -> bool {
+    r["kelvin"].as_f64().is_some_and(|k| k > 0. && k < 1000.)
+        && r["bar"].is_number() && num(&r["density"]) > 0.
+}
+
 fn diagnosed(d: &J) -> bool {
     d["flags"]
         .as_array()
@@ -34,7 +39,7 @@ fn npt_status(batch: &J, leg: usize, d: &J) -> Result<(), &'static str> {
         return Err("Incomplete diagnostics");
     }
     let tail = &rows[rows.len() - 5..];
-    if tail.iter().any(|r| !r["kelvin"].is_number() || !r["bar"].is_number() || num(&r["density"]) <= 0.) {
+    if tail.iter().any(|r| !physical_reading(r)) {
         return Err("Inconsistent diagnostics");
     }
     let mean = |k: &str| tail.iter().map(|r| num(&r[k])).sum::<f64>() / 5.;
@@ -99,7 +104,7 @@ pub(super) fn schedule(p: &J) -> Option<Vec<(usize, usize)>> {
         || !(2..=500).contains(&n)
         || !(20..=10000000).contains(&steps)
         || steps % n != 0
-        || !matches!(count(&p["timestepFs"]), 1 | 2 | 4)
+        || !valid_step(p)
         || !temps.iter().all(|v| (275..=375).contains(&count(v)))
     {
         return None;
@@ -112,10 +117,18 @@ pub(super) fn schedule(p: &J) -> Option<Vec<(usize, usize)>> {
     )
 }
 
+fn valid_step(p: &J) -> bool {
+    match count(&p["timestepFs"]) {
+        1 | 2 => p.get("hmr").is_none() && p.get("hydrogenMassDa").is_none(),
+        4 => p["hmr"] == true && p["hydrogenMassDa"] == 3,
+        _ => false,
+    }
+}
+
 pub(super) fn samples(p: &J, r: &J) -> bool {
     let n = count(&p["intervals"]);
     if !(2..=500).contains(&n) || count(&p["steps"]) % n != 0 || !(20..=10_000_000).contains(&count(&p["steps"]))
-        || !matches!(count(&p["timestepFs"]), 1|2|4) { return false; }
+        || !valid_step(p) { return false; }
     let stride = count(&p["steps"]) / n * count(&p["timestepFs"]);
     let traces = &r["traces"];
     [
@@ -133,10 +146,31 @@ pub(super) fn samples(p: &J, r: &J) -> bool {
         series.len() == n + 1
             && series.iter().enumerate().all(|(i, v)| {
                 v.as_f64().is_some_and(|x| {
-                    x.is_finite() && (k != "ps" || (x - (i * stride) as f64 * 0.001).abs() < 1e-8)
+                    x.is_finite() && match k {
+                        "ps" => (x - (i * stride) as f64 * 0.001).abs() < 1e-8,
+                        "rmsd" => x >= 0.,
+                        "volume" => x > 8.,
+                        "density" => x > 0.,
+                        "kelvin" => x > 0. && x < 1000.,
+                        _ => true,
+                    }
                 })
             })
     })
+}
+
+pub(super) fn valid_progress(d: &J, scheduled: usize) -> bool {
+    let p = &d["plan"];
+    let runs = list(&d["runs"]);
+    let eq = count(&p["equil"]);
+    (25..=1_000_000).contains(&eq)
+        && d["leg"] == runs.len()
+        && runs.len() <= scheduled
+        && d["step"]
+            .as_u64()
+            .is_some_and(|x| x < (2 * eq + count(&p["steps"])) as u64)
+        && (runs.len() < scheduled || d["step"] == 0)
+        && (runs.is_empty() || links::digest(&d["viewRevision"]))
 }
 
 pub(super) fn index(d: &J, archive: &J) -> J {
@@ -338,9 +372,9 @@ pub(super) fn show(ui: &mut Ui, jobs: &mut Jobs, d: &J) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
-    pub(super) fn fixture() -> J {
+    pub(in crate::dynamics::solvent) fn fixture() -> J {
         let mut runs = vec![];
         let mut log = vec![];
         for (temp, seed) in [(298, 42), (298, 43), (350, 42), (350, 43)] {
@@ -352,6 +386,7 @@ mod tests {
             for k in ["kelvin", "bar", "volume", "density", "potential", "rmsd"] {
                 traces[k] = json!([1, 2, 3]);
             }
+            traces["volume"]=json!([9,10,11]);
             traces["kelvin"]=json!([temp,temp,temp]);
             runs.push(json!({"temperature":temp,"means":{"kelvin":temp},"seed":seed,"traces":traces,
                 "diagnostics":{"flags":[],"tailSamples":5,"tailMeanK":temp,"tailMeanBar":1,
@@ -451,6 +486,21 @@ mod tests {
         });
         panel.label("Example flag");
         panel.label("Export evidence JSON…");
+    }
+}
+
+#[test]
+fn matched_means_cannot_rescue_invalid_readings() {
+    let mut d = tests::fixture();
+    d["log"][0]["kelvin"]=json!(0);
+    d["log"][1]["kelvin"]=json!(596);
+    assert_eq!(screen(&d,0),"Inconsistent diagnostics");
+    d["log"][5]["bar"]=json!(-3);
+    d["log"][6]["bar"]=json!(5);
+    assert_eq!(screen(&d,1),"Recorded");
+    for value in [J::Null,json!(-1)] {
+        d["runs"][1]["traces"]["rmsd"][0]=value;
+        assert!(!samples(&d["plan"],&d["runs"][1]));
     }
 }
 

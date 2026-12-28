@@ -87,7 +87,46 @@ def potency(row):
         return EXPONENT[row["unit"]] - log10(x)
 
 
-def series(p, ref, descriptor, counter, graphs=None):
+def ratio_bound(primary, counter):
+    """Return display text and a point value only for exact concentrations."""
+    from decimal import Decimal, localcontext, ROUND_FLOOR, ROUND_CEILING
+    relation = {"=": 0, "<": -1, ">": 1, "<=": -1, ">=": 1, "≤": -1, "≥": 1}
+    signs = []
+    for row in (primary, counter):
+        if (row["endpoint"] != "IC50" or row["unit"] not in EXPONENT or
+                row["qualifier"] not in relation or float(row["value"]) <= 0):
+            return "Withheld · requires positive molar IC₅₀ values or bounds", None
+        signs.append(relation[row["qualifier"]])
+    a, b = signs
+    if a and a == b:
+        return "Indeterminate · both bounds point the same way", None
+    direction = b or -a
+    strict = any(row["qualifier"] in ("<", ">") for row in (primary,counter))
+    symbol = ("<" if strict else "≤") if direction < 0 else (">" if strict else "≥")
+    with localcontext() as ctx:
+        # Preserve the implication even when a repeating decimal needs rounding.
+        ctx.prec = 8 if direction else 16
+        if direction:
+            ctx.rounding = ROUND_FLOOR if direction > 0 else ROUND_CEILING
+        value = (Decimal(counter["value"])/Decimal(primary["value"])).scaleb(
+            EXPONENT[primary["unit"]]-EXPONENT[counter["unit"]])
+        if not -300 <= value.adjusted() < 300:
+            return "Withheld · ratio outside reporting range", None
+        if direction:
+            return symbol + (format(value.normalize(), "f") if -5 <= value.adjusted() <= 7 else str(value.normalize())), None
+        return f"{float(value):.8g}", float(value)
+
+
+def measurement(row):
+    label = f'{row["qualifier"]}{row["value"]} {row["unit"]}'
+    if row.get("uncertainty_type"):
+        label += f' · {row["uncertainty_type"]} {row["uncertainty"]} {row["unit"]}'
+    if row.get("n"):
+        label += f' · reported n={row["n"]}'
+    return label
+
+
+def series(p, ref, descriptor, counter, graphs=None, counter_construct=""):
     from .projects import by_id
     states = {s["id"]: s for s in p["states"]}
     check(descriptor in DESCRIPTORS, "Choose a supported descriptor.")
@@ -107,10 +146,15 @@ def series(p, ref, descriptor, counter, graphs=None):
         # Trim for conflict detection only. Never admit a noncanonical observation.
         other = bool(counter and r["target"].strip() == counter)
         fields = [k for k in CONTEXT if not (other and k in ("target","construct"))]
+        mismatches = [k for k in fields if r[k].strip() != anchor[k]]
+        if (r["scope"] or "state") != scope:
+            mismatches.append("scope")
+        if other and counter_construct and r["construct"].strip() != counter_construct:
+            mismatches.append("construct")
         if withheld:
             exclude(a, withheld)
-        elif (r["scope"] or "state") != scope or any(r[k].strip() != anchor[k] for k in fields):
-            exclude(a, "Different context or scope")
+        elif mismatches:
+            exclude(a, "Different " + ", ".join(mismatches))
         elif any(not r[k].strip() for k in CONTEXT):
             exclude(a, "Incomplete context or material")
         else:
@@ -127,7 +171,7 @@ def series(p, ref, descriptor, counter, graphs=None):
             owners[other, graphs.get(sid, sid)].add(entity)
     duplicate = {(e, side) for (side,_), entities in owners.items() if len(entities)>1 for e in entities}
     replicates = []
-    valid = {}
+    valid, singles = {}, {}
     for key, items in groups.items():
         if key in duplicate or any(ambiguous(a["row"]) for a in items):
             reason = ("Duplicate chemistry · review discordance or replicates" if key in duplicate
@@ -135,6 +179,8 @@ def series(p, ref, descriptor, counter, graphs=None):
             for a in items:
                 exclude(a, reason)
             continue
+        if len(items) == 1:
+            singles[key] = items[0]
         if len(items) > 1:
             source = [a["row"] for a in items]
             ids = [r["replicate"].strip() for r in source]
@@ -145,7 +191,7 @@ def series(p, ref, descriptor, counter, graphs=None):
                 replicates.append(dict(state=row["state"], name=states[row["state"]]["name"],
                     target=row["target"], construct=row["construct"], n=len(values),
                     low=min(values), high=max(values), spread=max(values)-min(values),
-                    observations=[dict(id=a["id"],replicate=label,pActivity=v)
+                    observations=[dict(id=a["id"],replicate=label,pActivity=v,reading=measurement(a["row"]))
                                   for a,label,v in zip(items,ids,values,strict=True)]))
         for a in items:
             if len(items) != 1:
@@ -155,10 +201,30 @@ def series(p, ref, descriptor, counter, graphs=None):
             else:
                 valid[key] = a
     constructs = {a["row"]["construct"] for (_,other),items in groups.items() if other for a in items}
+    ratios = []
+    ratio_by_id, ratio_notes = {}, {}
+    if counter and len(constructs) == 1:
+        for (entity, other), a in singles.items():
+            if other or (entity, True) not in singles:
+                continue
+            b = singles[entity,True]
+            state = states[a["row"]["state"]]
+            mismatch = b["row"]["state"] != state["id"]
+            if mismatch or state["warnings"]:
+                reason = "Different chemical states" if mismatch else "Chemistry needs review"
+                ratio_notes[a["id"]] = ratio_notes[b["id"]] = "Ratio withheld · " + reason
+                continue
+            label, point = ratio_bound(a["row"], b["row"])
+            ratio_notes[a["id"]] = ratio_notes[b["id"]] = "Counter / primary · " + label
+            ratios.append(dict(name=state["name"], state=state["id"], primaryID=a["id"],
+                counterID=b["id"], primary=measurement(a["row"]), counter=measurement(b["row"]),
+                constructs=[a["row"]["construct"], b["row"]["construct"]], display=label, point=point))
+            ratio_by_id[a["id"]] = point
     for (entity, other), a in valid.items():
         if other:
             if len(constructs) != 1 or (entity, False) not in valid:
-                exclude(a, "Ambiguous construct or missing primary")
+                exclude(a, "Select a single counter construct" if len(constructs) != 1
+                        else "Missing exact primary for point comparison")
             continue
         r = a["row"]
         s = states[r["state"]]
@@ -176,17 +242,24 @@ def series(p, ref, descriptor, counter, graphs=None):
                 exclude(paired, "Different representative state")
                 paired = None
             else:
-                delta = y-potency(paired["row"])
-                if abs(delta) <= 300:
-                    ratio = 10**delta
+                ratio = ratio_by_id.get(a["id"])
         rows.append(dict(id=a["id"], state=s["id"], name=s["name"], x=x, y=y, row=r,
                          counterID=paired["id"] if paired else None, ratio=ratio))
     ledger = [item[k] for item in rows for k in ("id","counterID") if item[k]]
     ledger.extend(x["id"] for x in omitted)
     check(sorted(ledger)==sorted(a["id"] for a in p["assays"]), "Unaccounted assay observation.")
+    status = {x["id"]:x["reason"] for x in omitted}
+    status.update({x["id"]:"Primary point" for x in rows})
+    status.update({x["counterID"]:"Paired counter record" for x in rows if x["counterID"]})
+    decisions = [dict(id=a["id"], name=states[a["row"]["state"]]["name"],
+                      target=a["row"]["target"], construct=a["row"]["construct"],
+                      state=a["row"]["state"], scope=a["row"]["scope"] or "state",
+                      ratioNote=ratio_notes.get(a["id"],""),
+                      reading=measurement(a["row"]), disposition=status[a["id"]]) for a in p["assays"]]
     rows.sort(key=lambda r: -r["y"])
     return dict(reference=ref, withheld=withheld, context={k:anchor[k] for k in CONTEXT}, scope=scope, descriptor=descriptor,
-                counter=counter, rows=rows, exclusions=omitted, replicates=replicates, methods=METHOD,
+                counter=counter, counterConstruct=counter_construct, ambiguousConstruct=len(constructs)>1,
+                ratios=ratios, ledger=decisions, rows=rows, exclusions=omitted, replicates=replicates, methods=METHOD,
                 rho=spearman([(r["x"],r["y"]) for r in rows]))
 
 
@@ -306,7 +379,7 @@ def analyze(p, job, verify_bbb=None):
     if job.get("scenario"):
         report["scenario"] = scenario(job["scenario"])
     if p["assays"]:
-        sar = series(p, job.get("reference") or p["assays"][0]["id"], job.get("descriptor","clogp"), job.get("counter",""), graphs)
+        sar = series(p, job.get("reference") or p["assays"][0]["id"], job.get("descriptor","clogp"), job.get("counter",""), graphs, job.get("counterConstruct",""))
         structures(sar, mols)
         report["sar"] = sar
     hints = relationships(mols, selected["id"])
@@ -386,9 +459,19 @@ def html(report):
                      " · Spearman ρ "+display(sar["rho"])+"</p>")
         table("Compared measurements",["State",sar["descriptor"],"Original","pActivity","Counter / primary"],
               ((r["name"],r["x"],r["row"]["value"]+" "+r["row"]["unit"],r["y"],r["ratio"]) for r in rows))
+        if sar.get("ambiguousConstruct"):
+            parts.append("<p>Select one counter construct before comparing IC₅₀ ratios.</p>")
+        if sar.get("ratios"):
+            table("IC₅₀ counter / primary · bounds kept out of point comparisons",
+                  ["State","Primary ID","Counter ID","Primary construct","Counter construct","Primary","Counter","Ratio or limit"],
+                  ((a["name"],a["primaryID"],a["counterID"],*a["constructs"],a["primary"],a["counter"],a["display"])
+                   for a in sar["ratios"]))
+        if sar.get("ledger"):
+            table("Point analysis decisions",["ID","State","State ID","Scope","Target","Construct","Observation","Disposition","Ratio review"],
+                  ((a["id"],a["name"],a["state"],a["scope"],a["target"],a["construct"],a["reading"],a["disposition"],a["ratioNote"]) for a in sar["ledger"]))
         if sar.get("replicates"):
             table("Replicates excluded from pooled comparisons",
-                  ["State","Target","Construct","n","Low pActivity","High pActivity","Observation IDs"],
+                  ["State","Target","Construct","Records","Low pActivity","High pActivity","Observation IDs"],
                   ((a["name"],a["target"],a["construct"],a["n"],a["low"],a["high"],
                     ", ".join(r["id"] for r in a["observations"])) for a in sar["replicates"]))
         if sar.get("pairs"):

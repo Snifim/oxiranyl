@@ -1,0 +1,63 @@
+{
+  "schema": "oxiranyl-source-audit/1",
+  "scope": "Published aggregates only. No rows imported, scored or released.",
+  "primary": "0.24",
+  "admitted": 0,
+  "minimumEffectivePerClass": 385,
+  "sources": [
+    {
+      "source": "Standardized CNS panel",
+      "reference": "https://doi.org/10.1021/acs.jcim.4c02212",
+      "endpoint": "Mixed clinical and preclinical penetration evidence",
+      "n": 154,
+      "counts": {
+        "Reported penetration": 68,
+        "Reported nonpenetration": 42,
+        "Efflux substrate or inhibitor": 44
+      },
+      "rights": "Supplementary data reuse unverified",
+      "overlap": "Study and parent crosswalk missing",
+      "decision": "Hold for source adjudication. Separate tracer evidence, species and methods. Efflux status cannot supply a negative penetration label."
+    },
+    {
+      "source": "DeepBBB · second campaign",
+      "reference": "https://www.mdpi.com/1424-8247/19/8/1319",
+      "endpoint": "PAMPA-BBB · artificial membrane",
+      "n": 35,
+      "counts": {
+        "High": 5,
+        "Low": 14,
+        "Borderline": 3,
+        "Unquantifiable": 13
+      },
+      "rights": "Article CC BY. Row reuse unverified",
+      "overlap": "Preselected compounds. Identity overlap unknown",
+      "decision": "Auxiliary endpoint only. Keep borderline and unquantifiable results separate. Passive permeability cannot establish in vivo penetration."
+    },
+    {
+      "source": "Structural thresholds · B3DB",
+      "reference": "https://www.mdpi.com/1999-4923/18/8/967",
+      "endpoint": "Quantitative logBB",
+      "n": 1058,
+      "counts": {
+        "Quantitative records": 1058
+      },
+      "rights": "Article CC BY. Underlying data rights require separate checks",
+      "overlap": "Reuses a known compilation",
+      "decision": "Hold. Total exposure is a separate endpoint. A new publication does not make the underlying measurements independent."
+    },
+    {
+      "source": "Experimental data framework · B3DB",
+      "reference": "https://www.mdpi.com/1999-4923/18/6/670",
+      "endpoint": "Historical binary classification",
+      "n": 7807,
+      "counts": {
+        "Positive": 4956,
+        "Negative": 2851
+      },
+      "rights": "Article CC BY. Underlying data rights require separate checks",
+      "overlap": "B3DB already used in development",
+      "decision": "Exclude from new independent counts. Study definitions and parent overlap would need an authorized crosswalk."
+    }
+  ]
+}

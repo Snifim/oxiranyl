@@ -53,6 +53,8 @@
     "method": "Illustrative alternate scores",
     "version": "fixture/1",
     "units": "arbitrary points",
-    "order": "lower"
-  }
+    "order": "lower",
+    "onFailure": "fail-seed"
+  },
+  "poolSHA256": "32663972c03a294892559eb7614a483dc3715f5db2eb7166c504d1b4a1c0e2a4"
 }

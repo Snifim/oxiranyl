@@ -55,6 +55,11 @@ class TestPanel(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'evidence hash'):
             panel(self.plan,self.pred)
 
+    def test_held_parser_reference(self):
+        for key in ("family","frame","pdb","accession","source"):
+            with self.assertRaisesRegex(ValueError,"9SDR"):
+                panel(dict(self.plan,cases=[dict(self.case,**{key:"pdb:9sdr"})]),self.pred)
+
     def test_chemistry_hold_has_no_override(self):
         evidence=json.loads((ROOT/"benchmarks/cp17-identity.json").read_text())
         self.assertFalse(evidence["searchAllowed"])
@@ -72,3 +77,67 @@ class TestPanel(unittest.TestCase):
                       (f/'rerank-poses.json').read_bytes())
         row=data["cases"][0]["outcomes"]
         self.assertEqual((row['first'],row['rescoredFirst'],row['anyRank'],row['missing']),(1,2,2,1))
+
+class PairedRecovery(unittest.TestCase):
+    def setUp(self):
+        folder=ROOT/"examples/validation"
+        self.plan=json.loads((folder/"rerank.json").read_text())
+        self.pool=json.loads((folder/"rerank-poses.json").read_text())
+
+    def test_ambiguous_identifiers(self):
+        del self.plan["poolSHA256"]
+        for key in ("settings","engine"):
+            with self.assertRaises(ValueError):
+                panel(dict(self.plan,**{key:" "}),self.pool)
+        for k,v in [("atoms",["a"," b"]),("frame"," "),("contacts",[" "])]:
+            case=dict(self.plan["cases"][0],**{k:v})
+            with self.assertRaises(ValueError):
+                panel(dict(self.plan,cases=[case]),{})
+        seed=self.pool["Synthetic A"]["2"]
+        seed[0]["id"]="p"
+        for other in (None," p","p"):
+            seed[1]["id"]=other
+            with self.assertRaisesRegex(ValueError,"pose identities"):
+                panel(self.plan,self.pool)
+        seed[1]["id"]="q"
+        run=panel(self.plan,self.pool)["cases"][0]["runs"][1]
+        self.assertEqual((run["leader"]["poseID"],run["alternate"]["poseID"]),("p","q"))
+
+    def test_pool_identity_and_scoring_failure(self):
+        d=panel(self.plan,self.pool)
+        m=d["comparison"]
+        self.assertEqual((d["recovered"],d["sampledRecovered"],m["gained"],m["lost"],d["missingRuns"]),(0,1,1,0,1))
+        self.assertTrue(d["poolMatched"])
+        seed=self.pool["Synthetic A"]["2"]
+        seed[1].pop("alternateScore")
+        seed[1]["alternateFailure"]="timeout"
+        d=panel(self.plan,self.pool)
+        self.assertEqual((d["comparison"]["alternateRecovered"],d["comparison"]["scoringFailures"],d["sampledRecovered"]),(0,1,1))
+        self.assertIsNone(d["cases"][0]["runs"][1]["rescoredRank"])
+        for key,value in (("alternateScore",2),("alternateFailure","other"),("xyz",[[1,1,1],[2,2,2]])):
+            changed=copy.deepcopy(self.pool)
+            changed["Synthetic A"]["2"][1][key]=value
+            with self.assertRaises(ValueError):
+                panel(self.plan,changed)
+        seed.pop()
+        with self.assertRaisesRegex(ValueError,"pose pool"):
+            panel(self.plan,self.pool)
+
+    def test_missing_and_overlap(self):
+        del self.plan["poolSHA256"]
+        d=panel(self.plan,{})
+        self.assertEqual((d["missingRuns"],d["comparison"]["neither"]),(3,1))
+        self.assertFalse(d["poolMatched"])
+        self.plan["development"]["family"]=[" example "]
+        with self.assertRaises(ValueError):
+            panel(self.plan,{})
+
+    def test_cluster_preserving_difference(self):
+        from benchmarks.pose_audit import comparison
+        rows=[dict(family=str(i),passed=True,alternatePass=False,runs=[]) for i in range(10)]
+        self.assertEqual(comparison(rows)["familyDelta95"],[-1,-1])
+        self.assertIsNone(comparison(rows[:-1])["familyDelta95"])
+        rows.extend([dict(rows[0],alternatePass=True,passed=False)]*10)
+        d=comparison(rows)
+        self.assertEqual((d["families"],d["gained"],d["lost"],d["delta"]),(10,10,10,0))
+        self.assertEqual(d,comparison(rows[::-1]))

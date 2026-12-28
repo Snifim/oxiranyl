@@ -259,8 +259,13 @@ impl Study {
             }
         }
         if !runs.is_empty() {
+            if ui.button("Review sampling by run…").clicked() {
+                self.sampling_field=0;
+                self.page=10;
+            }
             heading(ui, "Run comparison");
             muted(ui,"Means over saved samples. Ligand heavy-atom RMSD uses the original pose after fitting protein Cα atoms.");
+            let checked = sampling::checked_groups(d);
             let rows = runs
                 .iter()
                 .map(|r| {
@@ -274,7 +279,13 @@ impl Study {
                         ("contacts", 1),
                         ("hb", 1),
                     ] {
-                        row.push(r["means"][k].as_f64().map_or_else(|| "—".into(), |v| format!("{:.*}", n, v)));
+                        let reading = if matches!(k,"contacts"|"hb") {
+                            checked.as_ref().and_then(|_| r["means"][k].as_f64())
+                        } else if evidence::samples(p,r) {
+                            let x=list(&r["traces"][k]);
+                            Some(x.iter().map(num).sum::<f64>() / x.len() as f64).filter(|v|v.is_finite())
+                        } else {None};
+                        row.push(reading.map_or_else(|| "—".into(), |v| format!("{:.*}", n, v)));
                     }
                     row
                 })
@@ -299,7 +310,11 @@ impl Study {
             ui.collapsing("Between replicates and paired differences",|ui|{
 
             muted(ui,"Mean ± sample SD of run means. Paired changes subtract the first temperature at each shared seed.");
-            for group in list(&d["summary"]) {
+            let Some(groups) = &checked else {
+                muted(ui,"Comparison withheld. Check the run schedule, sample grid and contact totals.");
+                return;
+            };
+            for group in list(groups) {
                 let v = &group["values"];
                 ui.label(format!(
                     "{} K    ·    n = {}    ·    RMSD {} Å    ·    contacts {}    ·    H bonds {}",
@@ -367,7 +382,15 @@ impl Study {
                 ("Sampling", ""),
             ] {
                 ui.strong(phase);
+                if key.is_empty() && !evidence::samples(p,r) {
+                    muted(ui, "Production charts withheld. Check the sample grid and physical readings.");
+                    continue;
+                }
                 if !key.is_empty() {
+                    if log.iter().filter(|f| f["phase"]==key).any(|f| !evidence::physical_reading(f) || !f["step"].is_u64()) {
+                        muted(ui, "Chart withheld. Incomplete or invalid stage readings.");
+                        continue;
+                    }
                     let mut readings = log.iter().filter(|f| f["phase"] == key);
                     let Some(first) = readings.next() else {
                         muted(ui, "No saved readings for this stage.");
@@ -417,6 +440,7 @@ impl Study {
                     }
                 });
             }
+            if evidence::samples(p,r) {
             for (k, title) in [
                 ("rmsd", "Ligand RMSD · Å"),
                 ("potential", "Box potential · kJ/mol"),
@@ -428,6 +452,7 @@ impl Study {
                     None,
                     &samples(&r["traces"]["ps"]),
                 );
+            }
             }
             muted(ui,"Exploratory. Samples within each trace are correlated. These readings cannot establish equilibrium or binding affinity.");
         }
@@ -624,7 +649,7 @@ impl Study {
                 muted(ui, "No matching residues.");
             }
         };
-        let detail = |ui: &mut Ui,
+        let mut detail = |ui: &mut Ui,
                       selected: &str,
                       ex: &mut Explore,
                       page: &mut usize,
@@ -634,6 +659,10 @@ impl Study {
             ex.sync(d, k);
             ui.add_space(8.);
             ui.horizontal_wrapped(|ui| {
+                if ui.button("Review contact sampling…").clicked() {
+                    self.sampling_field=6;
+                    *page=10;
+                }
                 if ui.button("Inspect in 3D").clicked() {
                     *page = 4;
                 }

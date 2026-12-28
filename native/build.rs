@@ -23,7 +23,7 @@ fn provenance(build: u32) {
         println!("cargo:rerun-if-env-changed={name}");
     }
     println!("cargo:rerun-if-changed=../docs/scientific-validation.md");
-    for path in ["src", "Cargo.toml", "Cargo.lock", "build.rs", "macos", "data", "../chemflow"] {
+    for path in ["src", "Cargo.toml", "Cargo.lock", "build.rs", "macos", "data", "../chemflow", "../benchmarks", "../examples/validation", "../docs"] {
         println!("cargo:rerun-if-changed={path}");
     }
     if let Some(dir)=git(&["rev-parse","--absolute-git-dir"]) {
@@ -35,7 +35,7 @@ fn provenance(build: u32) {
         }
     }
     let revision=git(&["rev-parse","--verify","HEAD"]).filter(|r| r.len()==40 && r.bytes().all(|b|b.is_ascii_hexdigit()));
-    let status=git(&["status","--porcelain","--untracked-files=all","--","native","chemflow","docs/scientific-validation.md"]);
+    let status=git(&["status","--porcelain","--untracked-files=all","--","native","chemflow","benchmarks","examples/validation","docs"]);
     let dirty = match status {
         Some(s) if s.lines().all(|line|line.starts_with("?? ") && line.ends_with("/.DS_Store")) => "false",
         Some(_) => "true",

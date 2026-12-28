@@ -45,9 +45,13 @@ def deviation(predicted, reference, maps, fixed=()):
     return dict(rmsd=rmsd, mapping=mapping, errors=errors)
 
 
+def identifier(value):
+    return isinstance(value, str) and bool(value) and value.strip() == value
+
+
 def contacts(seen, expected):
     require(isinstance(seen,list) and isinstance(expected,list)
-            and all(isinstance(x,str) and x for x in seen+expected), "Invalid contact identifiers")
+            and all(identifier(x) for x in seen+expected), "Invalid contact identifiers")
     a, b = set(seen), set(expected)
     require(b and len(a) == len(seen) and len(b) == len(expected), "Invalid contact set")
     return dict(recall=len(a & b)/len(b), precision=len(a & b)/len(a) if a else None)
@@ -161,34 +165,96 @@ def linked_evidence(case, fixed):
     return True
 
 
+def pool_digest(predictions):
+    """Bind all submitted inputs except the explicitly variable second-method fields."""
+    stripped = {}
+    for case, results in predictions.items():
+        require(isinstance(results, dict), "Expected a seed map")
+        stripped[case] = {}
+        for seed, poses in results.items():
+            require(isinstance(poses, list) and all(isinstance(p, dict) for p in poses), "Expected poses")
+            stripped[case][seed] = [
+                {k: v for k, v in p.items() if k not in ("alternateScore", "alternateFailure")}
+                for p in poses]
+    return digest(json.dumps(stripped, sort_keys=True, separators=(",", ":"), allow_nan=False).encode())
+
+
+def comparison(rows):
+    """The estimand is a difference in case rates. Resample whole related families."""
+    changes = {}
+    gains = losses = both = failed = 0
+    for r in rows:
+        a, b = r["passed"], r["alternatePass"]
+        gains += b and not a
+        losses += a and not b
+        both += a and b
+        failed += sum(bool(run.get("scoringFailures")) for run in r["runs"])
+        changes.setdefault(r["family"].casefold(), []).append(int(b)-int(a))
+    ci = None
+    if len(changes) >= 10:
+        rng = random.Random(43)
+        groups = [(sum(v),len(v)) for _,v in sorted(changes.items())]
+        rates = []
+        for _ in range(2000):
+            draw = rng.choices(groups, k=len(groups))
+            rates.append(sum(x for x,n in draw)/sum(n for x,n in draw))
+        rates.sort()
+        ci = [rates[49], rates[1949]]
+    return dict(both=both, gained=gains, lost=losses, neither=len(rows)-both-gains-losses,
+                alternateRecovered=both+gains, delta=(gains-losses)/len(rows),
+                scoringFailures=failed, families=len(changes), familyDelta95=ci,
+                method="Paired case rate difference, whole families, 2000 draws, seed 43")
+
+
 def panel(plan, predictions):
     """Score an already unblinded panel. Only reviewed correspondence and contact sets are inputs."""
     require(plan["chemistry"] in ("covalent", "noncovalent")
             and plan["task"] in ("redock", "cross-dock", "prospective")
-            and plan["engine"] and plan["settings"], "Specify one method and task")
+            and identifier(plan["engine"]) and identifier(plan["settings"]), "Specify one method and task")
     cases, seeds = plan["cases"], plan["seeds"]
     require(len(set(seeds)) == len(seeds) >= 3 and all(type(s) is int for s in seeds),
             "Expected unique seeds")
+    require(isinstance(predictions, dict), "Expected a map of results")
+    pool = pool_digest(predictions)
+    if "poolSHA256" in plan:
+        require(plan["poolSHA256"] == pool, "Baseline pose pool differs from the frozen plan")
+    for field in ("id","family","scaffold"):
+        old = plan["development"][field]
+        require(isinstance(old,list) and all(isinstance(x,str) and x.strip() for x in old),
+                "Invalid development identifiers")
+        prior = {x.strip().casefold() for x in old}
+        labels = {}
+        for case in cases:
+            name = case[field]
+            require(isinstance(name,str) and name and name == name.strip() and
+                    name.casefold() not in prior, "Ambiguous identifier or development overlap")
+            require(labels.setdefault(name.casefold(),name)==name, "Conflicting case or family spelling")
     ids = {c["id"] for c in cases}
     require(cases and len(ids) == len(cases) and predictions.keys() <= ids, "Invalid case IDs")
     rows = []
     rescore = plan.get("rescore")
     if rescore is not None:
         require(isinstance(rescore,dict) and rescore.get("order") in ("lower","higher")
+                and rescore.get("onFailure","reject") in ("reject","fail-seed")
                 and all(isinstance(rescore.get(k),str) and rescore[k].strip()
                         for k in ("method","version","units")), "Freeze the rescore method first")
     for case in cases:
         key = case["id"]
         require(all(case[field] and case[field] not in plan["development"][field]
                     for field in ("id", "family", "scaffold")), "Overlap with development")
+        # The held 9SDR reference has no approved parser audit. This is a
+        # declared-identifier screen, not proof that other cases are resolved.
+        require(all("9SDR" not in "".join(c for c in str(case.get(k,"")).upper() if c.isalnum())
+                    for k in ("id","family","frame","pdb","accession","source")),
+                "9SDR parser review is on hold")
         covalent = plan["chemistry"] == "covalent"
         require(case["identityReviewed"] is True and case["referenceReviewed"] is True
                 and (not covalent or case["topologyReviewed"] is True), "Unresolved reference")
         points, maps, fixed = case["reference"], case["maps"], case["fixed"]
         require(isinstance(case["atoms"], list) and len(case["atoms"]) == len(points)
                 and len(set(case["atoms"])) == len(points)
-                and all(isinstance(x,str) and x for x in case["atoms"])
-                and isinstance(case["frame"],str) and case["frame"], "Invalid reference")
+                and all(identifier(x) for x in case["atoms"])
+                and identifier(case["frame"]), "Invalid reference")
         require(len(maps) <= 256 and len(points) <= 512 and list(range(len(points))) in maps,
                 "Provide the identity map and reviewed permutations")
         require(all(isinstance(case[k],str) and 0 < len(case[k]) <= 128
@@ -207,7 +273,12 @@ def panel(plan, predictions):
             if not poses:
                 runs.append(dict(seed=seed, passed=False, missing=True))
                 continue
-            scored = []
+            require(all(isinstance(p,dict) for p in poses), "Expected pose records")
+            if any("id" in p for p in poses):
+                labels = [p.get("id") for p in poses]
+                require(all(map(identifier, labels)) and len(set(labels)) == len(labels),
+                        "Provide unique pose identities for every rank")
+            scored, failures = [], []
             for rank, pose in enumerate(poses, 1):
                 require(type(pose["rank"]) is int and pose["rank"] == rank
                         and pose["frame"] == case["frame"] and pose["atoms"] == case["atoms"], "Frame, atom identity or rank mismatch")
@@ -219,22 +290,40 @@ def panel(plan, predictions):
                         require(pose.get("productTopology")==case["product"]["topology"],
                                 "Product topology mismatch")
                 if rescore is not None:
-                    value=pose.get("alternateScore")
-                    require(type(value) in (int,float) and math.isfinite(value), "Missing alternate score")
-                    metrics["alternateScore"]=value
+                    if "alternateFailure" in pose:
+                        reason = pose["alternateFailure"]
+                        require(rescore.get("onFailure")=="fail-seed" and "alternateScore" not in pose
+                                and reason in ("unsupported","timeout","calculation","missing-output"),
+                                "Undeclared or ambiguous scoring failure")
+                        failures.append(dict(rank=rank,reason=reason))
+                    else:
+                        value=pose.get("alternateScore")
+                        require(type(value) in (int,float) and math.isfinite(value), "Missing alternate score")
+                        metrics["alternateScore"]=value
                 metrics.update(contacts(pose["contacts"], case["contacts"]))
                 gates = ["stereo", "strain", "identity"] + (["linkage"] if covalent else [])
                 require(type(pose["clashes"]) is int and pose["clashes"] >= 0, "Missing clash count")
                 failed = [k for k in gates if pose.get(k) is not True]
-                ok = (metrics["rmsd"] <= 2 and metrics["recall"] >= .7
-                      and pose["clashes"] == 0 and not failed)
+                if metrics["rmsd"] > 2:
+                    failed.append("RMSD")
+                if metrics["recall"] < .7:
+                    failed.append("contact recall")
+                if pose["clashes"]:
+                    failed.append("clashes")
+                ok = not failed
+                if "id" in pose:
+                    metrics["poseID"] = pose["id"]
+                metrics["poseSHA256"] = digest(json.dumps([pool,key,seed,rank]).encode())
                 scored.append(dict(**metrics, rank=rank, passed=ok, failedChecks=failed,
                                    clashes=pose["clashes"]))
-            extra={}
-            if rescore is not None:
+            extra=dict(returned=len(scored))
+            if failures:
+                extra.update(rescoredRank=None,rescoredPassed=False,scoringFailures=failures)
+            elif rescore is not None:
                 # Stable input ranks break exact ties. Both methods use identical pose records.
                 second=sorted(scored,key=lambda m:m["alternateScore"], reverse=rescore["order"]=="higher")
-                extra=dict(rescoredRank=second[0]["rank"],rescoredPassed=second[0]["passed"],
+                extra.update(rescoredRank=second[0]["rank"],rescoredPassed=second[0]["passed"],
+                           alternate=second[0],
                            tied=sum(x["alternateScore"]==second[0]["alternateScore"] for x in second)>1)
             runs.append(dict(seed=seed, passed=scored[0]["passed"], leader=scored[0], **extra,
                              best=min(m["rmsd"] for m in scored),
@@ -248,12 +337,18 @@ def panel(plan, predictions):
             outcomes.update(rescoredFirst=sum(bool(r.get("rescoredPassed")) for r in runs),
                             ties=sum(bool(r.get("tied")) for r in runs))
         rows.append(dict(id=key, family=case["family"], runs=runs, outcomes=outcomes,
+                         sampledPass=3*any_rank >= 2*len(seeds),
+                         alternatePass=(3*outcomes["rescoredFirst"] >= 2*len(seeds) if rescore else None),
                          evidenceDeclared=evidence, excludedAtoms=len(fixed), evaluatedAtoms=len(points)-len(fixed),
                          passed=3*sum(r["passed"] for r in runs) >= 2*len(seeds)))
     return dict(schema="external-audit/1", rescore=rescore, chemistry=plan["chemistry"], task=plan["task"],
                 engine=plan["engine"], settings=plan["settings"], seeds=seeds,
                 n=len(rows), recovered=sum(r["passed"] for r in rows), cases=rows,
-                familyInterval95=interval(rows), promotion=False)
+                familyInterval95=interval(rows), promotion=False,
+                poolSHA256=pool, poolMatched="poolSHA256" in plan,
+                sampledRecovered=sum(r["sampledPass"] for r in rows),
+                missingRuns=sum(r["outcomes"]["missing"] for r in rows),
+                comparison=comparison(rows) if rescore else None)
 
 
 def evaluate(raw, expected, data):

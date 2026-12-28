@@ -12,6 +12,7 @@ mod handoff;
 mod links;
 mod evidence;
 mod replicates;
+mod sampling;
 use explore::*;
 mod playback;
 mod report;
@@ -258,6 +259,7 @@ pub(crate) struct Study {
     benchmark_ok: bool,
     probed: bool,
     diagnostic: usize,
+    sampling_field: usize,
     swapping: bool,
 }
 impl Study {
@@ -642,6 +644,7 @@ impl Study {
             ui.selectable_value(&mut self.page, 2, "Summary");
             ui.selectable_value(&mut self.page, 9, "Evidence");
             if !list(&self.result["runs"]).is_empty() {
+                ui.selectable_value(&mut self.page, 10, "Sampling");
                 ui.selectable_value(&mut self.page, 3, "Contacts");
                 if !self.selected.is_empty() && ui.selectable_label(self.page == 7,"Inspector").clicked() {
                     self.open_inspector();
@@ -652,9 +655,10 @@ impl Study {
                 }
                 ui.selectable_value(&mut self.page, 4, "Compare in 3D");
                 if ui.button("Export report…").clicked() {
-                    if let Ok(bytes) = serde_json::to_vec_pretty(&self.result) {
-                        jobs.status = save("solvent-report.json", &bytes);
-                    }
+                    jobs.status = match sampling::export(&self.result, &self.selected, self.bit) {
+                        Ok(bytes) => save("solvent-report.json", &bytes),
+                        Err(message) => message,
+                    };
                 }
             }
         }
@@ -733,6 +737,7 @@ impl Study {
                 0 => self.setup(ui, jobs, renderer),
                 1 => self.history(ui),
                 2 => self.summary_ui(ui, jobs),
+                10 => sampling::show(ui,&self.result,&self.selected,self.bit,&mut self.sampling_field),
                 5 => self.motion_ui(ui),
                 6 => self.compute_ui(ui, jobs),
                 7 => self.inspector_ui(ui),

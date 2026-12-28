@@ -193,17 +193,51 @@ fn distribution_page(ui: &mut Ui) {
     });
 }
 
-const PAGES: [&str; 4] = [
+fn source_audit() -> &'static J {
+    static R: OnceLock<J> = OnceLock::new();
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/bbb-intake-093.json")))
+}
+
+fn intake_page(ui: &mut Ui) {
+    let audit = source_audit();
+    block(ui, |ui| {
+        ui.heading("Can these studies add independent BBB evidence?");
+        ui.strong(format!("{} publications screened   ·   {} records admitted", list(&audit["sources"]).len(),audit["admitted"]));
+        ui.label("The 18 negatives and 114 positives in the earlier development check cannot count as new external cases.");
+        small(ui, &format!("The frozen comparison requires at least {} effectively independent parents per class in each compatible stratum. Study linkage, custody and paired power still need review.",audit["minimumEffectivePerClass"]));
+        small(ui, "Published aggregates only. Source counts may overlap. No change to the 0.24 predictor.");
+    });
+    for s in list(&audit["sources"]) {
+        block(ui, |ui| {
+            ui.strong(format!("{}   ·   n = {}",s["source"].as_str().unwrap_or_default(),s["n"]));
+            ui.label(s["endpoint"].as_str().unwrap_or_default());
+            if let Some(groups)=s["counts"].as_object() {
+                ui.horizontal_wrapped(|ui| {
+                    for (name,n) in groups { ui.label(format!("{name} {n}")); }
+                });
+            }
+            ui.label(s["decision"].as_str().unwrap_or_default());
+            small(ui, s["overlap"].as_str().unwrap_or_default());
+            small(ui, s["rights"].as_str().unwrap_or_default());
+            if ui.button("Copy reference").clicked() {
+                ui.ctx().copy_text(s["reference"].as_str().unwrap_or_default().to_owned());
+            }
+        });
+    }
+}
+
+const PAGES: [&str; 5] = [
     "BBB development",
     "Study limits",
     "logD controls",
     "Earlier models",
+    "Source audit",
 ];
 
 impl Evidence {
     fn packet(&self) -> J {
         serde_json::json!({"schema":"oxiranyl-evidence/1","bbb":nested(),"logD74":distribution(),
-            "historicalBBB":report(), "historicalLogD74":logd(),
+            "sourceAudit":source_audit(), "historicalBBB":report(), "historicalLogD74":logd(),
             "selection":{"page":PAGES[self.page],"method":METHODS[self.method].0,
                          "positive":if self.high {0.85} else {0.70},"negative":0.35},
             "primary":"0.24","scope":"Historical development only","independentValidation":false,
@@ -226,6 +260,7 @@ impl Evidence {
             0 => methods(ui, &mut self.method, &mut self.high),
             1 => limits_page(ui),
             2 => distribution_page(ui),
+            4 => intake_page(ui),
             _ => inventory(ui),
         }
     }
@@ -245,6 +280,8 @@ mod tests {
         assert_eq!(packet["selection"]["positive"], 0.85);
         assert_eq!(packet["selection"]["method"], "logit");
         assert_eq!(packet["selection"]["page"], "Earlier models");
+        assert_eq!(packet["sourceAudit"]["admitted"], 0);
+        assert_eq!(list(&packet["sourceAudit"]["sources"]).len(), 4);
         assert_eq!(packet["primary"], "0.24");
         assert_eq!(packet["independentValidation"], false);
         assert_eq!(packet["historicalBBB"]["bundle"], report()["bundle"]);
@@ -291,6 +328,7 @@ mod tests {
                     "Study limits",
                     "logD controls",
                     "Earlier models",
+                    "Source audit",
                     "BBB development",
                 ] {
                     p.click(page, &mut draw);

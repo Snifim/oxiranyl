@@ -1,0 +1,133 @@
+{
+  "byReason": {
+    "alternativeConditions": {
+      "components": 3,
+      "documents": 3,
+      "groups": 6,
+      "largest": 4,
+      "linkedToFeatured": 0,
+      "parents": 6,
+      "species": {
+        "Mus musculus": 4,
+        "Rattus norvegicus": 2
+      }
+    },
+    "ambiguousEndpoint": {
+      "components": 1,
+      "documents": 1,
+      "groups": 1,
+      "largest": 1,
+      "linkedToFeatured": 0,
+      "parents": 1,
+      "species": {
+        "Mus musculus": 1
+      }
+    },
+    "differentConditions": {
+      "components": 1,
+      "documents": 1,
+      "groups": 1,
+      "largest": 1,
+      "linkedToFeatured": 0,
+      "parents": 1,
+      "species": {
+        "Mus musculus": 1
+      }
+    },
+    "missingTime": {
+      "components": 3,
+      "documents": 4,
+      "groups": 6,
+      "largest": 4,
+      "linkedToFeatured": 0,
+      "parents": 4,
+      "species": {
+        "Mus musculus": 4,
+        "Rattus norvegicus": 2
+      }
+    },
+    "samePointConditions": {
+      "components": 11,
+      "documents": 11,
+      "groups": 31,
+      "largest": 6,
+      "linkedToFeatured": 0,
+      "parents": 31,
+      "species": {
+        "Mus musculus": 16,
+        "Rattus norvegicus": 15
+      }
+    },
+    "timeWindow": {
+      "components": 1,
+      "documents": 1,
+      "groups": 2,
+      "largest": 2,
+      "linkedToFeatured": 0,
+      "parents": 2,
+      "species": {
+        "Mus musculus": 2
+      }
+    }
+  },
+  "componentScope": "Links use all 76 review candidates before filtering. Largest counts members of the displayed subset. Featured links include self. Do not sum components across subsets.",
+  "corroborated": {
+    "components": 5,
+    "documents": 5,
+    "groups": 19,
+    "largest": 6,
+    "linkedToFeatured": 0,
+    "parents": 19,
+    "species": {
+      "Mus musculus": 11,
+      "Rattus norvegicus": 8
+    }
+  },
+  "followUp": {
+    "components": 19,
+    "documents": 20,
+    "groups": 47,
+    "largest": 6,
+    "linkedToFeatured": 0,
+    "parents": 44,
+    "species": {
+      "Mus musculus": 28,
+      "Rattus norvegicus": 19
+    }
+  },
+  "independentValidation": false,
+  "license": "Adapted from ChEMBL 37, EMBL-EBI https://www.ebi.ac.uk/chembl/ \u00b7 CC BY-SA 3.0 Unported https://creativecommons.org/licenses/by-sa/3.0/",
+  "pointFlags": {
+    "analysis": 5,
+    "cassette": 2,
+    "disease": 1,
+    "sex": 4
+  },
+  "pool": {
+    "components": 21,
+    "documents": 22,
+    "groups": 76,
+    "largest": 25,
+    "linkedToFeatured": 29,
+    "parents": 73,
+    "species": {
+      "Mus musculus": 28,
+      "Rattus norvegicus": 48
+    }
+  },
+  "protocol": "c2e3525c7b482141da6c7472bf72b9b6449fdbd73a66292bad3e6a3d367b66be",
+  "schema": "oxiranyl-method-review/1",
+  "singleDose": {
+    "components": 1,
+    "documents": 1,
+    "groups": 6,
+    "largest": 6,
+    "linkedToFeatured": 0,
+    "parents": 6,
+    "species": {
+      "Rattus norvegicus": 6
+    }
+  },
+  "source": "0daaede7586f9342a3e16e27014717acb4a571614c993a4a3ba16c25123e1d93",
+  "trainingAdmissions": 0
+}

@@ -64,8 +64,12 @@ def check_preparation(c, model, version, original="0.0.0"):
 
 
 def evidence(d, raw):
-    from .projects import by_id, encode
     from .mac_study import restore
+    return verify_evidence(d, lambda: restore(raw))
+
+
+def verify_evidence(d, load_archive):
+    from .projects import by_id, encode
     recheck = d["schema"] == "oxiranyl-study-evidence/2"
     check(len(encode(d).encode()) <= (1_200_000 if recheck else 256000)
           and (recheck or d["schema"] == "oxiranyl-study-evidence/1")
@@ -81,7 +85,7 @@ def evidence(d, raw):
           and isinstance(d["createdUTC"],str) and d["createdUTC"]
           and set(d["source"]) == {"model","preparationRecord","matched","dockingSeed","link"},
           "Incomplete batch provenance.")
-    a = restore(raw)
+    a = load_archive()
     r = a["review"]
     c = d["source"]["preparationRecord"]
     p = d["plan"]

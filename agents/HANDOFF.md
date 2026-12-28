@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.99.0 · build 65
+
+Base 1e5d4db75c910456d3d2591774b8ba8232c81ec6. See [scope and critique](../docs/roadmap-099-spec.md) and [Studies](../docs/evidence-099.md). The packaged offline integration control is `Controls.test_destination_and_evidence` in `tests/check_projects.py`. Use the isolated bundled interpreter and the matching native test executable via `OXIRANYL_INDEX_TEST_BINARY` with the approved synthetic tutorial archive only. No live registry or new searches. Revisions of the same batch are correlated. Scientific claims, reserved cohorts, private use and release remain on hold. Keep 0.24 primary. The local 0.95.0 bundle backup is separate from project backups.
+
 ## Independent review intake · development only
 
 After build 64 at d6f978605c7706ca72e6741517526bb019a63545, the [controller handoff](../docs/controller-handoff.md) adds unsigned requests and same-runner rehearsals. Require an independently controlled service, original hosted evidence, a new clean worker, separate automatic reviewer assignment and signed decisions before distribution. Rehearsals can never serve as assignments. Keep every release and science hold. No native code changed in this tooling step.

@@ -145,6 +145,10 @@ def register(p, job, put):
 
 
 def study(text):
+    return read_archive(text)[:2]
+
+
+def read_archive(text):
     from .mac_study import restore
     a = restore(text)
     check(a["schema"] == "oxiranyl-mac-study/3" and a.get("inputs"),
@@ -154,7 +158,7 @@ def study(text):
     check(digest(ligand) == r["ligandSHA256"], "Docking ligand checksum mismatch.")
     info = dict(archive=a["archiveSHA256"], receptor=r["receptorSHA256"], model=r["modelSHA256"],
                 poses=[{k: pose[k] for k in ("id", "run", "rank", "score")} for pose in a["poses"]])
-    return info, dict(text=ligand, filename="Docked ligand"+r["suffix"], record=r["record"])
+    return info, dict(text=ligand, filename="Docked ligand"+r["suffix"], record=r["record"]), a
 
 
 def result_summary(kind, data, state):
@@ -392,8 +396,9 @@ def store(db, job, before_upgrade=None):
 
     def checked_archive(item):
         raw = get(item["blob"])
-        summary, _ = study(raw)
-        check(summary == item["summary"], "Study identity changed.")
+        summary, spec = study(raw)
+        check(encode(summary) == encode(item["summary"]) and
+              links.matches(by_id(p["states"], item["state"]), spec), "Study identity changed.")
         return raw
 
     def load(pid, rev=None):
@@ -484,8 +489,12 @@ def store(db, job, before_upgrade=None):
             check(type(job.get("rev")) is int and p["rev"] == job["rev"],
                   "Project changed in another window. Refresh before continuing.")
         if p["archived"]:
-            check(op in ("catalog","archive","duplicate","export","csv","registry","download","open","pose","original","analysis","report"),
+            check(op in ("catalog","archive","duplicate","export","csv","registry","download","open","pose","original","analysis","report","study_report"),
                   "Restore this project before making changes.")
+        if op == "study_report":
+            from . import project_report
+            report = project_report.build(p, by_id(p["states"], job["state"]), get)
+            return dict(op=op, studyReport=report, document=project_report.html(report))
         if op == "edit":
             p.update(metadata(job, "name tags notes"))
             change = "Edited project"
@@ -572,7 +581,8 @@ def store(db, job, before_upgrade=None):
             r = by_id(p["results"], job["id"])
             text = get(r["blob"])
             if op == "pose":
-                check(r["kind"] == "study", "Select a docking archive.")
+                check(r["kind"] == "study" and job.get("state", r["state"]) == r["state"],
+                      "Select a docking archive for this state.")
                 by_id(r["summary"]["poses"],job["pose"])
                 reply.update(archive=checked_archive(r), pose=job["pose"], selected=r["state"])
             else:
@@ -658,24 +668,31 @@ def dispatch(job, root):
     check(not path.is_symlink(), "Use a local project store.")
     if job["op"] == "catalog" and not job.get("project") and not path.exists():
         return dict(op="catalog", catalog=[])
-    root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if not path.exists():
-        path.touch(mode=0o600, exist_ok=True)
+    report = job["op"] == "study_report"
+    if report:
+        check(path.is_file() and path.stat().st_size > 0, "Registry missing. Recover a verified copy first.")
+    else:
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not path.exists():
+            path.touch(mode=0o600, exist_ok=True)
     try:
-        with closing(sqlite3.connect(path, timeout=3)) as db, db:
+        target = path.resolve().as_uri()+"?mode=ro" if report else path
+        with closing(sqlite3.connect(target, timeout=3, uri=report)) as db, db:
             db.execute("PRAGMA trusted_schema=OFF")
-            if job["op"] in ("catalog","resolve","open","pose","download","original","csv","registry","preview","export","analysis","report") and db.execute("PRAGMA user_version").fetchone()[0] in (1,2):
+            if job["op"] in ("catalog","resolve","open","pose","download","original","csv","registry","preview","export","analysis","report","study_report") and db.execute("PRAGMA user_version").fetchone()[0] in (1,2):
                 db.execute("BEGIN")
             else:
                 db.execute("BEGIN IMMEDIATE")
             version = db.execute("PRAGMA user_version").fetchone()[0]
             check(version in (0, 1, 2), "Use a compatible project reader.")
+            if report:
+                check(version in (1, 2), "Incompatible registry.")
             if not version:
                 for statement in SCHEMA:
                     db.execute(statement)
                 db.execute("PRAGMA user_version=1")
             if version == 1 and job["op"] not in ("catalog","resolve","open","pose","download","original",
-                                                   "csv","registry","preview","export","analysis","report"):
+                                                   "csv","registry","preview","export","analysis","report","study_report"):
                 # Keep uncommitted blob pages out of the v1 source file while the
                 # backup reader copies its last committed revision.
                 db.execute("PRAGMA cache_spill=OFF")

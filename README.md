@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.99.0 Mac development candidate · build 65** adds [checked study reports](docs/evidence-099.md). In My Projects → Studies, check one ligand state and follow every search, pose and saved solvent batch. Repeated links to one batch stay together. Export the checked history as offline HTML.
+
 **0.98.0 Mac development candidate · build 64** adds [local backups of all saved project revisions](docs/evidence-098.md#back-up-the-project-registry) and keeps [diagnostic readings with linked projects](docs/evidence-098.md). Review the temperature, seed, late NPT count and warnings for each planned run. Earlier records remain historical summaries.
 
 **0.97.0 Mac development candidate · build 62** adds [scheduled diagnostics and solvent record checks](docs/evidence-097.md). Partial and flagged batches retain observations and withhold the aggregate temperature difference.

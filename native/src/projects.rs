@@ -3,6 +3,7 @@ use super::*;
 use serde_json::json;
 mod research;
 mod backups;
+mod study_report;
 use std::sync::mpsc;
 
 #[derive(Default)]
@@ -11,6 +12,7 @@ pub(crate) struct Projects {
     pub(crate) origin: J,
     research: research::Analysis,
     backups: backups::Registry,
+    study_reply: J,
     cancel: Option<jobs::Cancel>,
     confirm: J,
     manage: bool,
@@ -119,6 +121,18 @@ impl Projects {
                     {"temperature":350,"seed":42,"status":"Incomplete diagnostics","samples":51,"late":1,
                      "flags":["Late NPT unavailable · 1 of 5 required readings saved"]},
                     {"temperature":350,"seed":43,"status":"Pending"}]}}]);
+            let mut saved = self.data["current"]["results"][0]["summary"].clone();
+            saved["revision"] = "2ca841ba".into();
+            saved["created"] = "Synthetic example".into();
+            self.study_reply = json!({"document":"Layout only","studyReport":{
+                "schema":"oxiranyl-study-report/1","project":"demo","state":"alpha","rev":1,
+                "counts":{"archives":1,"poses":2,"linkedPoses":1,"batches":1,"revisions":1},
+                "archives":[{"id":"example","archive":"75da37e8","receptor":"5fa03992","attempts":[
+                    {"run":1,"seed":17,"status":"complete","count":2}],
+                    "poses":[{"id":"1.1","run":1,"rank":1,"score":-0.5,"batches":[]},
+                        {"id":"1.2","run":1,"rank":2,"score":-0.4,"batches":[
+                            {"key":"Example batch","field":"Display control","notes":[],"snapshots":[saved]}]}]}]}});
+
         }
         if page == 4 {
             self.backups.sample();
@@ -147,6 +161,9 @@ impl Projects {
             self.status = "Wait for the current project operation.".into();
             return;
         }
+        if matches!(val(&job["op"]), "study_report" | "catalog") {
+            self.study_reply = J::Null;
+        }
         if backups::operation(&job) {
             self.backups.clear_result();
         }
@@ -160,7 +177,7 @@ impl Projects {
         let cancel = jobs::Cancel::default();
         self.cancel = matches!(
             val(&job["op"]),
-            "analysis" | "report" | "export" | "preview"
+            "analysis" | "report" | "study_report" | "export" | "preview"
         )
         .then(|| cancel.clone());
         self.status = "Working locally…".into();
@@ -177,6 +194,7 @@ impl Projects {
     }
 
     fn choose(&mut self, id: &str) {
+        self.study_reply = J::Null;
         self.research = Default::default();
         self.selected = id.into();
         let s = list(&self.data["current"]["states"])
@@ -188,12 +206,28 @@ impl Projects {
     }
 
     fn accept(&mut self, mut r: J) {
+        if r["op"] == "study_report" && self.cancel.as_ref()
+            .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
+        {
+            self.study_reply = J::Null;
+            self.status = "Study check cancelled.".into();
+            return;
+        }
         let changed = r["current"]["id"] != self.data["current"]["id"];
         let select = val(&r["selected"]).to_string();
         let op = val(&r["op"]).to_string();
         self.status = val(&r["message"]).to_string();
         if backups::operation(&r) {
             self.backups.accept(r);
+            return;
+        }
+        if op == "study_report" {
+            if study_report::matches(&r, &self.data["current"], &self.selected) {
+                self.study_reply = r;
+            } else {
+                self.study_reply = J::Null;
+                self.status = "Study selection changed. Check the links again.".into();
+            }
             return;
         }
         if op == "analysis" {
@@ -240,6 +274,7 @@ impl Projects {
             self.search.clear();
         }
         if changed || self.data["current"]["rev"] != r["current"]["rev"] {
+            self.study_reply = J::Null;
             self.research = Default::default();
         }
         self.data = r.take();
@@ -610,7 +645,7 @@ impl Projects {
                     ui.weak("Select a second state to compare its descriptors.");
                 }
             }
-            2 => results(ui, p, s, true, &mut job),
+            2 => study_report::show(ui, p, s, &self.study_reply, &mut job),
             3 => measurements(ui, p, s, &mut self.measurement, &mut self.preview, &mut job),
             _ => {}
         }
@@ -801,6 +836,10 @@ fn saved_schedule(ui: &mut Ui, summary: &J) {
         ui.weak("These are the original reported statuses. Open the batch to check the underlying readings.");
         return;
     }
+    let historical = summary["historical"] == true;
+    if historical {
+        ui.strong("Historical summary · readings unavailable");
+    }
     let review = runs
         .iter()
         .filter(|r| !matches!(val(&r["status"]), "Pending" | "Recorded"))
@@ -833,10 +872,14 @@ fn saved_schedule(ui: &mut Ui, summary: &J) {
             if status == "Pending" {
                 return;
             }
-            ui.weak(format!(
-                "{} samples  ·  {} of 5 late NPT readings",
-                row["samples"], row["late"]
-            ));
+            if historical {
+                ui.weak(format!("{} reported samples", row["samples"]));
+            } else {
+                ui.weak(format!(
+                    "{} samples  ·  {} of 5 late NPT readings",
+                    row["samples"], row["late"]
+                ));
+            }
             if row["flagsAvailable"] == false {
                 ui.weak("Saved diagnostic warnings unavailable");
             }
@@ -845,7 +888,9 @@ fn saved_schedule(ui: &mut Ui, summary: &J) {
             }
         });
     }
-    ui.weak("Checked against the saved readings. Recorded does not establish equilibration or convergence.");
+    if !historical {
+        ui.weak("Checked against the saved readings. Recorded does not establish equilibration or convergence.");
+    }
 }
 
 fn results(ui: &mut Ui, p: &J, s: &J, studies: bool, job: &mut J) {
@@ -887,9 +932,11 @@ fn results(ui: &mut Ui, p: &J, s: &J, studies: bool, job: &mut J) {
                 if r["kind"]=="evidence" {
                     saved_schedule(ui, d);
                     ui.weak("Historical pose link. Preparation details are reported by the export. Reopen Linked batches to check the original system and current diagnostics.");
-                    if let Some(parent)=list(&p["results"]).iter().find(|item|item["kind"]=="study"&&item["summary"]["archive"]==d["archive"]){
+                    let mut parents = list(&p["results"]).iter().filter(|item| item["kind"]=="study"
+                        && item["state"]==s["id"] && item["summary"]["archive"]==d["archive"]);
+                    if let (Some(parent),None)=(parents.next(),parents.next()){
                         if ui.button("Reopen source pose").clicked(){
-                            *job=json!({"op":"pose","id":parent["id"],"pose":d["pose"]});
+                            *job=json!({"op":"pose","state":s["id"],"id":parent["id"],"pose":d["pose"]});
                         }
                     }
                 } else if studies {
@@ -909,7 +956,7 @@ fn results(ui: &mut Ui, p: &J, s: &J, studies: bool, job: &mut J) {
                                 ))
                                 .clicked()
                             {
-                                *job = json!({"op":"pose","id":r["id"],"pose":pose["id"]});
+                                *job = json!({"op":"pose","state":s["id"],"id":r["id"],"pose":pose["id"]});
                             }
                         }
                     });
@@ -1169,7 +1216,14 @@ impl App {
                 cancel.store(true, std::sync::atomic::Ordering::Relaxed);
             }
         }
-        if job["op"].is_string() {
+        if job["saveStudyReport"] == true {
+            let projects = &mut self.projects;
+            let p = &projects.data["current"];
+            if study_report::matches(&projects.study_reply, p, &projects.selected) {
+                let filename = format!("studies-{}-v{}.html", short(&projects.study_reply["studyReport"]["state"]), p["rev"]);
+                projects.status = dialogs::save_owned(&filename, val(&projects.study_reply["document"]).as_bytes().to_vec());
+            }
+        } else if job["op"].is_string() {
             self.projects.send(job);
         }
     }
@@ -1192,7 +1246,6 @@ impl App {
                 Ok(value) => value,
             };
             self.projects.rx = None;
-            self.projects.cancel = None;
             match reply {
                 Ok(r) => self.projects.accept(r),
                 Err(e) => {
@@ -1202,6 +1255,7 @@ impl App {
                     }
                 }
             }
+            self.projects.cancel = None;
         }
         if self.projects.confirm.is_object() {
             let pending = &self.projects.confirm;
@@ -1409,6 +1463,54 @@ mod tests {
             assert_eq!(requests[1]["pick"], "attach");
             assert_eq!(requests[2]["pick"], "preview");
             assert_eq!(view.measurement["state"], "bravo");
+        }
+    }
+
+    #[test]
+    fn report_belongs_to_the_selected_revision_and_leaves_the_draft_intact() {
+        let mut view = fixture();
+        view.draft["name"] = "Unsaved".into();
+        let r = json!({"op":"study_report", "document":"mock",
+            "studyReport":{"project":"p","rev":1,"state":"alpha","schema":"oxiranyl-study-report/1","archives":[]}});
+        view.accept(r.clone());
+        assert_eq!(view.study_reply, r);
+        let cancelled = jobs::Cancel::default();
+        cancelled.store(true, std::sync::atomic::Ordering::Relaxed);
+        view.cancel = Some(cancelled);
+        view.accept(r.clone());
+        assert!(view.study_reply.is_null());
+        assert_eq!(view.status, "Study check cancelled.");
+        view.cancel = None;
+        view.accept(r.clone());
+        assert_eq!(view.draft["name"], "Unsaved");
+        view.choose("bravo");
+        assert!(view.study_reply.is_null());
+        view.accept(r.clone());
+        assert!(view.study_reply.is_null());
+        view.choose("alpha");
+        view.data["current"]["rev"] = 2.into();
+        view.accept(r);
+        assert!(view.study_reply.is_null());
+    }
+
+    #[test]
+    fn studies_reopen_exact_pose_and_offer_checked_export() {
+        for width in [420., 1024.] {
+            let mut view = Projects::default();
+            view.sample_page(0);
+            view.sample_page(2);
+            let mut panel = Panel::new(width);
+            let mut jobs = Vec::new();
+            let mut draw = |ui: &mut Ui| {
+                let job = view.draw(ui, None, false);
+                if !job.is_null() { jobs.push(job); }
+            };
+            panel.click("Run 1 · Pose 2 · Archive 1", &mut draw);
+            panel.click("Export checked report…", &mut draw);
+            panel.click("Check study links", &mut draw);
+            assert_eq!(jobs[0], json!({"op":"pose","state":"alpha","id":"example","pose":"1.2"}));
+            assert_eq!(jobs[1], json!({"saveStudyReport":true}));
+            assert_eq!(jobs[2], json!({"op":"study_report","state":"alpha"}));
         }
     }
 

@@ -468,6 +468,13 @@ def relationships(molecules, focus):
     return hints
 
 
+def result_inventory(results):
+    """Unverified cached measurements must never appear in the provenance appendix."""
+    keys = ("id", "kind", "state", "created", "blob", "imported")
+    return [{k: row[k] for k in keys if k in row and
+             type(row[k]) is (bool if k == "imported" else str)} for row in results]
+
+
 def analyze(p, job, verify_bbb=None):
     from .projects import by_id
     from rdkit import Chem, rdBase
@@ -490,7 +497,7 @@ def analyze(p, job, verify_bbb=None):
                   selected=selected["id"], name=selected["name"], rdkit=rdBase.rdkitVersion,
                   warning="Public or synthetic only. Descriptive, unvalidated. Imported results are historical.",
                   observations=p["assays"], states=[{k:s[k] for k in ("id","name","compound","parent","original",
-                  "canonical","properties","binding","warnings")} for s in p["states"]], results=p["results"])
+                  "canonical","properties","binding","warnings")} for s in p["states"]], results=result_inventory(p["results"]))
     if job.get("scenario"):
         report["scenario"] = scenario(job["scenario"])
     if p["assays"]:
@@ -638,6 +645,6 @@ def html(report):
             if row.get("png"):
                 parts.append('<figure><img alt="Structure" src="data:image/png;base64,'+row["png"]+
                              '"><figcaption>'+escape(text)+'</figcaption></figure>')
-    parts.append("<details><summary>Full provenance and data</summary><pre>"+
+    parts.append("<details><summary>Reported data and saved result identifiers</summary><pre>"+
                  escape(json.dumps(compact(report),ensure_ascii=False,indent=2,allow_nan=False))+"</pre></details>")
     return "".join(parts)

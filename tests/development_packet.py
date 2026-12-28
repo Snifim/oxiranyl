@@ -14,6 +14,15 @@ from verify_phase1 import ROOT, git, require, sha, snapshot
 
 # Named highlights for the handoff. Every test is checked against the full roster.
 FEATURES = {
+    "studyReport": (
+        "test_project_report.StudyReport.test_batch_identity_and_repeated_revisions",
+        "test_project_report.StudyReport.test_changed_summary_or_cross_state_batch",
+        "test_project_report.StudyReport.test_exact_state_and_missing_archive",
+        "test_project_report.StudyReport.test_no_unverified_result_embedded_in_research",
+        "test_project_report.StudyReport.test_read_only_archived_and_stale",
+        "test_project_report.StudyReport.test_reversed_history_keeps_counts_and_warnings",
+        "test_project_report.StudyReport.test_size_limit_and_mismatched_conversion",
+    ),
     "registryBackups": (
         "test_project_backup.Copies.test_empty_or_missing_never_creates_registry",
         "test_project_backup.Copies.test_failed_publication_and_copy_recheck",
@@ -52,7 +61,7 @@ FEATURES = {
                     "test_solvent_controls.SolventControls.test_planned_temperatures_and_reviewed_seeds",
                     "test_solvent_controls.SolventControls.test_npt_readings_are_distinct_and_scoped"),
 }
-BASE = "bea10d965844c488e2277984f4ed09bce165c23a"
+BASE = "1e5d4db75c910456d3d2591774b8ba8232c81ec6"
 
 
 def check_log(text, run, relative_root):
@@ -69,7 +78,7 @@ def corroborate_log(root, run):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-098.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-099.json"))
     expected={"reproducibility","SAR","BBB","auxiliary","poses","selection","sampling","release"}
     rows=claims["claims"]
     require(claims["schema"]=="oxiranyl-readiness/1" and len(rows)==len(expected)

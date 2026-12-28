@@ -412,6 +412,21 @@ class Controls(unittest.TestCase):
                 rows=[item["summary"] for item in self.p["results"] if item["kind"]=="evidence"]
                 self.assertEqual(len(rows),3)
                 self.assertEqual(sum("runs" in summary for summary in rows),1)
+                def checked(state):
+                    return pr.dispatch(dict(op="study_report", project=self.p["id"],
+                                            rev=self.p["rev"], state=state), self.root)
+                reply=checked(other)
+                report=reply["studyReport"]
+                self.assertEqual(report["counts"],dict(archives=1,poses=len(a["poses"]),linkedPoses=1,
+                                                       batches=1,revisions=3))
+                linked=pr.by_id(report["archives"][0]["poses"],pose["id"])["batches"][0]
+                self.assertEqual(sum(r["historical"] for r in linked["snapshots"]),2)
+                self.assertIn("0 of 5 late NPT readings",reply["document"])
+                self.assertIn("Other warning",reply["document"])
+                self.assertNotIn("screenRecord",reply["document"])
+                self.assertEqual(checked(sid)["studyReport"]["archives"],[])
+            self.go("archive")
+            self.assertTrue(checked(other)["studyReport"]["archived"])
 
     def test_unrelated_child_and_map_labels(self):
         selected=self.go("import",filename="parent.smi",text="CCO")["selected"]

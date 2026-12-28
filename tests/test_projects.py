@@ -88,13 +88,13 @@ class Projects(unittest.TestCase):
             db.execute("INSERT INTO blobs VALUES (?,?)",(blob,"mock"))
             for pid,text in db.execute("SELECT pid,data FROM history").fetchall():
                 project=pr.decode(text)
-                project["states"]=[dict(id="mock")]
+                project["states"]=[dict(id="mock",binding=dict(record=0,suffix=".mol",sourceSHA256=blob))]
                 project["results"]=[dict(kind="study",state="mock",summary=summary,blob=blob)]
                 data=pr.encode(project)
                 db.execute("UPDATE history SET data=?,sha=? WHERE pid=?",(data,pr.digest(data),pid))
             db.execute("UPDATE heads SET count=1")
             db.execute("UPDATE heads SET archived=1 WHERE pid=?",(other,))
-        with patch.object(pr,"study",return_value=(summary,None)), patch.object(pr.links,"origin",return_value={}):
+        with patch.object(pr,"study",return_value=(summary,dict(text="mock",filename="mock.mol",record=0))), patch.object(pr.links,"origin",return_value={}):
             with self.assertRaisesRegex(ValueError,"index"):
                 self.go("resolve",archive=summary["archive"],project=None)
             self.go("resolve",archive=summary["archive"],project=selected)

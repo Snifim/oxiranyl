@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.105.0 Mac lab build · build 73** adds [BBB → Compare assays](docs/evidence-0105.md). Use invented pairs to check exact values, limits, species, cell background, concentration and experimental origin. Public evidence separates structures, historical links and retests. The export includes the decision and its limitations. Zero admissions to training or independent validation. Predictor 0.24 remains primary.
+
 **0.104.0 Mac lab build · build 72** adds [BBB → Endpoint guide](docs/evidence-0104.md) before prediction. Compare eight questions, trace the perfusion calculations and export the selected interpretation. Of 78 perfusion rows, 67 are complete and compatible across seven arithmetic checks. Independent matched replication remains unverified. The primary 0.24 predictor and training set are unchanged. A [follow-up source audit](docs/perfusion-transfer.md) traces the original experiments behind an 85-row published comparison. The [membrane audit](docs/membrane-panels.md) separates transporter retests from reused values and checks brain-lipid control measurements.
 
 The [BBB endpoint audit](docs/bbb-atlas.md) separates gastrointestinal permeability from brain-lipid assays. **BBB → ChEMBL exposure** now flags repeated sources and a conflict between wild-type and knockout rat data. No new labels entered training.

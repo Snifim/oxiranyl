@@ -4,6 +4,7 @@ mod paired;
 mod balance;
 mod transfer;
 mod endpoints;
+mod assays;
 
 const METHODS: [(&str, &str); 3] = [
     ("raw", "Uncalibrated"),
@@ -17,6 +18,7 @@ pub(crate) struct Evidence {
     exercise: paired::Exercise,
     transfer: transfer::State,
     guide: endpoints::Guide,
+    assays: assays::Comparison,
     method: usize,
     choice: usize,
     high: bool,
@@ -264,7 +266,7 @@ fn intake_page(ui: &mut Ui, excluded:&mut u32, inflation:&mut u32) {
 
 fn readiness() -> &'static J {
     static R: OnceLock<J> = OnceLock::new();
-    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0104.json")))
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0105.json")))
 }
 
 fn roadmap_page(ui:&mut Ui) {
@@ -307,7 +309,7 @@ fn roadmap_page(ui:&mut Ui) {
     }
 }
 
-const PAGES: [&str; 11] = [
+const PAGES: [&str; 12] = [
     "BBB development",
     "Study limits",
     "logD controls",
@@ -319,6 +321,7 @@ const PAGES: [&str; 11] = [
     "ChEMBL exposure",
     "ZINC-22 learning",
     "Endpoint guide",
+    "Compare assays",
 ];
 
 impl Evidence {
@@ -334,6 +337,7 @@ impl Evidence {
             "comparisonSelection":balance::selection(self.choice),
             "neuralDevelopment":balance::neural(),
             "brainExposure":transfer::exposure(), "coReportedExposure":transfer::review(), "representationLearning":transfer::learning(),
+            "assayComparison":self.assays.packet(),
             "endpointGuide":self.guide.packet(), "perfusionAudit":endpoints::perfusion(),
             "endpointAudit":transfer::atlas(), "ratRepeatAudit":transfer::rat_repeats(),
             "endpointSources":data::json(include_str!("../../../benchmarks/bbb-atlas-sources.json")),
@@ -349,6 +353,7 @@ impl Evidence {
             "roadmap":include_str!("../../../docs/roadmap-100.md")})
     }
     pub(crate) fn show(&mut self, ui: &mut Ui, status: &mut String) {
+        let mut export = false;
         ui.horizontal_wrapped(|ui| {
             let available=ui.available_width();
             if available>=535. {
@@ -361,7 +366,7 @@ impl Evidence {
             if ui.button("Export all evidence…")
                 .on_hover_text("Aggregate results, study limits and current selection. Excludes project records.")
                 .clicked() {
-                *status=save("development-evidence.json",&provenance::export(&self.packet()));
+                export = true;
             }
         });
         ui.add_space(6.);
@@ -375,8 +380,12 @@ impl Evidence {
             8 => self.transfer.assays(ui),
             9 => self.transfer.models(ui),
             10 => self.guide.show(ui),
+            11 => self.assays.show(ui),
             4 => intake_page(ui,&mut self.excluded_pct,&mut self.extra_design_pct),
             _ => inventory(ui),
+        }
+        if export {
+            *status = save("development-evidence.json", &provenance::export(&self.packet()));
         }
     }
 }
@@ -476,6 +485,7 @@ mod tests {
                     "ChEMBL exposure",
                     "ZINC-22 learning",
                     "Endpoint guide",
+                    "Compare assays",
                     "BBB development",
                 ] {
                     p.section(current,page, &mut draw);

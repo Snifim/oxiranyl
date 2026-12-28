@@ -42,7 +42,7 @@ impl App {
         ui.label("Explore historical labels, transport and brain exposure. Use public or synthetic structures only.");
         ui.horizontal_wrapped(|ui| {
             ui.weak("Research evidence");
-            for (id, label) in [(54, "Endpoint guide"), (52, "ChEMBL exposure"), (53, "ZINC-22 learning")] {
+            for (id, label) in [(55, "Compare assays"), (54, "Endpoint guide"), (52, "ChEMBL exposure"), (53, "ZINC-22 learning")] {
                 if ui.button(label).clicked() {
                     self.jump(id);
                 }

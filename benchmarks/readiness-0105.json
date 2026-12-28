@@ -1,0 +1,187 @@
+{
+  "schema": "oxiranyl-readiness/1",
+  "version": "0.105.0",
+  "claims": [
+    {
+      "id": "reproducibility",
+      "claim": "Software and recovery",
+      "evidence": "Development controls",
+      "source": "tests/verify_phase1.py",
+      "denominator": "Two software fixtures, two copies each",
+      "limitations": "Clean local verification does not establish independent reproduction or release authority.",
+      "owner": "Independent controller",
+      "next": "Reproduce the exact candidate on separate trusted infrastructure, review failures and compare the application and backup inventories.",
+      "sha256": "bce94559cd37672981ff7f347f4921aa2ab67764fdc986025a6b52a1ea94fc44"
+    },
+    {
+      "id": "SAR",
+      "claim": "Assay interpretation",
+      "evidence": "Arithmetic only",
+      "source": "docs/sar-roster.md",
+      "denominator": "Zero independent experimental series assessed by this update",
+      "limitations": "Review flags and exclusions are separate. Declared sources, series and graph counts cannot establish independence or blinded custody. Retrospective panels remain exploratory.",
+      "owner": "Assay researcher",
+      "next": "Adjudicate chemical form, source, conditions and replication. Document variability, six development series and three separate external series before evaluating a model.",
+      "sha256": "33589bba987192cc170704cdd6d16be8c32ba8a517782cb84529ca41ddee595d"
+    },
+    {
+      "id": "BBB",
+      "claim": "Brain penetration",
+      "evidence": "Frozen ZINC-22 features · 38 true positives, 4 false positives and 67 deferrals. No method met all criteria.",
+      "source": "benchmarks/representation-0103.json",
+      "denominator": "132 development parents, 18 negative and 114 positive, 108 groups",
+      "limitations": "Development only. Relative to full fingerprints the encoder made 34 fewer true positive calls. Fixed-prediction intervals do not establish a false-positive reduction. The 0.24 predictor remains primary.",
+      "owner": "Independent data custodian",
+      "next": "Establish reuse rights, study crosswalk, untouched cohorts, class support and paired power for the frozen comparison. The existing development experiments need a separate prospective plan.",
+      "sha256": "fb31b0e62baaddb2f1e08a56151866d08930ca516465f6e05bc066ab7166afc0"
+    },
+    {
+      "id": "auxiliary",
+      "claim": "Permeability, efflux and exposure",
+      "evidence": "ChEMBL 37 · 2,212 total and 784 unbound leads after screening. Zero additional training labels.",
+      "source": "benchmarks/exposure-0103.json",
+      "denominator": "4,685 activity rows across 1,032 publications. Two distinct rat protocols, 41 and 4 complete pairs.",
+      "limitations": "Protocol, species, compound identity and missingness require adjudication. The earlier assay inventory may overlap this search. Do not pool these counts or infer human exposure.",
+      "owner": "Endpoint specialist",
+      "next": "Define separate species, assays and time windows. Verify baseline errors, measurement limits and coverage independently.",
+      "sha256": "1c3a970ba4f68daf8996e323cf0195a9cbf72f0d3cdfffa1a04aed18a770d26b"
+    },
+    {
+      "id": "perfusion",
+      "claim": "Perfusion evidence",
+      "evidence": "67 complete rows compatible across seven conversions. No independent matched replication verified.",
+      "source": "benchmarks/perfusion-0104.json",
+      "denominator": "78 Table 3 rows. Eight complete rows with discrepancies. Three incomplete rows, including one with a discrepancy.",
+      "limitations": "Printed precision only. Unresolved transporter activity, species and dispersion. PcS cannot establish unbound exposure. No training or validation admissions.",
+      "owner": "Experimental pharmacokinetics specialist",
+      "next": "Resolve source units, study averaging and animal-level provenance. Compare measured endpoints in independent matched studies.",
+      "sha256": "645c05253292caf89b739885f259005f4c1a58401a0f50656fa602afa5d0b5b8"
+    },
+    {
+      "id": "poses",
+      "claim": "Docking recovery",
+      "evidence": "Retrospective pilots",
+      "source": "benchmarks/pose-audit.json",
+      "denominator": "Two saved cases. Zero independent held-out complexes",
+      "limitations": "The saved 1IEP pilot passed its own recovery criteria. The CP-17 pilot missed. CP-17 covalent work and 9SDR remain on hold.",
+      "owner": "Structural reviewer",
+      "next": "Adjudicate assembly, density, topology and atom mapping. Freeze an independent family panel and appropriate controls before reference disclosure.",
+      "sha256": "6fac12391d61fd0b7e81029b9efe751dfac649f387a37eb3d331f8f39072972d"
+    },
+    {
+      "id": "selection",
+      "claim": "Does MD improve pose selection?",
+      "evidence": "Synthetic comparison only",
+      "source": "examples/validation/trio-results.json",
+      "denominator": "One invented case, three planned seeds, one missing",
+      "limitations": "No physical engine ran in the example. A checksum cannot prove prospective blinding or improved recovery.",
+      "owner": "Independent benchmark custodian",
+      "next": "Record witnessed commitments for all three methods, verify the prepared systems, then compare original pose selection with complete failures retained.",
+      "sha256": "886f1341b4d615ed03f3f79a41418b2476229caa2f250f7c40cde03b4b6faf69"
+    },
+    {
+      "id": "sampling",
+      "claim": "Dynamics and uncertainty",
+      "evidence": "Trace diagnostics only",
+      "source": "native/src/dynamics/solvent/sampling.rs",
+      "denominator": "Zero new simulations or estimates of physical convergence",
+      "limitations": "Observed traces can remain available despite incomplete diagnostics. Missing or flagged runs withhold the mean temperature contrast. Equal seed labels cannot establish matched starts or independent sampling.",
+      "owner": "Simulation researcher",
+      "next": "Verify parameters, equilibration, independent replicates and sensitivity to the production window by observable. Assess convergence separately from affinity.",
+      "sha256": "e3929b89c41b21955886d2e6683786c07654866b546aef573e0ae5ca94d90749"
+    },
+    {
+      "id": "assays",
+      "claim": "Matched membrane assays",
+      "source": "benchmarks/membrane-panels.json",
+      "sha256": "178606aa31937c40f40b0dbc282617d9c8d6db0128ed36fb8dc315039e591b6c",
+      "evidence": "One of eight screened P-gp structures and zero of four BCRP structures span the reported 2.5 cutoff.",
+      "denominator": "227 P-gp and 52 BCRP rows before filtering. Separate retest audit counts 29 literature links to 18 retests.",
+      "limitations": "Assay arms, sample independence and measurement uncertainty remain unresolved. Zero admissions for training or validation.",
+      "owner": "Transport and permeability specialist",
+      "next": "Confirm the original directional measurements, tested form, concentration, matched controls and independent sample histories."
+    },
+    {
+      "id": "release",
+      "claim": "Research and release decisions",
+      "evidence": "Independent decisions pending",
+      "source": "docs/workflow.md",
+      "denominator": "No independent verdict supplied with this development build",
+      "limitations": "No scientific promotion, private-data permission or 1.0 release. Local software checks cannot confer authority.",
+      "owner": "Independent controller and researcher",
+      "next": "Bind the reviewed source and artifacts. Obtain automatic independent review, then explicit researcher approval for each scientific claim.",
+      "sha256": "fc6901d946c80b154e76def24f7f6b2fa95f2c6ffb7cd20048e876c2513aa631"
+    }
+  ],
+  "releaseAuthorized": false,
+  "scientificPromotion": false,
+  "fictionalControls": {
+    "scope": "Invented only. No model calls or external data.",
+    "confirmatoryEligible": false,
+    "cases": [
+      {
+        "label": "Mixed calls and deferrals",
+        "called": 4,
+        "fp": 1,
+        "corrected": 1,
+        "avoidedByDeferral": 1,
+        "newErrors": 1,
+        "missed": [
+          "upperDeltaFPRBelowZero",
+          "precision",
+          "eligibleFPR",
+          "coverage",
+          "eligibleRecall"
+        ]
+      },
+      {
+        "label": "Every case deferred",
+        "called": 0,
+        "fp": 0,
+        "corrected": 0,
+        "avoidedByDeferral": 2,
+        "newErrors": 0,
+        "missed": [
+          "upperDeltaFPRBelowZero",
+          "precision",
+          "coverage",
+          "eligibleRecall",
+          "calledSensitivity"
+        ]
+      }
+    ],
+    "files": {
+      "benchmarks/paired-0991.json": "16e70d0a0095748586343c412aaf25f62acb2fcc287b64ebf8818aa42d70ad15",
+      "tests/bbb_rehearsal.py": "f3b08fca7d403653464c1f4474d268bc4f515b3aee75f7699372e37f11cc8f38",
+      "tests/check_bbb_rehearsal.py": "350d66ff78d57277407bac5ba0ab525fc574b41fb0024b660f1d29c301e8eefc",
+      "benchmarks/bbb_intake.py": "5ca02dbd7cbab1a3c31836a61a6099f05790d9ff6dc2604dbd794b761eec8a6e",
+      "benchmarks/bbb_reporting.py": "68a52a2228f154c84ccbfca632bebd63f6b250403863374b2ab85b6bd5747d23",
+      "docs/bbb-026-protocol.md": "019302511af864a032454432de4ba8180629711c773e6b3dbe5a92f9bedf350c"
+    }
+  },
+  "transferEvidence": {
+    "exposure-review-0103.json": "0daaede7586f9342a3e16e27014717acb4a571614c993a4a3ba16c25123e1d93",
+    "exposure-sources-0103.json": "9ed8dfcfd56d0af516c11392fdbfc4b160da8e8fcfb2b08db65e8f7f24b5af65"
+  },
+  "perfusionEvidence": {
+    "benchmarks/perfusion.py": "1ccc4c2ab54887a946d9df34478890ad5f9dc8970077841459c67b1fb25014cf",
+    "benchmarks/perfusion-0104.json": "645c05253292caf89b739885f259005f4c1a58401a0f50656fa602afa5d0b5b8",
+    "benchmarks/bbb-atlas.json": "f93645fd241b11c371c2a9290c5d8a84604443a48496b14846d5c5a75988a414",
+    "benchmarks/bbb-atlas-sources.json": "62b1c0ab8c6f906ccb236627a29f7b07efa2e252ee69e50fa10d1b0fba5efab1",
+    "benchmarks/bbb-rat-repeats.json": "8832ae11957bc895321811483ed4f13741d236408262f581cc79145888e19f7a",
+    "tests/check_perfusion.py": "6e7814be7f7d47fec396ee03a00bbc76254af3faafe76d868cedd175da6f7dfe",
+    "docs/evidence-0104.md": "a21fe3662913ae723ae949626c6dd4c697fbbf02bfadddb3cf9207edd7eb8e3e"
+  },
+  "assayEvidence": {
+    "benchmarks/membrane-panels.json": "178606aa31937c40f40b0dbc282617d9c8d6db0128ed36fb8dc315039e591b6c",
+    "benchmarks/efflux-retests.json": "7286dfcd653253e7c0923c0d08f737dae84d5c4cdebb2d5a5367d6826cc99dc8",
+    "benchmarks/efflux-reference.json": "38ea218213c424d0fda6bbb4fba98fd0efbba9aa266d368eae5ba86def234bb9",
+    "docs/membrane-panels.md": "1e9bb12334a026be7cd4eb28ee97a7674ce8a3e6d150d074aa185e60e66c43c9",
+    "docs/evidence-0105.md": "fdb4993203e14b8e3cf455b0233c5a575cde2e9f62b5afc6c789877c7bf0d1d5",
+    "tests/check_membrane_panels.py": "9c86a5e2319f5246088fdacd06475c756d43f8aadf153751add76c6f5ed8a37c",
+    "native/src/research_data/development/assays.rs": "f4c096dddbaf2ba4bd3bda85eeac8c1addab0a1bc66f20808ee8b180fa8eaaae",
+    "native/src/research_data/development/assays/public.rs": "4e068fcd668463cf6777eb7d16ec2b110db32df0381a76646630fc1a7ad2e1ff",
+    "native/src/research_data/development/assays/tests.rs": "d9620eff27da9329188eaefded6a03c3d98cbe1cc522c77641fed0640421616b",
+    "native/src/research_data/development/assays/view.rs": "655c2eeb80d1aebc6acbb7b26c6520d2e7cc38b7e520546972d17edaef26e626"
+  }
+}

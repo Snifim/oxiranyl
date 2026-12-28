@@ -98,11 +98,65 @@ def check_perfusion(audit):
             "Unexpected replication claim")
 
 
+ASSAY_FILES = (
+    "benchmarks/membrane-panels.json", "benchmarks/efflux-retests.json",
+    "benchmarks/efflux-reference.json", "docs/membrane-panels.md",
+    "docs/evidence-0105.md", "tests/check_membrane_panels.py",
+    "native/src/research_data/development/assays.rs",
+    "native/src/research_data/development/assays/public.rs",
+    "native/src/research_data/development/assays/view.rs",
+    "native/src/research_data/development/assays/tests.rs",
+)
+
+
+def check_assays(panels, retests, reference):
+    """Pin denominators separately for structures, measurements and literature links."""
+    def counts(row, names, expected):
+        observed = [row.get(k) for k in names.split()]
+        require(all(type(n) is int for n in observed) and observed == expected,
+                "Unexpected membrane evidence counts")
+
+    require(panels.get("schema") == "oxiranyl-membrane-audit/1"
+            and retests.get("schema") == "oxiranyl-mdck-retests/1", "Unknown assay schema")
+    counts(panels, "admitted", [0])
+    for target, initial, screened, flags in [
+        ("MDR1/Pgp", [227, 227, 0, 107, 3, 48, 23, 22, 5], [8, 1],
+         {"normalizationReview": 2, "otherUnverified": 10}),
+        ("BCRP", [52, 50, 2, 32, 0, 9, 0, 5, 0], [4, 0],
+         {"editedBackgroundStudy": 4, "mouseVersusHuman": 1}),
+    ]:
+        row = panels["panelCounts"][target]
+        key = "sameNominalConcentration sameNominalConcentrationSplitAt2p5"
+        counts(row, "rows parsedRows failedGraphs graphs ties distinctReferences "
+               "distinctReferencesSplitAt2p5 " + key, initial)
+        counts(row["singleComponentNoStereoFlag"], key, screened)
+        review = row["protocolReviewAfterScreen"]
+        counts(review, "referencePairGraphLinks", [sum(flags.values())])
+        counts(review["flags"], " ".join(flags), list(flags.values()))
+    counts(panels["ncats"], "shared independentLabsVerified", [6, 0])
+    counts(panels["ncats"]["comparisons"], "sameSide oppositeSides", [4, 2])
+    require(panels["outsideControls"]["secondOverFirst"] ==
+            {"Theophylline": "1.100", "Verapamil": "2.118"}, "Changed PAMPA controls")
+    groups = retests["counts"]
+    counts(groups["selectedRows"], "MDR1/Pgp BCRP", [53, 6])
+    counts(groups, "missingDecisionRows independentMatchedReplicationsConfirmed", [5, 0])
+    for key, expected, links in [
+        ("allPrinted", [29, 18, 12, 0, 6], [1, 17, 4, 7]),
+        ("documentedNonexcluded", [22, 16, 12, 0, 4], [1, 12, 4, 5]),
+        ("alsoRemovingSingleReplicate", [21, 15, 11, 0, 4], [1, 12, 3, 5]),
+    ]:
+        counts(groups[key], "literatureLinks retests below2p5 equal2p5 above2p5", expected)
+        counts(groups[key]["linkedConcentrations"], "matched different assumed ambiguous", links)
+    counts(reference, "matchedNames directionalQuotientsReproduced tableS6WorkbookLinks", [9, 9, 7])
+    require(reference.get("matchedProtocolConfirmed") is False and
+            reference.get("visualFinalMicromolar") == "10", "Unexpected reference protocol")
+
+
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0104.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0105.json"))
     version = tomllib.loads((ROOT / "native/Cargo.toml").read_text(encoding="utf8"))["package"]["version"]
     require(claims.get("version") == version, "Outdated inventory")
-    expected={"reproducibility","SAR","BBB","auxiliary","perfusion","poses","selection","sampling","release"}
+    expected={"reproducibility","SAR","BBB","auxiliary","perfusion","assays","poses","selection","sampling","release"}
     rows=claims["claims"]
     require(claims["schema"]=="oxiranyl-readiness/1" and len(rows)==len(expected)
             and {row["id"] for row in rows}==expected and claims["releaseAuthorized"] is False
@@ -134,6 +188,10 @@ def readiness():
     require(claims.get("perfusionEvidence") == {k: sha(v) for k, v in content.items()},
             "Endpoint evidence changed")
     check_perfusion(review_gate.record(content["benchmarks/perfusion-0104.json"]))
+    assays = {name: review_gate.read(ROOT / name) for name in ASSAY_FILES}
+    require(claims.get("assayEvidence") == {k: sha(v) for k, v in assays.items()},
+            "Assay evidence changed")
+    check_assays(*(review_gate.record(assays[k]) for k in ASSAY_FILES[:3]))
     return claims
 
 

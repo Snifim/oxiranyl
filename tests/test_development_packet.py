@@ -61,13 +61,38 @@ class Inventory(unittest.TestCase):
         with patch.object(packet.review_gate, "record", return_value=dict(data, version="0.103.0")):
             with self.assertRaisesRegex(ValueError, "Outdated inventory"):
                 packet.readiness()
+        # These checks use reviewed aggregates only. No source tables or model are opened.
+        panels, retests, source = [json.loads((packet.ROOT / name).read_bytes())
+                                   for name in packet.ASSAY_FILES[:3]]
+        groups = retests["counts"]
+        for target, change in [
+            (panels, dict(admitted=True)),
+            (panels["ncats"], dict(independentLabsVerified=False)),
+            (panels["panelCounts"]["BCRP"], dict(parsedRows=52)),
+            (groups["allPrinted"], dict(retests=29)),
+            (groups["documentedNonexcluded"]["linkedConcentrations"], dict(matched=2)),
+            (groups["alsoRemovingSingleReplicate"], dict(below2p5=12)),
+            (groups, dict(independentMatchedReplicationsConfirmed=1)),
+            (source, dict(matchedProtocolConfirmed=True)),
+            (source, dict(visualFinalMicromolar="10000")),
+            (source, dict(tableS6WorkbookLinks=9)),
+        ]:
+            with patch.dict(target, change), self.assertRaises(ValueError):
+                packet.check_assays(panels, retests, source)
+        original = packet.review_gate.read
+        for name in packet.ASSAY_FILES:
+            def changed(path):
+                return original(path) + (b" " if path == packet.ROOT / name else b"")
+            with patch.object(packet.review_gate, "read", side_effect=changed):
+                with self.assertRaisesRegex(ValueError, "evidence changed|Stale claim source"):
+                    packet.readiness()
         pins = data["perfusionEvidence"]
         aggregate=packet.ROOT/"benchmarks"
         audit = json.loads((aggregate / "perfusion-0104.json").read_bytes())
         for altered in ({}, dict(pins, extra="x"), {**pins, "benchmarks/perfusion.py": "0"*64}):
             original = packet.review_gate.read
             def altered_read(path):
-                if path == aggregate / "readiness-0104.json":
+                if path == aggregate / "readiness-0105.json":
                     return json.dumps(dict(data, perfusionEvidence=altered)).encode()
                 return original(path)
             with patch.object(packet.review_gate, "read", side_effect=altered_read):

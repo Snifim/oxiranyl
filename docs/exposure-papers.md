@@ -1,5 +1,7 @@
 # What the source papers support
 
+This page covers the first 19 groups. See the [remaining 28 and full queue accounting](exposure-followup.md) for all 47.
+
 **19 candidate pairs, 5 publications, 0 admissions to training.** The database reproduced both printed numbers exactly for 17 pairs. One more agreed at the database’s coarser precision. The last pair has a conflicting compound assignment. Those results describe transcription fidelity. They cannot establish that the two ratios refer to the same dosing arm, that the samples reached equilibrium, or that the values predict human brain exposure.
 
 This follow-up to [build 71](evidence-0103.md) uses the [method screen](exposure-methods.md). It leaves the Mac app, 0.24 predictor, model comparisons and reserved cohorts unchanged. The [aggregate file](../benchmarks/exposure-papers-0103.json) contains no assay rows or structures.

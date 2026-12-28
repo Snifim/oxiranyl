@@ -21,7 +21,7 @@ For example, the mouse records CHEMBL4626251 and CHEMBL4626263 both specify two 
 
 ## First sources to check
 
-The [subsequent paper audit](exposure-papers.md) checked all 19 and identified conflicting compound labels, sampling ambiguities and arithmetic discrepancies. Keep the original review queue unchanged.
+The [subsequent paper audit](exposure-papers.md) checked all 19 and identified conflicting compound labels, sampling ambiguities and arithmetic discrepancies. The [follow-up](exposure-followup.md) accounts for the other 28. Keep the original review queue unchanged.
 
 For 19 groups, the numerical and route properties on both sides corroborate the point conditions stated in the descriptions. The references below come from the pinned ChEMBL metadata. They are targets for primary-table review. No experimental outcome from these papers entered training.
 

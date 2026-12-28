@@ -1,0 +1,698 @@
+{
+  "aggregate": {
+    "arithmetic": {
+      "exposureTotal": {
+        "compatible": 1,
+        "examined": 1
+      },
+      "matrixUnresolvedBinding": {
+        "compatible": 3,
+        "examined": 3
+      },
+      "matrixUnresolvedConcentrations": {
+        "compatible": 3,
+        "examined": 3
+      },
+      "matrixUnresolvedJoint": {
+        "compatible": 3,
+        "examined": 3
+      },
+      "occupancyDerived": {
+        "compatible": 1,
+        "examined": 1
+      },
+      "ratBinding": {
+        "compatible": 2,
+        "examined": 2
+      }
+    },
+    "disposition": {
+      "withhold": 28
+    },
+    "groupingParentCount": 25,
+    "groups": 28,
+    "issue": {
+      "brainMatrixConflict": 3,
+      "cassetteDoseOrder": 2,
+      "differentRoutes": 1,
+      "exposureAndOccupancyContexts": 1,
+      "frequencyOnly": 1,
+      "mouseTimeUnknown": 1,
+      "noExposureTime": 3,
+      "oralReportSeparateIntraperitonealMethod": 1,
+      "otherCollectionTime": 3,
+      "otherCompoundPlasmaOnly": 2,
+      "pooledAcrossDoses": 1,
+      "ratDiseaseModel": 1,
+      "ratioColumnsWithoutArm": 4,
+      "twoDiscreteTimes": 1,
+      "unpairedRanges": 1,
+      "windowStatisticUnknown": 2
+    },
+    "method": {
+      "alternativeConditions": 6,
+      "ambiguousEndpoint": 1,
+      "differentConditions": 1,
+      "missingTime": 6,
+      "samePointConditions": 12,
+      "timeWindow": 2
+    },
+    "moleculeCount": 26,
+    "multiMoleculeParents": 1,
+    "multiPaperMolecules": 1,
+    "multiSpeciesRecords": 1,
+    "numeric": {
+      "exact": 12,
+      "rangeOnly": 1,
+      "unverified": 15
+    },
+    "publications": 15,
+    "rangePositions": {
+      "lower": 2
+    },
+    "recordCount": 27,
+    "structure": {
+      "match": 18,
+      "unchecked": 10
+    }
+  },
+  "entireQueueNumeric": {
+    "exact": 29,
+    "rangeOnly": 1,
+    "rounded": 1,
+    "unresolved": 1,
+    "unverified": 15
+  },
+  "independentValidation": false,
+  "initial": "40b573ac4ebfc01d8fc06f80ad73fda0e04db24bb7d6eac9a3574424c382ee4d",
+  "ledger": "de7ab25aa1c93ca150a3ad40d1be5636aa76092b80d3219c1ebe890a07f4d12e",
+  "manifest": "e1fbbcd0afb3d8af74c7e42148e7ee6fb9de68d7810b31f98f3dfa6ccdaaa09c",
+  "matchingDescriptions": {
+    "arithmetic": {
+      "matrixUnresolvedBinding": {
+        "compatible": 3,
+        "examined": 3
+      },
+      "matrixUnresolvedConcentrations": {
+        "compatible": 3,
+        "examined": 3
+      },
+      "matrixUnresolvedJoint": {
+        "compatible": 3,
+        "examined": 3
+      },
+      "ratBinding": {
+        "compatible": 1,
+        "examined": 1
+      }
+    },
+    "disposition": {
+      "withhold": 12
+    },
+    "groupingParentCount": 12,
+    "groups": 12,
+    "issue": {
+      "brainMatrixConflict": 3,
+      "cassetteDoseOrder": 2,
+      "oralReportSeparateIntraperitonealMethod": 1,
+      "otherCollectionTime": 3,
+      "otherCompoundPlasmaOnly": 2,
+      "ratDiseaseModel": 1
+    },
+    "method": {
+      "samePointConditions": 12
+    },
+    "moleculeCount": 12,
+    "multiMoleculeParents": 0,
+    "multiPaperMolecules": 0,
+    "multiSpeciesRecords": 0,
+    "numeric": {
+      "exact": 4,
+      "unverified": 8
+    },
+    "publications": 6,
+    "rangePositions": {},
+    "recordCount": 12,
+    "structure": {
+      "match": 8,
+      "unchecked": 4
+    }
+  },
+  "otherDescriptions": {
+    "arithmetic": {
+      "exposureTotal": {
+        "compatible": 1,
+        "examined": 1
+      },
+      "occupancyDerived": {
+        "compatible": 1,
+        "examined": 1
+      },
+      "ratBinding": {
+        "compatible": 1,
+        "examined": 1
+      }
+    },
+    "disposition": {
+      "withhold": 16
+    },
+    "groupingParentCount": 14,
+    "groups": 16,
+    "issue": {
+      "differentRoutes": 1,
+      "exposureAndOccupancyContexts": 1,
+      "frequencyOnly": 1,
+      "mouseTimeUnknown": 1,
+      "noExposureTime": 3,
+      "pooledAcrossDoses": 1,
+      "ratioColumnsWithoutArm": 4,
+      "twoDiscreteTimes": 1,
+      "unpairedRanges": 1,
+      "windowStatisticUnknown": 2
+    },
+    "method": {
+      "alternativeConditions": 6,
+      "ambiguousEndpoint": 1,
+      "differentConditions": 1,
+      "missingTime": 6,
+      "timeWindow": 2
+    },
+    "moleculeCount": 15,
+    "multiMoleculeParents": 1,
+    "multiPaperMolecules": 1,
+    "multiSpeciesRecords": 0,
+    "numeric": {
+      "exact": 8,
+      "rangeOnly": 1,
+      "unverified": 7
+    },
+    "publications": 10,
+    "rangePositions": {
+      "lower": 2
+    },
+    "recordCount": 16,
+    "structure": {
+      "match": 10,
+      "unchecked": 6
+    }
+  },
+  "paperRStereo": {
+    "distinctIsomeric": true,
+    "sameWithoutStereo": true
+  },
+  "plan": "742803c71aab1acba524c5a82e89798cdc52f7eeb4c427b452a7d44b07621ceb",
+  "publications": {
+    "f": {
+      "arithmetic": {},
+      "disposition": {
+        "withhold": 3
+      },
+      "document": "CHEMBL2177091",
+      "doi": "10.1021/jm3009426",
+      "groupingParentCount": 3,
+      "groups": 3,
+      "issue": {
+        "otherCollectionTime": 3
+      },
+      "method": {
+        "samePointConditions": 3
+      },
+      "moleculeCount": 3,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "unverified": 3
+      },
+      "publications": 1,
+      "pubmed": "22984865",
+      "rangePositions": {},
+      "recordCount": 3,
+      "structure": {
+        "unchecked": 3
+      }
+    },
+    "g": {
+      "arithmetic": {
+        "ratBinding": {
+          "compatible": 1,
+          "examined": 1
+        }
+      },
+      "disposition": {
+        "withhold": 1
+      },
+      "document": "CHEMBL3102750",
+      "doi": "10.1021/jm4013246",
+      "groupingParentCount": 1,
+      "groups": 1,
+      "issue": {
+        "oralReportSeparateIntraperitonealMethod": 1
+      },
+      "method": {
+        "samePointConditions": 1
+      },
+      "moleculeCount": 1,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "exact": 1
+      },
+      "publications": 1,
+      "pubmed": "24164599",
+      "rangePositions": {},
+      "recordCount": 1,
+      "structure": {
+        "unchecked": 1
+      }
+    },
+    "h": {
+      "arithmetic": {
+        "matrixUnresolvedBinding": {
+          "compatible": 3,
+          "examined": 3
+        },
+        "matrixUnresolvedConcentrations": {
+          "compatible": 3,
+          "examined": 3
+        },
+        "matrixUnresolvedJoint": {
+          "compatible": 3,
+          "examined": 3
+        }
+      },
+      "disposition": {
+        "withhold": 3
+      },
+      "document": "CHEMBL4038301",
+      "doi": "10.1021/acs.jmedchem.7b00410",
+      "groupingParentCount": 3,
+      "groups": 3,
+      "issue": {
+        "brainMatrixConflict": 3
+      },
+      "method": {
+        "samePointConditions": 3
+      },
+      "moleculeCount": 3,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "exact": 3
+      },
+      "publications": 1,
+      "pubmed": "28530802",
+      "rangePositions": {},
+      "recordCount": 3,
+      "structure": {
+        "match": 3
+      }
+    },
+    "i": {
+      "arithmetic": {},
+      "disposition": {
+        "withhold": 2
+      },
+      "document": "CHEMBL4190390",
+      "doi": "10.1021/acs.jmedchem.8b00002",
+      "groupingParentCount": 2,
+      "groups": 2,
+      "issue": {
+        "cassetteDoseOrder": 2
+      },
+      "method": {
+        "samePointConditions": 2
+      },
+      "moleculeCount": 2,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "unverified": 2
+      },
+      "publications": 1,
+      "pubmed": "29733614",
+      "rangePositions": {},
+      "recordCount": 2,
+      "structure": {
+        "match": 2
+      }
+    },
+    "j": {
+      "arithmetic": {},
+      "disposition": {
+        "withhold": 2
+      },
+      "document": "CHEMBL4414586",
+      "doi": "10.1021/acs.jmedchem.9b01032",
+      "groupingParentCount": 2,
+      "groups": 2,
+      "issue": {
+        "otherCompoundPlasmaOnly": 2
+      },
+      "method": {
+        "samePointConditions": 2
+      },
+      "moleculeCount": 2,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "unverified": 2
+      },
+      "publications": 1,
+      "pubmed": "31525968",
+      "rangePositions": {},
+      "recordCount": 2,
+      "structure": {
+        "match": 2
+      }
+    },
+    "k": {
+      "arithmetic": {},
+      "disposition": {
+        "withhold": 2
+      },
+      "document": "CHEMBL4828715",
+      "doi": "10.1021/acs.jmedchem.1c00472",
+      "groupingParentCount": 1,
+      "groups": 2,
+      "issue": {
+        "mouseTimeUnknown": 1,
+        "ratDiseaseModel": 1
+      },
+      "method": {
+        "missingTime": 1,
+        "samePointConditions": 1
+      },
+      "moleculeCount": 1,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 1,
+      "numeric": {
+        "unverified": 2
+      },
+      "publications": 1,
+      "pubmed": "34270254",
+      "rangePositions": {},
+      "recordCount": 1,
+      "structure": {
+        "match": 2
+      }
+    },
+    "l": {
+      "arithmetic": {},
+      "disposition": {
+        "withhold": 1
+      },
+      "document": "CHEMBL3108690",
+      "doi": "10.1021/jm401274b",
+      "groupingParentCount": 1,
+      "groups": 1,
+      "issue": {
+        "frequencyOnly": 1
+      },
+      "method": {
+        "missingTime": 1
+      },
+      "moleculeCount": 1,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "unverified": 1
+      },
+      "publications": 1,
+      "pubmed": "24215237",
+      "rangePositions": {},
+      "recordCount": 1,
+      "structure": {
+        "unchecked": 1
+      }
+    },
+    "m": {
+      "arithmetic": {
+        "exposureTotal": {
+          "compatible": 1,
+          "examined": 1
+        },
+        "occupancyDerived": {
+          "compatible": 1,
+          "examined": 1
+        }
+      },
+      "disposition": {
+        "withhold": 1
+      },
+      "document": "CHEMBL3745703",
+      "doi": "10.1016/j.bmcl.2015.12.052",
+      "groupingParentCount": 1,
+      "groups": 1,
+      "issue": {
+        "exposureAndOccupancyContexts": 1
+      },
+      "method": {
+        "missingTime": 1
+      },
+      "moleculeCount": 1,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "exact": 1
+      },
+      "publications": 1,
+      "pubmed": "26707399",
+      "rangePositions": {},
+      "recordCount": 1,
+      "structure": {
+        "unchecked": 1
+      }
+    },
+    "n": {
+      "arithmetic": {},
+      "disposition": {
+        "withhold": 1
+      },
+      "document": "CHEMBL3813614",
+      "doi": "10.1021/acsmedchemlett.6b00005",
+      "groupingParentCount": 1,
+      "groups": 1,
+      "issue": {
+        "twoDiscreteTimes": 1
+      },
+      "method": {
+        "ambiguousEndpoint": 1
+      },
+      "moleculeCount": 1,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "exact": 1
+      },
+      "publications": 1,
+      "pubmed": "27096040",
+      "rangePositions": {},
+      "recordCount": 1,
+      "structure": {
+        "unchecked": 1
+      }
+    },
+    "o": {
+      "arithmetic": {},
+      "disposition": {
+        "withhold": 4
+      },
+      "document": "CHEMBL4014353",
+      "doi": "10.1021/acs.jmedchem.7b00352",
+      "groupingParentCount": 4,
+      "groups": 4,
+      "issue": {
+        "ratioColumnsWithoutArm": 4
+      },
+      "method": {
+        "alternativeConditions": 4
+      },
+      "moleculeCount": 4,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "exact": 4
+      },
+      "publications": 1,
+      "pubmed": "28594552",
+      "rangePositions": {},
+      "recordCount": 4,
+      "structure": {
+        "match": 4
+      }
+    },
+    "p": {
+      "arithmetic": {},
+      "disposition": {
+        "withhold": 1
+      },
+      "document": "CHEMBL4622974",
+      "doi": "10.1021/acs.jmedchem.0c01199",
+      "groupingParentCount": 1,
+      "groups": 1,
+      "issue": {
+        "differentRoutes": 1
+      },
+      "method": {
+        "differentConditions": 1
+      },
+      "moleculeCount": 1,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "exact": 1
+      },
+      "publications": 1,
+      "pubmed": "32787083",
+      "rangePositions": {},
+      "recordCount": 1,
+      "structure": {
+        "match": 1
+      }
+    },
+    "q": {
+      "arithmetic": {},
+      "disposition": {
+        "withhold": 2
+      },
+      "document": "CHEMBL4842381",
+      "doi": "10.1021/acs.jmedchem.1c01022",
+      "groupingParentCount": 2,
+      "groups": 2,
+      "issue": {
+        "windowStatisticUnknown": 2
+      },
+      "method": {
+        "timeWindow": 2
+      },
+      "moleculeCount": 2,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "unverified": 2
+      },
+      "publications": 1,
+      "pubmed": "34583507",
+      "rangePositions": {},
+      "recordCount": 2,
+      "structure": {
+        "match": 1,
+        "unchecked": 1
+      }
+    },
+    "r": {
+      "arithmetic": {},
+      "disposition": {
+        "withhold": 3
+      },
+      "document": "CHEMBL5154743",
+      "doi": "10.1021/acs.jmedchem.1c01966",
+      "groupingParentCount": 2,
+      "groups": 3,
+      "issue": {
+        "noExposureTime": 3
+      },
+      "method": {
+        "missingTime": 3
+      },
+      "moleculeCount": 3,
+      "multiMoleculeParents": 1,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "unverified": 3
+      },
+      "publications": 1,
+      "pubmed": "35171586",
+      "rangePositions": {},
+      "recordCount": 3,
+      "structure": {
+        "match": 3
+      }
+    },
+    "s": {
+      "arithmetic": {
+        "ratBinding": {
+          "compatible": 1,
+          "examined": 1
+        }
+      },
+      "disposition": {
+        "withhold": 1
+      },
+      "document": "CHEMBL5252536",
+      "doi": "10.1021/acsmedchemlett.6b00461",
+      "groupingParentCount": 1,
+      "groups": 1,
+      "issue": {
+        "pooledAcrossDoses": 1
+      },
+      "method": {
+        "alternativeConditions": 1
+      },
+      "moleculeCount": 1,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "exact": 1
+      },
+      "publications": 1,
+      "pubmed": "28197318",
+      "rangePositions": {},
+      "recordCount": 1,
+      "structure": {
+        "unchecked": 1
+      }
+    },
+    "t": {
+      "arithmetic": {},
+      "disposition": {
+        "withhold": 1
+      },
+      "document": "CHEMBL5625262",
+      "doi": "10.1016/j.bmcl.2024.129629",
+      "groupingParentCount": 1,
+      "groups": 1,
+      "issue": {
+        "unpairedRanges": 1
+      },
+      "method": {
+        "alternativeConditions": 1
+      },
+      "moleculeCount": 1,
+      "multiMoleculeParents": 0,
+      "multiPaperMolecules": 0,
+      "multiSpeciesRecords": 0,
+      "numeric": {
+        "rangeOnly": 1
+      },
+      "publications": 1,
+      "pubmed": "38295907",
+      "rangePositions": {
+        "lower": 2
+      },
+      "recordCount": 1,
+      "structure": {
+        "unchecked": 1
+      }
+    }
+  },
+  "queue": "604cebd806b32f0285c1748dff1b1d302b6f7372afe4a4060133d88d4c9c4005",
+  "rdkit": "2026.09.3",
+  "review": "3989b09a4079a181ee2cf1d9e9e733306c7e1973d21fff7c7ddf47591030a641",
+  "schema": "oxiranyl-exposure-followup/1",
+  "trainingAdmissions": 0
+}

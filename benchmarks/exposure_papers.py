@@ -121,13 +121,13 @@ def record_index(raw, doc):
     return unique((row["record_id"], row) for row in records)
 
 
-def match(row, record, activities):
+def match(row, record, activities, *, method_screen="samePointConditions"):
     """Match by identity and source. No searching by value or neutralized parent."""
     require(row["document"] == record["document_chembl_id"]
             and row["compound"] == record["molecule_chembl_id"]
             and int(row["source"]) == record["src_id"]
             and int(row["record"]) == record["record_id"], "Record mismatch")
-    require(row["disposition"] == "withhold" and row["method_screen"] == "samePointConditions",
+    require(row["disposition"] == "withhold" and row["method_screen"] == method_screen,
             "Unexpected disposition")
     pair = []
     for role in ("total", "unbound"):

@@ -1,0 +1,253 @@
+{
+  "files": {
+    "f-rec.json": {
+      "sha256": "47f2eaa848a1c019054b054345ae5f6d2b99e8663284aefe1718692091753b3c",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL2177091&limit=1000"
+    },
+    "f-si1.pdf": {
+      "sha256": "818b2b4ea8e371aaddf7124dac03856aefa6813bee8b07df572082a50dbd8502",
+      "url": "https://ndownloader.figshare.com/files/4113271"
+    },
+    "g-main.html": {
+      "sha256": "a16e961df2ff121cf691658a68c2af004a4c908f8da77f0b5bba47c32c4d1629",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3876027/"
+    },
+    "g-rec.json": {
+      "sha256": "ec60ab785b3b8bc42c98d7d4d81a346420b319f816683e9abe48ad8c5e66594a",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL3102750&limit=1000"
+    },
+    "g-si1.pdf": {
+      "sha256": "0f9e4dd92f35fc800a9cadf85cf4c1df9a72d2a2c3ef3be3465045498a3b41ca",
+      "url": "https://ndownloader.figshare.com/files/4203964"
+    },
+    "h-main.pdf": {
+      "sha256": "b96a194543b1ee7ff791971268f82f3b4c875199054246dd0a1af0cb8b935f14",
+      "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC5484149.1/PMC5484149.1.pdf"
+    },
+    "h-rec.json": {
+      "sha256": "40fd486955a87796af99dea053e4f20cf30eac3c227c9273d166910dbca407ea",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL4038301&limit=1000"
+    },
+    "h-si1.pdf": {
+      "sha256": "28bd2d63e607c0658a2b494e04a3f71867efab09726ca71fdc8597413f7e3d68",
+      "url": "https://ndownloader.figshare.com/files/8559292"
+    },
+    "h-si2.csv": {
+      "sha256": "7f71b75eafa0d336d6ac496a3a078372fc50e8fbbf8ed4ded0934f99885fe600",
+      "url": "https://ndownloader.figshare.com/files/8559289"
+    },
+    "i-rec.json": {
+      "sha256": "1de2446eff3e4540a8cfa92ce8751790f1dad17f2d5e0d7ba64c6c9787108e7c",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL4190390&limit=1000"
+    },
+    "i-si1.pdf": {
+      "sha256": "54c812d8afaf253d901c83ee2d3844ea60cf6269a38cf4261dee32c19866b794",
+      "url": "https://ndownloader.figshare.com/files/11608829"
+    },
+    "i-si2.csv": {
+      "sha256": "64116d170bca91ece5576638e024044c9c809a41956cd886be8545c319a6bbc6",
+      "url": "https://ndownloader.figshare.com/files/11608826"
+    },
+    "j-rec.json": {
+      "sha256": "416c320b0ec4002dae56a957e685c6b06b15d7616764215c85272885c4a289a7",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL4414586&limit=1000"
+    },
+    "j-si1.csv": {
+      "sha256": "851b9c13ddf465b18df4f70a6e5f533891ecc7a9263023488cfb4835e0455f09",
+      "url": "https://ndownloader.figshare.com/files/17875976"
+    },
+    "j-si3.pdf": {
+      "sha256": "ee98cf500a6a9f3e46c2631f908a5c827c96dd701ce0d1bda058d39d926b60bb",
+      "url": "https://ndownloader.figshare.com/files/17875985"
+    },
+    "k-rec.json": {
+      "sha256": "cbc986fd1f547ed96dbc2b7f8c39e1330400319857d510e4e3cea1c7a71c90d6",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL4828715&limit=1000"
+    },
+    "k-si1.pdf": {
+      "sha256": "4eef00f94270026777eeb3909f6925279d84b86a8f69829a4ee13d61c59fe821",
+      "url": "https://ndownloader.figshare.com/files/28868649"
+    },
+    "k-si2.csv": {
+      "sha256": "9f14eedadd29759b4f730302cd25f5cdc4fcb056d5b26cc4928848b02c571586",
+      "url": "https://ndownloader.figshare.com/files/28868652"
+    },
+    "l-rec.json": {
+      "sha256": "761c8c86dbf857b690aa307642037d2f2057d44854653a3fec736e025602ea9f",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL3108690&limit=1000"
+    },
+    "l-si1.pdf": {
+      "sha256": "9def777786e4db1b51c3a6ae24f8b0c14e2336a77c8eb0ac95c2c278ad25c3dc",
+      "url": "https://ndownloader.figshare.com/files/3987772"
+    },
+    "m-rec.json": {
+      "sha256": "026c7ffa461d347d6c3b9d0a55af7f208b25dd975c502038427934e884954594",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL3745703&limit=1000"
+    },
+    "n-main.pdf": {
+      "sha256": "53be191a1cdbabdaee5e0623ed4c76f7c4c6361c086ffa976cb04243f51da814",
+      "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC4834666.1/PMC4834666.1.pdf"
+    },
+    "n-rec.json": {
+      "sha256": "ed8537126ca6f3d85c5b3e49acd1f13f991fff9fc7fe69a6447302cae496be04",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL3813614&limit=1000"
+    },
+    "n-si1.pdf": {
+      "sha256": "9f54ad89350266d3e31001d79fbe68cc9ad8f79f2786a5a99d3336cac407ce65",
+      "url": "https://ndownloader.figshare.com/files/3931798"
+    },
+    "o-rec.json": {
+      "sha256": "2961e31fc621d8cbcbc05735cc47903f7120fcaf83aabc67ce46bdf34659397d",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL4014353&limit=1000"
+    },
+    "o-si1.csv": {
+      "sha256": "4098b28ffc56ca717071acac16a3a91e85409a3359b3d2d2b00c60667622b722",
+      "url": "https://ndownloader.figshare.com/files/8749291"
+    },
+    "o-si2.pdf": {
+      "sha256": "1ca8dae0f032106061e993ff9a9de37591c2b13d5dc6105e93b23b1b8a7ca7a0",
+      "url": "https://ndownloader.figshare.com/files/8749288"
+    },
+    "p-article.pdf": {
+      "sha256": "e28eb51ceece2bc4418b7a59bd5226a768b99baccb9084397b4fc29410152497",
+      "url": "https://www.reactionbiology.com/wp-content/uploads/2023/07/2020_Smil_NanoBRET_J.Med_.Chem_.pdf"
+    },
+    "p-main.pdf": {
+      "sha256": "4f340dd94f86438ae97db92e1aa7474b818b42f616d94adae3f5ca44c4831edf",
+      "url": "https://publications.diamond.ac.uk/pubman/downloadpublicationdocument?publicationDocumentId=4501"
+    },
+    "p-rec.json": {
+      "sha256": "0a7640f77aca6c52a8d708b8d508ab1381bb0a9d01aa66da25fd063ef7bf5c89",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL4622974&limit=1000"
+    },
+    "p-si1.pdf": {
+      "sha256": "048a5e3a8cab07acb5d26d4829df6a37078d30b7080d05ab3a99509119d8e1a1",
+      "url": "https://ndownloader.figshare.com/files/24456227"
+    },
+    "p-si2.csv": {
+      "sha256": "adf0fdc6b881505a833df7e650906fb9d665d60f5c1b43e26bc6fbbc49c6f129",
+      "url": "https://ndownloader.figshare.com/files/24456230"
+    },
+    "q-rec.json": {
+      "sha256": "52e325cd61d827abe7169529cd07e01ab8aa9ab0c772f117065dba1e37446761",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL4842381&limit=1000"
+    },
+    "q-si1.pdf": {
+      "sha256": "31baa51de81ab531a55958705a073ecdf5aa5c2f2ef2ac1d719b7a393de924d3",
+      "url": "https://ndownloader.figshare.com/files/30918453"
+    },
+    "r-rec.json": {
+      "sha256": "b74c3bea986e3ab168587663f9a7c6f0c592077bd0c501900bcf41c277868d41",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL5154743&limit=1000"
+    },
+    "r-si1.pdf": {
+      "sha256": "62eee6c75850cce18aad1a73267c8d8162bfd1e7a632661bec19936efb9361cd",
+      "url": "https://ndownloader.figshare.com/files/34086899"
+    },
+    "r-si2.csv": {
+      "sha256": "3a4430b650375dcff924a1ee0278ba9e9f7c58704ac652641331fcaad284fa78",
+      "url": "https://ndownloader.figshare.com/files/34086902"
+    },
+    "s-main.html": {
+      "sha256": "13fb53e4ab5b3a40707f4d8c495b3330a6d4640842f29297e19b59b28070ffb8",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5304297/"
+    },
+    "s-rec.json": {
+      "sha256": "29f35b9b95a7ff7383cf4d7a48d3290679c41f898772246e6225ab6987dc34f2",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL5252536&limit=1000"
+    },
+    "s-si1.pdf": {
+      "sha256": "5d06eebee08e1ee7be286228fcf76cb11828e703f574f117dd5ce77a65e6ebbc",
+      "url": "https://ndownloader.figshare.com/files/7231877"
+    },
+    "t-rec.json": {
+      "sha256": "abd4956a72535c2153d315754ecb3a7a333ccae5f7078ab059df1d8ffbb67186",
+      "url": "https://www.ebi.ac.uk/chembl/api/data/compound_record.json?document_chembl_id=CHEMBL5625262&limit=1000"
+    },
+    "t-si1.docx": {
+      "sha256": "fd4dff5ce1064c4dd6b2ce1d028f561748ed40279d7e9cabb8ac66fb404d01a2",
+      "url": "https://ars.els-cdn.com/content/image/1-s2.0-S0960894X24000313-mmc1.docx"
+    }
+  },
+  "indexedArticleText": {
+    "m": "https://www.academia.edu/111181597/Preclinical_characterization_of_substituted_6_7_dihydro_1_2_4_triazolo_4_3_a_pyrazin_8_5H_one_P2X7_receptor_antagonists",
+    "t": "https://www.sciencedirect.com/science/article/pii/S0960894X24000313"
+  },
+  "papers": {
+    "f": {
+      "document": "CHEMBL2177091",
+      "doi": "10.1021/jm3009426",
+      "pubmed": "22984865"
+    },
+    "g": {
+      "document": "CHEMBL3102750",
+      "doi": "10.1021/jm4013246",
+      "pubmed": "24164599"
+    },
+    "h": {
+      "document": "CHEMBL4038301",
+      "doi": "10.1021/acs.jmedchem.7b00410",
+      "pubmed": "28530802"
+    },
+    "i": {
+      "document": "CHEMBL4190390",
+      "doi": "10.1021/acs.jmedchem.8b00002",
+      "pubmed": "29733614"
+    },
+    "j": {
+      "document": "CHEMBL4414586",
+      "doi": "10.1021/acs.jmedchem.9b01032",
+      "pubmed": "31525968"
+    },
+    "k": {
+      "document": "CHEMBL4828715",
+      "doi": "10.1021/acs.jmedchem.1c00472",
+      "pubmed": "34270254"
+    },
+    "l": {
+      "document": "CHEMBL3108690",
+      "doi": "10.1021/jm401274b",
+      "pubmed": "24215237"
+    },
+    "m": {
+      "document": "CHEMBL3745703",
+      "doi": "10.1016/j.bmcl.2015.12.052",
+      "pubmed": "26707399"
+    },
+    "n": {
+      "document": "CHEMBL3813614",
+      "doi": "10.1021/acsmedchemlett.6b00005",
+      "pubmed": "27096040"
+    },
+    "o": {
+      "document": "CHEMBL4014353",
+      "doi": "10.1021/acs.jmedchem.7b00352",
+      "pubmed": "28594552"
+    },
+    "p": {
+      "document": "CHEMBL4622974",
+      "doi": "10.1021/acs.jmedchem.0c01199",
+      "pubmed": "32787083"
+    },
+    "q": {
+      "document": "CHEMBL4842381",
+      "doi": "10.1021/acs.jmedchem.1c01022",
+      "pubmed": "34583507"
+    },
+    "r": {
+      "document": "CHEMBL5154743",
+      "doi": "10.1021/acs.jmedchem.1c01966",
+      "pubmed": "35171586"
+    },
+    "s": {
+      "document": "CHEMBL5252536",
+      "doi": "10.1021/acsmedchemlett.6b00461",
+      "pubmed": "28197318"
+    },
+    "t": {
+      "document": "CHEMBL5625262",
+      "doi": "10.1016/j.bmcl.2024.129629",
+      "pubmed": "38295907"
+    }
+  }
+}

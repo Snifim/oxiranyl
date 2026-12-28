@@ -43,6 +43,14 @@ fn counts(m: &J) -> J {
         "deferredNegative":n("uncertain")-n("uncertainPositive"),"deferred":n("uncertain")})
 }
 
+pub(super) fn primary_range(r: &J, c: &J) -> Option<J> {
+    let bins = &c["baselineCommon"]["bins"];
+    let b = &bins[bin(r["score"].as_f64(), bins)?];
+    let n=b["n"].as_u64().filter(|&n| n>0)?;
+    let observed=b["observed"].as_f64().filter(|x| (0.0..=1.).contains(x))?;
+    Some(json!({"range":interval(num(&b["lower"])),"bin":b,"positive":(observed*n as f64).round() as u64,"sparse":n<30}))
+}
+
 pub fn report(r: &J, c: &J) -> J {
     let score = r["panel"]["outputs"]["bbb"]["value"].as_f64();
     let bins = &c["candidateCommon"]["bins"];
@@ -56,7 +64,7 @@ pub fn report(r: &J, c: &J) -> J {
         "endpoint":"Historical binary labels. Scores do not establish human brain exposure.",
         "calibration":"Primary raw forest score. Candidate sigmoid calibration. Lower bounds inclusive, upper bounds exclusive except 1. Sparse means fewer than 30 examples.",
         "cohort":"Previously examined B3DB comparison","eligible":c["eligible"],"excluded":c["excluded"],
-        "jointlyScored":c["candidateCommon"]["n"],"candidateRange":row,
+        "jointlyScored":c["candidateCommon"]["n"],"candidateRange":row,"primaryRange":primary_range(r,c),
         "candidateDeferrals":{"featureFailure":failures,"lowSimilarity":below,
             "intermediateScore":num(&c["candidate"]["uncertain"]) as u64-num(failures) as u64-num(below) as u64},
         "primaryDeferralReasons":null,"baseline":counts(&c["baseline"]),"challenger":counts(&c["candidate"]),
@@ -234,4 +242,17 @@ fn calibration_boundaries_support_and_margins() {
     assert_eq!(shown(0.6999, &[0.7]), "< 0.7");
     assert_eq!(shown(0.45001, &[0.45]), "> 0.45");
     assert_eq!(shown(0.7, &[0.7]), "0.700");
+}
+
+#[test]
+fn primary_band_matches_the_archived_frequency_and_keeps_the_raw_score() {
+    let c=&bbb_panel::archive()["comparison"];
+    for b in list(&c["baselineCommon"]["bins"]){
+        let r=json!({"score":b["lower"]});
+        let range=primary_range(&r,c).unwrap();
+        assert_eq!(&range["bin"],b);
+        assert!((num(&range["positive"])/num(&b["n"])-num(&b["observed"])).abs()<1e-8);
+    }
+    assert!(primary_range(&json!({}),c).is_none());
+    assert!(primary_range(&json!({"score":1.1}),c).is_none());
 }

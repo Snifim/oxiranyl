@@ -19,8 +19,8 @@ from . import solvent_device as device
 from .records import digest, require
 
 VERSION = 'oxiranyl-solvent/1'
-BUILD = "0.99.2"
-STEP_BUILDS = ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0", "0.91.0", "0.92.0", "0.93.0", "0.94.0", "0.95.0", "0.96.0", "0.97.0", BUILD)
+BUILD = "0.100.0"
+STEP_BUILDS = ("0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.90.0", "0.91.0", "0.92.0", "0.93.0", "0.94.0", "0.95.0", "0.96.0", "0.97.0", "0.98.0", "0.99.0", "0.99.1", "0.99.2", BUILD)
 
 
 def encode(value):
@@ -74,6 +74,9 @@ def plan_for(p):
     dt = p.get("timestepFs", 1)
     require(type(dt) is int and dt in (1, 2, 4), "Unsupported integration step.")
     extra = {}
+    if "fullTrajectory" in p:
+        require(p["fullTrajectory"] is True, "Invalid full-system retention choice.")
+        extra["fullTrajectory"]=True
     if dt == 4:
         require(p.get("hmr") is True, "Review experimental hydrogen mass repartitioning first.")
         require(p.get("hydrogenMassDa", 3) == 3, "Unsupported hydrogen mass.")
@@ -181,6 +184,9 @@ def start(root, p, package=None, reviewed=None):
                             hash TEXT, PRIMARY KEY(leg,sample));
         CREATE TABLE minimum(id INTEGER PRIMARY KEY, coords BLOB, hash TEXT);
         """)
+        if plan.get("fullTrajectory"):
+            db.execute("CREATE TABLE periodic_topology(id INTEGER PRIMARY KEY, data BLOB NOT NULL)")
+            db.execute("CREATE TABLE periodic(leg INTEGER, sample INTEGER, xyz BLOB, box BLOB, hash TEXT, PRIMARY KEY(leg,sample))")
         if package is not None:
             db.execute("CREATE TABLE preparation(id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
             db.execute("INSERT INTO preparation VALUES(1,?)", (encode(package),))
@@ -293,6 +299,9 @@ def check_resume(db, state):
     expected = leg * (plan["intervals"]+1) + current
     require(db.execute("SELECT count(*) FROM frames").fetchone()[0] == expected,
             "Stored production frame count disagrees with checkpoint progress.")
+    if plan.get("fullTrajectory"):
+        from . import periodic
+        periodic.checked(db,state,frame_source(state) if expected else None,expected)
     if expected:
         source = frame_source(state)
         for i in range(leg):
@@ -489,6 +498,9 @@ def execute(root,key,emit,timer=None):
                     "Runtime, solvent inventory or parameters changed. Restart blocked.")
         else:
             s["info"]=info
+        if p.get("fullTrajectory"):
+            from . import periodic
+            periodic.begin(db,s,doc,root,len(jobs))
         progress("Minimizing" if not s["step"] else "Checking restart")
         start = minimize(db,s,system,pos)
         if reason := timer.reason():
@@ -548,6 +560,9 @@ def execute(root,key,emit,timer=None):
                     s["log"].append(dict(leg=s["leg"],phase=phase,step=stop,**metrics))
                 if stop>=2*eq and (stop-2*eq)%stride==0:
                     i=(stop-2*eq)//stride
+                    if p.get("fullTrajectory"):
+                        box=ctx.getState().getPeriodicBoxVectors(asNumpy=True).value_in_unit(unit.angstrom)
+                        periodic.save(db,s,source,s["leg"],i,xyz,box)
                     measured,coords=analyzer.measure(xyz,metrics["volume"]**(1/3)*10)
                     frame=dict(**metrics,**measured,sample=i,leg=s["leg"],ps=(stop-2*eq)*dt*.001)
                     if source is not None:
@@ -633,6 +648,9 @@ def serve(stream, out, testing=False):
                             solvent_probe.measure(result["probe"], doc, frames, records)
                         ligand_motion.append(motion, doc, frames)
                     result["motion"] = motion
+        elif op=="export_periodic":
+            from . import periodic
+            result=periodic.export(root,req["key"],req["viewRevision"])
         elif op=="views":
             result=playback(root,req["key"],req["viewRevision"],req["left"],req["right"],req["focus"])
         elif op=="load":

@@ -5,6 +5,9 @@
 | Operation | [README](../README.md), [Mac guide](../docs/structure-library.md), [desktop](../docs/native.md) | Public and synthetic development only |
 | Offline inspection | [CLI](../chemflow/__main__.py), [intake](../chemflow/intake.py), [reports](../chemflow/report.py) | Preserve original bytes, check layout, embed JSON |
 | Desktop | [Rust entry](../native/src/main.rs), [viewer](../native/src/view.rs), [renderer](../native/src/render.rs), [jobs](../native/src/jobs.rs) | Shared display state and GPU draws. Workers perform isolated optional operations |
+| Series study | [Planner](../chemflow/campaign.py), [panel](../native/src/projects/campaign.rs), [subunits](../native/src/study/subunits.rs) | Revision-bound review and explicit chain assignments |
+| Periodic export | [Archive](../chemflow/dynamics/periodic.py), [Mac control](../tests/check_series_0100.py) | Opt-in raw positions and cell vectors, same-device checkpoint only |
+| BBB comparison | [Plan](../docs/bbb-0100-plan.md), [intake](../benchmarks/endpoint_intake.py), [comparison](../benchmarks/bbb_balance.py) | Development evidence only |
 | Study history | [Reader](../chemflow/project_report.py), [Studies](../native/src/projects/study_report.rs), [guide](../docs/evidence-099.md) | Rechecked snapshots of one state, archived and current projects, no live runs |
 | Lab records | [Guide](../docs/evidence-0992.md), [registry](../chemflow/projects.py), [exports](../chemflow/project_assays.py), [backup](../chemflow/project_backup.py) | Temporary software checks only. No chemical validation implied. |
 | Lab exercise | [Guide](../docs/evidence-0991.md), [invented controls](../tests/bbb_rehearsal.py), [display](../native/src/research_data/development/paired.rs) | Opt-in synthetic workload. Public or invented inputs only. No independent result. |

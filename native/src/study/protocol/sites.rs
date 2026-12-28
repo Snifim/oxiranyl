@@ -107,7 +107,12 @@ fn site_xyz(m: &J, site: Site, i: usize) -> Option<[f32; 3]> {
 }
 
 impl Finder {
-    fn index(&mut self, m: &J) {
+    pub(super) fn filter_residues(&mut self,id:String){
+        self.chain=Some(id);
+        self.use_components=false;
+        self.changed=true;
+    }
+    pub(super) fn index(&mut self, m: &J) {
         let digest = m["fileSHA256"]
             .as_str()
             .or_else(|| m["sha256"].as_str())
@@ -247,7 +252,7 @@ impl Finder {
                 self.changed = true;
             }
         });
-        if ui.button("Find Thr1").on_hover_text("Search all chains for THR numbered 1. Confirm mature β1, β2 or β5 from annotation.").clicked() {
+        if ui.button("Find Thr numbered 1").on_hover_text("Search all chains for THR numbered 1. Confirm mature β1, β2 or β5 from annotation.").clicked() {
             *query = "THR1".into();
             self.chain = None;
             self.use_components = false;
@@ -299,7 +304,7 @@ impl Finder {
         if let Some(id) = self
             .chain
             .as_deref()
-            .filter(|id| self.chains[*id].residues > 0)
+            .filter(|id| self.chains.get(*id).is_some_and(|chain|chain.residues>0))
         {
             if self.preview.is_some() {
                 ui.horizontal_wrapped(|ui| {

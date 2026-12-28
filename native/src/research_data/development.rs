@@ -1,6 +1,7 @@
 //! Frozen aggregate evidence. Controls here cannot reclassify a project.
 use super::*;
 mod paired;
+mod balance;
 
 const METHODS: [(&str, &str); 3] = [
     ("raw", "Uncalibrated"),
@@ -13,6 +14,7 @@ pub(crate) struct Evidence {
     pub(crate) page: usize,
     exercise: paired::Exercise,
     method: usize,
+    choice: usize,
     high: bool,
     excluded_pct: u32,
     extra_design_pct: u32,
@@ -258,13 +260,13 @@ fn intake_page(ui: &mut Ui, excluded:&mut u32, inflation:&mut u32) {
 
 fn readiness() -> &'static J {
     static R: OnceLock<J> = OnceLock::new();
-    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0992.json")))
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0100.json")))
 }
 
 fn roadmap_page(ui:&mut Ui) {
     block(ui, |ui| {
         ui.heading("Evidence needed for 1.0");
-        ui.label("Development snapshot   ·   0.99.2   ·   Independent decisions pending");
+        ui.label("Development snapshot   ·   0.100.0   ·   Independent decisions pending");
         small(ui,"Each claim needs its own evidence. Open a claim for the next check and the responsible role. The snapshot does not inspect local studies.");
     });
     for item in list(&readiness()["claims"]) {
@@ -300,7 +302,7 @@ fn roadmap_page(ui:&mut Ui) {
     }
 }
 
-const PAGES: [&str; 7] = [
+const PAGES: [&str; 8] = [
     "BBB development",
     "Study limits",
     "logD controls",
@@ -308,6 +310,7 @@ const PAGES: [&str; 7] = [
     "Source audit",
     "1.0 readiness",
     "BBB lab exercise",
+    "BBB comparison",
 ];
 
 impl Evidence {
@@ -318,6 +321,9 @@ impl Evidence {
     fn packet(&self) -> J {
         serde_json::json!({"schema":"oxiranyl-evidence/1","bbb":nested(),"logD74":distribution(),
             "inventedComparison":self.exercise.packet(),
+            "developmentComparison":balance::data_result(), "endpointIntake":balance::intake(),
+            "comparisonPlan":include_str!("../../../docs/bbb-0100-plan.md"),
+            "comparisonSelection":balance::selection(self.choice),
             "readiness":readiness(),"planning":planning(self.excluded_pct,self.extra_design_pct), "sourceAudit":source_audit(), "historicalBBB":report(), "historicalLogD74":logd(),
             "selection":{"page":PAGES[self.page],"cutoffScope":"BBB development only","method":METHODS[self.method].0,
                          "positive":if self.high {0.85} else {0.70},"negative":0.35},
@@ -327,8 +333,13 @@ impl Evidence {
     }
     pub(crate) fn show(&mut self, ui: &mut Ui, status: &mut String) {
         ui.horizontal_wrapped(|ui| {
-            for (i,name) in PAGES.iter().enumerate() {
-                ui.selectable_value(&mut self.page,i,*name);
+            let available=ui.available_width();
+            if available>=535. {
+                ui.allocate_ui(egui::vec2(available-176.,30.),|ui|{
+                    ui.vertical(|ui|{appearance::sections(ui,"evidence_sections","Evidence",&mut self.page,&PAGES);});
+                });
+            } else {
+                ui.vertical(|ui|{appearance::sections(ui,"evidence_sections","Evidence",&mut self.page,&PAGES);});
             }
             if ui.button("Export all evidence…")
                 .on_hover_text("Aggregate results, study limits and current selection. Excludes project records.")
@@ -343,6 +354,7 @@ impl Evidence {
             2 => distribution_page(ui),
             5 => roadmap_page(ui),
             6 => self.exercise.show(ui,status),
+            7 => balance::show(ui,&mut self.choice),
             4 => intake_page(ui,&mut self.excluded_pct,&mut self.extra_design_pct),
             _ => inventory(ui),
         }
@@ -421,15 +433,18 @@ mod tests {
                     p.click(section, &mut draw);
                     p.show(&mut draw);
                 }
+                let mut current="BBB development";
                 for page in [
                     "Study limits",
                     "logD controls",
                     "Earlier models",
                     "Source audit",
                     "1.0 readiness",
+                    "BBB comparison",
                     "BBB development",
                 ] {
-                    p.click(page, &mut draw);
+                    p.section(current,page, &mut draw);
+                    current=page;
                     p.show(&mut draw);
                     for (label, rect, _) in &p.labels {
                         assert!(

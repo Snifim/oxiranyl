@@ -160,6 +160,11 @@ def prepare(plan, custom=None):
         system.addForce(mm.CMMotionRemover())
     # The same periodic system is reused for all legs with frequency zero in NVT.
     system.addForce(mm.MonteCarloBarostat(1*unit.bar, 298*unit.kelvin, 0))
+    if plan.get("fullTrajectory"):
+        doc["_periodic"] = dict(atoms=[dict(index=a.index+n, name=a.name, element=a.element.symbol,
+            residue=a.residue.name, residueIndex=a.residue.index, chain=a.residue.chain.index)
+            for a in model.topology.atoms()],
+            bonds=[[a.index+n,b.index+n] for a,b in model.topology.bonds()])
     doc["_solvent"] = [(a.index+n,a.element.symbol) for a in model.topology.atoms()
                        if a.element.symbol in ("O","Na","Cl")]
     info = dict(solute=n, particles=total, water=waters, sodium=sodium, chloride=chloride,

@@ -356,7 +356,23 @@ pub fn results(ui: &mut Ui, r: &J) {
         card(ui, r, false);
         card(ui, r, true);
     }
-    small(ui,"Both scores refer to historical BBB labels. Neither establishes brain penetration in humans. 0.25 missed its precision target. Open Research & logD for pH 7.4 and the 0.91 experiment.");
+    ui.add_space(6.);
+    if let Some(row) = bbb_reporting::primary_range(r,&archive()["comparison"]) {
+        ui.strong(format!("0.24 score band  {}   ·   {} of {} labeled BBB+",
+            row["range"].as_str().unwrap_or_default(),row["positive"],row["bin"]["n"]));
+        small(ui, "Previously examined B3DB records scored by both models. This frequency cannot predict an individual’s brain exposure.");
+        if row["sparse"]==true {ui.label("Sparse band · Fewer than 30 records.");}
+    }
+    if r["overlap"]["usedForFit"]==true || p["outputs"]["bbb"]["overlap"]==true {
+        let matched=match (r["overlap"]["usedForFit"]==true,p["outputs"]["bbb"]["overlap"]==true){
+            (true,true)=>"0.24 and 0.25",(true,false)=>"0.24",_=>"0.25"
+        };
+        ui.strong(format!("{matched} training parent match · Charge state or stereochemistry may differ."));
+    }
+    if p["label"].is_string() && p["label"]!=r["label"] {
+        ui.strong("Different calls · Check the score thresholds and similarity limits for each model.");
+    }
+    small(ui,"0.25 missed its precision target. Open Research & logD for pH 7.4 and the 0.91 experiment.");
     if p["status"] == "Withheld" {
         return;
     }

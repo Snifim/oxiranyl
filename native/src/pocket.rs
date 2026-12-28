@@ -749,7 +749,7 @@ impl Pocket {
                 if !rect.contains(p) {
                     continue;
                 }
-                if anchor.is_none() || i == c.atom {
+                if i == c.atom {
                     anchor = Some(p);
                 }
                 let color = if highlighted {
@@ -870,7 +870,7 @@ impl Pocket {
                 continue;
             }
             let r = &model.rows[c.row];
-            let text = if self.details {format!("{}   ·   {}   {:.2} Å",r.id,c.kind,c.distance)}
+            let text = if self.details {format!("{} · {} ↔ {}{} · {} · {:.2} Å",r.id,r.atoms[c.atom].name,mesh::symbol(&c.symbol),c.ligand+1,c.kind,c.distance)}
                        else {format!("{}   {:.2} Å", r.id, c.distance)};
             let dark=ui.visuals().dark_mode;
             let color=match (pinned || highlighted,dark) {

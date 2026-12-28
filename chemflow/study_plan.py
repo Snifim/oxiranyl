@@ -143,6 +143,8 @@ def check_site(model,center,job):
 def resolve(job, model, lookup, mol, source):
     from rdkit import Chem
     from rdkit.Chem.rdMolDescriptors import CalcMolFormula
+    check(not any(c.get("name")=="X5C" for c in model.get("components",[])),
+          "X5C adduct present. Review free receptor chemistry before docking.")
     opts = settings(job.get("settings",{}))
     center = list(map(float,job["center"]))
     side = float(job["size"])
@@ -155,7 +157,9 @@ def resolve(job, model, lookup, mol, source):
     check(not model["partialOccupancy"], "Resolve partial occupancy in the protein before docking.")
     exe = custom.engine()
     check(custom.studies.digest(exe)==custom.MAC_VINA_SHA, "Unexpected Vina build.")
-    prepared = custom.prepare_ligand(mol)
+    seed = job.get("embeddingSeed", 1700)
+    check(type(seed) is int and 1700 <= seed <= 1702, "Invalid starting conformer seed.")
+    prepared = custom.prepare_ligand(mol, seed)
     n = mol.GetNumHeavyAtoms()
     topo = topology(prepared,n)
     mapping = topo["graphToPose"]
@@ -170,7 +174,7 @@ def resolve(job, model, lookup, mol, source):
         bonds=custom.pose_bonds(prepared,mol), permutations=permutations(mol,mapping,opts),
         smiles=Chem.MolToSmiles(mol), formula=CalcMolFormula(mol), heavyAtoms=n,
         charge=Chem.GetFormalCharge(mol), stereo=len(Chem.FindPotentialStereo(mol)),
-        preparation="Canonical graph · ETKDGv3 seed 1700 · MMFF94 ≤3000 iterations · Meeko",
+        preparation=f"Canonical graph · ETKDGv3 seed {seed} · MMFF94 ≤3000 iterations · Meeko",
         settings=opts, runs=runs, timeoutSeconds=TIMEOUT, center=center, size=side, site=site,
         anchor=anchor, reference=ref, engine=ENGINE, vinaSHA256=custom.MAC_VINA_SHA,
         rdkit=version("rdkit"), meeko=version("meeko"), python=platform.python_version(),
@@ -178,6 +182,8 @@ def resolve(job, model, lookup, mol, source):
         analysis="frame-heavy-complete-link/1", **study_record.release())
     if "receptorScope" in model:
         plan["receptorScopeSHA256"] = digest(model["receptorScope"])
+    if seed != 1700:
+        plan["embeddingSeed"] = seed
     plan["portable"] = job.get("portable",False)
     plan["sourceMap"] = study_record.source_mapping(source, mol, mapping)
     plan["ligandRoles"] = study_record.ligand_roles(mol, mapping, topo)
@@ -241,10 +247,14 @@ def execute(job, plan, prepared, exe, model):
     def stop(*_):
         nonlocal cancelled
         cancelled = True
+        if callable(job.get("_cancelCampaign")):
+            job["_cancelCampaign"]()
     previous = signal.signal(signal.SIGTERM,stop)
     attempts, outputs = [], []
     batch = uuid4().hex
     try:
+        if callable(job.get("_campaignStop")) and job["_campaignStop"]():
+            cancelled = True
         for spec in plan["runs"]:
             record = dict(run=spec["run"], seed=spec["seed"], plan=plan["review"],
                           id=f'{batch}.{spec["run"]}', status="skipped", count=0, bytes=0,
@@ -362,6 +372,10 @@ def restore(data):
               and p["record"] in range(1_000_001) and type(p["record"]) is int
               and p["suffix"] in (".mol",".sdf",".smi",".cdxml")
               and p["site"] in ("manual","model","component","residue","atom"),BAD)
+        if "embeddingSeed" in p:
+            seed = p["embeddingSeed"]
+            check(type(seed) is int and seed in (1701,1702) and
+                  p["preparation"] == f"Canonical graph · ETKDGv3 seed {seed} · MMFF94 ≤3000 iterations · Meeko", BAD)
         check_site(model,p["center"],p)
         check(p["searchSHA256"]==study_record.fingerprint(p) and
               (not p.get("reference") or p["reference"].get("threshold")==REFERENCE_ANGSTROMS),BAD)

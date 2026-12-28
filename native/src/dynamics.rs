@@ -340,15 +340,11 @@ impl Motion {
             self.solvent.ui(ui,renderer,jobs,layout,&mut self.page,&modes);
             return;
         }
+        if appearance::sections(ui,"dynamics_section","Analysis",&mut self.page,&modes) {
+            if let Some(m)=&mut self.movie {m.close_guide();}
+            self.confirmed=false;
+        }
         ui.horizontal_wrapped(|ui| {
-            for (page, name) in modes.iter()
-                .enumerate()
-            {
-                if ui.selectable_value(&mut self.page, page, *name).clicked() {
-                    if let Some(m)=&mut self.movie{m.close_guide();}
-                    self.confirmed = false;
-                }
-            }
             if self.page<5 && (self.page==4 || self.movie.is_some()){
                 if ui.selectable_label(!layout.dynamics_hidden,"Inspector").on_hover_text("Show or hide dynamics controls").clicked(){layout.dynamics_hidden=!layout.dynamics_hidden;}
             }

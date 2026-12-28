@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.100.0 · build 68
+
+Base dbb9d0093e34b768b7d77e001c5b1f05abf558cd. See [scope](../docs/roadmap-0100-spec.md) and [guide](../docs/evidence-0100.md). Preserve the 0.24 primary and unresolved 8P0T chemistry. Keep assay metadata out of training. Test with temporary mock projects only. Preserve existing signed apps, user sessions and archives. Validate source, storage and display separately. The 0.100.0 trajectory format includes optional raw frames. Do not downgrade the study files.
+
 ## 0.99.2 · build 67
 
 Base 80d30fc7ccaccac6cf746779602f6ac26ba35f76. See the [scope](../docs/roadmap-0992-spec.md) and [recovery guide](../docs/evidence-0992.md). The two new required checks exercise corrupted history and signed registry numbers. Keep original source revisions and backups. No chemistry, models or experimental evidence changed. Metadata discovery stays outside the app. Keep public examples and private work separated. The user requested a stopping point after this update and the public assay metadata audit.

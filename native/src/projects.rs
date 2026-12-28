@@ -4,6 +4,7 @@ use serde_json::json;
 mod research;
 mod backups;
 mod study_report;
+mod campaign;
 use std::sync::mpsc;
 
 #[derive(Default)]
@@ -13,6 +14,7 @@ pub(crate) struct Projects {
     research: research::Analysis,
     backups: backups::Registry,
     study_reply: J,
+    campaign: campaign::Campaign,
     cancel: Option<jobs::Cancel>,
     confirm: J,
     manage: bool,
@@ -144,6 +146,15 @@ impl Projects {
     pub(crate) fn series(&mut self) {
         self.page = 5;
     }
+    pub(crate) fn supports_jump(&self)->bool {
+        self.data["current"]["id"].is_string() && self.rx.is_none()
+    }
+    pub(crate) fn jump(&mut self,page:usize) {
+        if self.supports_jump() {
+            self.manage=false;
+            self.page=page;
+        }
+    }
     pub(crate) fn compounds(&mut self) {
         self.page = 0;
     }
@@ -177,7 +188,7 @@ impl Projects {
         let cancel = jobs::Cancel::default();
         self.cancel = matches!(
             val(&job["op"]),
-            "analysis" | "report" | "study_report" | "export" | "preview"
+            "analysis" | "report" | "study_report" | "export" | "preview" | "campaign_plan" | "campaign_run" | "series_report"
         )
         .then(|| cancel.clone());
         self.status = "Working locally…".into();
@@ -208,7 +219,7 @@ impl Projects {
     fn accept(&mut self, mut r: J) {
         // The worker may have queued success before the user pressed Cancel.
         // Only cancellable reads have a flag. Check before any save dialog or UI update.
-        if self.cancel.as_ref().is_some_and(|flag|
+        if r["op"] != "campaign_run" && self.cancel.as_ref().is_some_and(|flag|
             flag.load(std::sync::atomic::Ordering::Relaxed))
         {
             if r["op"] == "study_report" {
@@ -234,6 +245,10 @@ impl Projects {
                 self.study_reply = J::Null;
                 self.status = "Study selection changed. Check the links again.".into();
             }
+            return;
+        }
+        if matches!(op.as_str(), "series_report" | "campaign_plan") {
+            self.campaign.accept(&self.data["current"], r);
             return;
         }
         if op == "analysis" {
@@ -283,6 +298,13 @@ impl Projects {
             self.recovery = J::Null;
             self.study_reply = J::Null;
             self.research = Default::default();
+            if changed || op!="campaign_run" {
+                self.campaign = Default::default();
+            }
+        }
+        if op=="campaign_run" {
+            self.campaign.invalidate();
+            self.campaign.receipt=r["campaign"].take();
         }
         self.data = r.take();
         let states = list(&self.data["current"]["states"]);
@@ -400,11 +422,13 @@ impl Projects {
             ui.label("Register molecules, compare properties, keep measured data separate and revisit a saved pose.");
             return job;
         }
+        ui.add_space(6.);
         ui.separator();
+        ui.add_space(6.);
         ui.horizontal_wrapped(|ui| {
-            ui.heading(val(&p["name"]));
+            ui.label(egui::RichText::new(val(&p["name"])).size(21.).strong());
             ui.weak(format!(
-                "v{}   ·   States {}   ·   Observations {}   ·   Results {}",
+                "Revision {}   ·   {} states   ·   {} observations   ·   {} results",
                 p["rev"],
                 list(&p["states"]).len(),
                 list(&p["assays"]).len(),
@@ -414,24 +438,15 @@ impl Projects {
                 ui.strong("Archived · Restore in Project & history to add records");
             }
         });
-        ui.horizontal_wrapped(|ui| {
-            for (i, label) in [
-                "Compounds",
-                "Compare",
-                "Studies",
-                "Measurements",
-                "Project & history",
-                "SAR",
-                "Ionization",
-                "BBB forms",
-            ]
-            .iter()
-            .enumerate()
-            {
-                ui.selectable_value(&mut self.page, i, *label);
-            }
-        });
+        appearance::sections(ui, "project_section", "Project view", &mut self.page, &[
+            "Compounds","Compare","Studies","Measurements","Project & history",
+            "SAR","Ionization","BBB forms","Series study",
+        ]);
         ui.add_space(8.);
+        if self.page == 8 {
+            self.campaign.show(ui, p, &mut job, &mut self.status);
+            return job;
+        }
         if self.page == 4 {
             project_options(
                 ui,
@@ -558,6 +573,11 @@ impl Projects {
                         if ui.button(label).clicked() {
                             job = json!({"op":"open","state":s["id"],"destination":dest});
                         }
+                    }
+                    if p["archived"]!=true && list(&p["results"]).iter().any(|r|r["kind"]=="study")
+                        && ui.button("Dock in saved pocket…").on_hover_text("Choose a saved receptor and review this state. No search starts here.").clicked(){
+                        self.campaign.one_state(&self.selected,&p["results"]);
+                        self.page=8;
                     }
                     if ui.button("Save original…").clicked() {
                         job = json!({"op":"original","state":s["id"]});
@@ -1459,9 +1479,9 @@ mod tests {
             };
             panel.click("State B  ·  #2", &mut draw);
             panel.click("Workspace", &mut draw);
-            panel.click("Studies", &mut draw);
+            panel.section("Compounds","Studies",&mut draw);
             panel.click("Add docking archive…", &mut draw);
-            panel.click("Measurements", &mut draw);
+            panel.section("Studies","Measurements",&mut draw);
             panel.click("Preview CSV…", &mut draw);
             assert_eq!(
                 requests[0],
@@ -1643,9 +1663,9 @@ mod tests {
                 }
             };
             panel.click("Compare series", &mut draw);
-            panel.click("BBB forms", &mut draw);
+            panel.section("SAR","BBB forms",&mut draw);
             panel.click("Compare saved forms", &mut draw);
-            panel.click("Ionization", &mut draw);
+            panel.section("BBB forms","Ionization",&mut draw);
             panel.click("Calculate scenario", &mut draw);
             assert_eq!(requests.len(), 3);
             assert!(requests

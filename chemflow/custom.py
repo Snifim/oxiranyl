@@ -66,8 +66,11 @@ def coordinates(job):
         text=job["coordinates"]
         check(key in ("cif","pdb") and 0<len(text)<=24000000,"Use a single PDB or mmCIF coordinate model up to 24 MB.")
         sha=digest(text)
-        structure=(gemmi.read_pdb_string(text) if key=="pdb" else
-                   gemmi.make_structure_from_block(gemmi.cif.read_string(text).sole_block()))
+        if key=="pdb":
+            structure=gemmi.read_pdb_string(text)
+        else:
+            block=gemmi.cif.read_string(text).sole_block()
+            structure=gemmi.make_structure_from_block(block)
     count = len(structure)
     index = job.get("modelIndex", 0)
     if count != 1:
@@ -139,6 +142,10 @@ def coordinates(job):
     if job.get("action","").startswith("study_"):
         check(len(components)<=50000, "Choose a model with at most 50,000 excluded components.")
         inventory=dict(components=components,partialOccupancy=partial)
+        if job["action"]=="study_structure" and key in ("pdb","cif"):
+            from .receptor_scope import chain_annotations
+            inventory["chainAnnotations"]=chain_annotations(
+                protein_segments, block if key=="cif" else None, text if key=="pdb" else "")
     return dict(**inventory,rows=rows,ranges=ranges,sha256=sha,source=key,excluded=dict(other),
                 modelIndex=index,modelCount=count,fileSHA256=source_sha,
                 chains=len(set(r[0] for r in rows)),residues=len(rows),heavyAtoms=len(lookup),
@@ -292,15 +299,26 @@ def engine():
     return path
 
 
-def prepare_ligand(mol):
+def verify_geometry(ligand):
+    """Check the spatial configuration before Meeko without editing the source tags."""
+    from rdkit import Chem
+    copy = Chem.Mol(ligand)
+    Chem.RemoveStereochemistry(copy)
+    Chem.AssignStereochemistryFrom3D(copy, replaceExistingTags=True)
+    check(Chem.MolToSmiles(copy)==Chem.MolToSmiles(ligand),
+          "Minimized coordinates disagree with source stereochemistry. Check the specified state.")
+
+
+def prepare_ligand(mol, seed=1700):
     import meeko
     from rdkit import Chem
     from rdkit.Chem import AllChem
     ligand=Chem.AddHs(mol)
     params=AllChem.ETKDGv3()
-    params.randomSeed=1700
+    params.randomSeed=seed
     check(AllChem.EmbedMolecule(ligand,params)==0 and AllChem.MMFFOptimizeMolecule(ligand,maxIters=3000)==0,
           "Ligand embedding or MMFF minimization failed.")
+    verify_geometry(ligand)
     setup,=meeko.MoleculePreparation().prepare(ligand)
     body,ok,_=meeko.PDBQTWriterLegacy.write_string(setup,add_index_map=True)
     check(ok,"Ligand PDBQT preparation failed.")

@@ -9,6 +9,7 @@ const COMPACT: f32 = 1160.;
 
 #[derive(Default)]
 pub struct Shell {
+    pub(crate) history:crate::navigation::routes::History,
     pub layout: crate::analysis_panel::Layout,
     left: Edge,
     right: Edge,
@@ -160,6 +161,9 @@ fn tool(ui: &mut Ui, name: &str, tip: &str) -> bool {
         .clicked()
 }
 impl App {
+    pub(crate) fn binding_page(&self) -> bool {
+        self.tab == 0 && if self.system == 4 { self.study.labels } else { self.pocket.active }
+    }
     fn inspector_page(&self) -> bool {
         matches!(self.tab, 0 | 1 | 4 | 5)
     }
@@ -251,6 +255,14 @@ impl App {
         self.v.still = self.shell.still;
     }
     pub fn chrome(&mut self, ctx: &Context) {
+        self.record_view();
+        if !ctx.wants_keyboard_input() && !self.shell.palette && !self.shell.presenting && !self.studies_open && !self.guide && !dialogs::pending() {
+            for (key,fwd) in [(Key::OpenBracket,false),(Key::CloseBracket,true)] {
+                if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND,key)) {
+                    self.navigate_history(fwd);
+                }
+            }
+        }
         if ctx.screen_rect().width() >= COMPACT {
             self.shell.compact_pin = false;
         }
@@ -337,12 +349,25 @@ impl App {
                         },
                     );
                     ui.add_space(4.);
-                    ui.strong(if self.tab == 0 && self.system != 4 && self.pocket.active {
+                    if ui.available_width()>450. {
+                        for (forward,symbol_name,hint) in [(false,"chevron.left","Back to previous page  ⌘["),(true,"chevron.right","Forward  ⌘]")] {
+                            let enabled=self.shell.history.peek(forward).is_some();
+                            if ui.add_enabled_ui(enabled,|ui|tool(ui,symbol_name,hint)).inner && enabled {
+                                self.navigate_history(forward);
+                            }
+                        }
+                    }
+                    let compact = ui.available_width()<510.;
+                    let page = if self.binding_page() {
                         "Binding Analysis"
                     } else {
                         TABS[self.tab]
-                    });
-                    if self.recovery.resume && ui.small_button("Recent studies…").clicked() {
+                    };
+                    let space = (ui.available_width()-205.).clamp(48.,180.);
+                    ui.add_sized([space,28.], egui::Label::new(egui::RichText::new(page).strong()).truncate()).on_hover_text(page);
+                    if self.recovery.resume && (if compact {
+                        tool(ui,"clock","Recent studies")
+                    } else { ui.small_button("Recent studies…").clicked() }) {
                         self.command(ctx, 12);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -374,7 +399,9 @@ impl App {
                                 self.command(ctx, 11);
                             }
                         }
-                        if tool(ui, "magnifyingglass", "Find command  ⌘K") {
+                        if if ui.available_width()>230. {
+                            ui.button("Find  ⌘K").on_hover_text("Jump to a task, page or command").clicked()
+                        } else {tool(ui, "magnifyingglass", "Find command  ⌘K")} {
                             self.command(ctx, 7);
                         }
                         #[cfg(target_os = "macos")]

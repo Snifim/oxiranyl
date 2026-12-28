@@ -31,6 +31,8 @@ pub fn vector(ui: &Ui, name: &str, r: Rect, color: Color32) {
                 path(&[(11., 2.), (11., 14.)]);
             }
         }
+        "chevron.left" => path(&[(10.5,3.),(5.5,8.),(10.5,13.)]),
+        "chevron.right" => path(&[(5.5,3.),(10.5,8.),(5.5,13.)]),
         "magnifyingglass" => {
             ring(6.5, 6.5, 5.);
             path(&[(10., 10.), (15., 15.)]);

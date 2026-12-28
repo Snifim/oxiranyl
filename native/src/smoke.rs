@@ -146,8 +146,10 @@ impl App {
             if lab {
                 if t.frames==0 {
                     ctx.set_theme(if t.step%2==1 {egui::Theme::Light} else {egui::Theme::Dark});
-                    self.dashboard.evidence.capture_lab(t.step);
-                    self.tab=6;
+                    if t.step<4 {self.dashboard.evidence.capture_lab(t.step);}
+                    else if t.step<6 {self.dashboard.evidence.page=7;}
+                    else {self.projects.sample_page(0);self.projects.sample_page(8);}
+                    self.tab=if t.step<6 {6} else {9};
                     self.dashboard.inventory=true;
                     self.dashboard.panel=true;
                 }
@@ -233,7 +235,7 @@ impl App {
             std::fs::File::create_new(&name).unwrap().write_all(&bytes).unwrap();
             println!("{} · {name}",self.adapter);
             t.capture_started=None;t.capture_request=None;t.frames=0;t.step+=1;
-            if t.step==if lab {4} else if research {16} else {8} {
+            if t.step==if lab {8} else if research {16} else {8} {
                 self.capture=None;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }

@@ -785,7 +785,7 @@ impl App {
             _ => {
                 ui.heading("Deposited adduct");
                 ui.horizontal_wrapped(|ui| {
-                    for (i, s) in ["L · β5", "Z · β5", "I · β2", "W · β2"].iter().enumerate()
+                    for (i, s) in ["L / DA · β5", "Z / FA · β5", "I / CA · β2", "W / EA · β2"].iter().enumerate()
                     {
                         if ui.selectable_value(&mut self.site, i, *s).changed() {
                             self.v.reset()
@@ -794,6 +794,7 @@ impl App {
                 });
                 let r = self.d.reference(["L", "Z", "I", "W"][self.site]);
                 small(ui, "8P0T   /   X5C   /   2.65 Å cryo-EM model");
+                small(ui,"Author / label chain IDs · Inspection only. The deposited adduct is not a free receptor.");
                 for (&[i, j], label) in r.highlights.iter().zip(["C45 – O47", "C54 – N53"]) {
                     ui.label(format!("{label}    {:.2} Å", r.xyz[i].distance(r.xyz[j])));
                 }
@@ -1557,6 +1558,8 @@ impl eframe::App for App {
             ui.label("My Projects → New SAR practice creates a separate fictional series. Choose Compare series, then pick a point. Use this state opens its registry entry. Open Switch project to create or select another project.");
             ui.label("Measurements can describe one state or the whole compound. Include the material, assay, species, construct, conditions, time and source. SAR lists exclusions and compares exact compatible observations.");
             ui.label("Validation → Data & evidence → BBB lab exercise uses invented scores. Select a count to inspect a decision, then copy a practice matrix or export just the exercise.");
+            ui.label("Find (⌘K) opens tasks by name. Try custom docking, saved poses, BBB comparison, or MD history. Back and Forward revisit pages without reopening files.");
+            ui.label("Choose a registered compound in My Projects and use Dock in saved pocket to review another ligand at the same receptor and box. For a new structure, search annotated chain names and pick a bound component or a residue in Site.");
             ui.label("BBB → Research & logD separates distribution at pH 7.4 from the historical class. Validation → Data & evidence compares six development rules, logD controls and study limits. The 0.91 score cannot support a negative decision.");
             ui.label("Solvent MD → Contacts shows the spread across complete runs for each residue. Compare matched seeds at two temperatures. Check diagnostics and pending runs first.");
             ui.label("Docking → Validation → Current study separates recovery at the top rank from recovery in lower ranks when a reference is available. A recovery score cannot establish binding affinity.");

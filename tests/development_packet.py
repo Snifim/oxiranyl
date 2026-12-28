@@ -82,7 +82,7 @@ def corroborate_log(root, run):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0992.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0100.json"))
     expected={"reproducibility","SAR","BBB","auxiliary","poses","selection","sampling","release"}
     rows=claims["claims"]
     require(claims["schema"]=="oxiranyl-readiness/1" and len(rows)==len(expected)

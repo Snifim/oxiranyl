@@ -25,18 +25,18 @@ const fn c(n: u32) -> Color32 {
 pub fn palette(dark: bool) -> Palette {
     let mut p = if dark {
         Palette {
-            canvas: c(0x18181a),
+            canvas: c(0x19191b),
             viewport: c(0x141416),
-            sidebar: c(0x202022),
-            inspector: c(0x242426),
-            raised: c(0x2c2c2e),
-            control: c(0x353537),
+            sidebar: c(0x1e1e20),
+            inspector: c(0x222224),
+            raised: c(0x29292c),
+            control: c(0x343437),
             hover: c(0x3a3a3c),
-            selected: c(0x444446),
-            rule: c(0x353537),
+            selected: c(0x404044),
+            rule: c(0x343437),
             ink: c(0xf5f5f7),
-            secondary: c(0xadaeb4),
-            accent: c(0x78afff),
+            secondary: c(0xbabac0),
+            accent: c(0x8cbcff),
             zebra: c(0x29292c),
             field: c(0x303033),
             error: c(0xff9894),
@@ -53,8 +53,8 @@ pub fn palette(dark: bool) -> Palette {
             selected: c(0xd8d8de),
             rule: c(0xd9d9de),
             ink: c(0x1d1d1f),
-            secondary: c(0x55555a),
-            accent: c(0x005ab6),
+            secondary: c(0x505055),
+            accent: c(0x004d99),
             zebra: c(0xececf0),
             field: c(0xeaeaef),
             error: c(0xa32a23),
@@ -98,8 +98,8 @@ pub fn install(ctx: &egui::Context, still: bool) {
         v.panel_fill = p.canvas;
         v.extreme_bg_color = p.field;
         v.faint_bg_color = p.zebra;
-        v.hyperlink_color = p.accent;
-        v.text_cursor.stroke.color = p.accent;
+        v.hyperlink_color = p.ink;
+        v.text_cursor.stroke.color = p.ink;
         v.window_fill = p.raised;
         v.window_stroke = Stroke::new(1.0_f32, p.rule);
         v.window_shadow.color = Color32::from_black_alpha(if high_contrast() { 0 } else { 35 });
@@ -133,7 +133,7 @@ pub fn install(ctx: &egui::Context, still: bool) {
         }
         w.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.rule);
         w.noninteractive.bg_fill = p.raised;
-        w.active.bg_stroke = Stroke::new(1.0_f32, p.accent);
+        w.active.bg_stroke = Stroke::new(1.0_f32, p.ink);
     });
 }
 pub fn tool_strip(ui: &Ui) -> egui::Frame {
@@ -169,7 +169,7 @@ fn normal_text_and_annotations_have_contrast() {
             p.sidebar,
             p.inspector,
             p.field,
-            p.control,
+            p.control, p.hover, p.zebra, p.selected,
         ] {
             for ink in [p.ink, p.secondary, p.accent, p.error] {
                 let (a, b) = (lum(ink), lum(bg));

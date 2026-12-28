@@ -68,6 +68,11 @@ impl Default for Protocol {
     }
 }
 impl Protocol {
+    pub(super) fn focus_chain(&mut self,model:&J,id:String) {
+        self.query.clear();
+        self.finder.index(model);
+        self.finder.filter_residues(id);
+    }
     pub fn settings(&self) -> J {
         json!({"runs":self.runs,"seed":self.seed,"modes":self.modes,
                "effort":self.effort,"cpu":self.cpu,"cutoff":self.cutoff})
@@ -260,7 +265,7 @@ pub(super) fn record_controls(
                 }
             });
             if !r["model"]["receptorScope"].is_object(){
-                small(ui,"Historical study. Use Compare another ligand to review the receptor chains before a new search.");
+                small(ui,"Historical study. Choose Use this pocket again to review receptor chains before a new search.");
             }else if ui.button("Verify inputs and reopen review").clicked(){
                 task=Some(json!({"action":"study_replay","saved":r.to_string()}));
             }
@@ -798,7 +803,10 @@ fn changing_display_does_not_change_reviewed_inputs() {
     let mut w = Wizard::default();
     let jobs = Jobs::default();
     w.approved = true;
-    w.review = json!({"review":"sample"});
+    for seed in [1701,1702] {
+        w.review = json!({"review":"sample","embeddingSeed":seed});
+        assert_eq!(w.payload(&jobs,"study_dock")["embeddingSeed"],seed);
+    }
     assert_eq!(w.payload(&jobs,"study_dock")["confirmed"],false);
     w.site_confirmed=true;
     let before = w.payload(&jobs, "study_dock");
@@ -812,6 +820,7 @@ fn changing_display_does_not_change_reviewed_inputs() {
     let after = w.payload(&jobs, "study_dock");
     assert_eq!(after["confirmed"], false);
     assert!(after["review"].is_null());
+    assert_eq!(after["embeddingSeed"],1700);
     assert_ne!(before["settings"], after["settings"]);
 }
 

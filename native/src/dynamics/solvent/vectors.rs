@@ -129,7 +129,7 @@ pub(super) fn header(ui: &mut Ui, d: &J, t: &Tools, leg: usize, s: usize, x: &[V
         muted(ui, "Check periodic image · arrows hidden");
         return;
     }
-    if t.vectors!=0 {muted(ui,"Short projection   ⊙ toward you   ⊗ away");}
+    if t.vectors!=0 {muted(ui,"Short projection   ⊙ toward you   ⊗ away   ◇ lateral");}
     let q = &d["probe"];
     let row = &q["rows"][leg];
     if let Some(angle) = row["torsion"][s].as_f64() {
@@ -194,6 +194,12 @@ pub(super) fn arrows(
         if v.length()<4. {
             let delta=cam.rot*(x[i]-start);
             if delta.length()<1e-4 {continue;}
+            if delta.z.abs() <= delta.x.hypot(delta.y) {
+                let h=egui::vec2(5.,0.);
+                let v=egui::vec2(0.,5.);
+                paint.add(egui::Shape::convex_polygon(vec![b+h,b+v,b-h,b-v],appearance::colors(ui).viewport,(1.5,color)));
+                continue;
+            }
             paint.circle_filled(b,5.5,appearance::colors(ui).viewport);
             paint.circle_stroke(b,5.,(1.5,color));
             if delta.z>=0. {paint.circle_filled(b,2.,color);}

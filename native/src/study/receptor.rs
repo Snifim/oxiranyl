@@ -94,6 +94,14 @@ impl App {
         ui.separator();
         ui.strong("Receptor chains");
         small(ui,"Exclude reference peptides even if labeled protein. Separate mixed-role chains before import.");
+        let filter=subunits::search(ui,&mut self.study.subunit_query,model);
+        let visible:Vec<_>=parts.iter().filter(|row|{
+            let id=row["chain"].as_str().unwrap_or_default();
+            subunits::matches(id,&model["chainAnnotations"][id],&filter)
+        }).collect();
+        if !filter.is_empty() {
+            small(ui,&format!("{} matching copies of {} chains. Filtering keeps all chain decisions.",visible.len(),parts.len()));
+        }
         let scope = &mut self.study.scope;
         if scope.choices.is_none() {
             scope.choices =
@@ -104,11 +112,13 @@ impl App {
         egui::ScrollArea::vertical()
             .id_salt("author chain roles")
             .max_height(200.)
-            .show_rows(ui, 58., parts.len(), |ui, range| {
+            .show_rows(ui, 78., visible.len(), |ui, range| {
                 for i in range {
-                    let row = &parts[i];
+                    let row = visible[i];
                     let chain = row["chain"].as_str().unwrap_or_default();
-                    ui.push_id(i, |ui| {
+                    ui.push_id(chain, |ui| {
+                        let name=model["chainAnnotations"][chain]["name"].as_str().unwrap_or("Unannotated");
+                        ui.add(egui::Label::new(name).truncate()).on_hover_text(subunits::description(model,chain));
                         ui.horizontal_wrapped(|ui| {
                             ui.strong(format!("Chain {}", chain_label(chain)));
                             for (value, label) in [("retain", "Keep"), ("exclude", "Exclude")] {
@@ -135,6 +145,12 @@ impl App {
                     });
                 }
             });
+        if parts.len()>1 && filter.is_empty() && choices.len()<parts.len() && ui.button("Keep all undecided chains").on_hover_text("Review the full list for peptide ligands and non-receptor chains before applying.").clicked(){
+            for row in parts {
+                choices.entry(row["chain"].as_str().unwrap_or_default().to_owned()).or_insert_with(||"retain".into());
+            }
+            changed=true;
+        }
         let keep = choices.values().filter(|v| *v == "retain").count();
         let remaining = parts.len().saturating_sub(choices.len());
         let next = scope.proposed(model);

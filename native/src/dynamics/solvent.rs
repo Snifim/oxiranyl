@@ -89,6 +89,7 @@ struct Plan {
     equil: i32,
     steps: i32,
     intervals: i32,
+    full_trajectory: bool,
     dt: i32,
     hmr: bool,
 }
@@ -108,6 +109,7 @@ impl Default for Plan {
             equil: 1000,
             steps: 2000,
             intervals: 50,
+            full_trajectory: false,
             dt: 1,
             hmr: false,
         }
@@ -128,6 +130,7 @@ impl Plan {
         let mut p = json!({"model":model,"timestepFs":self.dt,"run":run,"rank":rank,"salt":self.salt,"temperatures":ts,
             "threads":if self.compute == "Quiet" {2} else {4},
             "seed":self.seed,"replicates":self.repeats,"steps":self.steps,"intervals":self.intervals,"equil":self.equil});
+        if self.full_trajectory {p["fullTrajectory"]=true.into();}
         if self.dt == 4 && self.hmr { p["hmr"] = true.into(); }
         p
     }
@@ -247,6 +250,7 @@ pub(crate) struct Study {
     result: J,
     catalog: J,
     note: String,
+    export_notice: String,
     approved: bool,
     page: usize,
     selected: String,
@@ -272,6 +276,7 @@ impl Study {
         self.benchmark_ok = false;
         self.playback.play = false;
         self.progress = J::Null;
+        self.export_notice.clear();
         self.note = "Opening local worker…".to_owned();
         let mut session = Session::solvent();
         match session.submit(job) {
@@ -299,6 +304,18 @@ impl Study {
             Ok(data) if data["package"].is_object() => {
                 self.note = self.transfer.as_mut().ok_or_else(||"Send the pose again.".to_owned())
                     .and_then(|t|t.accept(data)).err().unwrap_or_default();
+            }
+            Ok(data) if data["trajectory"].is_object() => {
+                self.note.clear();
+                let receipt=&data["trajectory"];
+                self.export_notice=format!("Saved {} frames in SolventMD · {}",receipt["frames"],raw(&receipt["file"]));
+                #[cfg(target_os="macos")]
+                if let Some(home)=std::env::var_os("HOME") {
+                    let folder=std::path::PathBuf::from(home).join("Library/Application Support/Oxiranyl/SolventMD");
+                    if let Ok(mut child)=std::process::Command::new("/usr/bin/open").arg(folder).spawn(){
+                        std::thread::spawn(move||{let _=child.wait();});
+                    }
+                }
             }
             Ok(data) if data["studies"].is_array() => {
                 self.catalog = data;
@@ -452,8 +469,15 @@ impl Study {
     fn protocol(&mut self, r: &mut Ui, jobs: &Jobs) {
         r.group(|ui|{
                 ui.set_width((ui.available_width()-2.).max(300.));
-                let p=self.batch_plan();
                 heading(ui,"Batch preview");
+                if ui.checkbox(&mut self.form.full_trajectory,"Save all atoms and periodic box vectors").changed() {
+                    self.approved=false;
+                }
+                if self.form.full_trajectory {
+                    let frames=(self.form.intervals+1)*self.form.repeats*if self.form.dual {2} else {1};
+                    muted(ui,format!("{frames} samples  ·  {:.1} MB per 10,000 atoms plus checkpoints. Export as ZIP after a run.",frames as f64*0.12));
+                }
+                let p=self.batch_plan();
                 let a=self.form.seed;
                 let seeds=(a..a+self.form.repeats).map(|s|s.to_string()).collect::<Vec<_>>().join("   ·   ");
                 for k in list(&p["temperatures"]){
@@ -626,6 +650,16 @@ impl Study {
             "Instantaneous readings. A temperature setting does not guarantee equilibration.",
         );
     }
+    pub(crate) fn can_show_result(&self,compare:bool)->bool {
+        self.available() && self.result.is_object() && (!compare||!list(&self.result["runs"]).is_empty())
+    }
+    pub(crate) fn show_result(&mut self,compare:bool) {
+        if self.can_show_result(compare){
+            let previous=self.page;
+            self.page=if compare{4}else{9};
+            self.changed_page(previous);
+        }
+    }
     fn navigation(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
         let previous = self.page;
         ui.selectable_value(&mut self.page, 0, "New batch");
@@ -654,6 +688,10 @@ impl Study {
                     self.open_probe();
                 }
                 ui.selectable_value(&mut self.page, 4, "Compare in 3D");
+                if self.result["plan"]["fullTrajectory"]==true && ui.button("Export all atoms…")
+                    .on_hover_text("Write a verified analysis ZIP in the local SolventMD folder. Includes committed partial runs.").clicked(){
+                    self.send(json!({"op":"export_periodic","key":self.result["key"],"viewRevision":self.result["viewRevision"]}));
+                }
                 if ui.button("Export report…").clicked() {
                     jobs.status = match sampling::export(&self.result, &self.selected, self.bit) {
                         Ok(bytes) => save("solvent-report.json", &bytes),
@@ -663,6 +701,9 @@ impl Study {
             }
         }
 
+        self.changed_page(previous);
+    }
+    fn changed_page(&mut self,previous:usize) {
         if self.page != previous {
             if previous==8 && self.page==4 { self.probe_3d(); }
             if previous==8 && self.page==5 { self.explore.motion_sample=self.explore.tools.sample; }
@@ -684,19 +725,10 @@ impl Study {
         mode: &mut usize,
         modes: &[&str],
     ) {
-        ui.horizontal_wrapped(|ui| {
-            egui::ComboBox::from_id_salt("workspace")
-                .width(122.)
-                .selected_text(RichText::new("Solvent MD").strong())
-                .show_ui(ui, |ui| {
-                    for (i, name) in modes.iter().enumerate() {
-                        ui.selectable_value(mode, i, *name);
-                    }
-                });
-            if self.session.is_none() {
-                self.navigation(ui, jobs);
-            }
-        });
+        crate::appearance::sections(ui,"dynamics_section","Analysis",mode,modes);
+        if self.session.is_none() && *mode==5 {
+            ui.horizontal_wrapped(|ui| self.navigation(ui, jobs));
+        }
         ui.add_space(3.);
         ui.separator();
         ui.add_space(3.);
@@ -715,6 +747,12 @@ impl Study {
             }
             self.running(ui);
             return;
+        }
+        if !self.export_notice.is_empty() {
+            ui.horizontal_wrapped(|ui|{
+                ui.label(&self.export_notice);
+                if ui.small_button("Dismiss").clicked() {self.export_notice.clear();}
+            });
         }
         if !self.note.is_empty() {
             ui.colored_label(ui.visuals().error_fg_color, &self.note);

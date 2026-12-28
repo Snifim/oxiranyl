@@ -1,5 +1,7 @@
 // One small setting shared with the Structure Library. No project file paths.
 mod design;
+mod section;
+pub(crate) use section::sections;
 pub mod icons;
 pub use design::*;
 use eframe::egui::{self, Color32, ThemePreference as Mode};
@@ -360,6 +362,7 @@ pub fn dropdown(
         ui.spacing_mut().icon_spacing = 7.;
         egui::ComboBox::from_id_salt(id)
             .width(width)
+            .height((ui.ctx().screen_rect().height()*0.65).clamp(128.,380.))
             .truncate()
             .selected_text(selected)
             .show_ui(ui, |ui| {
@@ -392,7 +395,7 @@ pub fn entry(
             v.bg_stroke = egui::Stroke::new(1_f32, edge);
         }
         // Set the actual hint glyph color even when a parent overrides text color.
-        widgets.active.bg_stroke = egui::Stroke::new(1.5_f32, palette(dark).accent);
+        widgets.active.bg_stroke = egui::Stroke::new(1.5_f32, palette(dark).ink);
         let gray = muted(dark);
         let field = edit
             .hint_text(egui::RichText::new(hint).color(gray))

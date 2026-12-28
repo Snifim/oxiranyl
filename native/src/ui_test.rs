@@ -167,6 +167,14 @@ impl Panel {
         }
     }
 
+    pub fn section(&mut self, current:&str, next:&str, mut draw:impl FnMut(&mut Ui)) {
+        self.show(&mut draw);
+        if !self.labels.iter().any(|(s,_,_)|s==next) {
+            self.click(current, &mut draw);
+        }
+        self.click(next,draw);
+    }
+
     pub fn click(&mut self, name: &str, mut draw: impl FnMut(&mut Ui)) {
         self.show(&mut draw);
         self.click_at(self.label(name).center(), draw);

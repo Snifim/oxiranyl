@@ -441,7 +441,7 @@ def checked_revision(pid, row, rev):
     return result
 
 
-def store(db, job, before_upgrade=None):
+def store(db, job, before_upgrade=None, tasks=None):
     def put(text):
         key = digest(text)
         db.execute("INSERT OR IGNORE INTO blobs VALUES (?,?)", (key, text))
@@ -550,8 +550,13 @@ def store(db, job, before_upgrade=None):
             check(type(job.get("rev")) is int and p["rev"] == job["rev"],
                   "Project changed in another window. Refresh before continuing.")
         if p["archived"]:
-            check(op in ("catalog","archive","duplicate","export","csv","registry","download","open","pose","original","analysis","report","study_report"),
+            check(op in ("catalog","archive","duplicate","export","csv","registry","download","open","pose","original","analysis","report","study_report","campaign_plan","series_report"),
                   "Restore this project before making changes.")
+        if op in ("campaign_plan","series_report"):
+            from . import campaign
+            if op == "campaign_plan":
+                return dict(op=op, campaign=campaign.prepare(p, job, get, tasks))
+            return dict(op=op, series=campaign.comparison(p,job,get))
         if op == "study_report":
             from . import project_report
             report = project_report.build(p, by_id(p["states"], job["state"]), get)
@@ -720,7 +725,10 @@ def backup_v1(path):
         stage.unlink(missing_ok=True)
 
 
-def dispatch(job, root):
+def dispatch(job, root, *, _tasks=None):
+    if job["op"] == "campaign_run":
+        from . import campaign
+        return campaign.run(job, root)
     path = root / "registry.sqlite3"
     check(not root.is_symlink(), "Use a local project store.")
     if job["op"] in ("backup_registry", "list_backups", "check_backup"):
@@ -729,7 +737,7 @@ def dispatch(job, root):
     check(not path.is_symlink(), "Use a local project store.")
     if job["op"] == "catalog" and not job.get("project") and not path.exists():
         return dict(op="catalog", catalog=[])
-    report = job["op"] == "study_report"
+    report = job["op"] in ("study_report","campaign_plan","series_report")
     if report:
         check(path.is_file() and path.stat().st_size > 0, "Registry missing. Recover a verified copy first.")
     else:
@@ -740,7 +748,7 @@ def dispatch(job, root):
         target = path.resolve().as_uri()+"?mode=ro" if report else path
         with closing(sqlite3.connect(target, timeout=3, uri=report)) as db, db:
             db.execute("PRAGMA trusted_schema=OFF")
-            if job["op"] in ("catalog","resolve","open","pose","download","original","csv","registry","preview","export","analysis","report","study_report") and db.execute("PRAGMA user_version").fetchone()[0] in (1,2):
+            if job["op"] in ("catalog","resolve","open","pose","download","original","csv","registry","preview","export","analysis","report","study_report","campaign_plan","series_report") and db.execute("PRAGMA user_version").fetchone()[0] in (1,2):
                 db.execute("BEGIN")
             else:
                 db.execute("BEGIN IMMEDIATE")
@@ -753,11 +761,11 @@ def dispatch(job, root):
                     db.execute(statement)
                 db.execute("PRAGMA user_version=1")
             if version == 1 and job["op"] not in ("catalog","resolve","open","pose","download","original",
-                                                   "csv","registry","preview","export","analysis","report","study_report"):
+                                                   "csv","registry","preview","export","analysis","report","study_report","campaign_plan","series_report"):
                 # Keep uncommitted blob pages out of the v1 source file while the
                 # backup reader copies its last committed revision.
                 db.execute("PRAGMA cache_spill=OFF")
-            result = store(db, job, (lambda: backup_v1(path)) if version==1 else None)
+            result = store(db, job, (lambda: backup_v1(path)) if version==1 else None, _tasks)
             check(len(encode(result).encode()) < 95_000_000, "Result too large. Export individual records.")
             return result
     except sqlite3.Error:

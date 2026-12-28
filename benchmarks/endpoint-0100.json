@@ -1,0 +1,79 @@
+{
+  "catalog": {
+    "assays": 2759,
+    "both": 15,
+    "categories": {
+      "binding": 32,
+      "follow_up_ratio": 763,
+      "integrated_or_peak": 223,
+      "other_method": 55,
+      "other_or_unspecified": 873,
+      "ratio_needs_context": 492,
+      "special_method": 12,
+      "unbound_exposure": 309
+    },
+    "inventorySHA256": "d737746c20c05699ca90928e4dd820e643f6768f6ef4c0ca61e6998184ebee0a",
+    "publications": 1331,
+    "ratioPapers": 391,
+    "recordsAdmitted": 0,
+    "representedInPubChem": 379,
+    "unboundWording": 153
+  },
+  "invented": [
+    {
+      "assessed": 4,
+      "bias": -0.010000000000000012,
+      "endpoint": "total-time",
+      "excluded": {},
+      "groups": 12,
+      "mae": 0.010000000000000012,
+      "medianMAE": 0.2,
+      "rawMAE": 0.02000000000000002,
+      "units": "ratio"
+    },
+    {
+      "assessed": 4,
+      "bias": -0.010000000000000012,
+      "endpoint": "unbound",
+      "excluded": {},
+      "groups": 12,
+      "mae": 0.010000000000000012,
+      "medianMAE": 0.2,
+      "rawMAE": 0.02000000000000002,
+      "units": "ratio"
+    },
+    {
+      "assessed": 4,
+      "bias": -0.010000000000000012,
+      "endpoint": "logBB",
+      "excluded": {},
+      "groups": 12,
+      "mae": 0.010000000000000012,
+      "medianMAE": 0.2,
+      "rawMAE": 0.02000000000000002,
+      "units": "log10"
+    },
+    {
+      "assessed": 4,
+      "bias": -0.010000000000000012,
+      "endpoint": "PAMPA",
+      "excluded": {},
+      "groups": 12,
+      "mae": 0.010000000000000012,
+      "medianMAE": 0.2,
+      "rawMAE": 0.02000000000000002,
+      "units": "cm/s"
+    },
+    {
+      "assessed": 4,
+      "bias": -0.010000000000000012,
+      "endpoint": "logD",
+      "excluded": {},
+      "groups": 12,
+      "mae": 0.010000000000000012,
+      "medianMAE": 0.2,
+      "rawMAE": 0.02000000000000002,
+      "units": "log10"
+    }
+  ]
+}

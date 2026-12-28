@@ -8,6 +8,44 @@ SCHEMA = "oxiranyl-receptor-scope/1"
 ERROR = "Receptor selection changed. Review all protein chains again."
 
 
+def chain_annotations(segments, block, pdb):
+    """Display hints only. Never infer a subunit from a file name, chain letter or residue."""
+    from collections import defaultdict
+    entities, labels = defaultdict(list), defaultdict(list)
+    if block is not None:
+        import gemmi
+        for row in block.find("_entity.",["id","type","pdbx_description"]):
+            key,kind,text=map(gemmi.cif.as_string,row)
+            entities[key].append(text if kind=="polymer" else "")
+        for row in block.find("_struct_asym.",["id","entity_id"]):
+            label,key=map(gemmi.cif.as_string,row)
+            labels[label].append(key)
+    else:
+        data=" ".join(line[10:80].strip() for line in pdb.splitlines() if line.startswith("COMPND"))
+        for section in re.split(r"\bMOL_ID\s*:",data)[1:]:
+            fields=section.strip().split(";")
+            key=fields[0].strip()
+            if not key.isdigit():
+                continue
+            for field in fields[1:]:
+                name,_,value=field.partition(":")
+                if name.strip()=="MOLECULE":
+                    entities[key].append(value.strip())
+                if name.strip()=="CHAIN":
+                    for chain in value.split(","):
+                        labels[chain.strip()].append(key)
+    out={}
+    for author,(_,subchain) in segments.items():
+        keys=labels[subchain if block is not None else author]
+        if len(keys)!=1 or keys[0] in ("",".","?") or len(entities[keys[0]])!=1:
+            continue
+        text=" ".join(entities[keys[0]][0].split())
+        if not text or text in ("?",".") or len(text)>300:
+            continue
+        out[author]=dict(name=text,entity=keys[0],label=subchain if block is not None else None)
+    return out
+
+
 def inventory(model):
     """Author-chain identities in file order. Include every atom position and label in the digest."""
     from .study_plan import digest

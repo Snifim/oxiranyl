@@ -1,4 +1,6 @@
 use super::*;
+#[path="navigation_routes.rs"]
+pub(crate) mod routes;
 
 pub fn initial_scale() -> f32 {
     appearance::setting()
@@ -283,12 +285,7 @@ impl App {
                 };
                 let active = if self.tab == 9 { tab == 14 } else if self.tab == 8 {
                     tab == 13
-                } else if self.tab == 0
-                    && (if self.system == 4 {
-                        self.study.labels
-                    } else {
-                        self.pocket.active
-                    })
+                } else if self.binding_page()
                 {
                     tab == 9
                 } else {
@@ -489,10 +486,6 @@ impl App {
             8 => self.jobs.status = self.library.open(&self.jobs),
             10 => self.studies_open = true,
             9 | 0 => {
-                if tab == 0 && self.tab != 0 {
-                    self.open_tab(0);
-                    return;
-                }
                 if self.system == 4 && self.study.page == 4 {
                     self.study.labels = tab == 9;
                 }
@@ -518,12 +511,12 @@ impl App {
     pub fn palette(&mut self, ctx: &egui::Context) {
         let mut choice = None;
         let modal = egui::Modal::new(egui::Id::new("command-palette")).show(ctx, |ui| {
-            ui.set_width(410.);
+            ui.set_width(410f32.min((ctx.screen_rect().width()-56.).max(150.)));
             let input = appearance::entry(
                 ui,
                 ui.available_width(),
                 egui::TextEdit::singleline(&mut self.shell.query),
-                "Find a page or command…",
+                "Find a task, page or command…",
                 false,
             );
             input.request_focus();
@@ -534,10 +527,12 @@ impl App {
             let rows: Vec<_> = GROUPS
                 .iter()
                 .flat_map(|(_, g)| g.iter())
+                .chain(routes::QUICK)
                 .chain(ACTIONS)
                 .filter(|(id, name)| {
                     self.disabled_reason(*id).is_none()
-                        && (name.to_lowercase().contains(&query)
+                        && self.can_jump(*id)
+                        && (routes::matches(*id,name,&query)
                             || (*id == 11 && export_name(self.tab).to_lowercase().contains(&query)))
                         && (*id != 28 || matches!(self.tab, 0 | 1 | 4 | 5))
                         && (!matches!(*id, 29 | 30) || self.has_model())
@@ -597,6 +592,7 @@ impl App {
             self.shell.palette = false;
         }
         match choice {
+            Some(id) if id >= 40 => self.jump(id),
             Some(id) if id >= 20 => self.command(ctx, (id - 19) as u8),
             Some(id) => self.destination(id),
             None => (),

@@ -317,7 +317,7 @@ mod tests {
                 p.show(&mut draw);
                 p.click("0.85", &mut draw);
                 p.show(&mut draw);
-                p.click("BBB lab exercise", &mut draw);
+                p.section("BBB development","BBB lab exercise", &mut draw);
                 p.show(&mut draw);
                 for scenario in NAMES {
                     p.click(scenario, &mut draw);

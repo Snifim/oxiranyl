@@ -125,6 +125,13 @@ impl Link {
     }
 }
 impl Study {
+    pub(crate) fn can_filter(&self,archive:&J,pose:usize)->bool {
+        self.available() && Pose::custom(archive,pose).is_some()
+    }
+    pub(crate) fn filter_pose(&mut self,archive:&J,pose:usize) {
+        self.link.filter=Pose::custom(archive,pose);
+        self.link.go_history=self.link.filter.is_some();
+    }
     pub(crate) fn open_local(&mut self) {
         self.link.filter = None;
         self.send(json!({"op":"catalog"}));

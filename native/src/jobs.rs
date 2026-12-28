@@ -128,7 +128,7 @@ fn invoke(job: J, project: Option<PathBuf>) -> Result<J, String> {
 pub(crate) type Cancel = std::sync::Arc<std::sync::atomic::AtomicBool>;
 pub(crate) fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> Result<J, String> {
     let mut cmd = worker_command(job["action"].as_str().unwrap_or_default(), project)?;
-    let docking = job["action"] == "study_dock";
+    let docking = job["action"] == "study_dock" || (job["action"]=="project" && job["op"]=="campaign_run");
     #[cfg(target_os="macos")]
     if docking {
         use std::os::unix::process::CommandExt;
@@ -160,7 +160,7 @@ pub(crate) fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> R
     });
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|_|"Worker interrupted")? {break status}
-        if registry && (cancel.load(std::sync::atomic::Ordering::Relaxed) || started.elapsed().as_secs() >= 90) {
+        if registry && !docking && (cancel.load(std::sync::atomic::Ordering::Relaxed) || started.elapsed().as_secs() >= 90) {
             let _ = child.kill();
             let _ = child.wait();
             let _ = writer.join();

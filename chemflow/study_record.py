@@ -118,7 +118,7 @@ def review_again(result):
         draft["atomIndex"] = p["atomIndex"]
     if "receptorScope" in result["model"]:
         draft["receptorSelection"] = result["model"]["receptorScope"]["selection"]
-    draft.update(action="study_review", sameFrame=bool(files["reference"]))
+    draft.update(action="study_review", embeddingSeed=p.get("embeddingSeed",1700), sameFrame=bool(files["reference"]))
     new = process(draft)
     check(new["searchSHA256"] == p["searchSHA256"] and new["modelDigest"]==p["modelDigest"]
           and new["smiles"]==p["smiles"] and new["topology"]==p["topology"],

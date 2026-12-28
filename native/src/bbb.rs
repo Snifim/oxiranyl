@@ -23,6 +23,11 @@ impl App {
             ui,
             "Each endpoint has its own training set. Matching parents ignores stereochemistry.",
         );
+        if ui.button("Compare false positives and recall…").clicked() {
+            self.dashboard.open_evidence();
+            self.dashboard.evidence.page=7;
+            self.tab=6;
+        }
         if ui.button("Review BBB development evidence…").clicked() {
             self.dashboard.open_evidence();
             self.tab = 6;
@@ -95,14 +100,14 @@ impl App {
                 if r["status"] == "Withheld" {
                     result_panel(ui, r);
                 } else {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.selectable_value(&mut self.bbb_section, 0, "Predictions");
-                        if r["panel"]["neighbors"].is_array() {
-                            ui.selectable_value(&mut self.bbb_section, 1, "Measured neighbors");
-                        }
-                        ui.selectable_value(&mut self.bbb_section, 2, "0.25 performance");
-                        ui.selectable_value(&mut self.bbb_section, 3, "Research & logD");
-                    });
+                    let names=["Predictions","Measured neighbors","0.25 performance","Research & logD"];
+                    if r["panel"]["neighbors"].is_array(){
+                        appearance::sections(ui,"bbb_pages","BBB view",&mut self.bbb_section,&names);
+                    } else {
+                        let mut index=self.bbb_section.saturating_sub(1);
+                        appearance::sections(ui,"bbb_pages","BBB view",&mut index,&[names[0],names[2],names[3]]);
+                        self.bbb_section=[0,2,3][index];
+                    }
                     ui.add_space(6.);
                     match self.bbb_section {
                         1 => bbb_panel::references(ui, r, &self.bbb_images),

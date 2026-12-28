@@ -4,6 +4,7 @@ use glam::Vec3;
 use serde_json::json;
 mod protocol;
 mod receptor;
+mod subunits;
 pub(crate) mod ensemble;
 mod box_tools;
 pub(crate) use protocol::dashboard;
@@ -49,6 +50,8 @@ pub struct Wizard {
     protocol: protocol::Protocol,
     #[serde(default)]
     scope: receptor::Selection,
+    #[serde(skip)]
+    subunit_query:String,
     protein: String,
     coordinates: String,
     model_index: usize,
@@ -221,6 +224,7 @@ impl Wizard {
         json!({"action":action,"protein":self.protein,"coordinates":self.coordinates,
            "modelIndex":self.model_index,"originalSHA256":self.original_sha,"receptor":self.receptor,"receptorSelection":self.scope.applied,
            "ligand":self.ligand,"suffix":suffix(&self.ligand_file),"record":self.record,
+           "embeddingSeed":self.review["embeddingSeed"].as_u64().unwrap_or(1700),
            "center":jobs.center,"size":jobs.size,"confirmed":action=="study_dock" && self.approved && self.site_confirmed && self.review["review"].is_string(),
            "site":self.protocol.site,"anchor":self.protocol.anchor,"atomIndex":self.protocol.atom,"settings":self.protocol.settings(),"portable":self.protocol.portable,
            "reference":self.protocol.reference,"sameFrame":self.protocol.same_frame,"review":self.review["review"]})
@@ -417,19 +421,21 @@ impl App {
         ui.add_space((ui.available_height() * 0.20).min(100.));
         ui.vertical_centered(|ui|{
             ui.set_max_width(width);
-            small(ui,"LOCAL STUDY    /    01");
+            small(ui,"NEW STUDY");
             title(ui,"Choose a protein");
-            ui.label("Start with a local PDB or mmCIF model. You’ll review the receptor, ligand and search box before running.");
+            ui.label("Open a local protein and its matching prepared receptor. Choose a bound component or a residue to place the box without typing coordinates.");
             ui.add_space(10.);
             ui.add_enabled_ui(!self.jobs.busy(),|ui|{
                 if ui.add(primary_button(ui,"Open protein file…")).clicked(){self.load_protein();}
                 if ui.button("Open saved study…").clicked(){self.reopen_study();}
+                if self.projects.supports_jump() && ui.button("Use a project pocket…").clicked(){self.jump(41);}
                 if ui.button("Choose from Structure Library").clicked(){
                     self.inspector=true;
                     self.jobs.submit(json!({"action":"study_library"}));
                 }
             });
             ui.add_space(12.);
+            small(ui,"Reusing a site? Open a study saved with inputs, then choose Use this pocket again.");
             small(ui,"Apple Silicon   ·   Vina 1.2.7   ·   Runs offline");
             small(ui,"Public or synthetic examples only");
         });
@@ -438,7 +444,7 @@ impl App {
     pub fn study_panel(&mut self, ui: &mut Ui) {
         ui.heading("Docking study");
         let page = self.study.page;
-        let steps = ["Protein", "Ligand", "Box", "Review", "Results"];
+        let steps = ["Protein", "Ligand", "Site", "Review", "Results"];
         ui.horizontal_wrapped(|ui| {
             for (i, s) in steps.iter().enumerate() {
                 let active = i == page;
@@ -660,7 +666,7 @@ impl App {
         if ui
             .add_enabled(
                 !w.ligand.trim().is_empty() && w.error.is_empty(),
-                primary_button(ui, "Configure box"),
+                primary_button(ui, "Choose binding site"),
             )
             .clicked()
         {
@@ -671,6 +677,7 @@ impl App {
 
     fn box_page(&mut self, ui: &mut Ui) {
         ui.strong("Search region");
+        self.guided_sites(ui);
         self.site_controls(ui);
         if self.study.chain_preview().is_some() {
             small(ui, "Select a residue or return to the full receptor to edit and review the box.");
@@ -715,7 +722,9 @@ impl App {
         self.search_controls(ui);
         if ui.checkbox(&mut self.study.protocol.portable,"Include exact inputs in study").changed() {self.study.invalidate();}
         small(ui,"Optional · stores source files, receptor and prepared ligand unencrypted in saved results and local recovery. Use public or synthetic inputs only.");
-        let allowed=self.study.protocol.reference.is_empty()||self.study.protocol.same_frame;
+        let adduct=list(&self.jobs.custom["components"]).iter().any(|c|c["name"]=="X5C");
+        if adduct {ui.label("X5C adduct present · Inspect the deposited structure. A verified free receptor is required.");}
+        let allowed=!adduct && (self.study.protocol.reference.is_empty()||self.study.protocol.same_frame);
         if ui
             .add_enabled(allowed && valid_box && !changed && !resized,primary_button(ui, "Check inputs and review"))
             .clicked()
@@ -919,7 +928,7 @@ impl App {
                 return;
             }
         }
-        if !self.study.receptor.is_empty() && ui.button("Compare another ligand…").clicked() {
+        if !self.study.receptor.is_empty() && ui.button("Use this pocket again…").on_hover_text("Compare another ligand with the same receptor and search box.").clicked() {
             self.study.reuse = true;
         }
         if self.study.reuse {

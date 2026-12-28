@@ -107,6 +107,17 @@ impl Projects {
             self.compare = "bravo".into();
         }
         self.page = page;
+        if page == 2 {
+            self.data["current"]["results"] = json!([{
+                "id":"demo-index","state":"alpha","kind":"evidence","created":"Layout example",
+                "summary":{"key":"Synthetic display fixture","run":1,"rank":2,"complete":3,"runs":[
+                    {"temperature":298,"seed":42,"status":"Recorded","samples":51,"late":5},
+                    {"temperature":298,"seed":43,"status":"Review flags","samples":51,"late":5,
+                     "flags":["Mean temperature outside ±5 K"]},
+                    {"temperature":350,"seed":42,"status":"Incomplete diagnostics","samples":51,"late":1,
+                     "flags":["Late NPT unavailable · 1 of 5 required readings saved"]},
+                    {"temperature":350,"seed":43,"status":"Pending"}]}}]);
+        }
         if page >= 5 {
             self.research.sample(&mut self.data["current"]);
         }
@@ -758,6 +769,70 @@ const DESCRIPTORS: &[(&str, &str)] = &[
     ("fractionCSP3", "Fraction Csp³"),
 ];
 
+fn saved_schedule(ui: &mut Ui, summary: &J) {
+    ui.weak(val(&summary["key"]));
+    let runs = list(&summary["runs"]);
+    if runs.is_empty() {
+        ui.strong("Historical summary · readings unavailable");
+        ui.label(format!(
+            "{} complete  ·  {}",
+            summary["complete"],
+            list(&summary["statuses"])
+                .iter()
+                .map(val)
+                .collect::<Vec<_>>()
+                .join("  ·  ")
+        ));
+        ui.weak("These are the original reported statuses. Open the batch to check the underlying readings.");
+        return;
+    }
+    let review = runs
+        .iter()
+        .filter(|r| !matches!(val(&r["status"]), "Pending" | "Recorded"))
+        .count();
+    ui.horizontal_wrapped(|ui| {
+        ui.strong(format!(
+            "{} of {} complete",
+            summary["complete"],
+            runs.len()
+        ));
+        if review > 0 {
+            ui.colored_label(
+                crate::chart::ink(ui).threshold,
+                format!("{review} for review"),
+            );
+        }
+    });
+    for (i, row) in runs.iter().enumerate() {
+        ui.push_id(i, |ui| {
+            ui.separator();
+            let status = val(&row["status"]);
+            ui.horizontal_wrapped(|ui| {
+                ui.strong(format!("{} K  ·  Seed {}", row["temperature"], row["seed"]));
+                match status {
+                    "Recorded" => ui.label(status),
+                    "Pending" => ui.weak(status),
+                    _ => ui.colored_label(crate::chart::ink(ui).threshold, status),
+                };
+            });
+            if status == "Pending" {
+                return;
+            }
+            ui.weak(format!(
+                "{} samples  ·  {} of 5 late NPT readings",
+                row["samples"], row["late"]
+            ));
+            if row["flagsAvailable"] == false {
+                ui.weak("Saved diagnostic warnings unavailable");
+            }
+            for flag in list(&row["flags"]) {
+                ui.label(egui::RichText::new(val(flag)).small());
+            }
+        });
+    }
+    ui.weak("Checked against the saved readings. Recorded does not establish equilibration or convergence.");
+}
+
 fn results(ui: &mut Ui, p: &J, s: &J, studies: bool, job: &mut J) {
     let mut count = 0;
     for r in list(&p["results"]).iter().rev().filter(|r| {
@@ -795,8 +870,7 @@ fn results(ui: &mut Ui, p: &J, s: &J, studies: bool, job: &mut J) {
                     ui.weak("Imported record · integrity checked, origin unverified");
                 }
                 if r["kind"]=="evidence" {
-                    ui.label(format!("{}   ·   {} complete   ·   {}",val(&d["key"]),d["complete"],
-                        list(&d["statuses"]).iter().map(val).collect::<Vec<_>>().join("  ·  ")));
+                    saved_schedule(ui, d);
                     ui.weak("Historical pose link. Preparation details are reported by the export. Reopen Linked batches to check the original system and current diagnostics.");
                     if let Some(parent)=list(&p["results"]).iter().find(|item|item["kind"]=="study"&&item["summary"]["archive"]==d["archive"]){
                         if ui.button("Reopen source pose").clicked(){
@@ -1142,7 +1216,7 @@ impl App {
                     ui.label("Reuse a unique exact input or register a new state. Multiple matches need an explicit selection.");
                 }
                 if pending["op"]=="evidence" {
-                    ui.label("This keeps a historical index. Retain the actual batch on this Mac.");
+                    ui.label("Keep the schedule and diagnostic traces with this pose. Retain the original batch for coordinates and playback.");
                 }
                 ui.horizontal_wrapped(|ui|{
                     cancel=ui.button("Cancel").clicked();
@@ -1320,6 +1394,30 @@ mod tests {
             assert_eq!(requests[1]["pick"], "attach");
             assert_eq!(requests[2]["pick"], "preview");
             assert_eq!(view.measurement["state"], "bravo");
+        }
+    }
+
+    #[test]
+    fn saved_index_distinguishes_legacy_pending_and_flagged_runs() {
+        let mut panel = crate::ui_test::Panel::new(365.);
+        let mut record = json!({"key":"fixture","complete":1,"statuses":["Recorded","Pending"]});
+        panel.show(|ui| saved_schedule(ui, &record));
+        panel.label("Historical summary · readings unavailable");
+        record["runs"] = json!([
+            {"temperature":298,"seed":42,"samples":51,"late":1,"status":"Incomplete diagnostics",
+             "flags":["Check late window"]},
+            {"temperature":350,"seed":42,"status":"Pending"}]);
+        panel.show(|ui| saved_schedule(ui, &record));
+        for text in [
+            "1 of 2 complete",
+            "1 for review",
+            "298 K  ·  Seed 42",
+            "350 K  ·  Seed 42",
+            "Pending",
+            "51 samples  ·  1 of 5 late NPT readings",
+            "Check late window",
+        ] {
+            panel.label(text);
         }
     }
 

@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.98.0 · linked diagnostic readings
+
+Base bea10d965844c488e2277984f4ed09bce165c23a. See the [specification](../docs/roadmap-098-spec.md) and [guide](../docs/evidence-098.md). The Mac exporter and the Python project worker now share a checked index format. Use the native diagnostic_evidence_bridge fixture with tests/check_diagnostic_bridge.py for the software exchange. Keep version 1 summaries historical. Never infer convergence, custody or an independent review from these checks. The 0.24 primary model, reserved evidence, existing research restrictions and installed app remain separate.
+
 ## 0.97.0 · project recovery correction
 
 Base 3c75c7ce805b0284a3f0432689322aecb62ae650. A temporary empty registry reproduced an incorrect recovery label. The [specification](../docs/roadmap-097-spec.md) records both QA reviews and the [guide](../docs/evidence-097.md) describes the failure path. Recovery now verifies revision metadata and current headers. The schema is unchanged. Keep the previous signed candidate separately identified by commit. No user registry was opened.

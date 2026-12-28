@@ -338,8 +338,15 @@ class Controls(unittest.TestCase):
             cmd=[binary,"project_index_round_trip","--nocapture"]
             result=subprocess.run(cmd,input=pr.encode(package),text=True,check=True,capture_output=True,
                                   timeout=15,env={"OXIRANYL_SYNTHETIC_INDEX":"1"})
-            d=json.loads(result.stdout.split("INDEX=",1)[1].splitlines()[0])
-            self.assertEqual(d["source"]["preparationRecord"]["smiles"],r["smiles"])
+            indexed=json.loads(result.stdout.split("INDEX=",1)[1].splitlines()[0])
+            self.assertEqual(indexed["source"]["preparationRecord"]["smiles"],r["smiles"])
+            self.assertEqual(indexed["schema"],"oxiranyl-study-evidence/2")
+            self.assertEqual(pr.links.evidence(indexed,raw)["runs"][0]["late"],0)
+            d=pr.decode(pr.encode(indexed))
+            d.update(schema="oxiranyl-study-evidence/1",viewRevision="e"*64)
+            del d["rows"][0]["observed"]["late"]
+            for key in ("screenRecord","recordSHA256"):
+                del d["rows"][0][key]
         from chemflow.dynamics.solvent_metrics import diagnostic_flags
         for sign in (-1,1):
             self.assertEqual(diagnostic_flags(dict(equil=25000,timestepFs=2),5*sign,2*sign,5),[])
@@ -393,6 +400,18 @@ class Controls(unittest.TestCase):
                 self.go("unpack",text=pr.encode(dict(bad,checksum=pr.digest(pr.encode(bad)))))
         self.go("unpack",text=snapshot)
         self.assertEqual(self.p["results"][2]["summary"]["statuses"],["Review flags","Pending"])
+        if binary:
+            self.go("evidence",state=other,data=indexed)
+            with self.assertRaisesRegex(ValueError,"already linked"):
+                self.go("evidence",state=other,data=indexed)
+            mixed=pr.decode(self.go("export")["download"])
+            del mixed["checksum"]
+            for _ in range(2):
+                mixed["manifest"]["results"].reverse()
+                self.go("unpack",text=pr.encode(dict(mixed,checksum=pr.digest(pr.encode(mixed)))))
+                rows=[item["summary"] for item in self.p["results"] if item["kind"]=="evidence"]
+                self.assertEqual(len(rows),3)
+                self.assertEqual(sum("runs" in summary for summary in rows),1)
 
     def test_unrelated_child_and_map_labels(self):
         selected=self.go("import",filename="parent.smi",text="CCO")["selected"]

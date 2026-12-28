@@ -66,7 +66,9 @@ def check_preparation(c, model, version, original="0.0.0"):
 def evidence(d, raw):
     from .projects import by_id, encode
     from .mac_study import restore
-    check(len(encode(d).encode()) <= 256000 and d["schema"] == "oxiranyl-study-evidence/1"
+    recheck = d["schema"] == "oxiranyl-study-evidence/2"
+    check(len(encode(d).encode()) <= (1_200_000 if recheck else 256000)
+          and (recheck or d["schema"] == "oxiranyl-study-evidence/1")
           and d["scientificValidation"] == "Unassessed" and d["source"]["matched"] is True
           and re.fullmatch(r"[0-9]{8}-[0-9]{6}-[a-f0-9]{10}", d["key"])
           and re.fullmatch("[0-9a-f]{64}", d["viewRevision"]), "Use a saved, matched docking batch.")
@@ -113,15 +115,22 @@ def evidence(d, raw):
     check_preparation(c,a["model"],d["analysisVersion"],d["originalBuild"])
     schedule = [(t,p["seed"]+i) for t in p["temperatures"] for i in range(p["replicates"])]
     check(encode(schedule) == encode([(row["temperature"],row["seed"]) for row in d["rows"]]), "Wrong run order.")
-    statuses = []
+    statuses, details = [], []
     for i, row in enumerate(d["rows"]):
         status = "Pending"
         if i < n:
-            check(set(row) == {"temperature","seed","status","observed","diagnostics"}
-                  and set(row["observed"]) == {"temperature","seed","samples"}, "Invalid run fields.")
-            obs = row["observed"]
+            extra = {"screenRecord","recordSHA256"} if recheck else set()
+            check(set(row) == {"temperature","seed","status","observed","diagnostics"} | extra
+                  and set(row["observed"]) == {"temperature","seed","samples"} | ({"late"} if recheck else set()),
+                  "Invalid run fields.")
+            obs = {k:row["observed"][k] for k in ("temperature","seed","samples")}
             check(encode(obs) == encode(dict(temperature=schedule[i][0],seed=schedule[i][1],samples=p["intervals"]+1)),
                   "Mismatched run or sample count.")
+            if recheck:
+                from .project_diagnostics import verify
+                details.append(verify(d,row,i))
+                statuses.append(details[-1]["status"])
+                continue
             diag = row.get("diagnostics")
             check(diag is None or type(diag) is dict, "Malformed diagnostics.")
             diag = diag or {}
@@ -145,7 +154,12 @@ def evidence(d, raw):
             status = "Incomplete diagnostics" if not valid else ("Review flags" if flags else "Recorded")
         else:
             check(set(row) == {"temperature","seed","status"}, "A pending run cannot contain observations.")
+            if recheck:
+                details.append(dict(row))
         check(status == row["status"], "Diagnostics do not support the displayed status.")
         statuses.append(status)
-    return dict(archive=c["archive"], pose=c["pose"], run=c["run"], rank=c["rank"], key=d["key"],
-                revision=d["viewRevision"], preparation=c["preparation"], complete=n, statuses=statuses)
+    result = dict(archive=c["archive"], pose=c["pose"], run=c["run"], rank=c["rank"], key=d["key"],
+                  revision=d["viewRevision"], preparation=c["preparation"], complete=n, statuses=statuses)
+    if recheck:
+        result["runs"] = details
+    return result

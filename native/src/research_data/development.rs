@@ -256,13 +256,13 @@ fn intake_page(ui: &mut Ui, excluded:&mut u32, inflation:&mut u32) {
 
 fn readiness() -> &'static J {
     static R: OnceLock<J> = OnceLock::new();
-    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-097.json")))
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-098.json")))
 }
 
 fn roadmap_page(ui:&mut Ui) {
     block(ui, |ui| {
         ui.heading("Evidence needed for 1.0");
-        ui.label("Development snapshot   ·   0.97.0   ·   Independent decisions pending");
+        ui.label("Development snapshot   ·   0.98.0   ·   Independent decisions pending");
         small(ui,"Each claim needs its own evidence. Open a claim for the next check and the responsible role. The snapshot does not inspect local studies.");
     });
     for item in list(&readiness()["claims"]) {

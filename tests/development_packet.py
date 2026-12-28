@@ -32,12 +32,19 @@ FEATURES = {
             "test_research.BoundControls.test_full_inventory_beyond_pair_limit"),
     "BBB": ("test_intake_093.Intake.test_aliased_sources_and_dependency",
             "test_intake_093.Intake.test_block_transitive_prior_even_via_excluded_rows"),
+    "diagnosticRecords": (
+        "test_project_diagnostics.DiagnosticRecords.test_channel_grid_and_leg_integrity",
+        "test_project_diagnostics.DiagnosticRecords.test_corrupt_or_swapped_record",
+        "test_project_diagnostics.DiagnosticRecords.test_incomplete_never_looks_clear",
+        "test_project_diagnostics.DiagnosticRecords.test_legacy_and_new_summary_shapes",
+        "test_project_diagnostics.DiagnosticRecords.test_missing_status_and_flags",
+        "test_project_diagnostics.DiagnosticRecords.test_summary_rounding_cannot_hide_required_flags"),
     "checkpoints": ("test_solvent_controls.SolventControls.test_atom_inspector_upgrade_preserves_timestep_and_checkpoint",
                     "test_solvent_controls.SolventControls.test_progress_and_playback_defaults",
                     "test_solvent_controls.SolventControls.test_planned_temperatures_and_reviewed_seeds",
                     "test_solvent_controls.SolventControls.test_npt_readings_are_distinct_and_scoped"),
 }
-BASE = "72d905089126adfb9b8c6b6a29c1607fbf2d92f4"
+BASE = "bea10d965844c488e2277984f4ed09bce165c23a"
 
 
 def check_log(text, run, relative_root):
@@ -87,7 +94,7 @@ def inventory(root):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-097.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-098.json"))
     expected={"reproducibility","SAR","BBB","auxiliary","poses","selection","sampling","release"}
     rows=claims["claims"]
     require(claims["schema"]=="oxiranyl-readiness/1" and len(rows)==len(expected)

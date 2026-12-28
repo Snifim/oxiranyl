@@ -6,84 +6,120 @@ pub(super) fn physical_reading(r: &J) -> bool {
         && r["bar"].is_number() && num(&r["density"]) > 0.
 }
 
-fn diagnosed(d: &J) -> bool {
-    d["flags"]
-        .as_array()
-        .is_some_and(|v| v.iter().all(|s| !raw(s).is_empty()))
-        && d["tailSamples"] == 5
-        && [
-            "tailMeanK",
-            "tailMeanBar",
-            "densityChangePct",
-            "offsetK",
-            "halfChangeK",
-        ]
-        .iter()
-        .all(|&k| d[k].is_number())
-}
-
-// Only the full batch carries the phase log. A standalone index cannot prove these values.
-fn npt_status(batch: &J, leg: usize, d: &J) -> Result<(), &'static str> {
+fn late_readings(batch: &J, leg: usize) -> Result<Vec<&J>, &'static str> {
     let eq = count(&batch["plan"]["equil"]);
+    if !(25..=1_000_000).contains(&eq) {
+        return Err("Inconsistent diagnostics");
+    }
     let mut previous = eq;
     let mut rows = Vec::new();
-    for row in list(&batch["log"]).iter().filter(|r| r["phase"] == "NPT" && r["leg"] == leg) {
+    for row in list(&batch["log"]).iter().filter(|r| r["phase"] == "NPT") {
+        if !row["leg"].is_u64() {
+            return Err("Inconsistent diagnostics");
+        }
+        if row["leg"] != leg {
+            continue;
+        }
         let step = count(&row["step"]);
-        if step <= previous || step > 2 * eq {
+        if step <= previous || step > 2 * eq || !physical_reading(row) {
             return Err("Inconsistent diagnostics");
         }
         previous = step;
-        if (6..=10).any(|i| step == eq + (i*eq).div_ceil(10)) {
+        if (6..=10).any(|i| step == eq + (i * eq).div_ceil(10)) {
             rows.push(row);
         }
     }
-    if rows.len() < 5 {
-        return Err("Incomplete diagnostics");
-    }
-    let tail = &rows[rows.len() - 5..];
-    if tail.iter().any(|r| !physical_reading(r)) {
-        return Err("Inconsistent diagnostics");
-    }
-    let mean = |k: &str| tail.iter().map(|r| num(&r[k])).sum::<f64>() / 5.;
-    let first = num(&tail[0]["density"]);
-    let change = 100. * (num(&tail[4]["density"]) - first) / first;
-    if !change.is_finite() || (num(&d["densityChangePct"]) - change).abs() > 1e-6
-        || (num(&d["tailMeanK"]) - mean("kelvin")).abs() > 1e-6
-        || (num(&d["tailMeanBar"]) - mean("bar")).abs() > 1e-6
-    {
-        return Err("Inconsistent diagnostics");
-    }
-    Ok(())
+    Ok(rows)
 }
 
 pub(super) fn screen(batch: &J, leg: usize) -> &'static str {
     let plan = &batch["plan"];
     let run = &batch["runs"][leg];
     let d = &run["diagnostics"];
-    if !diagnosed(d) || !(25..=1_000_000).contains(&count(&plan["equil"])) || !run["temperature"].is_number()
-        || !samples(plan, run) {
+    if !(25..=1_000_000).contains(&count(&plan["equil"]))
+        || !run["temperature"].is_number()
+        || !samples(plan, run)
+    {
         return "Incomplete diagnostics";
     }
-    if schedule(plan).and_then(|jobs| jobs.get(leg).copied()) != Some((count(&run["temperature"]), count(&run["seed"]))) {
+    if schedule(plan).and_then(|jobs| jobs.get(leg).copied())
+        != Some((count(&run["temperature"]), count(&run["seed"])))
+    {
         return "Inconsistent diagnostics";
     }
-    if let Err(reason) = npt_status(batch, leg, d) {
-        return reason;
-    }
+    let tail = match late_readings(batch, leg) {
+        Ok(rows) => rows,
+        Err(reason) => return reason,
+    };
     let trace = list(&run["traces"]["kelvin"]);
-    let half = trace.len()/2;
+    let half = trace.len() / 2;
     let mean = |v: &[J]| v.iter().map(num).sum::<f64>() / v.len() as f64;
     let offset = mean(trace) - num(&run["temperature"]);
-    let drift = mean(&trace[trace.len()-half..]) - mean(&trace[..half]);
+    let drift = mean(&trace[trace.len() - half..]) - mean(&trace[..half]);
+    if run["means"]["kelvin"]
+        .as_f64()
+        .is_none_or(|v| (v - mean(trace)).abs() > 1e-6)
+    {
+        return "Inconsistent diagnostics";
+    }
+    if d.is_null() {
+        return "Incomplete diagnostics";
+    }
+    let late_fields = ["tailMeanK", "tailMeanBar", "densityChangePct"];
+    if !d
+        .as_object()
+        .is_some_and(|o| o.len() == 7 && late_fields.iter().all(|k| o.contains_key(*k)))
+    {
+        return "Inconsistent diagnostics";
+    }
     let flags = list(&d["flags"]);
     let missing = |label: &str| !flags.iter().any(|v| v == label);
-    if run["means"]["kelvin"].as_f64().is_none_or(|v| (v-mean(trace)).abs()>1e-6)
+    if !d["flags"].is_array()
+        || flags.iter().any(|v| raw(v).trim().is_empty())
+        || !d["offsetK"].is_number()
+        || !d["halfChangeK"].is_number()
         || (offset - num(&d["offsetK"])).abs() > 1e-6
         || (drift - num(&d["halfChangeK"])).abs() > 1e-6
         || (num(&plan["equil"]) * num(&plan["timestepFs"]) < 50000.
             && missing("Preparation below 50 ps per stage"))
-        || (num(&d["offsetK"]).abs() > 5. && missing("Mean temperature outside ±5 K"))
-        || (num(&d["densityChangePct"]).abs() > 2. && missing("Late density change above 2%"))
+        || ((offset.abs() > 5. + 1e-10 || num(&d["offsetK"]).abs() > 5.)
+            && missing("Mean temperature outside ±5 K"))
+    {
+        return "Inconsistent diagnostics";
+    }
+    let Some(n @ 0..=5) = d["tailSamples"].as_u64() else {
+        return "Inconsistent diagnostics";
+    };
+    if n < 5 {
+        if n as usize != tail.len()
+            || late_fields.iter().any(|k| !d[*k].is_null())
+            || missing(&format!(
+                "Late NPT unavailable · {n} of 5 required readings saved"
+            ))
+        {
+            return "Inconsistent diagnostics";
+        }
+        return "Incomplete diagnostics";
+    }
+    // A stale five-reading summary cannot restore readings absent from the log.
+    if late_fields
+        .iter()
+        .any(|k| !d[*k].is_null() && !d[*k].is_number())
+    {
+        return "Inconsistent diagnostics";
+    }
+    if tail.len() < 5 || late_fields.iter().any(|k| d[*k].is_null()) {
+        return "Incomplete diagnostics";
+    }
+    let late_mean = |k: &str| tail.iter().map(|r| num(&r[k])).sum::<f64>() / 5.;
+    let first = num(&tail[0]["density"]);
+    let change = 100. * (num(&tail[4]["density"]) - first) / first;
+    if !change.is_finite()
+        || (num(&d["densityChangePct"]) - change).abs() > 1e-6
+        || (num(&d["tailMeanK"]) - late_mean("kelvin")).abs() > 1e-6
+        || (num(&d["tailMeanBar"]) - late_mean("bar")).abs() > 1e-6
+        || ((change.abs() > 2. + 1e-10 || num(&d["densityChangePct"]).abs() > 2.)
+            && missing("Late density change above 2%"))
     {
         "Inconsistent diagnostics"
     } else if flags.is_empty() {
@@ -127,35 +163,41 @@ fn valid_step(p: &J) -> bool {
     }
 }
 
+const CHANNELS: [&str; 7] = [
+    "ps",
+    "kelvin",
+    "bar",
+    "volume",
+    "density",
+    "potential",
+    "rmsd",
+];
+
 pub(super) fn samples(p: &J, r: &J) -> bool {
     let n = count(&p["intervals"]);
-    if !(2..=500).contains(&n) || count(&p["steps"]) % n != 0 || !(20..=10_000_000).contains(&count(&p["steps"]))
-        || !valid_step(p) { return false; }
+    if !(2..=500).contains(&n)
+        || count(&p["steps"]) % n != 0
+        || !(20..=10_000_000).contains(&count(&p["steps"]))
+        || !valid_step(p)
+    {
+        return false;
+    }
     let stride = count(&p["steps"]) / n * count(&p["timestepFs"]);
     let traces = &r["traces"];
-    [
-        "ps",
-        "kelvin",
-        "bar",
-        "volume",
-        "density",
-        "potential",
-        "rmsd",
-    ]
-    .iter()
-    .all(|&k| {
+    CHANNELS.iter().all(|&k| {
         let series = list(&traces[k]);
         series.len() == n + 1
             && series.iter().enumerate().all(|(i, v)| {
                 v.as_f64().is_some_and(|x| {
-                    x.is_finite() && match k {
-                        "ps" => (x - (i * stride) as f64 * 0.001).abs() < 1e-8,
-                        "rmsd" => x >= 0.,
-                        "volume" => x > 8.,
-                        "density" => x > 0.,
-                        "kelvin" => x > 0. && x < 1000.,
-                        _ => true,
-                    }
+                    x.is_finite()
+                        && match k {
+                            "ps" => (x - (i * stride) as f64 * 0.001).abs() < 1e-8,
+                            "rmsd" => x >= 0.,
+                            "volume" => x > 8.,
+                            "density" => x > 0.,
+                            "kelvin" => x > 0. && x < 1000.,
+                            _ => true,
+                        }
                 })
             })
     })
@@ -175,7 +217,36 @@ pub(super) fn valid_progress(d: &J, scheduled: usize) -> bool {
         && (runs.is_empty() || links::digest(&d["viewRevision"]))
 }
 
+// Preserve exact JSON bytes across serializers. This is a local consistency
+// check, not proof of origin. No coordinates or restart frames are included.
+#[cfg(target_os = "macos")]
+fn add_record(row: &mut J, d: &J, leg: usize, run: &J) {
+    let npt: Vec<_> = list(&d["log"])
+        .iter()
+        .filter(|r| r["phase"] == "NPT" && r["leg"] == leg)
+        .map(|r| {
+            json!({"leg":leg,"phase":"NPT","step":r["step"],"kelvin":r["kelvin"],
+                        "bar":r["bar"],"density":r["density"]})
+        })
+        .collect();
+    let mut traces = json!({});
+    for channel in CHANNELS {
+        traces[channel] = run["traces"][channel].clone();
+    }
+    let text = json!({"key":d["key"],"revision":d["viewRevision"],"plan":d["plan"],
+                      "leg":leg,"temperature":run["temperature"],"seed":run["seed"],
+                      "diagnostics":run["diagnostics"],"meanK":run["means"]["kelvin"],
+                      "traces":traces,"npt":npt})
+    .to_string();
+    row["recordSHA256"] = crate::document::source_hash(&text).into();
+    row["screenRecord"] = text.into();
+}
+
 pub(super) fn index(d: &J, archive: &J) -> J {
+    build_index(d, archive, cfg!(target_os = "macos"))
+}
+
+fn build_index(d: &J, archive: &J, include_records: bool) -> J {
     let p = &d["plan"];
     let planned = schedule(p);
     let jobs = planned.as_deref().unwrap_or_default();
@@ -214,6 +285,13 @@ pub(super) fn index(d: &J, archive: &J) -> J {
                 screen(d, i)
             };
             row["status"] = state.into();
+            if cfg!(target_os="macos") {
+                row["observed"]["late"] = json!(late_readings(d,i).ok().map(|v| v.len()));
+            }
+            #[cfg(target_os = "macos")]
+            if include_records {
+                add_record(&mut row,d,i,r);
+            }
         } else if i < leg {
             row["status"] = "Missing run".into();
         }
@@ -282,7 +360,8 @@ pub(super) fn index(d: &J, archive: &J) -> J {
     let protocol_hash = crate::document::source_hash(crate::validation::PROTOCOL);
     #[cfg(not(target_os = "macos"))]
     let protocol_hash = J::Null;
-    json!({"schema":"oxiranyl-study-evidence/1","protocol":{"revision":2,"sha256":protocol_hash},
+    let schema = if include_records {"oxiranyl-study-evidence/2"} else {"oxiranyl-study-evidence/1"};
+    json!({"schema":schema,"protocol":{"revision":2,"sha256":protocol_hash},
         "key":d["key"],"createdUTC":d["createdUTC"],"originalBuild":d["build"],"analysisVersion":d["analysisVersion"],
         "viewRevision":d["viewRevision"],"plan":p,"step":d["step"],"source":source,
         "scheduled":planned.as_ref().map(Vec::len),"reportedComplete":d["leg"],"observedRuns":runs.len(),
@@ -352,10 +431,16 @@ fn draw(ui: &mut Ui, r: &J) -> bool {
             }
             if let Some(n) = row["observed"]["samples"].as_u64() {
                 muted(ui, format!("{n} samples"));
+                if let Some(late) = row["observed"]["late"].as_u64() {
+                    muted(ui, format!("{late} of 5 late NPT readings"));
+                }
             }
         });
         if row["status"] == "Run mismatch" {
             ui.label(format!("Observed {}", label(&row["observed"])));
+        }
+        if row["observed"].is_object() && row["diagnostics"].is_null() {
+            muted(ui, "Saved diagnostic warnings unavailable");
         }
         for flag in list(&row["diagnostics"]["flags"]) {
             ui.label(raw(flag));
@@ -367,9 +452,10 @@ fn draw(ui: &mut Ui, r: &J) -> bool {
     ui.button("Export evidence JSON…").clicked()
 }
 pub(super) fn show(ui: &mut Ui, jobs: &mut Jobs, d: &J) {
-    let r = index(d, &jobs.custom);
+    let r = build_index(d, &jobs.custom, false);
     if draw(ui, &r) {
-        jobs.status = save("study-evidence.json", &crate::provenance::export(&r));
+        let export = index(d, &jobs.custom);
+        jobs.status = save("study-evidence.json", &crate::provenance::export(&export));
     }
 }
 
@@ -411,8 +497,10 @@ pub(super) mod tests {
             for k in ["key","plan","createdUTC"] {d[k]=input[k].clone();}
             d["step"]=0.into();
             d["leg"]=1.into();
+            d["log"]=json!([]);
             d["runs"].as_array_mut().unwrap().truncate(1);
             d["runs"][0]["traces"]["ps"]=json!([0,0.02,0.04]);
+            d["runs"][0]["traces"]["migration"]=json!([0,1,2]);
             d["runs"][0]["diagnostics"]=J::Null;
             d["analysisVersion"]=env!("CARGO_PKG_VERSION").into();
             let result=index(&d,&input["archive"]);
@@ -568,4 +656,90 @@ fn diagnostics_are_consistent_with_traces_and_thresholds() {
     assert_eq!(index(&d,&J::Null)["rows"][3]["status"],"Inconsistent diagnostics");
     d["runs"][3]["diagnostics"]["flags"]=json!(["Preparation below 50 ps per stage"]);
     assert_eq!(index(&d,&J::Null)["rows"][3]["status"],"Review flags");
+}
+
+#[test]
+fn summaries_cannot_mask_threshold_crossings_or_bad_partial_steps() {
+    let mut d = tests::fixture();
+    d["runs"][0]["traces"]["kelvin"] = json!([303.0000001, 303.0000001, 303.0000001]);
+    d["runs"][0]["means"]["kelvin"] = json!(303);
+    d["runs"][0]["diagnostics"]["offsetK"] = json!(5);
+    d["runs"][1]["diagnostics"]["densityChangePct"] = json!(2.);
+    d["log"][9]["density"] = json!(1.020000001);
+    d["runs"][2]["diagnostics"] = J::Null;
+    d["log"][10]["step"] = d["log"][11]["step"].clone();
+    for i in 0..3 {
+        assert_eq!(screen(&d, i), "Inconsistent diagnostics");
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn diagnostic_evidence_bridge() {
+    let mut d = tests::fixture();
+    d["runs"].as_array_mut().unwrap().truncate(3);
+    d["leg"] = json!(3);
+    d["log"].as_array_mut().unwrap().truncate(11);
+    d["runs"][0]["traces"]["migration"] = json!([0, 1, 2]);
+    d["runs"][1]["diagnostics"]["flags"] = json!(["Review example"]);
+    d["runs"][2]["diagnostics"] = json!({"offsetK":0,"halfChangeK":0,
+        "tailMeanK":null,"tailMeanBar":null,"densityChangePct":null,"tailSamples":1,
+        "flags":["Late NPT unavailable · 1 of 5 required readings saved"]});
+    let doc = index(&d, &J::Null);
+    assert_eq!(doc["schema"], "oxiranyl-study-evidence/2");
+    for (i, state) in [
+        "Recorded",
+        "Review flags",
+        "Incomplete diagnostics",
+        "Pending",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let row = &doc["rows"][i];
+        assert_eq!(row["status"], *state);
+        if i == 3 {
+            assert!(row.get("screenRecord").is_none());
+            continue;
+        }
+        let text = raw(&row["screenRecord"]);
+        assert_eq!(row["recordSHA256"], crate::document::source_hash(text));
+        let rec: J = serde_json::from_str(text).unwrap();
+        assert_eq!(rec["leg"], i);
+        assert_eq!(rec["revision"], d["viewRevision"]);
+        assert_eq!(rec["traces"].as_object().unwrap().len(), CHANNELS.len());
+        for name in CHANNELS {
+            assert_eq!(rec["traces"][name], d["runs"][i]["traces"][name]);
+        }
+        assert_eq!(list(&rec["npt"]).len(), if i == 2 { 1 } else { 5 });
+    }
+    if std::env::var_os("OXIRANYL_DIAGNOSTIC_FIXTURE").is_some() {
+        println!("DIAGNOSTICS={doc}");
+    }
+}
+
+#[test]
+fn missing_or_null_summary_fields_and_warning_boundaries() {
+    let mut d = tests::fixture();
+    d["runs"][0]["diagnostics"]["tailMeanK"] = J::Null;
+    assert_eq!(screen(&d, 0), "Incomplete diagnostics");
+    d["runs"][0]["diagnostics"]
+        .as_object_mut()
+        .unwrap()
+        .remove("tailMeanK");
+    assert_eq!(screen(&d, 0), "Inconsistent diagnostics");
+    for delta in [-1e-7, 0., 1e-12, 1e-7] {
+        let value = 303. + delta;
+        d["runs"][1]["traces"]["kelvin"] = json!([value, value, value]);
+        d["runs"][1]["means"]["kelvin"] = json!(303);
+        d["runs"][1]["diagnostics"]["offsetK"] = json!(5);
+        assert_eq!(
+            screen(&d, 1),
+            if delta > 1e-10 {
+                "Inconsistent diagnostics"
+            } else {
+                "Recorded"
+            }
+        );
+    }
 }

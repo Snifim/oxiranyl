@@ -1,0 +1,27 @@
+# 0.98.0 · Keep diagnostic evidence with the project
+
+Base bea10d965844c488e2277984f4ed09bce165c23a, tree d06f744690cd39dacd268612ec52a68f839ff285. Apple Silicon development build 63. This advances the [1.0 requirements](roadmap-100.md) for saved observations and reproducibility.
+
+## Priority and scope
+
+1. The original batch viewer screens phase readings and production traces. A project with the old index stores only the reported diagnostics. Give the worker enough information to check new links again without running a simulation. Preserve every scheduled run, missing reading, warning and failed status. Refuse inconsistent links before writing. Verify again on portable import.
+2. In My Projects → Studies, show target, seed, completed sample count, late reading count, warnings and status for each scheduled leg. Show pending runs separately. Identify old summaries as historical. Keep source pose navigation and the retained original batch.
+3. Bind each record to its plan, study and revision. Preserve the old schema and original bytes. No in-place upgrades, private inputs, coordinate or model downloads, new simulations, docking or scoring. This does not authenticate a producer or verify the underlying parameter package, positions, equilibration or binding. Preserve the 0.24 predictor and all scientific holds.
+
+## Critique before implementation
+
+* QA link098 identified a difference between the native checks and the Python index. A stale five-reading summary can outlive the records that support it. Include the exact phase schedule, observed readings and the seven production traces for each completed row. Reject malformed data before classifying missing readings. Label absent readings explicitly. Check identity even when values have the same average. Make the new summary format explicit. Preserve old summary equality in mixed snapshots and reject duplicate revisions.
+* ML and statistics link-stats098 identified a threshold problem. Derive required flags from the production readings and density endpoints as well as the saved summaries. Test equality, small changes across a limit, non-divisible step schedules and equal half-window drift. A complete diagnostic record alone cannot support an inference about temperature or binding.
+* Both read-only assessments are advisory and incomplete. The lead owns the edits. Use the existing Mac digest implementation for exact record bytes. Project workflows remain Mac-only. Preserve the lightweight project list and avoid serialization of full traces on each redraw.
+
+## Acceptance and rollback
+
+Test input schema, altered records, missing legs, duplicate steps, invalid values, stale mean, partial and pending status, bounded size and programmatic UI layout with invented data. Run the required software suite and locked native Mac tests. Freeze and repeat on the published source. Keep separately authorized scientific controls, reviewer checks and release authorization distinct. Retain the installed 0.95.0 app and verified backup until a replacement passes the authorized checks. The project database schema stays at 2. Older app versions cannot check new evidence. Preserve original snapshots and the registry separately before rolling back.
+
+## Rechecks and software evidence
+
+* QA link098-recheck found that the analysis worker appends a migration trace. Export exactly the seven required channels while retaining additional traces in the original batch. Exercise the actual Rust projection through the Python reader. Keep a separate, opt-in synthetic chemistry round trip for the packaged runtime.
+* Statistics link-stats098-recheck and QA identified a mismatch for absent or null fields. Require the full field set for an existing diagnostic object. Late nulls can only give an incomplete result. Display unavailable warnings explicitly. Preserve the observed count separately from the original summary and check equality boundaries with a small guard against binary roundoff.
+* These advisory reviews confer no authorization. Initial Mac native controls passed. After adding warning boundary checks, the native suite passed 191 with three ignored. Six Python module controls passed. The draft native-to-Python software fixture produced Recorded, Review flags, Incomplete diagnostics and Pending in that order. These checks run in memory with no user files, trajectory playback or science engine.
+
+To repeat the software exchange on macOS, use the locked release test binary reported by Cargo. With OXIRANYL_DIAGNOSTIC_FIXTURE=1 run its diagnostic_evidence_bridge test with --nocapture and pipe its standard output to `python -B -S -m tests.check_diagnostic_bridge`. Retain both exit codes. Verify again on the exact published revision. A project archive and chemistry check requires separate scope.

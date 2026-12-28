@@ -10,7 +10,7 @@ import tempfile
 import time
 
 from . import projects as pr
-from .project_assays import check, validate
+from .project_assays import check
 
 NAME = re.compile(r"registry-([0-9]{8}T[0-9]{12}Z)-([0-9a-f]{64})\.sqlite3")
 SIDECARS = ("-journal", "-wal", "-shm")
@@ -29,36 +29,7 @@ def registry_version(db):
 
 
 def check_references(p, blobs):
-    check(type(p["assays"]) is list and type(p["results"]) is list,
-          "Invalid revision collections.")
-    pr.metadata(p, "name notes tags")
-    seen = {p["id"]}
-
-    def require_id(key):
-        check(isinstance(key, str) and re.fullmatch("[a-f0-9]{32}", key) and key not in seen,
-              "Repeated or invalid record ID in history.")
-        seen.add(key)
-
-    states = {}
-    for category in ("states", "assays", "results"):
-        for item in p[category]:
-            key = item["id"]
-            require_id(key)
-            if category == "states":
-                parent = item["parent"]
-                check(isinstance(parent, str), "Invalid state parent.")
-                if parent:
-                    check(parent in states and states[parent] == item["compound"],
-                          "Missing state parent in history.")
-                else:
-                    require_id(item["compound"])
-                states[key] = item["compound"]
-            elif category == "assays":
-                row = item["row"].copy()
-                pr.migrate_row(row)
-                validate(row, states, historical=True)
-            else:
-                check(item["state"] in states, "Missing result state in history.")
+    pr.check_history(p)
     check(all(key in blobs for key in pr.references(p)), "Missing historical source or result.")
 
 

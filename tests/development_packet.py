@@ -14,6 +14,10 @@ from verify_phase1 import ROOT, git, require, sha, snapshot
 
 # Named highlights for the handoff. Every test is checked against the full roster.
 FEATURES = {
+    "labRecords": (
+        "test_projects.Projects.test_recovery_rejects_broken_history_before_promoting",
+        "test_projects.Projects.test_registry_csv_signed_values_and_record_numbers",
+    ),
     "studyReport": (
         "test_project_report.StudyReport.test_batch_identity_and_repeated_revisions",
         "test_project_report.StudyReport.test_changed_summary_or_cross_state_batch",
@@ -61,7 +65,7 @@ FEATURES = {
                     "test_solvent_controls.SolventControls.test_planned_temperatures_and_reviewed_seeds",
                     "test_solvent_controls.SolventControls.test_npt_readings_are_distinct_and_scoped"),
 }
-BASE = "5ddf1afc0bf940361ab8827dd6dac2ab167840b0"
+BASE = "80d30fc7ccaccac6cf746779602f6ac26ba35f76"
 
 
 def check_log(text, run, relative_root):
@@ -78,7 +82,7 @@ def corroborate_log(root, run):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0991.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0992.json"))
     expected={"reproducibility","SAR","BBB","auxiliary","poses","selection","sampling","release"}
     rows=claims["claims"]
     require(claims["schema"]=="oxiranyl-readiness/1" and len(rows)==len(expected)

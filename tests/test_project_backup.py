@@ -74,7 +74,7 @@ class Copies(unittest.TestCase):
 
     def test_historical_only_blob_and_index_damage(self):
         p = self.create()
-        fake = {"title":"Mock","binding":{"record":0,"sourceSHA256":pr.digest("bytes"),"suffix":".mol"}}
+        fake = {"title":"Mock","canonical":"stub","properties":{},"binding":{"record":0,"sourceSHA256":pr.digest("bytes"),"suffix":".mol"}}
         with patch.object(pr,"source",return_value=[fake]):
             p=self.call("import",p,filename="mock.mol",text="bytes")["current"]
         self.call("recover",p,version=1)
@@ -139,7 +139,7 @@ class Copies(unittest.TestCase):
 
     def test_v1_no_migration_or_overwrite(self):
         p = self.create()
-        fake = {"title":"Mock","binding":{"record":0,"sourceSHA256":pr.digest("bytes"),"suffix":".mol"}}
+        fake = {"title":"Mock","canonical":"stub","properties":{},"binding":{"record":0,"sourceSHA256":pr.digest("bytes"),"suffix":".mol"}}
         with patch.object(pr,"source",return_value=[fake]):
             p=self.call("import",p,filename="mock.mol",text="bytes")["current"]
         row = dict(state=p["states"][0]["id"],endpoint="IC50",value="1",unit="nM",

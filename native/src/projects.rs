@@ -206,11 +206,17 @@ impl Projects {
     }
 
     fn accept(&mut self, mut r: J) {
-        if r["op"] == "study_report" && self.cancel.as_ref()
-            .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
+        // The worker may have queued success before the user pressed Cancel.
+        // Only cancellable reads have a flag. Check before any save dialog or UI update.
+        if self.cancel.as_ref().is_some_and(|flag|
+            flag.load(std::sync::atomic::Ordering::Relaxed))
         {
-            self.study_reply = J::Null;
-            self.status = "Study check cancelled.".into();
+            if r["op"] == "study_report" {
+                self.study_reply = J::Null;
+                self.status = "Study check cancelled.".into();
+            } else {
+                self.status = "Project task cancelled.".into();
+            }
             return;
         }
         let changed = r["current"]["id"] != self.data["current"]["id"];
@@ -274,6 +280,7 @@ impl Projects {
             self.search.clear();
         }
         if changed || self.data["current"]["rev"] != r["current"]["rev"] {
+            self.recovery = J::Null;
             self.study_reply = J::Null;
             self.research = Default::default();
         }
@@ -744,13 +751,13 @@ fn project_options(ui: &mut Ui, p: &J, history: &J, draft: &mut J, recovery: &mu
             ui.weak(val(&row["updated"]));
             if p["archived"] != true && row["rev"] != p["rev"] && ui.button("Recover…").clicked()
             {
-                *recovery = row["rev"].clone();
+                *recovery = json!({"op":"recover","project":p["id"],"rev":p["rev"],"version":row["rev"]});
             }
-            if row["rev"] == *recovery {
-                ui.label("Create a new revision from this snapshot?");
+            if p["archived"] != true && p["id"] == recovery["project"]
+                && p["rev"] == recovery["rev"] && row["rev"] == recovery["version"] {
+                ui.label(format!("Restore v{} after v{}? Both versions will be kept.",row["rev"],p["rev"]));
                 if ui.button("Confirm recovery").clicked() {
-                    *job = json!({"op":"recover","version":recovery});
-                    *recovery = J::Null;
+                    *job = recovery.take();
                 }
                 if ui.button("Cancel").clicked() {
                     *recovery = J::Null;
@@ -1464,6 +1471,49 @@ mod tests {
             assert_eq!(requests[2]["pick"], "preview");
             assert_eq!(view.measurement["state"], "bravo");
         }
+    }
+
+    #[test]
+    fn cancelled_reads_discard_queued_success_before_presentation() {
+        let mut view = fixture();
+        for op in ["analysis", "preview", "report", "export"] {
+            let flag = jobs::Cancel::default();
+            flag.store(true, std::sync::atomic::Ordering::Relaxed);
+            view.cancel = Some(flag);
+            let original = view.data.clone();
+            view.accept(json!({"op":op, "message":"late", "preview":[1], "analysis":{"selected":1}}));
+            assert_eq!(view.status, "Project task cancelled.");
+            assert_eq!(view.data, original);
+            assert!(view.preview.is_null());
+        }
+    }
+
+    #[test]
+    fn recovery_confirmation_is_bound_to_the_displayed_head() {
+        let mut view = fixture();
+        let mut p = view.data["current"].clone();
+        p["rev"] = 2.into();
+        view.accept(json!({"op":"catalog","current":p}));
+        let history = json!([{"rev":1, "updated":"earlier", "change":"Created"}]);
+        let mut job = J::Null;
+        let mut panel = Panel::new(480.);
+        let click = |view: &mut Projects, panel: &mut Panel, job: &mut J, name: &str| {
+            panel.click(name, |ui| project_options(ui, &view.data["current"], &history,
+                &mut view.draft, &mut view.recovery, job));
+        };
+        click(&mut view, &mut panel, &mut job, "Recover…");
+        assert_eq!(view.recovery["rev"], 2);
+        let outdated = view.recovery.clone();
+        p["rev"] = 3.into();
+        view.accept(json!({"op":"catalog","current":p}));
+        assert!(view.recovery.is_null());
+        view.recovery = outdated;
+        panel.show(|ui| project_options(ui, &p, &history, &mut view.draft, &mut view.recovery, &mut job));
+        assert!(!panel.labels.iter().any(|(s,_,_)|s=="Confirm recovery"));
+        click(&mut view, &mut panel, &mut job, "Recover…");
+        click(&mut view, &mut panel, &mut job, "Confirm recovery");
+        assert_eq!(job,json!({"op":"recover","version":1,"project":"p","rev":3}));
+        assert!(view.recovery.is_null());
     }
 
     #[test]

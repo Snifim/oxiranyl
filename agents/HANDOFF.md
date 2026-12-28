@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## 0.99.2 · build 67
+
+Base 80d30fc7ccaccac6cf746779602f6ac26ba35f76. See the [scope](../docs/roadmap-0992-spec.md) and [recovery guide](../docs/evidence-0992.md). The two new required checks exercise corrupted history and signed registry numbers. Keep original source revisions and backups. No chemistry, models or experimental evidence changed. Metadata discovery stays outside the app. Keep public examples and private work separated. The user requested a stopping point after this update and the public assay metadata audit.
+
 ## 0.99.1 · build 66
 
 Base 5ddf1afc0bf940361ab8827dd6dac2ab167840b0. Prioritize lab usability. The user has deferred formal release. Read the [lab instructions](../docs/evidence-0991.md) and [decisions](../docs/roadmap-0991-spec.md). Do not move private records into the development build. The new projection uses invented controls only. Software evidence and human feedback cannot authorize model replacement or release. No launch, network service or investigator contact is needed to read the [PI brief](../docs/lab-pilot.html). Keep 0.24 primary and all existing holds.

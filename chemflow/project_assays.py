@@ -112,8 +112,15 @@ def write(rows, fields=FIELDS, spreadsheet=True):
         cells = [str(row.get(k, "")) for k in fields]
         if spreadsheet:
             for i, cell in enumerate(cells):
-                if escaped(cell) and fields[i] not in (
-                        "qualifier", "value", "uncertainty"):
-                    cells[i] = "'" + cell
+                raw = row.get(fields[i])
+                # Typed registry numbers need to stay numbers, including negative
+                # charges. A numeric-looking string is still untrusted text.
+                if type(raw) in (int, float):
+                    check(type(raw) is int or math.isfinite(raw), "Nonfinite registry value.")
+                elif escaped(cell):
+                    if marked and fields[i] in ("value", "uncertainty"):
+                        number(cell)
+                    elif not (marked and fields[i] == "qualifier" and cell == "="):
+                        cells[i] = "'" + cell
         writer.writerow([*cells, "quoted/1"] if marked else cells)
     return output.getvalue()

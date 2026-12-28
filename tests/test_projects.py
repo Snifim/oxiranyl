@@ -162,7 +162,7 @@ class Projects(unittest.TestCase):
             db.close()
 
     def test_correct_observation_is_previewed_and_recoverable(self):
-        fake = {"title":"Mock","binding":{"record":0,"sourceSHA256":pr.digest("data"),"suffix":".mol"}}
+        fake = {"title":"Mock","canonical":"stub","properties":{},"binding":{"record":0,"sourceSHA256":pr.digest("data"),"suffix":".mol"}}
         with patch.object(pr,"source",return_value=[fake]):
             sid=self.go("import",filename="mock.mol",text="data")["selected"]
         row=dict(endpoint="Ki",state=sid,target="A",unit="nM",assay="Mock",qualifier="=",value="1",source="Demo")
@@ -231,7 +231,7 @@ class Projects(unittest.TestCase):
             self.go("resolve",archive="a"*64)
 
     def test_assay_preview_is_bound_to_exact_input(self):
-        fake = {"title":"Mock","binding":{"record":0,"sourceSHA256":pr.digest("data"),"suffix":".mol"}}
+        fake = {"title":"Mock","canonical":"stub","properties":{},"binding":{"record":0,"sourceSHA256":pr.digest("data"),"suffix":".mol"}}
         with patch.object(pr,"source",return_value=[fake]):
             sid=self.go("import",filename="mock.mol",text="data")["selected"]
         row=dict(state=sid,endpoint="IC50",value="2.00",unit="nM",target="Mock",
@@ -257,7 +257,7 @@ class Projects(unittest.TestCase):
             assays.parse("state,state\na,a",{"s"},[])
 
     def test_preview_is_specific_to_project_and_revision(self):
-        fake = {"title":"Mock","binding":{"record":0,"sourceSHA256":pr.digest("data"),"suffix":".mol"}}
+        fake = {"title":"Mock","canonical":"stub","properties":{},"binding":{"record":0,"sourceSHA256":pr.digest("data"),"suffix":".mol"}}
         with patch.object(pr,"source",return_value=[fake]):
             sid=self.go("import",filename="mock.mol",text="data")["selected"]
         row=dict(state=sid,endpoint="IC50",value="2",unit="nM",target="Mock",
@@ -287,3 +287,74 @@ class Projects(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.go("unpack",text=pr.encode(dict(data,checksum=pr.digest(pr.encode(data)))))
         self.assertEqual(len(self.go("catalog")["catalog"]),1)
+
+    def test_recovery_rejects_broken_history_before_promoting(self):
+        fake = {"title":"Mock","canonical":"stub","properties":{},"binding":{"record":0,"sourceSHA256":pr.digest("bytes"),"suffix":".mol"}}
+        with patch.object(pr,"source",return_value=[fake]):
+            sid = self.go("import",filename="mock.mol",text="bytes")["selected"]
+        row = dict(state=sid,endpoint="IC50",qualifier="=",value="5",unit="nM",target="Mock",
+                   assay="test",source="example",replicate="one")
+        self.go("measure",row=row,token=self.go("preview",row=row)["token"])
+        old = self.p
+        self.go("edit",name="Later")
+        before = self.p
+        a = old["assays"][0]
+        s = old["states"][0]
+        def counts(db):
+            return (db.execute("SELECT * FROM heads").fetchall(),
+                    db.execute("SELECT count(*) FROM history").fetchone())
+        with closing(sqlite3.connect(self.root/"registry.sqlite3")) as db:
+            expected = counts(db)
+            def replace(p):
+                data = pr.encode(p)
+                db.execute("UPDATE history SET data=?, sha=? WHERE rev=?",(data,pr.digest(data),old["rev"]))
+                db.commit()
+            for i,bad in enumerate((
+                dict(old,assays={}),dict(old,results={}),
+                dict(old,states=[dict(s,parent=pr.uid())]),
+                dict(old,states=[dict(s,original="a"*64)]),
+                dict(old,states=[dict(s,properties=[])]),
+                dict(old,states=[dict(s,filename="../mock.mol")]),
+                dict(old,states=[dict(s,binding=dict(s["binding"],suffix=".sdf"))]),
+                *(dict(old,states=[{k:v for k,v in s.items() if k!=missing}])
+                  for missing in ("filename","properties","canonical")),
+                *(dict(old,results=[dict(id=pr.uid(),state=sid,kind=kind,created="then",
+                    blob=pr.digest("bytes"),summary={},imported=flag)])
+                  for kind,flag in (("unknown",False),("study",0))),
+                dict(old,assays=[dict(a,row=dict(a["row"],state=pr.uid()))]),
+                dict(old,assays=[a,a]),
+                dict(old,assays=[a,dict(a,id=pr.uid(),row=dict(a["row"],value="8"))]),
+                dict(old,results=[dict(id=pr.uid(),state=pr.uid(),blob=pr.digest("bytes"))]),
+            )):
+                replace(bad)
+                with self.subTest(i=i):
+                    with self.assertRaises(ValueError):
+                        self.go("recover",version=old["rev"])
+                    self.assertEqual(counts(db),expected)
+                    self.assertEqual(self.go("catalog")["current"],before)
+                    with self.assertRaises(ValueError):
+                        self.go("backup_registry")
+            replace(old)
+        self.go("recover",version=old["rev"])
+        self.assertEqual(self.p["rev"],before["rev"]+1)
+        self.assertEqual(self.p["assays"],old["assays"])
+
+    def test_registry_csv_signed_values_and_record_numbers(self):
+        import csv
+        import io
+        mock = [dict(title="=test",canonical="-text",properties=dict(formal_charge=-1,clogp=-.001),
+                     binding=dict(record=0,sourceSHA256=pr.digest("stub"),suffix=".sdf")),
+                dict(title="@demo",canonical="+text",properties=dict(formal_charge=1,clogp=.263),
+                     binding=dict(record=1,sourceSHA256=pr.digest("stub"),suffix=".sdf"))]
+        with patch.object(pr,"source",return_value=mock):
+            self.go("import",filename="mock.sdf",text="stub")
+        rows = list(csv.DictReader(io.StringIO(self.go("registry")["download"])))
+        self.assertEqual([r["clogp"] for r in rows],["-0.001","0.263"])
+        self.assertEqual([r["formal_charge"] for r in rows],["-1","1"])
+        self.assertEqual([r["record"] for r in rows],["0","1"])
+        self.assertEqual([r["recordNumber"] for r in rows],["1","2"])
+        self.assertEqual([r["name"] for r in rows],["'=test","'@demo"])
+        self.assertEqual([r["canonical"] for r in rows],["'-text","'+text"])
+        for bad in (float("inf"),-float("inf"),float("nan")):
+            with self.assertRaises(ValueError):
+                assays.write([{"clogp":bad}],("clogp",))

@@ -3,6 +3,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
 import json
+import re
 from pathlib import Path
 import sqlite3
 import uuid
@@ -366,6 +367,64 @@ def project_header(p):
     return p["id"], p["rev"], p["name"], p["tags"], int(p["archived"]), len(p["states"])
 
 
+def check_history(p):
+    """Structural validation for recovery and backup, without executing chemistry."""
+    check(set(p) == {"id","name","notes","tags","archived","states","results","assays","rev","updated","change"}
+          and type(p["states"]) is list and re.fullmatch("[a-f0-9]{32}", p["id"]),
+          "Invalid revision manifest.")
+    check(type(p["assays"]) is list and type(p["results"]) is list,
+          "Invalid revision collections.")
+    metadata(p, "name notes tags")
+    seen = {p["id"]}
+
+    def require_id(key):
+        check(isinstance(key, str) and re.fullmatch("[a-f0-9]{32}", key) and key not in seen,
+              "Repeated or invalid record ID in history.")
+        seen.add(key)
+
+    states, observations = {}, set()
+    for category in ("states", "assays", "results"):
+        for item in p[category]:
+            key = item["id"]
+            require_id(key)
+            if category == "states":
+                parent = item["parent"]
+                check(isinstance(parent, str), "Invalid state parent.")
+                if parent:
+                    check(parent in states and states[parent]["compound"] == item["compound"],
+                          "Missing state parent in history.")
+                else:
+                    require_id(item["compound"])
+                metadata(item, "name lab series tags notes")
+                binding = item["binding"]
+                record, name = binding["record"], item.get("filename")
+                check(type(record) is int and record >= 0 and type(name) is str and
+                      name == Path(name).name and "\\" not in name and "\0" not in name and
+                      Path(name).suffix.lower() == binding.get("suffix") and
+                      binding["suffix"] in (".mol",".sdf",".cdxml"), "Invalid source record.")
+                check(type(item.get("canonical")) is str and bool(item["canonical"].strip()) and
+                      type(item.get("properties")) is dict and
+                      all(type(item.get(k)) is str for k in ("lab","series")),
+                      "Missing historical registry fields.")
+                states[key] = item
+            elif category == "assays":
+                check(set(item) == {"id","created","row"} and type(item["created"]) is str,
+                      "Invalid historical observation.")
+                row = item["row"].copy()
+                migrate_row(row)
+                assay.validate(row, states, historical=True)
+                identity = assay.observation_key(row, states)
+                check(identity not in observations, "Repeated or conflicting historical observation.")
+                observations.add(identity)
+            else:
+                check(item["state"] in states, "Missing result state in history.")
+                fields = {"id","kind","state","blob","summary","created"}
+                check(set(item) in (fields, fields | {"imported"}) and type(item["created"]) is str
+                      and type(item["summary"]) is dict and type(item.get("imported",False)) is bool
+                      and item["kind"] in ("study","evidence","bbb","conformer"),
+                      "Invalid historical result.")
+
+
 def checked_revision(pid, row, rev):
     check(row and isinstance(row[1],str) and digest(row[1]) == row[2],
           "Missing or damaged project revision.")
@@ -406,7 +465,9 @@ def store(db, job, before_upgrade=None):
         sql = query + (" ORDER BY rev DESC LIMIT 1" if rev is None else " AND rev=?")
         row = db.execute(sql, (pid,) if rev is None else (pid,rev)).fetchone()
         result = checked_revision(pid, row, rev)
-        if rev is None:
+        if rev is not None:
+            check_history(result)
+        else:
             header = db.execute("SELECT pid,rev,name,tags,archived,count FROM heads WHERE pid=?", (pid,)).fetchone()
             check(header and header_valid(*header) and
                   header == project_header(result),
@@ -609,10 +670,10 @@ def store(db, job, before_upgrade=None):
         elif op == "registry":
             rows = [dict(state=s["id"], compound=s["compound"], parent=s["parent"], name=s["name"],
                          lab=s["lab"], series=s["series"], canonical=s["canonical"],
-                         **s["properties"], **s["binding"]) for s in p["states"]]
+                         recordNumber=s["binding"]["record"]+1, **s["properties"], **s["binding"]) for s in p["states"]]
             fields = ("state","compound","parent","name","lab","series","canonical","formula",
                       "molar_mass_g_mol","exactMass","clogp","tpsa_A2","hbd","hba","rotatable_bonds",
-                      "formal_charge","rings","fractionCSP3","sourceSHA256","suffix","record","graphSHA256")
+                      "formal_charge","rings","fractionCSP3","sourceSHA256","suffix","record","graphSHA256","recordNumber")
             reply.update(download=assay.write(rows,fields), filename="registry.csv")
         elif op == "export":
             reply.update(download=portable(p, get), filename="project-"+p["id"][:8]+".json")

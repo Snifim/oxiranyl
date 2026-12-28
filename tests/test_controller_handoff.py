@@ -37,6 +37,9 @@ class Intake(unittest.TestCase):
         raw=json.dumps(self.event).encode()
         first=intake.prepare(raw,**self.args)
         self.assertEqual(first["mode"], "rehearsal")
+        with self.assertRaisesRegex(ValueError,"complete hosted"):
+            intake.prepare(raw,**(self.args | dict(rehearsal=False)))
+        self.args["hosted_repeat"]=dict(evidence="6"*64,log="7"*64)
         again=intake.prepare(raw,**(self.args | dict(job_id="another",rehearsal=False)))
         self.assertEqual(again["mode"], "pending")
         self.assertNotEqual(again["deduplicationKey"],first["deduplicationKey"])

@@ -82,7 +82,7 @@ def corroborate(hosted, record):
     require(run["outputs"] == outputs, "Hosted archives changed")
 
 
-def prepare(raw, *, run_id, attempt, revision, base, job_id, outer_exit, hosted, result, rehearsal):
+def prepare(raw, *, run_id, attempt, revision, base, job_id, outer_exit, hosted, result, rehearsal, hosted_repeat=None):
     # Metadata arguments must come from the controller, never from candidate JSON.
     require(type(outer_exit) is int and outer_exit == 0, "Controller process did not succeed")
     require(type(rehearsal) is bool and len(raw) <= LIMIT, "Invalid request")
@@ -103,6 +103,11 @@ def prepare(raw, *, run_id, attempt, revision, base, job_id, outer_exit, hosted,
     require(diff, "Empty change")
     own = evidence(result, revision)
     require(all(own[k] != record[k] for k in own), "Hosted evidence cannot be reused as controller output")
+    require(rehearsal or hosted_repeat is not None, "A complete hosted artifact is required")
+    if hosted_repeat is not None:
+        require(set(hosted_repeat) == set(own) and all(
+            re.fullmatch("[0-9a-f]{64}", hosted_repeat[k]) and hosted_repeat[k] not in (own[k], record[k])
+            for k in own), "Rehearsal evidence cannot be reused as controller output")
     clean(revision)
     # A stable key permits the trusted scheduler to atomically suppress duplicate deliveries.
     key = sha(f"{rehearsal}/{REPO}/{WORKFLOW}/{run_id}/{attempt}/{revision}/{base}".encode())
@@ -117,10 +122,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     mode = parser.add_subparsers(dest="op", required=True)
     mode.add_parser("request")
-    for name in ("rehearse", "prepare"):
+    for name in ("rehearse", "prepare", "rehearse-archive"):
         p = mode.add_parser(name, allow_abbrev=False)
-        p.add_argument("--request", type=Path, required=True)
-        p.add_argument("--hosted", type=Path, required=True)
+        for arg in (("request","hosted") if name == "rehearse" else ("archive","metadata")):
+            p.add_argument("--"+arg, type=Path, required=True)
         p.add_argument("--result", type=Path, required=True)
         for arg in ("base", "revision", "job-id", "run-id", "attempt", "outer-exit"):
             p.add_argument("--"+arg, type=int if arg in ("run-id","attempt","outer-exit") else str,
@@ -130,14 +135,18 @@ def main():
         if args.op == "request":
             out = request(os.environ)
         else:
-            require(args.request.stat().st_size <= LIMIT, "Oversized request")
-            out = prepare(gate.read(args.request), run_id=args.run_id, attempt=args.attempt,
-                          revision=args.revision, base=args.base, job_id=args.job_id,
-                          outer_exit=args.outer_exit, hosted=args.hosted, result=ROOT/args.result,
-                          rehearsal=args.op == "rehearse")
+            job = dict(run_id=args.run_id, attempt=args.attempt, revision=args.revision, base=args.base,
+                       job_id=args.job_id, outer_exit=args.outer_exit, result=ROOT/args.result,
+                       rehearsal=args.op != "prepare")
+            if args.op == "rehearse":
+                require(args.request.stat().st_size <= LIMIT, "Oversized request")
+                out = prepare(gate.read(args.request), hosted=args.hosted, **job)
+            else:
+                import controller_archive
+                out = controller_archive.reconcile(sys.modules[__name__], args.archive, args.metadata, **job)
         print(json.dumps(out, sort_keys=True, separators=(",", ":"), allow_nan=False))
         return 0
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, subprocess.SubprocessError):
         print("INCOMPLETE · check event, source, worker outcome and retained evidence", file=sys.stderr)
         return 2
 

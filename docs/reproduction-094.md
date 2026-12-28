@@ -4,7 +4,7 @@ The installed Mac build 59 comes from `678f237b5e06133b5e078cb66773ee072c48e252`
 
 ## Check all offline software tests
 
-QA identified a gap in relying on a passing count. An unrelated test could replace a missing regression. The [manifest](../tests/standard_suite.txt) lists the exact 158 passes and 17 opt-in tests in the clean build 59 log, plus five required controls for the inventory and discovery checks. Changes to these entries require review. The test runner never regenerates this list.
+QA identified a gap in relying on a passing count. An unrelated test could replace a missing regression. The [manifest](../tests/standard_suite.txt) lists the exact 158 passes and 17 opt-in tests in the clean build 59 log, plus five required controls for the inventory and discovery checks and four portable Mac packaging controls. Changes to these entries require review. The test runner never regenerates this list.
 
 The ordinary command invokes discovery with site packages disabled. It verifies test names, duplicate entries and which tests are marked optional. A site-enabled discovery checks identity only because additional dependencies can enable optional tests. The development inventory also checks the actual logged outcomes from the standard run. A dynamic skip, a changed identity, a missing result or a replacement test blocks that inventory. The existing independent review process retains its own requirements.
 
@@ -24,6 +24,14 @@ python -B tests/development_packet.py build/verify-FIRST FULL_COMMIT \
 The comparison requires matching test identities and outcomes, interpreter, platform, dependencies, source tree, binary patch digest, claim sources and all fixture bytes. Both run records, logs and timestamps must be distinct. The tool checks the complete Markdown wrapper and JSON encoding as well as the embedded content. It fails if the recorded log changes between ledger verification and parsing. The optional native suite has extra commands and belongs in a separate record.
 
 QA also flagged a possible log change between reads, iterator consumption during skip checking and insufficient discrimination between duplicate and incomplete manifests. The controls cover all three, including a valid CRLF manifest and a changed log whose parsed results would otherwise agree.
+
+## Compare the staged Mac app with the installed copy
+
+Use `python -B -S tests/mac_inventory.py APP FULL_APP_REVISION` on macOS with an Oxiranyl.app staged under build or the installed copy. Use the revision inside the app, even when the checking tool is newer. Add `--local-academic` only when both optional pinned research files are expected and `--local-amber` only for a build that includes the local parameterization runtime. A mismatch blocks the inventory. Do not run a new installer or start a scientific job to do this.
+
+The source list follows the build 59 packaging recipe. Engineering flagged stale inherited modules, incomplete Amber manifests and missing dependencies that could escape a comparison limited to changed files. Keep this list under review as the package changes. The tool checks project workers and guides against the supplied revision, the Mac version and build, the bundle and executable signatures, the arm64 architecture and direct dependencies of the four launchers, selected component pins, and exact module directories. It also checks the local Amber manifest and the eight installed distributions against their own file lists. An extra module, changed file, incorrect version or missing required local component fails the check.
+
+For the 0.94.0 development installation, both inventories matched for 82 project files, seven pinned components, 93 local Amber manifest entries and 4,035 files from eight distribution records. The original wheels, other parts of Python, extracted viewer distribution and compiled binaries still require independent provenance checks. Local manifests can be changed along with their contents. A local code signature cannot certify who built the software or whether a scientific calculation is appropriate.
 
 ## Transfer for independent verification
 

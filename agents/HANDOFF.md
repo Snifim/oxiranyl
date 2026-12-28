@@ -1,8 +1,12 @@
 # Active handoff · 28 December 2026
 
+## Independent BBB comparison preparation
+
+[Custodian worksheet and synthetic comparison design](../docs/bbb-rehearsal.md). The optional statistical exercise is outside software discovery. Check approval and run evidence before use. Source review and syntax checks cannot establish its statistical behavior. No independent data or new model is bundled.
+
 ## Reproduction tools after build 59
 
-[Check all expected tests and repeat a local software run](../docs/reproduction-094.md). The installed app stays at 678f237b5e06133b5e078cb66773ee072c48e252. Keep the later tool revision and its evidence separate. Never update an earlier assessment to imply it passed checks added later.
+[Check all expected tests and repeat a local software run](../docs/reproduction-094.md). The installed app stays at 678f237b5e06133b5e078cb66773ee072c48e252. Compare the installed and staged copies with the Mac inventory tool and both local profile flags. Keep the later tool revision and its evidence separate. Never update an earlier assessment to imply it passed checks added later.
 
 ## 0.94.0 build 59 · Mac development candidate
 

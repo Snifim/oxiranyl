@@ -8,7 +8,7 @@ For later authorized private execution, a researcher should transfer only a revi
 
 ## Release and promotion
 
-Apply the [review and evidence contract](workflow.md#evidence-contract) to the exact candidate revision and scope. Retain Glass controller checks and automatic independent review during transition. A release requires independent PASS. Scientific promotion also needs researcher approval, primary evidence, controls and uncertainty analysis. Changes invalidate affected approvals. No software check overrides a scientific stop condition.
+Apply the [review and evidence contract](workflow.md#evidence-contract) to the exact candidate revision and scope. Retain independent controller checks and automatic independent review during transition. A release requires independent PASS. Scientific promotion also needs researcher approval, primary evidence, controls and uncertainty analysis. Changes invalidate affected approvals. No software check overrides a scientific stop condition.
 
 ## Evidence and execution records
 

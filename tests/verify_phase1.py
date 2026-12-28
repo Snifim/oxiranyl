@@ -88,14 +88,14 @@ def profiles(base):
                     "Missing specialist boundary")
         if file.stem not in {"lead", "reviewer"}:
             require("direct assignment from the native Codex lead" in text
-                    and "No independent approval" in text and "Glass" not in text,
+                    and "No independent approval" in text and "automatic independent" not in text,
                     "Invalid native specialist routing")
         if file.stem in SPECIALIST_RULES:
             require(data.get("model_reasoning_effort") == "high", f"{file.stem} requires high effort")
             for rule in (*SPECIALIST_LIMITS, *SPECIALIST_RULES[file.stem]):
                 require(rule in text, f"Missing {file.stem} instruction: {rule}")
         if file.stem == "reviewer":
-            require(all(word in text for word in ("automatic Glass", "fresh context", "INCOMPLETE", "BLOCK",
+            require(all(word in text for word in ("automatic independent", "fresh context", "INCOMPLETE", "BLOCK",
                                                     "Never edit", "controller job ID")), "Review rule missing")
     return sorted(ROLES)
 

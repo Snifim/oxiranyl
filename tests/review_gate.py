@@ -118,8 +118,8 @@ def verdict(data, purpose, rev):
         return {"researcher": identifier(data["researcher"])}
     for key in ("controller", "reviewer", "implementer", "job_id", "review_id"):
         identifier(data[key])
-    require(data["assignment"] == "glass-automatic" and data["job_id"] != data["review_id"]
-            and data["fresh_context"] is True, "Missing independent Glass assignment")
+    require(data["assignment"] == "codex-automatic" and data["job_id"] != data["review_id"]
+            and data["fresh_context"] is True, "Missing independent assignment")
     require(type(data["outer_exit"]) is int and data["outer_exit"] == 0, "Controller failed")
     if data["verdict"] == "INCOMPLETE":
         raise Incomplete("Review incomplete")

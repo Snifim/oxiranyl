@@ -21,7 +21,7 @@ class WorkflowTests(unittest.TestCase):
         self.root = Path(tmp.name).resolve()
         self.decision = dict(schema=1, purpose="release", revision=self.rev, scope="test fixture",
             expires=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
-            assignment="glass-automatic", job_id="job-1", review_id="review-1",
+            assignment="codex-automatic", job_id="job-1", review_id="review-1",
             fresh_context=True, implementer="one", controller="two", reviewer="three",
             verdict="PASS", unresolved=[], outer_exit=0,
             review=dict.fromkeys(gate.REVIEWS, "PASS"))
@@ -45,7 +45,7 @@ class WorkflowTests(unittest.TestCase):
                 checks.profiles(copy)
         specialist.write_text(original)
         path = copy / "agents/reviewer.toml"
-        path.write_text(path.read_text().replace("automatic Glass", "manual"))
+        path.write_text(path.read_text().replace("automatic independent", "manual"))
         with self.assertRaises(ValueError):
             checks.profiles(copy)
         path.unlink()

@@ -1,6 +1,8 @@
 # Oxiranyl scientific validation protocol
 
-Revision 1 · 0.27 development · Public or synthetic material only. This document defines checks. Its presence confers no approval or scientific result.
+Revision 2 · 0.28 development · Public or synthetic material only. This document defines checks. Its presence confers no approval or scientific result.
+
+Revision 2 updates independent review routing only. Scientific criteria remain unchanged.
 
 ## 1 · Define the question before opening outcomes
 
@@ -38,7 +40,7 @@ SAR requires verified identities, assay comparability, negative controls, indepe
 
 Archive input and output hashes, revision, environment, protocol, hardware, seeds, run settings, failures, uncertainty, denominators and reproducible commands. An evidence record is an index. Retain the original archive and local trajectory store. Hashes detect changes but cannot authenticate untrusted inputs.
 
-Freeze the revision for Glass controller checks and automatic independent review. Release requires independent PASS. Scientific promotion additionally requires researcher approval. Prospective claims require a blinded assessment on previously unseen measurements. Confidential work requires a separate institutionally reviewed environment outside this development tree.
+Freeze the revision for independent controller checks and automatic independent review. Release requires independent PASS. Scientific promotion additionally requires researcher approval. Prospective claims require a blinded assessment on previously unseen measurements. Confidential work requires a separate institutionally reviewed environment outside this development tree.
 
 ## References and companion protocols
 

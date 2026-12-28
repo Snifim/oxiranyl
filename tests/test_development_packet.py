@@ -14,14 +14,42 @@ class Inventory(unittest.TestCase):
                "test_beta (test_x.Demo.test_beta) ... skipped 'demo'",
                "Ran 2 tests in 0.1s","","OK (skipped=1)","python next exited 0"]
         run=dict(passed=1,commands=[dict(command=s) for s in (lines[0][:-9],"python next")],skipped=["test_beta (test_x.Demo.test_beta)"])
-        with patch.object(packet,"FEATURES",dict(area=["test_x.Demo.test_alpha"])):
+        roster = {"test_x.Demo.test_alpha":"required", "test_x.Demo.test_beta":"optional"}
+        with patch.object(packet,"FEATURES",dict(area=["test_x.Demo.test_alpha"])), patch.object(
+                packet.standard_suite, "roster", return_value=(roster,"synthetic")):
             for sep in ("\n","\r\n"):
                 packet.check_log(sep.join(lines),run,"mock")
+            run["log_sha256"]=packet.sha("\n".join(lines).encode())
+            with patch.object(packet.review_gate,"read",return_value="\r\n".join(lines).encode()):
+                with self.assertRaisesRegex(ValueError,"Log changed"):
+                    packet.corroborate_log(packet.ROOT/"mock",run)
             for broken in (lines[:-1],lines[:3]+["Ran 3 tests in 1s"]+lines[3:],lines[:-2]+lines[-1:],lines[:1]+lines[1:2]+lines[1:],
                            [s.replace("alpha","other") for s in lines],lines[1:],
                            [s.replace("beta","other") for s in lines]):
                 with self.assertRaises(ValueError):
                     packet.check_log("\n".join(broken),run,"mock")
+
+    def test_report_text_and_repeated_keys(self):
+        report=b'{\n  "x": 1\n}\n'
+        md=b"# ChemFlow inspection\n\n## Input, checks and limitations\n\n~~~json\n"+report+b"~~~\n"
+        packet.check_rendering(report,md)
+        for other, text in [(report,b"extra"+md),(report,md+b"additional result"),
+                            (report.replace(b'"x": 1',b'"x": 2, "x": 1'),md)]:
+            with self.assertRaises(ValueError):
+                packet.check_rendering(other,text)
+
+    def test_repeat_requires_separate_matching_software_runs(self):
+        a=dict(utc="2026-01-01T01:00:00Z",softwareSHA256="a",logSHA256="b",
+               outputs=["fixture"],rosterSHA256="c",independentReview=False,releaseAuthorized=False)
+        b=dict(a,utc="2026-01-01T02:00:00Z",softwareSHA256="d",logSHA256="e")
+        matched=packet.compare(a,b)
+        self.assertTrue(matched["localRepeatMatched"])
+        self.assertFalse(matched["independentReview"])
+        self.assertFalse(matched["releaseAuthorized"])
+        for bad in (a,dict(b,logSHA256="b"),dict(b,softwareSHA256="a"),dict(b,outputs=[]),
+                    dict(b,rosterSHA256="f"),dict(b,other=True),dict(b,utc="2026-01-01T00:00:00Z")):
+            with self.assertRaises(ValueError):
+                packet.compare(a,bad)
 
     def test_claim_sources_are_complete_and_unchanged(self):
         data=packet.readiness()

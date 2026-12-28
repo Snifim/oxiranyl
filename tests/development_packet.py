@@ -1,5 +1,7 @@
 """Inspect one clean local software run. No signatures, approvals or gate changes."""
 import argparse
+from datetime import datetime, timedelta
+import platform
 import json
 from pathlib import Path
 import re
@@ -7,10 +9,10 @@ import subprocess
 import tomllib
 
 import review_gate
+import standard_suite
 from verify_phase1 import ROOT, git, require, sha, snapshot
 
-# Curated checks expected to run, including negative controls. The full suite
-# still runs separately. A higher passing count cannot replace a missing test.
+# Named highlights for the handoff. Every test is checked against the full roster.
 FEATURES = {
     "ranking": ("test_ranking_study.RankingStudy.test_prior_receipts_and_coordinate_identity",
                 "test_ranking_study.RankingStudy.test_ten_families_same_draws_and_cross_case_swap",
@@ -55,6 +57,33 @@ def check_log(text, run, relative_root):
             "Test totals disagree")
     for area, identities in FEATURES.items():
         require(set(identities)<=passed,"Missing expected controls for "+area)
+    expected, digest = standard_suite.roster()
+    standard_suite.match_tests(expected, passed, [s.split("(")[1][:-1] for s in skipped])
+    return digest
+
+
+def corroborate_log(root, run):
+    current = review_gate.read(root/"checks.txt")
+    require(sha(current) == run["log_sha256"], "Log changed during inspection")
+    return check_log(current.decode(), run, root.relative_to(ROOT).as_posix())
+
+
+def check_environment(run):
+    require(type(run["schema"]) is int and type(run["passed"]) is int and
+            run["python"] == platform.python_version() and
+            run["platform"] == [platform.system(), platform.release(), platform.machine()],
+            "Unexpected software environment")
+    require(isinstance(run["utc"],str) and datetime.fromisoformat(run["utc"]).utcoffset()==timedelta(0)
+            and not ("failure" in run), "Invalid software record")
+
+
+def check_rendering(report, markdown):
+    """Check all bytes, including text outside the embedded JSON block."""
+    data = review_gate.record(report)
+    require(report == (json.dumps(data, indent=2, sort_keys=True) + "\n").encode(),
+            "Unexpected JSON encoding")
+    header = b"# ChemFlow inspection\n\n## Input, checks and limitations\n\n~~~json\n"
+    require(markdown == header + report + b"~~~\n", "Changed Markdown report")
 
 
 def inventory(root):
@@ -101,7 +130,14 @@ def packet(root, expected, base=BASE):
     run,digest=review_gate.software(root,expected)
     require(len(run["commands"])==7 and set(run["outputs"])=={"synthetic1","synthetic2","pair1","pair2"},
             "Expected the base software run")
-    check_log(review_gate.read(root/"checks.txt").decode(),run,root.relative_to(ROOT).as_posix())
+    check_environment(run)
+    for name, files in run["outputs"].items():
+        rendered = [review_gate.read(root/name/leaf) for leaf in ("report.json","report.md")]
+        check_rendering(*rendered)
+        require([sha(data) for data in rendered] == [files["report.json"],files["report.md"]],
+                "Reports changed during inspection")
+    roster = corroborate_log(root, run)
+    require(sha(review_gate.read(root/"evidence.json")) == digest, "Evidence changed during inspection")
     paths=[ROOT/"pyproject.toml",ROOT/"native/Cargo.toml",ROOT/"native/Cargo.lock",
            *sorted((ROOT/"environments").glob("*.txt"))]
     require(run["dependencies"]=={p.relative_to(ROOT).as_posix():sha(review_gate.read(p)) for p in paths},
@@ -111,11 +147,23 @@ def packet(root, expected, base=BASE):
     require(claims["version"]==source,"Outdated inventory")
     tree=git("rev-parse","HEAD^{tree}").decode().strip()
     patch=git("diff","--no-ext-diff","--no-textconv","--binary","--full-index",base,expected)
-    require(snapshot()==dict(revision=expected,dirty=False),"Source changed during inspection")
+    require(patch and snapshot()==dict(revision=expected,dirty=False),"Empty patch or source changed during inspection")
     return dict(type="Development software inventory",revision=expected,tree=tree,base=base,
                 version=source,patchSHA256=sha(patch),softwareSHA256=digest,features=FEATURES,
+                rosterSHA256=roster,outputs=run["outputs"],utc=run["utc"],logSHA256=run["log_sha256"],
+                platform=run["platform"],python=run["python"],dependencies=run["dependencies"],
                 readiness=claims,passed=run["passed"],skipped=run["skipped"],independentReview=False,
                 scientificValidation=False,releaseAuthorized=False)
+
+
+def compare(first, repeat):
+    # A local repeat is useful even though neither run is an independent attestation.
+    variable = {"utc","softwareSHA256","logSHA256"}
+    require(first.keys()==repeat.keys() and all(first[k]!=repeat[k] for k in variable)
+            and datetime.fromisoformat(first["utc"]) < datetime.fromisoformat(repeat["utc"]),
+            "Missing distinct repeat in chronological order")
+    require(all(first[k]==repeat[k] for k in first.keys()-variable), "Local repeat disagrees")
+    return dict(first, repeat={k:repeat[k] for k in sorted(variable)}, localRepeatMatched=True)
 
 
 if __name__ == "__main__":
@@ -123,8 +171,12 @@ if __name__ == "__main__":
     parser.add_argument("run",type=Path)
     parser.add_argument("revision")
     parser.add_argument("--base",default=BASE)
+    parser.add_argument("--repeat",type=Path,help="Later separate standard run on this checkout")
     args=parser.parse_args()
     try:
-        print(json.dumps(packet(ROOT/args.run,args.revision,args.base),indent=2))
+        result = packet(ROOT/args.run,args.revision,args.base)
+        if args.repeat:
+            result = compare(result, packet(ROOT/args.repeat,args.revision,args.base))
+        print(json.dumps(result,indent=2))
     except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError) as exc:
         raise SystemExit(f"Incomplete software inventory · {exc}") from None

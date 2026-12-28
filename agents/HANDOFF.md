@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## Reproduction tools after build 59
+
+[Check all expected tests and repeat a local software run](../docs/reproduction-094.md). The installed app stays at 678f237b5e06133b5e078cb66773ee072c48e252. Keep the later tool revision and its evidence separate. Never update an earlier assessment to imply it passed checks added later.
+
 ## 0.94.0 build 59 · Mac development candidate
 
 [Plan](../docs/roadmap-094-spec.md) and [guide](../docs/evidence-094.md). Check the [claim inventory](../benchmarks/readiness-094.json) against the exact candidate. It records explicit gaps and next owners. Preserve 0.24 primary, historical holds and all independent requirements. Never use a retrospective example or a software log to claim blinding. Preserve 0.93.0 checkpoint support.

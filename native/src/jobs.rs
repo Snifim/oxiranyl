@@ -134,17 +134,18 @@ pub(crate) fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> R
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
     }
+    let packet = serde_json::to_vec(&job).map_err(|_|"Cannot encode worker request")?;
+    let registry = job["action"]=="project";
+    if registry && packet.len()>96_000_000 {return Err("Project request exceeds 96 MB. Split the input.".into());}
+    let started = std::time::Instant::now();
     let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .map_err(|_| "Isolated Python worker unavailable")?;
-    let sent = child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(job.to_string().as_bytes());
+    let mut stdin = child.stdin.take().unwrap();
+    let writer = std::thread::spawn(move || stdin.write_all(&packet));
     // Drain large result frames concurrently. Only the owning thread reaps
     // this process, so a cancellation cannot target a recycled process ID.
     let mut stdout = child.stdout.take().unwrap();
@@ -157,9 +158,15 @@ pub(crate) fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> R
         if bytes.len() as u64>limit { return Err(std::io::Error::other("Worker response too large")); }
         Ok(bytes)
     });
-    let started = std::time::Instant::now();
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|_|"Worker interrupted")? {break status}
+        if registry && (cancel.load(std::sync::atomic::Ordering::Relaxed) || started.elapsed().as_secs() >= 90) {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = writer.join();
+            let _ = read.join();
+            return Err("Project task cancelled or timed out. Refresh before retrying.".into());
+        }
         if (job["action"] == "study_motion" || job["action"] == "study_strain") &&
             (cancel.load(std::sync::atomic::Ordering::Relaxed) || started.elapsed().as_secs() >= 180) {
             let _ = child.kill();
@@ -184,7 +191,9 @@ pub(crate) fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> R
         }
         std::thread::sleep(std::time::Duration::from_millis(70));
     };
-    let bytes = read.join().ok().and_then(Result::ok).ok_or("Cannot read local result")?;
+    let sent = writer.join().map_err(|_|"Cannot send local request")?;
+    let bytes = read.join().map_err(|_|"Cannot read local result")?
+        .map_err(|e|if e.kind()==std::io::ErrorKind::Other {"Worker response too large"} else {"Cannot read local result"})?;
     if sent.is_err() || !status.success() {
         return Err("Worker failed. Check the installed environment.".into());
     }

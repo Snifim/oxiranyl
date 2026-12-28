@@ -87,7 +87,7 @@ def potency(row):
         return EXPONENT[row["unit"]] - log10(x)
 
 
-def series(p, ref, descriptor, counter):
+def series(p, ref, descriptor, counter, graphs=None):
     from .projects import by_id
     states = {s["id"]: s for s in p["states"]}
     check(descriptor in DESCRIPTORS, "Choose a supported descriptor.")
@@ -131,6 +131,8 @@ def series(p, ref, descriptor, counter):
         x = s["properties"].get(descriptor)
         if x is None or s["warnings"]:
             exclude(a, "Descriptor or chemistry needs review")
+            if (entity, True) in valid and len(constructs) == 1:
+                exclude(valid[entity,True], "Primary needs review")
             continue
         y = potency(r)
         paired = valid.get((entity,True)) if len(constructs) == 1 else None
@@ -145,6 +147,22 @@ def series(p, ref, descriptor, counter):
                     ratio = 10**delta
         rows.append(dict(id=a["id"], state=s["id"], name=s["name"], x=x, y=y, row=r,
                          counterID=paired["id"] if paired else None, ratio=ratio))
+    graphs = graphs or {}
+    occurrences = defaultdict(list)
+    for item in rows:
+        occurrences[graphs.get(item["state"],item["state"])].append(item)
+    rows = []
+    for items in occurrences.values():
+        if len(items)==1:
+            rows.extend(items)
+        else:
+            for item in items:
+                for key in ("id","counterID"):
+                    if item[key]:
+                        exclude(by_id(p["assays"],item[key]), "Duplicate chemistry · review discordance or replicates")
+    ledger = [item[k] for item in rows for k in ("id","counterID") if item[k]]
+    ledger.extend(x["id"] for x in omitted)
+    check(sorted(ledger)==sorted(a["id"] for a in p["assays"]), "Unaccounted assay observation.")
     rows.sort(key=lambda r: -r["y"])
     return dict(reference=ref, context={k:anchor[k] for k in CONTEXT}, scope=scope, descriptor=descriptor,
                 counter=counter, rows=rows, exclusions=omitted, methods=METHOD,
@@ -155,6 +173,7 @@ def depict(mol, highlight=()):
     from rdkit.Chem.Draw import rdMolDraw2D
     drawing = rdMolDraw2D.MolDraw2DCairo(420,240)
     drawing.drawOptions().padding = 0.10
+    drawing.drawOptions().setHighlightColour((0.62,0.80,0.96))
     drawing.DrawMolecule(mol, highlightAtoms=list(highlight))
     drawing.FinishDrawing()
     return base64.b64encode(drawing.GetDrawingText()).decode("ascii")
@@ -240,15 +259,19 @@ def relationships(molecules, focus):
     return hints
 
 
-def analyze(p, job):
+def analyze(p, job, source_overlap=None):
     from .projects import by_id
     from rdkit import Chem, rdBase
     check(len(p["states"]) <= 250, "Analyze a project of up to 250 states.")
     selected = by_id(p["states"],job["state"])
-    mols = {}
+    mols, graphs = {}, {}
     for s in p["states"]:
         if not s["warnings"]:
             m = Chem.MolFromSmiles(s["canonical"])
+            if m:
+                for atom in m.GetAtoms():
+                    atom.SetAtomMapNum(0)
+                graphs[s["id"]] = Chem.MolToSmiles(m)
             if m and m.GetNumHeavyAtoms() <= 80:
                 mols[s["id"]] = m
     report = dict(schema="oxiranyl-research/1", project=p["name"], id=p["id"], revision=p["rev"],
@@ -259,7 +282,7 @@ def analyze(p, job):
     if job.get("scenario"):
         report["scenario"] = scenario(job["scenario"])
     if p["assays"]:
-        sar = series(p, job.get("reference") or p["assays"][0]["id"], job.get("descriptor","clogp"), job.get("counter",""))
+        sar = series(p, job.get("reference") or p["assays"][0]["id"], job.get("descriptor","clogp"), job.get("counter",""), graphs)
         structures(sar, mols)
         report["sar"] = sar
     hints = relationships(mols, selected["id"])
@@ -272,16 +295,19 @@ def analyze(p, job):
         result = next((r for r in reversed(p["results"]) if r["state"] == sid and r["kind"]=="bbb"),None)
         summary = result["summary"] if result else {}
         imported = bool(result and result.get("imported"))
-        if related and not imported and summary.get("score") is not None:
+        eligible = related and (sid == selected["id"] or hints.get(sid) in ("Same isomeric graph","Possible charge form"))
+        if eligible and not imported and summary.get("score") is not None:
             local.append(summary)
         forms.append(dict(state=sid,name=s["name"],canonical=s["canonical"],related=related,
                           suggestion=hints.get(sid,""),properties=s["properties"],warnings=s["warnings"],
-                          imported=imported, result=result["id"] if result else None, bbb=summary,
+                          eligible=eligible, sourceOverlap=(source_overlap or {}).get(sid), imported=imported, result=result["id"] if result else None, bbb=summary,
                           png=depict(mols[sid]) if sid in mols and (len(forms)<12 or sid==selected["id"]) else None))
+    calls = [x["label"] for x in local if x["label"] in ("Likely BBB+","Likely BBB−")]
+    forms.sort(key=lambda f:f["state"] != selected["id"])
     report.update(forms=forms, comparison=dict(count=len(local),
                   spread=max(x["score"] for x in local)-min(x["score"] for x in local) if len(local)>1 else None,
-                  disagreement=len({x["label"] for x in local})>1,
-                  limit="Latest local scores in the selected compound only. States are correlated. "
+                  deferred=len(local)-len(calls), disagreement=len(set(calls))>1 if len(calls)>1 else None,
+                  limit="Latest local scores for matching graphs or possible charge forms in this compound. States are correlated. "
                   "Scores are uncalibrated and cannot determine brain concentration or transport. "
                   "Check source overlap, fitting overlap and similarity separately. No pH weighting."))
     return report
@@ -301,6 +327,50 @@ def html(report):
         if isinstance(obj,list):
             return [compact(v) for v in obj]
         return obj
+    def display(v):
+        if v is None:
+            return "—"
+        return escape(f"{v:.4g}" if type(v) is float else str(v))
+
+    def table(title, headers, rows):
+        parts.append("<h2>"+escape(title)+"</h2><table><thead><tr>")
+        parts.extend("<th>"+escape(h)+"</th>" for h in headers)
+        parts.append("</tr></thead><tbody>")
+        for row in rows:
+            parts.append("<tr>"+"".join("<td>"+display(v)+"</td>" for v in row)+"</tr>")
+        parts.append("</tbody></table>")
+
+    parts.append("<style>table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.6em;"
+                 "border-bottom:1px solid #ddd;overflow-wrap:anywhere}th{background:#eff3f2}"
+                 "figure,tr{break-inside:avoid}p{line-height:1.5}h2{margin-top:1.6em}</style>")
+    parts.append("<p>Registry revision "+display(report["revision"])+" · Focus "+display(report["name"])+
+                 " · RDKit "+display(report["rdkit"])+"</p>")
+    if "sar" in report:
+        sar=report["sar"]
+        rows=sar["rows"]
+        parts.append("<p>"+display(sar["methods"])+"</p>")
+        primary=sar["context"]["target"]
+        parts.append("<p>Primary "+display(primary)+" · Countertarget "+display(sar["counter"] or None)+
+                     " · Spearman ρ "+display(sar["rho"])+"</p>")
+        table("Compared measurements",["State",sar["descriptor"],"Original","pActivity","Counter / primary"],
+              ((r["name"],r["x"],r["row"]["value"]+" "+r["row"]["unit"],r["y"],r["ratio"]) for r in rows))
+        if sar["pairs"]:
+            table("Structural comparisons",["A","B","Δp (B − A)","Tanimoto","Change","Candidate cliff"],
+                  ((rows[r["a"]]["name"],rows[r["b"]]["name"],r["delta"],r["tanimoto"],
+                    " → ".join(r["change"][1:]) if r["change"] else None,r["cliff"]) for r in sar["pairs"]))
+        if sar["exclusions"]:
+            table("Excluded observations",["State","Reason"],((r["name"],r["reason"]) for r in sar["exclusions"]))
+    if "scenario" in report:
+        d=report["scenario"]
+        parts.append("<h2>Ionization scenario</h2><p>"+display(d["mode"])+" · pKa "+display(d["pka"])+
+                     " ± "+display(d["span"])+" · Neutral logP "+display(d["logp"])+" · "+display(d["source"])+
+                     "</p><p>"+display(d["assumptions"])+"</p>")
+        table("At the specified pH",["pH","Neutral fraction","logD","Low","High"],
+              [[d["point"][k] for k in ("ph","neutral","logd","low","high")]])
+    table("BBB input sensitivity",["State","Status","Score","Similarity","Source overlap","Fit overlap","Imported"],
+          ((f["name"],f["bbb"].get("label") or f["bbb"].get("status","No result"),f["bbb"].get("score"),
+            f["bbb"].get("similarity"),f["sourceOverlap"],f["bbb"].get("usedForFit"),f["imported"]) for f in report["forms"]))
+    parts.append("<p>"+display(report["comparison"]["limit"])+"</p>")
     for label, section in (("SAR", report.get("sar",{}).get("rows",[])),("Chemical forms",report["forms"])):
         parts.append("<h2>"+label+"</h2>")
         for row in section:
@@ -310,6 +380,6 @@ def html(report):
             if row.get("png"):
                 parts.append('<figure><img alt="Structure" src="data:image/png;base64,'+row["png"]+
                              '"><figcaption>'+escape(text)+'</figcaption></figure>')
-    parts.append("<h2>Methods, provenance and results</h2><pre>"+
-                 escape(json.dumps(compact(report),ensure_ascii=False,indent=2,allow_nan=False))+"</pre>")
+    parts.append("<details><summary>Full provenance and data</summary><pre>"+
+                 escape(json.dumps(compact(report),ensure_ascii=False,indent=2,allow_nan=False))+"</pre></details>")
     return "".join(parts)

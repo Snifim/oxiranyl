@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.90.0 Mac development candidate · build 55** adds [Project research](docs/research-090.md). Try **My Projects → New SAR practice** for a fictional matched series. Compare chemical forms and saved BBB decisions, explore a one-site ionization scenario and link saved batch evidence to its docking pose. See the [design and limits](docs/research-090-spec.md) before upgrading a registry.
+
 **0.28.0 Mac development candidate · build 54** adds [My Projects](docs/projects-028.md). Keep structures, observations, local predictions and archived docking poses together. Start with **My Projects → Create project**. See the [build cycle](docs/build-cycle.md) for the standing development workflow. Independent review remains pending.
 
 **0.27.0 Mac development candidate · build 53** connects a selected custom docking pose with its [saved Solvent MD batches and evidence index](docs/study-evidence-027.md). Start in **Solvent MD → New batch → Choose saved study…**. Read the [scientific validation protocol](docs/scientific-validation.md) before interpreting results. Independent review remains pending.

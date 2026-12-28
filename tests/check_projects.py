@@ -1,6 +1,7 @@
 """Opt-in, offline Mac synthetic controls. Run in the packaged isolated interpreter."""
 from pathlib import Path
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -158,6 +159,8 @@ class Controls(unittest.TestCase):
             self.go("attach",text=raw)
         with self.assertRaisesRegex(ValueError,"changed"):
             self.go("attach",text=raw,origin=origin)
+        with self.assertRaisesRegex(ValueError,"only one destination"):
+            self.go("attach",text=raw,origin=origin,target=other)
         self.go("attach",text=raw,origin=self.go("open",state=other)["origin"])
         self.assertEqual(len(self.p["states"]),2)
         self.assertEqual(self.p["results"][0]["state"],other)
@@ -168,13 +171,16 @@ class Controls(unittest.TestCase):
             charge=r["charge"],smiles=r["smiles"],excluded=r["excluded"],pose=pose["id"],score=pose["score"])
         plan=dict(preparation="c"*64,formula=r["formula"],run=pose["run"],rank=pose["rank"])
         prep.update(plan)
-        row=dict(temperature=298,seed=42,status="Incomplete diagnostics",
+        row=dict(temperature=298,seed=42,status="Incomplete diagnostics",diagnostics={},
                  observed=dict(temperature=298,seed=42,samples=3))
         seed=next(x["seed"] for x in a["attempts"] if x["run"]==pose["run"])
         d=dict(schema="oxiranyl-study-evidence/1",scientificValidation="Unassessed",
                key="20261212-123456-abcdef1234",viewRevision="e"*64,
-               source=dict(model="docking",matched=True,dockingSeed=seed,preparationRecord=prep),
-               plan=dict(plan,model="docking",replicates=2,temperatures=[298],seed=42,intervals=2),
+               protocol=dict(revision=2,sha256="d"*64),createdUTC="2026-12-12T12:34:56+00:00",
+               originalBuild="0.28.0",analysisVersion="0.28.0",step=0,scope="Test index",
+               source=dict(model="docking",link="Matched",matched=True,dockingSeed=seed,preparationRecord=prep),
+               plan=dict(plan,model="docking",replicates=2,temperatures=[298],seed=42,intervals=2,steps=20,timestepFs=2,
+                         schema="oxiranyl-solvent/1",salt=100,equil=50,bar=1,friction=1,barostatSteps=12),
                scheduled=2,reportedComplete=1,observedRuns=1,issues=[],
                rows=[row,dict(temperature=298,seed=43,status="Pending")])
         for k,v in (("graphToPose",[]),("rank",999),("output","a"*64)):
@@ -182,9 +188,35 @@ class Controls(unittest.TestCase):
                 self.go("evidence",state=other,data=dict(d,source=dict(d["source"],preparationRecord=dict(prep,**{k:v}))))
         with self.assertRaises(ValueError):
             self.go("evidence",state=sid,data=d)
+        with self.assertRaisesRegex(ValueError,"pending"):
+            self.go("evidence",state=other,data=dict(d,rows=[row,dict(d["rows"][1],observed={})]))
+        with self.assertRaises(ValueError):
+            self.go("evidence",state=other,data=dict(d,plan=dict(d["plan"],timestepFs=4,barostatSteps=6)))
+        if binary:=os.environ.get("OXIRANYL_INDEX_TEST_BINARY"):
+            package=dict(archive=a,chemistry=dict(prep,histidines={}),key=d["key"],plan=d["plan"],createdUTC=d["createdUTC"])
+            cmd=[binary,"project_index_round_trip","--nocapture"]
+            result=subprocess.run(cmd,input=pr.encode(package),text=True,check=True,capture_output=True,
+                                  timeout=15,env={"OXIRANYL_SYNTHETIC_INDEX":"1"})
+            d=json.loads(result.stdout.split("INDEX=",1)[1].splitlines()[0])
+            self.assertEqual(d["source"]["preparationRecord"]["smiles"],r["smiles"])
         self.go("evidence",state=other,data=d)
         self.go("unpack",text=self.go("export")["download"])
         self.assertEqual(self.p["results"][1]["summary"]["statuses"],["Incomplete diagnostics","Pending"])
+
+    def test_unrelated_child_and_map_labels(self):
+        selected=self.go("import",filename="parent.smi",text="CCO")["selected"]
+        other=self.go("import",filename="other.smi",text="c1ccccc1",parent=selected)["selected"]
+        for sid in (selected,other):
+            self.go("bbb",state=sid)
+        r=self.go("analysis",state=selected)["analysis"]
+        self.assertEqual(r["comparison"]["count"],1)
+        self.assertIsNone(r["comparison"]["disagreement"])
+        self.assertFalse(r["forms"][1]["eligible"])
+        self.go("import",filename="mapped.smi",text="C[CH2:1]O")
+        self.go("import",filename="isotope.smi",text="C[13CH2]O")
+        r=self.go("analysis",state=selected)["analysis"]
+        self.assertEqual(len(r["forms"]),3)
+        self.assertEqual(r["forms"][-1]["suggestion"],"Same isomeric graph")
 
     def test_worker_roundtrip(self):
         script=props/"worker.py"

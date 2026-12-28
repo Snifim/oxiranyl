@@ -31,6 +31,50 @@ class Projects(unittest.TestCase):
         self.go("recover", version=2)
         self.assertEqual(self.p["notes"],"updated")
 
+    def test_migration_backup_is_readable_and_rollback_safe(self):
+        path=self.root/"registry.sqlite3"
+        with sqlite3.connect(path) as db:
+            db.execute("PRAGMA user_version=1")
+        db.close()
+        self.go("catalog")
+        self.assertFalse(list(self.root.glob("registry-before-*")))
+        with self.assertRaises(ValueError):
+            self.go("edit",name="")
+        with sqlite3.connect(path) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],1)
+        db.close()
+        self.assertFalse(list(self.root.glob("registry-before-*")))
+        self.go("edit",name="New")
+        self.go("recover",version=1)
+        self.assertEqual(self.p["name"],"Test")
+        with sqlite3.connect(path) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],2)
+        db.close()
+        backups=list(self.root.glob("registry-before-*"))
+        self.assertEqual(len(backups),1)
+        for copy in backups:
+            with sqlite3.connect(copy) as db:
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],1)
+                self.assertEqual(db.execute("select name from heads").fetchone()[0],"Test")
+            db.close()
+
+    def test_correct_observation_is_previewed_and_recoverable(self):
+        fake = {"title":"Mock","binding":{"record":0,"sourceSHA256":pr.digest("data"),"suffix":".mol"}}
+        with patch.object(pr,"source",return_value=[fake]):
+            sid=self.go("import",filename="mock.mol",text="data")["selected"]
+        row=dict(endpoint="Ki",state=sid,target="A",unit="nM",assay="Mock",qualifier="=",value="1",source="Demo")
+        self.go("measure",row=row,token=self.go("preview",row=row)["token"])
+        rev=self.p["rev"]
+        key=self.p["assays"][0]["id"]
+        row["value"]="2"
+        token=self.go("preview",row=row,replace=key)["token"]
+        with self.assertRaises(ValueError):
+            self.go("measure",row=row,token=token)
+        self.go("measure",row=row,replace=key,token=token)
+        self.assertEqual([a["row"]["value"] for a in self.p["assays"]],["2"])
+        self.go("recover",version=rev)
+        self.assertEqual(self.p["assays"][0]["row"]["value"],"1")
+
     def test_copy_archive(self):
         a = self.p["id"]
         self.go("archive")

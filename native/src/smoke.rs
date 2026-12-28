@@ -156,7 +156,7 @@ impl App {
             std::fs::File::create_new(&name).unwrap().write_all(&bytes).unwrap();
             println!("{} · {name}",self.adapter);
             t.pending=false;t.frames=0;t.step+=1;
-            if t.step==5{
+            if t.step==8{
                 self.capture=None;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }

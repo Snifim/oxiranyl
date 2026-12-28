@@ -137,6 +137,7 @@ pub(super) fn index(d: &J, archive: &J) -> J {
                 "preparation",
                 "pose",
                 "formula",
+                "smiles",
                 "charge",
                 "run",
                 "rank",
@@ -282,6 +283,35 @@ mod tests {
         json!({"key":"fixture","leg":4,"plan":{"model":"helix","temperatures":[298,350],
           "seed":42,"replicates":2,"steps":20,"intervals":2,"timestepFs":1},
           "viewRevision":"a".repeat(64),"runs":runs,"views":["excluded"],"build":"0.26.0"})
+    }
+    #[test]
+    fn project_index_round_trip() {
+        // The packaged Python control optionally passes its synthetic archive
+        // projection through this exact native exporter over a local pipe.
+        let mut d=fixture();
+        if std::env::var_os("OXIRANYL_SYNTHETIC_INDEX").is_some(){
+            let input:J=serde_json::from_reader(std::io::stdin().lock()).unwrap();
+            let src=&input["chemistry"];
+            d["chemistry"]=src.clone();
+            d["startingPose"]=src.clone();
+            for k in ["key","plan","createdUTC"] {d[k]=input[k].clone();}
+            d["step"]=0.into();
+            d["leg"]=1.into();
+            d["runs"].as_array_mut().unwrap().truncate(1);
+            d["runs"][0]["traces"]["ps"]=json!([0,0.02,0.04]);
+            d["runs"][0]["diagnostics"]=J::Null;
+            d["analysisVersion"]="0.28.0".into();
+            let result=index(&d,&input["archive"]);
+            assert_eq!(result["source"]["matched"],true);
+            assert_eq!(result["rows"][0]["status"],"Incomplete diagnostics");
+            println!("INDEX={}",result);
+        } else {
+            d["chemistry"]=json!({"smiles":"CCO","notes":[]});
+            d["plan"]["model"]="docking".into();
+            let result=index(&d,&J::Null);
+            assert_eq!(result["source"]["preparationRecord"]["smiles"],"CCO");
+            assert_eq!(result["source"]["matched"],false);
+        }
     }
     #[test]
     fn schedule_includes_unfinished_and_repeated_seeds_across_temperatures() {

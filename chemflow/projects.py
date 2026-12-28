@@ -302,7 +302,7 @@ def checked_evidence(p, state, d, get, skip=None):
     return summary
 
 
-def store(db, job):
+def store(db, job, before_upgrade=None):
     def put(text):
         key = digest(text)
         db.execute("INSERT OR IGNORE INTO blobs VALUES (?,?)", (key, text))
@@ -406,6 +406,7 @@ def store(db, job):
                   "This study is already registered.")
             request = job.get("origin")
             if job.get("target"):
+                check(request is None, "Select only one destination.")
                 request = links.origin(p, by_id(p["states"], job["target"]))
             selected = links.destination(p, spec, request)
             if not selected:
@@ -421,7 +422,14 @@ def store(db, job):
             change = "Saved historical evidence index · retain the local batch"
         elif op in ("analysis","report"):
             from . import research
-            report = research.analyze(p, job)
+            # Older summaries omit parent overlap. Read original result bytes
+            # without changing stored summaries or trusting imported decisions.
+            evidence = {}
+            for item in reversed(p["results"]):
+                if item["kind"] == "bbb" and item["state"] not in evidence:
+                    payload = decode(get(item["blob"]))
+                    evidence[item["state"]] = payload["overlap"].get("sourceParent")
+            report = research.analyze(p, job, evidence)
             if op == "analysis":
                 reply.update(analysis=report)
             else:
@@ -470,15 +478,21 @@ def store(db, job):
                 reply.update(download=text, filename=r["kind"]+"-"+r["id"][:8]+".json")
         elif op in ("preview","measure"):
             text = job["text"] if "text" in job else assay.write([job["row"]], spreadsheet=False)
-            rows = assay.parse(text, {s["id"]:s for s in p["states"]}, p["assays"])
-            token = digest(encode([key,p["rev"],text]))
+            previous = by_id(p["assays"],job["replace"]) if job.get("replace") else None
+            active = [a for a in p["assays"] if a is not previous]
+            rows = assay.parse(text, {s["id"]:s for s in p["states"]}, active)
+            if previous:
+                check("text" not in job and len(rows)==1 and rows[0]["state"]==previous["row"]["state"]
+                      and rows[0]!=previous["row"], "Correct a single observation on its original state.")
+            token = digest(encode([key,p["rev"],text,job.get("replace")]))
             if op == "preview":
-                reply.update(preview=rows, token=token)
+                reply.update(preview=rows, token=token, previous=previous)
             else:
                 check(job["token"] == token, "Preview the current values again.")
+                p["assays"]=active
                 for row in rows:
                     p["assays"].append(dict(id=uid(), created=timestamp(), row=row))
-                change = f"Added {len(rows)} measured rows"
+                change = ("Corrected measurement "+previous["id"] if previous else f"Added {len(rows)} measured rows")
         elif op == "csv":
             reply.update(download=assay.write([a["row"] for a in p["assays"]]), filename="measurements.csv")
         elif op == "registry":
@@ -497,6 +511,8 @@ def store(db, job):
     if op in ("pose","resolve"):
         reply["origin"] = links.origin(p, by_id(p["states"], reply["selected"]))
     if change:
+        if before_upgrade:
+            before_upgrade()
         db.execute("PRAGMA user_version=2")
         p.update(rev=p["rev"]+1, change=change, updated=timestamp())
         data = encode(p)
@@ -509,6 +525,27 @@ def store(db, job):
     history = [dict(rev=r, updated=t, change=c) for r,t,c in db.execute(
         "SELECT rev,updated,change FROM history WHERE pid=? ORDER BY rev DESC LIMIT 100", (p["id"],))]
     return dict(reply, current=p, history=history, catalog=catalog())
+
+
+def backup_v1(path):
+    # Called under BEGIN IMMEDIATE. A second reader sees the last committed v1.
+    stage = path.with_name("registry-v1-backup.partial")
+    # Only the migration writer can hold the lock. Reuse a regular staging file
+    # left by an interrupted migration, never an external link.
+    check(not stage.is_symlink(), "Invalid registry staging path.")
+    if stage.exists():
+        check(stage.is_file() and stage.stat().st_nlink == 1, "Invalid registry backup.")
+        stage.unlink()
+    stage.touch(mode=0o600, exist_ok=False)
+    try:
+        with closing(sqlite3.connect(path)) as source, closing(sqlite3.connect(stage)) as out:
+            source.backup(out)
+            check(out.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+                  and out.execute("PRAGMA user_version").fetchone()[0] == 1,
+                  "Could not verify the original registry backup.")
+        stage.rename(path.with_name("registry-before-v2-"+uid()+".sqlite3"))
+    finally:
+        stage.unlink(missing_ok=True)
 
 
 def dispatch(job, root):
@@ -531,7 +568,12 @@ def dispatch(job, root):
                 db.execute("CREATE TABLE heads(pid TEXT PRIMARY KEY, rev INTEGER, name TEXT, tags TEXT, archived INTEGER, count INTEGER)")
                 db.execute("CREATE TABLE blobs(sha TEXT PRIMARY KEY, data TEXT)")
                 db.execute("PRAGMA user_version=1")
-            result = store(db, job)
+            if version == 1 and job["op"] not in ("catalog","resolve","open","pose","download","original",
+                                                   "csv","registry","preview","export","analysis","report"):
+                # Keep uncommitted blob pages out of the v1 source file while the
+                # backup reader copies its last committed revision.
+                db.execute("PRAGMA cache_spill=OFF")
+            result = store(db, job, (lambda: backup_v1(path)) if version==1 else None)
             check(len(encode(result).encode()) < 95_000_000, "Result too large. Export individual records.")
             return result
     except sqlite3.Error:

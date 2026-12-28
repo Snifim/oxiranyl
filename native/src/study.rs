@@ -63,6 +63,8 @@ pub struct Wizard {
     original_sha: String,
     receptor: String,
     prepared: String,
+    #[serde(skip)]
+    pub(crate) origin: J,
     ligand: String,
     ligand_file: String,
     record: usize,
@@ -569,6 +571,7 @@ impl App {
             )
             .clicked()
         {
+            w.origin = self.projects.origin.clone();
             w.ligand = self.source.clone();
             w.ligand_file = self.file.clone();
             w.record = self.record;
@@ -580,6 +583,7 @@ impl App {
                     if text.lines().filter(|s| s.trim() == "$$$$").count() > 1 {
                         app.study.error = "Select a single record in Molecular Workspace first.".into();
                     } else {
+                        app.study.origin = J::Null;
                         app.study.ligand = text;
                         app.study.ligand_file = name;
                         app.study.record = 0;
@@ -590,6 +594,7 @@ impl App {
             });
         }
         if ui.button("Enter isomeric SMILES").clicked() {
+            w.origin = J::Null;
             w.ligand.clear();
             w.ligand_file = "Input.smi".into();
             w.record = 0;
@@ -740,6 +745,7 @@ impl App {
                 let block=p["block"].as_str().unwrap_or_default().to_string();
                 self.reference=Reference::capture(r,self.pose);
                 self.study.preview.clear();
+                self.study.origin=J::Null;
                 self.study.ligand=block;
                 self.study.ligand_file="ligand-variant.mol".into();
                 self.study.record=0;
@@ -883,6 +889,7 @@ impl App {
                 self.study.reuse = false;
                 self.study.reset = false;
                 self.study.invalidate();
+                self.study.origin=J::Null;
                 self.study.ligand.clear();
                 self.study.ligand_file.clear();
                 self.study.record = 0;

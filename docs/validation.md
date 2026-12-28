@@ -1,5 +1,7 @@
 # Research controls and release gates
 
+The [0.90.0 controls and boundaries](research-090-spec.md) cover synthetic data handling and reporting. Form sensitivity, SAR screens and archived batch links cannot establish prospective accuracy, thermodynamic affinity or simulation convergence.
+
 ## Information boundary
 
 Only public material, synthetic fixtures, software and approved public reports belong in this development tree. The path sits inside OneDrive. Do not use it for compounds under investigation, private raw data, methods, outputs, credentials, or links into confidential storage. The ignore rules only reduce accidental tracking. They cannot prevent cloud synchronization or access.

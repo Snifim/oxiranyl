@@ -36,6 +36,15 @@ def evidence(d, raw):
           and d["scientificValidation"] == "Unassessed" and d["source"]["matched"] is True
           and re.fullmatch(r"[0-9]{8}-[0-9]{6}-[a-f0-9]{10}", d["key"])
           and re.fullmatch("[0-9a-f]{64}", d["viewRevision"]), "Use a saved, matched docking batch.")
+    fields = ("schema protocol key createdUTC originalBuild analysisVersion viewRevision plan step source "
+              "scheduled reportedComplete observedRuns issues rows scientificValidation scope")
+    check(set(d) == set(fields.split()) and d["protocol"]["revision"] == 2
+          and set(d["protocol"]) == {"revision","sha256"}
+          and re.fullmatch("[a-f0-9]{64}",d["protocol"]["sha256"])
+          and all(re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", d[k]) for k in ("originalBuild","analysisVersion"))
+          and isinstance(d["createdUTC"],str) and d["createdUTC"]
+          and set(d["source"]) == {"model","preparationRecord","matched","dockingSeed","link"},
+          "Incomplete batch provenance.")
     a = restore(raw)
     r = a["review"]
     c = d["source"]["preparationRecord"]
@@ -57,21 +66,31 @@ def evidence(d, raw):
           and d["issues"] == [] and type(p["replicates"]) is int and 1 <= p["replicates"] <= 4
           and 1 <= len(p["temperatures"]) <= 2 and len(set(p["temperatures"])) == len(p["temperatures"]),
           "Batch schedule is inconsistent or empty.")
+    from .dynamics.solvent_runs import plan_for
+    check(encode(plan_for(p)) == encode(p), "Invalid simulation schedule or mass settings.")
+    check(set(c) <= set(expected) | {"preparation","histidines","pose","field","terms","warnings",
+                                     "notes","runtime","ambertools","rdkit"}, "Unknown preparation fields.")
     schedule = [(t,p["seed"]+i) for t in p["temperatures"] for i in range(p["replicates"])]
     check(schedule == [(row["temperature"],row["seed"]) for row in d["rows"]], "Wrong run order.")
     statuses = []
     for i, row in enumerate(d["rows"]):
         status = "Pending"
         if i < n:
+            check(set(row) == {"temperature","seed","status","observed","diagnostics"}
+                  and set(row["observed"]) == {"temperature","seed","samples"}, "Invalid run fields.")
             obs = row["observed"]
             check((obs["temperature"], obs["seed"]) == schedule[i] and obs["samples"] == p["intervals"]+1,
                   "Mismatched run or sample count.")
             diag = row.get("diagnostics") or {}
+            check(set(diag) <= {"flags","tailSamples","tailMeanK","tailMeanBar","densityChangePct",
+                               "offsetK","halfChangeK"}, "Unknown diagnostics.")
             flags = diag.get("flags")
             valid = diag.get("tailSamples") == 5 and isinstance(flags, list) and all(
                 type(x) is str and x for x in flags) and all(type(diag.get(k)) in (int,float)
                 for k in ("tailMeanK","tailMeanBar","densityChangePct","offsetK","halfChangeK"))
             status = "Incomplete diagnostics" if not valid else ("Review flags" if flags else "Recorded")
+        else:
+            check(set(row) == {"temperature","seed","status"}, "A pending run cannot contain observations.")
         check(status == row["status"], "Diagnostics do not support the displayed status.")
         statuses.append(status)
     return dict(archive=c["archive"], pose=c["pose"], run=c["run"], rank=c["rank"], key=d["key"],

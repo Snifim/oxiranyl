@@ -52,6 +52,20 @@ class Research(unittest.TestCase):
             assay.validate(dict(row(0),material=""),states)
 
     def test_html(self):
-        h=r.html(dict(project="<script>",forms=[],warning="Mock",value="</pre>"))
+        h=r.html(dict(project="<script>",forms=[],warning="Mock",value="</pre>",name="A",rdkit="Mock",revision=1,comparison=dict(limit="Test")))
         self.assertNotIn("<script>",h)
         self.assertIn("&lt;/pre&gt;",h)
+
+    def test_identical_graphs_and_unusable_pair(self):
+        p=dict(states=[],assays=[])
+        for i in range(3):
+            sid=str(i)
+            p["states"].append(dict(id=sid,name=sid,compound=sid,warnings=["warn"] if i==2 else [],properties=dict(clogp=i)))
+            for target in ("A","B"):
+                row=dict.fromkeys(assay.FIELDS,"")
+                row.update(dict.fromkeys(r.CONTEXT,"mock"))
+                row.update(endpoint="IC50",value=str(10**i),unit="nM",state=sid,scope="state",target=target,qualifier="=")
+                p["assays"].append(dict(id=target+sid,row=row))
+        out=r.series(p,"A0","clogp","B",dict.fromkeys("01","CCO"))
+        self.assertEqual(out["rows"],[])
+        self.assertEqual(len(out["exclusions"]),6)

@@ -1553,6 +1553,9 @@ impl eframe::App for App {
             ui.label("Choose View sample in 3D. Original, Centered and Best fit move the violet reference only. The recorded pose stays in the protein frame. Follow ligand moves the camera. Use Fit both to judge displacement in context.");
             ui.label("Docking → Ligand strain and torsions measures an isolated ligand. Pick an axis to scan, then drag across the plot. Compare contacts has Cation–π and Mixed filters. Solvent MD → Summary links back to a matching loaded archive.");
             ui.label("Atom analysis → Pin sample, advance one frame, then Freeze partners. The two middle rows move one partner while holding the other at the reference. They are coordinate substitutions only.");
+            ui.label("My Projects → New SAR practice creates a separate fictional series. Choose Compare series, then pick a point. Use this state opens its registry entry. Open Switch project to create or select another project.");
+            ui.label("Measurements can describe one state or the whole compound. Include the material, assay, species, construct, conditions, time and source. SAR lists exclusions and compares exact compatible observations.");
+            ui.label("Ionization shows a one-site scenario from your own inputs. BBB forms compares saved predictions and separates similarity from overlap. Export research report includes the entire project. Keep the portable snapshot for recovery.");
             ui.label("My Projects → Create project keeps your molecular records, measured rows and portable docking archives together. Open a saved pose in Studies and use Linked batches to return to solvent results. Project & history exports a snapshot or restores a revision.");
             ui.label("Solvent MD → Local studies reopens a saved batch. Select a Summary row for temperature and density checks. A short run cannot establish equilibrium. Motion → Fragments & RMSF shows fragment RMSD from the input pose and atomic fluctuations about each atom’s mean.");
             ui.label("New batch uses 1 fs by default. Switching to 2 fs keeps preset durations and sample times. The experimental 4 fs option changes solute hydrogen masses and requires separate consent. Compare against 1 fs before interpreting changes.");
@@ -1686,7 +1689,16 @@ impl eframe::App for App {
                             9 => self.projects_ui(ui),
                             2 => self.properties(ui),
                             3 => self.sheet.show(ui, &mut self.jobs),
-                            4 => lab::assays(ui, false, &self.d.sar),
+                            4 => {
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.button("Open project SAR").clicked() {
+                                        self.destination(14);
+                                        self.projects.series();
+                                    }
+                                    ui.weak("Compare your recorded observations. Published examples below stay separate.");
+                                });
+                                lab::assays(ui, false, &self.d.sar)
+                            },
                             5 => self.bbb_page(ui),
                             6 => {
                                 self.dashboard.controls(ui,&mut self.jobs);

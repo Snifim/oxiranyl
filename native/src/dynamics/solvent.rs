@@ -1000,6 +1000,12 @@ mod timestep_tests {
 }
 
 impl Study {
+    pub(crate) fn project_evidence(&self, archive: &J, pose: usize) -> Result<J, &'static str> {
+        if self.worker_active() {return Err("Wait for the batch to finish loading.");}
+        if self.project_pose(archive)? != pose {return Err("Select the exact starting pose of the open batch.");}
+        Ok(evidence::index(&self.result, archive))
+    }
+
     pub(crate) fn project_archive(&self) -> J {
         self.result["startingPose"]["archive"].clone()
     }

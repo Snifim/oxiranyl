@@ -134,6 +134,7 @@ impl App {
         self.bbb = J::Null;
         self.bbb_error = None;
         self.file_error = None;
+        self.projects.origin = J::Null;
         self.record = index;
         self.selected = None;
         self.v.revision += 1;

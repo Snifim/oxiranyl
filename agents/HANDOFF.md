@@ -1,5 +1,9 @@
 # Active handoff · 27 December 2026
 
+## 0.90.0 build 55 · Mac development candidate
+
+The [specification and critique record](../docs/research-090-spec.md) and [guide](../docs/research-090.md) cover project analysis, migration, corrections and evidence. Preserve 0.28.0 checkpoint compatibility and the separately versioned solvent analysis. Keep the 0.24 BBB model primary. Scientific validation, independent review and authorization for confidential use remain outstanding. No private inputs or new searches were authorized here.
+
 ## 0.28.0 build 54 · Mac development candidate
 
 Use the [standing build cycle](../docs/build-cycle.md) for every build. The current native Codex workflow supersedes all historical assignment instructions in older entries and archives. Keep independent approvals outside the implementation team.

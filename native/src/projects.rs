@@ -1,11 +1,17 @@
 //! Registry requests never share the docking reply queue. The worker owns all disk paths.
 use super::*;
 use serde_json::json;
+mod research;
 use std::sync::mpsc;
 
 #[derive(Default)]
 pub(crate) struct Projects {
     data: J,
+    pub(crate) origin: J,
+    research: research::Analysis,
+    cancel: Option<jobs::Cancel>,
+    confirm: J,
+    manage: bool,
     rx: Option<mpsc::Receiver<Result<J, String>>>,
     status: String,
     selected: String,
@@ -101,11 +107,23 @@ impl Projects {
             self.compare = "bravo".into();
         }
         self.page = page;
+        if page >= 5 {
+            self.research.sample(&mut self.data["current"]);
+        }
+    }
+    pub(crate) fn series(&mut self) {
+        self.page = 5;
     }
     pub(crate) fn compounds(&mut self) {
         self.page = 0;
     }
     fn send(&mut self, mut job: J) {
+        if matches!(val(&job["op"]), "attach" | "evidence") && job["confirmed"] != true {
+            job["project"] = self.data["current"]["id"].clone();
+            job["rev"] = self.data["current"]["rev"].clone();
+            self.confirm = job;
+            return;
+        }
         if job["op"] == "preview" {
             self.preview = J::Null;
         }
@@ -120,10 +138,16 @@ impl Projects {
         }
         let (tx, rx) = mpsc::channel();
         self.rx = Some(rx);
+        let cancel = jobs::Cancel::default();
+        self.cancel = matches!(
+            val(&job["op"]),
+            "analysis" | "report" | "export" | "preview"
+        )
+        .then(|| cancel.clone());
         self.status = "Working locally…".into();
         std::thread::spawn(move || {
             let preview = (job["op"] == "preview").then(|| job.clone());
-            let reply = jobs::invoke_task(job, None, Default::default()).map(|mut value| {
+            let reply = jobs::invoke_task(job, None, cancel).map(|mut value| {
                 if let Some(request) = preview {
                     value["request"] = request;
                 }
@@ -134,6 +158,7 @@ impl Projects {
     }
 
     fn choose(&mut self, id: &str) {
+        self.research = Default::default();
         self.selected = id.into();
         let s = list(&self.data["current"]["states"])
             .iter()
@@ -148,6 +173,10 @@ impl Projects {
         let select = val(&r["selected"]).to_string();
         let op = val(&r["op"]).to_string();
         self.status = val(&r["message"]).to_string();
+        if op == "analysis" {
+            self.research.accept(r["analysis"].take());
+            return;
+        }
         if op == "preview" {
             self.preview = r;
             self.status = "Check all rows before saving.".into();
@@ -161,7 +190,9 @@ impl Projects {
             self.status = dialogs::save_owned(val(&r["filename"]), bytes.as_bytes().to_vec());
             return;
         }
+        let requested_series = self.page == 5 && self.data["current"].is_null();
         if changed || op == "recover" {
+            self.manage = false;
             self.compare.clear();
             self.compare_search.clear();
             self.search.clear();
@@ -185,6 +216,9 @@ impl Projects {
             self.page = 2;
             self.search.clear();
         }
+        if changed || self.data["current"]["rev"] != r["current"]["rev"] {
+            self.research = Default::default();
+        }
         self.data = r.take();
         let states = list(&self.data["current"]["states"]);
         let next = if !select.is_empty() {
@@ -200,6 +234,9 @@ impl Projects {
         {
             self.choose(&next);
         }
+        if requested_series || op == "practice" {
+            self.page = 5;
+        }
         self.preview = J::Null;
     }
 
@@ -209,8 +246,18 @@ impl Projects {
         let current = p["id"].is_string();
         ui.horizontal_wrapped(|ui| {
             ui.heading("My Projects");
+            if current && ui.selectable_label(self.manage, "Switch project").clicked() {
+                self.manage = !self.manage;
+            }
             if ui.button("Refresh").clicked() {
                 job = json!({"op":"catalog"});
+            }
+            if ui
+                .button("New SAR practice")
+                .on_hover_text("Create a separate project with fictional observations")
+                .clicked()
+            {
+                job = json!({"op":"practice","name":"SAR practice · fictional data"});
             }
             if ui.button("Import snapshot…").clicked() {
                 job = json!({"pick":"unpack"});
@@ -223,55 +270,57 @@ impl Projects {
         if !self.status.is_empty() {
             ui.label(&self.status);
         }
-        ui.add_space(6.);
-        ui.horizontal_wrapped(|ui| {
-            ui.add(
-                egui::TextEdit::singleline(&mut self.new_name)
-                    .hint_text("New project name")
-                    .desired_width(200.),
-            );
-            if ui
-                .add_enabled(
-                    !self.new_name.trim().is_empty(),
-                    egui::Button::new("Create project"),
-                )
-                .clicked()
-            {
-                job = json!({"op":"create","name":self.new_name});
-            }
-            ui.checkbox(&mut self.archived, "Include archived");
-        });
-        if list(&self.data["catalog"]).len() > 4 {
-            ui.add(
-                egui::TextEdit::singleline(&mut self.project_search)
-                    .hint_text("Find project or tag"),
-            );
-        }
-        ui.horizontal_wrapped(|ui| {
-            let q = self.project_search.trim().to_lowercase();
-            for row in list(&self.data["catalog"]) {
-                if (row["archived"] == true && !self.archived) || !matches_state(row, &q) {
-                    continue;
-                }
-                let title = format!(
-                    "{}  ·  {}  {}",
-                    val(&row["name"]),
-                    row["count"],
-                    if row["archived"] == true {
-                        "Archived"
-                    } else {
-                        ""
-                    }
+        if !current || self.manage {
+            ui.add_space(6.);
+            ui.horizontal_wrapped(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.new_name)
+                        .hint_text("New project name")
+                        .desired_width(200.),
                 );
                 if ui
-                    .selectable_label(row["id"] == p["id"], title)
-                    .on_hover_text(val(&row["id"]))
+                    .add_enabled(
+                        !self.new_name.trim().is_empty(),
+                        egui::Button::new("Create project"),
+                    )
                     .clicked()
                 {
-                    job = json!({"op":"catalog","project":row["id"]});
+                    job = json!({"op":"create","name":self.new_name});
                 }
+                ui.checkbox(&mut self.archived, "Include archived");
+            });
+            if list(&self.data["catalog"]).len() > 4 {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.project_search)
+                        .hint_text("Find project or tag"),
+                );
             }
-        });
+            ui.horizontal_wrapped(|ui| {
+                let q = self.project_search.trim().to_lowercase();
+                for row in list(&self.data["catalog"]) {
+                    if (row["archived"] == true && !self.archived) || !matches_state(row, &q) {
+                        continue;
+                    }
+                    let title = format!(
+                        "{}  ·  {}  {}",
+                        val(&row["name"]),
+                        row["count"],
+                        if row["archived"] == true {
+                            "Archived"
+                        } else {
+                            ""
+                        }
+                    );
+                    if ui
+                        .selectable_label(row["id"] == p["id"], title)
+                        .on_hover_text(val(&row["id"]))
+                        .clicked()
+                    {
+                        job = json!({"op":"catalog","project":row["id"]});
+                    }
+                }
+            });
+        }
         if !current {
             ui.add_space(15.);
             ui.strong("Create or select a project to begin");
@@ -282,7 +331,7 @@ impl Projects {
         ui.horizontal_wrapped(|ui| {
             ui.heading(val(&p["name"]));
             ui.weak(format!(
-                "v{}   ·   {} states   ·   {} observations   ·   {} results",
+                "v{}   ·   States {}   ·   Observations {}   ·   Results {}",
                 p["rev"],
                 list(&p["states"]).len(),
                 list(&p["assays"]).len(),
@@ -299,6 +348,9 @@ impl Projects {
                 "Studies",
                 "Measurements",
                 "Project & history",
+                "SAR",
+                "Ionization",
+                "BBB forms",
             ]
             .iter()
             .enumerate()
@@ -361,6 +413,20 @@ impl Projects {
                         job = json!({"keep":true});
                     }
                 });
+                if !self.selected.is_empty() {
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.button("Attach to selected state…").clicked() {
+                            job = json!({"pick":"attach","target":self.selected});
+                        }
+                        if ui
+                            .add_enabled(docked, egui::Button::new("Link open MD batch"))
+                            .on_hover_text("Open the exact source pose and its saved batch first")
+                            .clicked()
+                        {
+                            job = json!({"link":true,"state":self.selected});
+                        }
+                    });
+                }
                 ui.weak("Portable v3 archives include their ligand. Trajectories stay in Local studies on this Mac.");
             }
         }
@@ -396,6 +462,17 @@ impl Projects {
             }
         });
         let writable = p["archived"] != true;
+        if self.page >= 5 {
+            self.research.show(ui, p, s, self.page, &mut job);
+            if let Some(id) = job["select_state"].as_str() {
+                let index = self.research.reference_id();
+                self.search.clear();
+                self.choose(id);
+                self.research.restore_reference(index);
+                self.page = 0;
+            }
+            return job;
+        }
         match self.page {
             0 => {
                 ui.horizontal_wrapped(|ui| {
@@ -529,9 +606,10 @@ impl Projects {
             .max_height(124.)
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    for s in list(&self.data["current"]["states"])
+                    for (i, s) in list(&self.data["current"]["states"])
                         .iter()
-                        .filter(|s| matches_state(s, &q))
+                        .enumerate()
+                        .filter(|(_, s)| matches_state(s, &q))
                     {
                         let count = list(&self.data["current"]["results"])
                             .iter()
@@ -542,8 +620,7 @@ impl Projects {
                         } else {
                             String::new()
                         };
-                        let title =
-                            format!("{}  ·  {}{}", val(&s["name"]), short(&s["id"]), suffix);
+                        let title = format!("{}  ·  #{}{}", val(&s["name"]), i + 1, suffix);
                         if ui
                             .selectable_label(s["id"] == self.selected, title)
                             .on_hover_text(val(&s["canonical"]))
@@ -678,18 +755,18 @@ const DESCRIPTORS: &[(&str, &str)] = &[
 
 fn results(ui: &mut Ui, p: &J, s: &J, studies: bool, job: &mut J) {
     let mut count = 0;
-    for r in list(&p["results"])
-        .iter()
-        .rev()
-        .filter(|r| r["state"] == s["id"] && (r["kind"] == "study") == studies)
-    {
+    for r in list(&p["results"]).iter().rev().filter(|r| {
+        r["state"] == s["id"] && (r["kind"] == "study" || r["kind"] == "evidence") == studies
+    }) {
         count += 1;
         let d = &r["summary"];
         let imported = r["imported"] == true;
         ui.push_id(val(&r["id"]), |ui| {
             ui.group(|ui| {
                 ui.horizontal_wrapped(|ui| {
-                    if studies {
+                    if r["kind"]=="evidence" {
+                        ui.strong(format!("Saved MD index   ·   Run {}   ·   Pose {}",d["run"],d["rank"]));
+                    } else if studies {
                         ui.strong(format!("Docking · {} poses", list(&d["poses"]).len()));
                     } else if r["kind"] == "bbb" {
                         ui.strong(format!(
@@ -712,7 +789,16 @@ fn results(ui: &mut Ui, p: &J, s: &J, studies: bool, job: &mut J) {
                 if imported {
                     ui.weak("Imported record · integrity checked, origin unverified");
                 }
-                if studies {
+                if r["kind"]=="evidence" {
+                    ui.label(format!("{}   ·   {} complete   ·   {}",val(&d["key"]),d["complete"],
+                        list(&d["statuses"]).iter().map(val).collect::<Vec<_>>().join("  ·  ")));
+                    ui.weak("Historical only. Reopen the pose and check Linked batches for current diagnostics.");
+                    if let Some(parent)=list(&p["results"]).iter().find(|item|item["kind"]=="study"&&item["summary"]["archive"]==d["archive"]){
+                        if ui.button("Reopen source pose").clicked(){
+                            *job=json!({"op":"pose","id":parent["id"],"pose":d["pose"]});
+                        }
+                    }
+                } else if studies {
                     ui.weak(format!(
                         "Archive {}   ·   Receptor {}   ·   Vina score in kcal/mol",
                         short(&d["archive"]),
@@ -790,10 +876,15 @@ fn observation(ui: &mut Ui, r: &J) {
             val(&r["assay"]),
             val(&r["source"])
         ));
-        ui.weak(short(&r["state"]));
+        ui.weak(if r["scope"] == "compound" {
+            "Whole compound"
+        } else {
+            "Specific state"
+        });
     });
     ui.label(
         [
+            "material",
             "species",
             "construct",
             "conditions",
@@ -806,7 +897,7 @@ fn observation(ui: &mut Ui, r: &J) {
         ]
         .iter()
         .filter(|k| !val(&r[**k]).is_empty())
-        .map(|k| format!("{} {}", k, val(&r[*k])))
+        .map(|k| format!("{} {}", k.replace('_', " "), val(&r[*k])))
         .collect::<Vec<_>>()
         .join("  ·  "),
     );
@@ -827,11 +918,16 @@ fn measurements(ui: &mut Ui, p: &J, s: &J, draft: &mut J, preview: &mut J, job: 
     if preview["token"].is_string() {
         ui.group(|ui| {
             ui.strong(format!(
-                "Review {} measurements",
+                "Measurements to review · {}",
                 list(&preview["preview"]).len()
             ));
             if let Some(filename) = preview["request"]["filename"].as_str() {
                 ui.label(filename);
+            }
+            if preview["previous"].is_object() {
+                ui.strong("Earlier value · retained in project history");
+                observation(ui, &preview["previous"]["row"]);
+                ui.strong("Replacement");
             }
             for r in list(&preview["preview"]) {
                 if let Some(state) = list(&p["states"]).iter().find(|t| t["id"] == r["state"]) {
@@ -851,9 +947,28 @@ fn measurements(ui: &mut Ui, p: &J, s: &J, draft: &mut J, preview: &mut J, job: 
             });
         });
     } else if p["archived"] != true {
-        ui.label("Required fields");
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Measured material");
+            let mut whole = draft["scope"] == "compound";
+            ui.selectable_value(&mut whole, false, "Specific state");
+            ui.selectable_value(&mut whole, true, "Whole compound");
+            draft["scope"] = if whole { "compound" } else { "state" }.into();
+        });
+        if draft["scope"] == "compound" {
+            ui.weak("This state supplies the descriptors. The measurement belongs to the compound once.");
+        }
+        if draft["replace"].is_string() {
+            ui.horizontal_wrapped(|ui| {
+                ui.strong("Correcting a measurement");
+                if ui.button("Cancel correction").clicked() {
+                    *draft = json!({"state":s["id"],"qualifier":"="});
+                }
+            });
+        }
+        ui.label("Use the same material and fill in SAR context for comparisons.");
         ui.horizontal_wrapped(|ui| {
             for (k, l) in [
+                ("material", "Material / form"),
                 ("endpoint", "Endpoint"),
                 ("qualifier", "Qualifier"),
                 ("value", "Value"),
@@ -865,7 +980,7 @@ fn measurements(ui: &mut Ui, p: &J, s: &J, draft: &mut J, preview: &mut J, job: 
                 field(ui, draft, k, l, false);
             }
         });
-        ui.collapsing("Conditions, replicates and uncertainty", |ui| {
+        ui.collapsing("SAR context, replicates and uncertainty", |ui| {
             ui.horizontal_wrapped(|ui| {
                 for (k, l) in [
                     ("species", "Species"),
@@ -883,7 +998,7 @@ fn measurements(ui: &mut Ui, p: &J, s: &J, draft: &mut J, preview: &mut J, job: 
             field(ui, draft, "notes", "Notes", true);
         });
         if ui.button("Preview observation").clicked() {
-            *job = json!({"op":"preview","row":draft});
+            *job = json!({"op":"preview","row":draft,"replace":draft["replace"]});
         }
     }
     ui.separator();
@@ -891,7 +1006,16 @@ fn measurements(ui: &mut Ui, p: &J, s: &J, draft: &mut J, preview: &mut J, job: 
         .iter()
         .filter(|r| r["row"]["state"] == s["id"])
     {
-        observation(ui, &r["row"]);
+        ui.push_id(val(&r["id"]), |ui| {
+            observation(ui, &r["row"]);
+            if p["archived"] != true
+                && !preview["token"].is_string()
+                && ui.button("Correct observation").clicked()
+            {
+                *draft = r["row"].clone();
+                draft["replace"] = r["id"].clone();
+            }
+        });
     }
 }
 
@@ -914,6 +1038,7 @@ impl App {
                 "attach" => (&["json"], 64_000_000),
                 _ => (&["mol", "sdf", "cdxml", "smi"], 8 * 1024 * 1024),
             };
+            let target = job["target"].clone();
             let project = self.projects.data["current"]["id"].clone();
             let rev = self.projects.data["current"]["rev"].clone();
             pick(ext, limit, move |app, result| match result {
@@ -922,7 +1047,7 @@ impl App {
                         && app.projects.data["current"]["rev"] == rev =>
                 {
                     app.projects
-                        .send(json!({"op":op,"filename":name,"text":text}))
+                        .send(json!({"op":op,"filename":name,"text":text,"target":target}))
                 }
                 Ok(_) => app.projects.status = "Project changed. Pick the file again.".into(),
                 Err(e) => app.projects.status = e,
@@ -930,9 +1055,25 @@ impl App {
             return;
         }
         if job["keep"] == true && docked {
-            job = json!({"op":"attach","text":self.jobs.custom.to_string()});
+            job = json!({"op":"attach","text":self.jobs.custom.to_string(),"origin":self.study.origin});
+        } else if job["link"] == true && docked {
+            match self
+                .motion
+                .solvent
+                .project_evidence(&self.jobs.custom, self.pose)
+            {
+                Ok(data) => {
+                    job = json!({"op":"evidence","data":data,"state":self.projects.selected})
+                }
+                Err(e) => self.projects.status = e.into(),
+            }
         } else if job["capture"] == true && workspace.is_some() {
             job = json!({"op":"import","filename":self.file,"text":self.source,"record":self.record,"parent":job["parent"]});
+        }
+        if let Some(cancel) = &self.projects.cancel {
+            if ui.button("Cancel project task").clicked() {
+                cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
         }
         if job["op"].is_string() {
             self.projects.send(job);
@@ -957,6 +1098,7 @@ impl App {
                 Ok(value) => value,
             };
             self.projects.rx = None;
+            self.projects.cancel = None;
             match reply {
                 Ok(r) => self.projects.accept(r),
                 Err(e) => {
@@ -966,6 +1108,50 @@ impl App {
                     }
                 }
             }
+        }
+        if self.projects.confirm.is_object() {
+            let pending = &self.projects.confirm;
+            let p = &self.projects.data["current"];
+            if pending["project"] != p["id"] || pending["rev"] != p["rev"] {
+                self.projects.confirm = J::Null;
+                self.projects.status = "Project changed. Choose the source again.".into();
+                return;
+            }
+            let sid = if pending["target"].is_string() {
+                &pending["target"]
+            } else if pending["state"].is_string() {
+                &pending["state"]
+            } else {
+                &pending["origin"]["state"]
+            };
+            let mut keep = false;
+            let mut cancel = false;
+            let dialog=egui::Modal::new("project-destination".into()).show(ctx,|ui|{
+                ui.set_width(365f32.min(ctx.screen_rect().width()-40.));
+                ui.heading(if pending["op"]=="evidence" {"Link saved batch?"} else {"Keep docking archive?"});
+                ui.strong(format!("{}  ·  v{}", val(&p["name"]),p["rev"]));
+                if let Some(state)=list(&p["states"]).iter().find(|s|s["id"]==*sid){
+                    ui.label(format!("{}   ·   Record {}",val(&state["name"]),state["binding"]["record"].as_u64().unwrap_or(0)+1));
+                    ui.weak(val(&state["canonical"]));
+                }else{
+                    ui.label("Reuse a unique exact input or register a new state. Multiple matches need an explicit selection.");
+                }
+                if pending["op"]=="evidence" {
+                    ui.label("This keeps a historical index. Retain the actual batch on this Mac.");
+                }
+                ui.horizontal_wrapped(|ui|{
+                    cancel=ui.button("Cancel").clicked();
+                    keep=ui.button("Save to project").clicked();
+                });
+            });
+            if cancel || dialog.should_close() {
+                self.projects.confirm = J::Null;
+            } else if keep {
+                let mut request = self.projects.confirm.take();
+                request["confirmed"] = true.into();
+                self.projects.send(request);
+            }
+            return;
         }
         if self.projects.pending.is_null() {
             return;
@@ -1042,6 +1228,7 @@ impl App {
                 .take()
                 .ok_or("Preview expired. Choose the record again.")?;
             self.install_document(name, text, index, doc);
+            self.projects.origin = r["origin"].clone();
             self.inspector = true;
             self.tab = match val(&r["destination"]) {
                 "properties" => 2,
@@ -1080,6 +1267,7 @@ impl App {
             };
             self.return_to_custom_study();
             self.study_reply("study_restore", a);
+            self.study.origin = r["origin"].clone();
             self.pose = pose;
             self.heatmap = false;
             self.v.revision += 1;
@@ -1114,7 +1302,7 @@ mod tests {
                     requests.push(r);
                 }
             };
-            panel.click("State B  ·  bravo", &mut draw);
+            panel.click("State B  ·  #2", &mut draw);
             panel.click("Workspace", &mut draw);
             panel.click("Studies", &mut draw);
             panel.click("Add docking archive…", &mut draw);
@@ -1130,6 +1318,37 @@ mod tests {
         }
     }
 
+    #[test]
+    fn project_research_controls_and_destinations() {
+        for (width, scale) in [(435., 1.25), (1050., 1.)] {
+            let mut view = fixture();
+            view.sample_page(5);
+            let mut panel = Panel::new(width);
+            panel.scale(scale);
+            let mut requests = Vec::new();
+            let mut draw = |ui: &mut Ui| {
+                let r = view.draw(ui, None, false);
+                if !r.is_null() {
+                    requests.push(r);
+                }
+            };
+            panel.click("Compare series", &mut draw);
+            panel.click("BBB forms", &mut draw);
+            panel.click("Compare saved forms", &mut draw);
+            panel.click("Ionization", &mut draw);
+            panel.click("Calculate scenario", &mut draw);
+            assert_eq!(requests.len(), 3);
+            assert!(requests
+                .iter()
+                .all(|r| r["op"] == "analysis" && r["state"] == "alpha"));
+            assert_eq!(requests[2]["scenario"]["mode"], "acid");
+            view.send(json!({"op":"attach","text":"example"}));
+            assert!(view.rx.is_none());
+            assert_eq!(view.confirm["project"], "p");
+            view.choose("bravo");
+            assert!(view.research.empty());
+        }
+    }
     #[test]
     fn preview_clears_on_switch_or_replacement_and_restore_waits() {
         let mut view = fixture();

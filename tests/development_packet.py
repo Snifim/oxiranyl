@@ -1,7 +1,6 @@
 """Inspect one clean local software run. No signatures, approvals or gate changes."""
 import argparse
-from datetime import datetime, timedelta
-import platform
+from datetime import datetime
 import json
 from pathlib import Path
 import re
@@ -9,6 +8,7 @@ import subprocess
 import tomllib
 
 import review_gate
+from review_gate import check_rendering, inventory
 import standard_suite
 from verify_phase1 import ROOT, git, require, sha, snapshot
 
@@ -68,39 +68,6 @@ def corroborate_log(root, run):
     return check_log(current.decode(), run, root.relative_to(ROOT).as_posix())
 
 
-def check_environment(run):
-    require(type(run["schema"]) is int and type(run["passed"]) is int and
-            run["python"] == platform.python_version() and
-            run["platform"] == [platform.system(), platform.release(), platform.machine()],
-            "Unexpected software environment")
-    require(isinstance(run["utc"],str) and datetime.fromisoformat(run["utc"]).utcoffset()==timedelta(0)
-            and not ("failure" in run), "Invalid software record")
-
-
-def check_rendering(report, markdown):
-    """Check all bytes, including text outside the embedded JSON block."""
-    data = review_gate.record(report)
-    require(report == (json.dumps(data, indent=2, sort_keys=True) + "\n").encode(),
-            "Unexpected JSON encoding")
-    header = b"# ChemFlow inspection\n\n## Input, checks and limitations\n\n~~~json\n"
-    require(markdown == header + report + b"~~~\n", "Changed Markdown report")
-
-
-def inventory(root):
-    names={"checks.txt","evidence.json","synthetic1","synthetic2","pair1","pair2"}
-    require(not root.is_symlink() and root.is_dir() and {p.name for p in root.iterdir()}==names,
-            "Unexpected software artifacts")
-    for p in root.iterdir():
-        require(not p.is_symlink(),"Linked software artifact")
-        if p.name in ("checks.txt","evidence.json"):
-            require(p.is_file() and p.stat().st_nlink==1,"Invalid log or evidence file")
-        else:
-            source="source.sdf" if p.name.startswith("pair") else "source.mol"
-            require(p.is_dir() and {x.name for x in p.iterdir()}=={source,"report.json","report.md"}
-                    and all(not x.is_symlink() and x.is_file() and x.stat().st_nlink==1 for x in p.iterdir()),
-                    "Unexpected fixture entry")
-
-
 def readiness():
     claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-098.json"))
     expected={"reproducibility","SAR","BBB","auxiliary","poses","selection","sampling","release"}
@@ -126,22 +93,11 @@ def packet(root, expected, base=BASE):
     require(git("merge-base",base,expected).decode().strip()==base,"Unrelated base")
     require(root.parent==ROOT/"build" and re.fullmatch("verify-[a-z0-9_-]+",root.name)
             and not root.parent.is_symlink(),"Use this checkout's build/verify-* directory")
-    inventory(root)
     run,digest=review_gate.software(root,expected)
     require(len(run["commands"])==7 and set(run["outputs"])=={"synthetic1","synthetic2","pair1","pair2"},
             "Expected the base software run")
-    check_environment(run)
-    for name, files in run["outputs"].items():
-        rendered = [review_gate.read(root/name/leaf) for leaf in ("report.json","report.md")]
-        check_rendering(*rendered)
-        require([sha(data) for data in rendered] == [files["report.json"],files["report.md"]],
-                "Reports changed during inspection")
     roster = corroborate_log(root, run)
     require(sha(review_gate.read(root/"evidence.json")) == digest, "Evidence changed during inspection")
-    paths=[ROOT/"pyproject.toml",ROOT/"native/Cargo.toml",ROOT/"native/Cargo.lock",
-           *sorted((ROOT/"environments").glob("*.txt"))]
-    require(run["dependencies"]=={p.relative_to(ROOT).as_posix():sha(review_gate.read(p)) for p in paths},
-            "Dependency declarations changed")
     source=tomllib.loads((ROOT/"native/Cargo.toml").read_text(encoding="utf8"))["package"]["version"]
     claims=readiness()
     require(claims["version"]==source,"Outdated inventory")

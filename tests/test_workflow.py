@@ -122,7 +122,8 @@ class WorkflowTests(unittest.TestCase):
             self.assertNotIn(k, env)
 
     def test_failed_controller(self):
-        for change in (dict(outer_exit=1), dict(outer_exit=False), dict(assignment="manual"),
+        for change in (dict(schema=True), dict(review=self.decision["review"] | {"extra":"BLOCK"}),
+                       dict(outer_exit=1), dict(outer_exit=False), dict(assignment="manual"),
                        dict(job_id="review-1"), dict(fresh_context=False),
                        dict(reviewer="one"), dict(reviewer="two"), dict(unresolved=["issue"]),
                        dict(verdict="BLOCK"), dict(review=dict.fromkeys(gate.REVIEWS, "INCOMPLETE"))):
@@ -155,6 +156,7 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(KeyError):
                 gate.verdict({k:v for k,v in science.items() if k != key}, "science", self.rev)
         for change in ({"approved": False}, {"researcher":"three"},
+                       {"gates": science["gates"] | {"additional":"BLOCK"}},
                        {"gates": science["gates"] | {"benchmark":"BLOCK"}}):
             with self.assertRaises(ValueError):
                 gate.verdict(science | change, "science", self.rev)
@@ -212,16 +214,17 @@ class WorkflowTests(unittest.TestCase):
         lines.extend(label+" ... skipped 'fixture'" for label in skipped)
         lines.extend([f"Ran {total} tests in 1s","OK (skipped=17)"])
         lines.extend("python -B -S -m "+c.replace("<run>","build/verify-mock")+" exited 0" for c in commands[1:])
-        log = "\n".join(lines).encode()
         for index, name in enumerate(("controller", "independent")):
+            log = "\n".join(lines).replace("verify-mock", f"verify-mock{index}").encode()
             dest = self.root / name
             dest.mkdir()
             (dest / "checks.txt").write_bytes(log)
             run = dict(schema=1, status="PASS", kind="software", revision=self.rev, dirty=False,
-                       python=checks.platform.python_version(), platform=["synthetic"], dependencies={"test":"fixture"},
+                       python=checks.platform.python_version(), platform=[checks.platform.system(), checks.platform.release(), checks.platform.machine()],
+                       dependencies=gate.dependencies(),
                        commands=[{"exit":0, "command":"python -B -S -m "+cmd} for cmd in commands],
                        passed=checks.MIN_PASS, skipped=skipped, outputs={},
-                       profiles=sorted(checks.ROLES), log_sha256=gate.sha(log), utc=str(index))
+                       profiles=sorted(checks.ROLES), log_sha256=gate.sha(log), utc=f"2026-01-01T00:00:0{index}+00:00")
             for fixture in checks.FIXTURES:
                 source = Path("examples") / fixture
                 for i in (1,2):
@@ -246,13 +249,26 @@ class WorkflowTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     gate.software(dest, self.rev)
             extra=["rustc --version","cargo --version","cargo test --offline --locked --release --manifest-path native/Cargo.toml"]
-            extended=log+"".join("\n"+c+" exited 0" for c in extra).encode()
+            extended=log+b"\nrustc --version exited 0\nrustc 1.80.0 (mock)\ncargo --version exited 0\ncargo 1.80.0 (mock)\n"+(extra[2]+" exited 0\n").encode()
             (dest / "checks.txt").write_bytes(extended)
             (dest / "evidence.json").write_text(json.dumps(run | {"log_sha256":gate.sha(extended),
                 "commands":run["commands"]+[dict(exit=0,command=c) for c in extra]}))
+            with self.assertRaisesRegex(ValueError,"toolchain"):
+                gate.software(dest,self.rev)
+            extended_run = gate.record((dest / "evidence.json").read_bytes())
+            (dest / "evidence.json").write_text(json.dumps(extended_run | {"rustc":"rustc 1.80.0 (mock)","cargo":"cargo 1.80.0 (mock)"}))
+            with self.assertRaisesRegex(ValueError,"native results"):
+                gate.software(dest,self.rev)
+            extended+=b"running 1 test\ntest synthetic::ordinary ... ok\n"+(
+                b"test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n")
+            (dest / "checks.txt").write_bytes(extended)
+            (dest / "evidence.json").write_text(json.dumps(extended_run | {"log_sha256":gate.sha(extended),
+                    "rustc":"rustc 1.80.0 (mock)","cargo":"cargo 1.80.0 (mock)"}))
             gate.software(dest,self.rev)
             (dest / "checks.txt").write_bytes(log)
-            for wrong in (dict(passed=float(run["passed"])),dict(schema=True)):
+            for wrong in (dict(passed=float(run["passed"])), dict(schema=True), dict(utc="1"), dict(utc="2999-01-01T00:00:00Z"), dict(rustc="stray"),
+                          dict(platform=["other"]), dict(dependencies={"test":"fixture"}),
+                          dict(outputs=dict(run["outputs"], extra={}))):
                 (dest / "evidence.json").write_text(json.dumps(run | wrong))
                 with self.assertRaises(ValueError):
                     gate.software(dest,self.rev)
@@ -260,6 +276,25 @@ class WorkflowTests(unittest.TestCase):
             data["runs"].append(gate.sha(raw))
         with patch.object(gate, "git", return_value=b"diff"):
             gate.review(self.root, data, "release", self.rev)
+            for mixed in (dict(utc="2025-01-01T00:00:00+00:00"),dict(utc="2026-01-01T00:00:00+00:00"),
+                          dict(log_sha256=gate.sha((self.root/"controller/checks.txt").read_bytes()))):
+                if "log_sha256" in mixed:
+                    (dest/"checks.txt").write_bytes((self.root/"controller/checks.txt").read_bytes())
+                changed=json.dumps(run | mixed).encode()
+                (dest/"evidence.json").write_bytes(changed)
+                with self.assertRaisesRegex(ValueError, "rerun"):
+                    gate.review(self.root, data | {"runs":[data["runs"][0],gate.sha(changed)]}, "release", self.rev)
+            (dest/"checks.txt").write_bytes(log)
+            (dest/"evidence.json").write_bytes(raw)
+            (dest/"extra").touch()
+            with self.assertRaisesRegex(ValueError,"Unexpected software artifacts"):
+                gate.software(dest,self.rev)
+            (dest/"extra").unlink()
+            link=self.root/"shared"
+            link.hardlink_to(dest/"pair2/report.md")
+            with self.assertRaisesRegex(ValueError,"fixture entry"):
+                gate.software(dest,self.rev)
+            link.unlink()
             with self.assertRaises(ValueError):
                 gate.review(self.root, data | {"diff_sha256":gate.sha(b"old")}, "release", self.rev)
             with self.assertRaises(FileNotFoundError):

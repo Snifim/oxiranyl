@@ -48,13 +48,16 @@ class StandardSuite(unittest.TestCase):
         rows=["test_alpha (test_x.M.test_alpha) ... ok","test_beta (test_x.M.test_beta) ... skipped 'mock'",
               "Ran 2 tests in 0.001s","OK (skipped=1)"]
         expected={"test_x.M.test_alpha":"required","test_x.M.test_beta":"optional"}
-        run=dict(schema=1,commands=[dict(command="python -B -S -m "+c) for c in ("unittest discover -s tests -v","chemflow --help")],passed=1,skipped=["test_beta (test_x.M.test_beta)"])
+        run=dict(schema=1,commands=[dict(command="python -B -S -m "+c) for c in ("unittest discover -s tests -v","chemflow --help","chemflow inspect examples/pair.sdf --output <run>/pair1")],passed=1,skipped=["test_beta (test_x.M.test_beta)"])
         log="\n".join(rows)
-        def report(s):
+        def report(s, root="build/verify-unit"):
             return suite.recorded("python -B -S -m unittest discover -s tests -v exited 0\n"+s+
-                "\npython -B -S -m chemflow --help exited 0",run)
+                "\npython -B -S -m chemflow --help exited 0\n"+
+                f"python -B -S -m chemflow inspect examples/pair.sdf --output {root}/pair1 exited 0",run)
         with patch.object(suite,"roster",return_value=(expected,"mock")):
             self.assertEqual(suite.results(log)[0],report(log)[0])
+            with self.assertRaisesRegex(ValueError,"original output"):
+                report(log, "")
             for wrong in [log.replace("alpha","other"),log.replace("test_beta","test_alpha"),
                           log.replace("0.001s","?s"),log.replace("beta","alpha").replace("alpha","beta"),
                           log.replace("2 tests","3 tests"),log+"\nFAILED"]:

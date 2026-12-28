@@ -13,8 +13,29 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Run synthetic checks with the existing interpreter
         run: python3 -B tests/verify_phase1.py
+      - name: Prepare unsigned review request
+        if: github.event_name == 'push' && github.repository == 'Snifim/oxiranyl' && github.ref == 'refs/heads/codex/integrated-research-0900'
+        run: |
+          set -euo pipefail
+          python3 -I -B -S tests/controller_handoff.py request > build/review-request.partial
+          mv build/review-request.partial build/review-request.json
+          cat build/review-request.json
+      - name: Rehearse intake on a separate local repeat
+        if: github.event_name == 'push' && github.repository == 'Snifim/oxiranyl' && github.ref == 'refs/heads/codex/integrated-research-0900'
+        run: |
+          set -euo pipefail
+          original=(build/verify-*)
+          python3 -B tests/verify_phase1.py > build/rehearsal.log
+          python3 -I -B -S tests/controller_handoff.py rehearse \
+            --base "$(git rev-parse HEAD^1)" --revision "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
+            --job-id "rehearsal-$GITHUB_RUN_ID" --outer-exit 0 \
+            --request build/review-request.json --hosted "${original[0]}" \
+            --result "$(head -1 build/rehearsal.log)" > build/rehearsal.json
+          cat build/rehearsal.json
       - name: Retain software evidence
         if: always()
         uses: actions/upload-artifact@v6
@@ -22,6 +43,8 @@ jobs:
           name: software-evidence-${{ github.sha }}-${{ github.run_attempt }}
           # Test HOME and TMPDIR also point at this directory. Retain only evidence.
           path: |
+            build/review-request.json
+            build/rehearsal.json
             build/verify-*/checks.txt
             build/verify-*/evidence.json
             build/verify-*/synthetic1/source.mol

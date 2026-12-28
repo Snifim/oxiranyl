@@ -78,7 +78,7 @@ def recorded(text, run, relative_root=None):
     if relative_root is None:
         # Controller copies retain the original build/verify-* path in their logs.
         roots = set(re.findall(r" --output (build/verify-[a-z0-9_-]+)/", "\n".join(headers)))
-        require(len(roots)<=1, "Multiple output directories in one run")
+        require(len(roots)==1, "Expected a single original output directory")
         relative_root = next(iter(roots), "")
     require(headers == [c["command"].replace("<run>",relative_root)+" exited 0" for c in run["commands"]],
             "Unexpected or truncated command log")

@@ -88,7 +88,7 @@
       "limitations": "No scientific promotion, private-data permission or 1.0 release. Local software checks cannot confer authority.",
       "owner": "Independent controller and researcher",
       "next": "Bind the reviewed source and artifacts. Obtain automatic independent review, then explicit researcher approval for each scientific claim.",
-      "sha256": "dd0f6289528cc70cdd4ec8abcfb2919f56ee57adfab37caafa80cc0ada74ae15"
+      "sha256": "fc6901d946c80b154e76def24f7f6b2fa95f2c6ffb7cd20048e876c2513aa631"
     }
   ],
   "releaseAuthorized": false,

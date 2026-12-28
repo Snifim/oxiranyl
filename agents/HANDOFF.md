@@ -1,5 +1,9 @@
 # Active handoff · 28 December 2026
 
+## Independent review intake · development only
+
+After build 64 at d6f978605c7706ca72e6741517526bb019a63545, the [controller handoff](../docs/controller-handoff.md) adds unsigned requests and same-runner rehearsals. Require an independently controlled service, original hosted evidence, a new clean worker, separate automatic reviewer assignment and signed decisions before distribution. Rehearsals can never serve as assignments. Keep every release and science hold. No native code changed in this tooling step.
+
 ## 0.98.0 · registry recovery
 
 Build 64, base 23ce1f1d93f73fdf8809a5a9836c14f57d1b347a. [Registry backups](../docs/evidence-098.md#back-up-the-project-registry) use the packaged worker and include archived projects and revisions beyond the recent 100. The user explicitly requests a copy. No live registry restore or deletion. Reproduce the packaged round trip with `python -B -S tests/check_registry_backup.py PATH_TO_STAGED_APP` on the trusted build only. The control uses two temporary homes and invented records. Retain independent evidence and approval requirements. The application backup is separate.

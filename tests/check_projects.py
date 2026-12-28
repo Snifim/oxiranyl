@@ -316,8 +316,25 @@ class Controls(unittest.TestCase):
             self.go("evidence",state=other,data=dict(d,rows=[row,dict(d["rows"][1],observed={})]))
         with self.assertRaises(ValueError):
             self.go("evidence",state=other,data=dict(d,plan=dict(d["plan"],timestepFs=4,barostatSteps=6)))
+        complete = dict(prep,histidines={},field="ff14SB + GAFF2 / AM1-BCC",
+                        terms="Synthetic test terms",runtime="1"*64,ambertools="24.8",
+                        rdkit="2026.03.1",warnings=0,notes=[])
+        modern = dict(d,analysisVersion="0.95.0",source=dict(d["source"],preparationRecord=complete))
+        pr.links.evidence(modern,raw)
+        for key in set(complete)-set(prep):
+            short = dict(complete)
+            del short[key]
+            with self.assertRaises(ValueError):
+                pr.links.evidence(dict(modern,source=dict(modern["source"],preparationRecord=short)),raw)
+        for change in (dict(histidines={"777":"HIE"}),dict(runtime="xyz"),dict(terms="ATTN"),
+                       dict(ambertools=""),dict(rdkit="unverified"),dict(field="unknown")):
+            with self.assertRaises(ValueError):
+                pr.links.evidence(dict(modern,source=dict(modern["source"],
+                                  preparationRecord=dict(complete,**change))),raw)
+        with self.assertRaises(ValueError):
+            pr.links.evidence(dict(d,source=dict(d["source"],dockingSeed=float(seed))),raw)
         if binary:=os.environ.get("OXIRANYL_INDEX_TEST_BINARY"):
-            package=dict(archive=a,chemistry=dict(prep,histidines={}),key=d["key"],plan=d["plan"],createdUTC=d["createdUTC"])
+            package=dict(archive=a,chemistry=complete,key=d["key"],plan=d["plan"],createdUTC=d["createdUTC"])
             cmd=[binary,"project_index_round_trip","--nocapture"]
             result=subprocess.run(cmd,input=pr.encode(package),text=True,check=True,capture_output=True,
                                   timeout=15,env={"OXIRANYL_SYNTHETIC_INDEX":"1"})

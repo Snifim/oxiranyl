@@ -265,7 +265,7 @@ pub(super) fn index(d: &J, archive: &J) -> J {
             match target {
                 Ok((_, seed)) => {
                     source["dockingSeed"] = seed.into();
-                    "Matched original archive, pose and preparation"
+                    "Matched archive and pose · preparation ID recorded"
                 }
                 Err(reason) => reason,
             }
@@ -412,7 +412,7 @@ pub(super) mod tests {
             d["runs"].as_array_mut().unwrap().truncate(1);
             d["runs"][0]["traces"]["ps"]=json!([0,0.02,0.04]);
             d["runs"][0]["diagnostics"]=J::Null;
-            d["analysisVersion"]="0.28.0".into();
+            d["analysisVersion"]=env!("CARGO_PKG_VERSION").into();
             let result=index(&d,&input["archive"]);
             assert_eq!(result["source"]["matched"],true);
             assert_eq!(result["rows"][0]["status"],"Incomplete diagnostics");

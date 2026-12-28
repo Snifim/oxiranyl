@@ -217,6 +217,7 @@ fn preparation(ui: &mut Ui, p: &J, model: &J) {
     if let (Some(rev),Some(date))=(p["gitCommit"].as_str(),p["buildDateUTC"].as_str()){
         small(ui,&format!("Built {date} UTC · {rev}{}",if p["dirty"]==true {" · modified"} else {""}));
     }
+    super::receptor::summary(ui,model);
     ui.collapsing("Source vs prepared",|ui|{
         let inv=&p["inventory"];
         ui.label(format!("Protein · {} source heavy atoms → {} prepared",model["heavyAtoms"],p["retained"]));
@@ -258,10 +259,14 @@ pub(super) fn record_controls(
                     }
                 }
             });
-            if ui.button("Verify inputs and reopen review").clicked(){
+            if !r["model"]["receptorScope"].is_object(){
+                small(ui,"Historical study. Use Compare another ligand to review the receptor chains before a new search.");
+            }else if ui.button("Verify inputs and reopen review").clicked(){
                 task=Some(json!({"action":"study_replay","saved":r.to_string()}));
             }
-            small(ui,"Rebuilds the preparation for comparison. Requires fresh approval to run.");
+            if r["model"]["receptorScope"].is_object(){
+                small(ui,"Rebuilds the preparation for comparison. Requires fresh approval to run.");
+            }
         }else{
             small(ui,"Prepared input files unavailable. Original results can still be inspected.");
         }

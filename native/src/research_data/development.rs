@@ -256,13 +256,13 @@ fn intake_page(ui: &mut Ui, excluded:&mut u32, inflation:&mut u32) {
 
 fn readiness() -> &'static J {
     static R: OnceLock<J> = OnceLock::new();
-    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-094.json")))
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-095.json")))
 }
 
 fn roadmap_page(ui:&mut Ui) {
     block(ui, |ui| {
         ui.heading("Evidence needed for 1.0");
-        ui.label("Development snapshot   ·   0.94.0   ·   Independent decisions pending");
+        ui.label("Development snapshot   ·   0.95.0   ·   Independent decisions pending");
         small(ui,"Each claim needs its own evidence. Open a claim for the next check and the responsible role. The snapshot does not inspect local studies.");
     });
     for item in list(&readiness()["claims"]) {
@@ -272,6 +272,18 @@ fn roadmap_page(ui:&mut Ui) {
             ui.label(txt("evidence"));
             ui.label(txt("denominator"));
             small(ui,txt("limitations"));
+            if txt("id")=="BBB" {
+                ui.collapsing("How deferrals can hide errors",|ui|{
+                    small(ui,"Invented scores only. No predictor was run.");
+                    for row in list(&readiness()["fictionalControls"]["cases"]) {
+                        ui.strong(row["label"].as_str().unwrap_or_default());
+                        ui.label(format!("{} of 8 called  ·  {} false positives among 4 negatives",row["called"],row["fp"]));
+                        ui.label(format!("{} corrected  ·  {} deferred  ·  {} new false positives",
+                            row["corrected"],row["avoidedByDeferral"],row["newErrors"]));
+                    }
+                    small(ui,"Declining every case leaves precision undefined. Both examples fail the coverage requirement.");
+                });
+            }
             ui.push_id(txt("id"),|ui| {
                 ui.collapsing("What is missing?", |ui| {
                     ui.strong(txt("owner"));

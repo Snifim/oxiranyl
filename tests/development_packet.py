@@ -14,6 +14,8 @@ from verify_phase1 import ROOT, git, require, sha, snapshot
 
 # Named highlights for the handoff. Every test is checked against the full roster.
 FEATURES = {
+    "receptor": ("test_receptor_scope.ChainSelection.test_excluded_peptide_and_distant_omission",
+                 "test_receptor_scope.ChainSelection.test_portable_source_reconstruction"),
     "ranking": ("test_ranking_study.RankingStudy.test_prior_receipts_and_coordinate_identity",
                 "test_ranking_study.RankingStudy.test_ten_families_same_draws_and_cross_case_swap",
                 "test_product_validation.TestPanel.test_held_parser_reference"),
@@ -23,7 +25,7 @@ FEATURES = {
             "test_intake_093.Intake.test_block_transitive_prior_even_via_excluded_rows"),
     "checkpoints": ("test_solvent_controls.SolventControls.test_atom_inspector_upgrade_preserves_timestep_and_checkpoint",),
 }
-BASE = "f08cdda0b3d34ff50b73ed1903ef16c470bef679"
+BASE = "5fba40e1cd3a8b0981929061eed12e16427e45c7"
 
 
 def check_log(text, run, relative_root):
@@ -102,7 +104,7 @@ def inventory(root):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-094.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-095.json"))
     expected={"reproducibility","SAR","BBB","auxiliary","poses","selection","sampling","release"}
     rows=claims["claims"]
     require(claims["schema"]=="oxiranyl-readiness/1" and len(rows)==len(expected)

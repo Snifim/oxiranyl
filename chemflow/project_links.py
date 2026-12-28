@@ -39,6 +39,30 @@ def immutable_batch(d):
                   [d["source"]["preparationRecord"], d["source"]["dockingSeed"]])
 
 
+def check_preparation(c, model, version, original="0.0.0"):
+    """Check reported metadata. The full parameter package is not in the index."""
+    required = any(tuple(map(int,s.split("."))) >= (0,95,0) for s in (version,original))
+    if required or c.get("histidines") is not None:
+        expected = {str(r[1]) for r,n in zip(model["rows"],model["labels"],strict=True) if n[0]=="HIS"}
+        states = c.get("histidines")
+        check(type(states) is dict and set(states)==expected and
+              all(x in ("HIE","HID","HIP") for x in states.values()),
+              "Histidines do not match the archived receptor.")
+    for k, pattern in (("field",r"ff14SB [+] GAFF2 / AM1-BCC"),("runtime","[0-9a-f]{64}"),
+                       ("ambertools",r"24[.]8"),("rdkit",r"[0-9]{4}[.][0-9]+[.][0-9]+")):
+        if required or c.get(k) is not None:
+            check(type(c.get(k)) is str and re.fullmatch(pattern,c[k]),
+                  "Missing or unsupported preparation metadata.")
+    terms = c.get("terms")
+    if required or terms is not None:
+        check(type(terms) is str and terms.strip() and "ATTN" not in terms.upper()
+              and "NEED REVISION" not in terms.upper(), "Unresolved preparation terms.")
+    if required or c.get("warnings") is not None or c.get("notes") is not None:
+        check(type(c.get("warnings")) is int and isinstance(c.get("notes"),list)
+              and all(isinstance(note,str) and (not required or note.strip()) for note in c["notes"])
+              and len(c["notes"]) == c["warnings"], "Inconsistent preparation warnings.")
+
+
 def evidence(d, raw):
     from .projects import by_id, encode
     from .mac_study import restore
@@ -67,9 +91,9 @@ def evidence(d, raw):
     attempts = [x for x in a["attempts"] if x["run"] == pose["run"]]
     check(all(encode(c[k]) == encode(v) for k,v in expected.items())
           and len(attempts) == 1 and attempts[0]["status"] == "complete"
-          and d["source"]["dockingSeed"] == attempts[0]["seed"] and attempts[0]["seed"] > 0
+          and type(d["source"]["dockingSeed"]) is int and d["source"]["dockingSeed"] == attempts[0]["seed"] and attempts[0]["seed"] > 0
           and d["source"]["model"] == p["model"] == "docking"
-          and all(c[k] == p[k] for k in ("run","rank","formula","preparation"))
+          and all(encode(c[k]) == encode(p[k]) for k in ("run","rank","formula","preparation"))
           and re.fullmatch("[0-9a-f]{64}", c["preparation"]), "Archive, pose, seed, atom map or preparation mismatch.")
     n = d["reportedComplete"]
     check(all(type(d[k]) is int for k in ("reportedComplete","scheduled","observedRuns"))
@@ -81,14 +105,12 @@ def evidence(d, raw):
     check(encode(plan_for(p)) == encode(p), "Invalid simulation schedule or mass settings.")
     check(type(d["step"]) is int and 0 <= d["step"] < 2*p["equil"] + p["steps"]
           and (n < d["scheduled"] or d["step"] == 0), "Invalid batch progress.")
-    check(d["source"]["link"] in ("Matched", "Matched original archive, pose and preparation"),
+    check(d["source"]["link"] in ("Matched", "Matched original archive, pose and preparation",
+                                  "Matched archive and pose · preparation ID recorded"),
           "Unrecognized docking link.")
     check(set(c) <= set(expected) | {"preparation","histidines","pose","field","terms","warnings",
                                      "notes","runtime","ambertools","rdkit"}, "Unknown preparation fields.")
-    if c.get("warnings") is not None or c.get("notes") is not None:
-        check(type(c.get("warnings")) is int and isinstance(c.get("notes"),list)
-              and all(isinstance(note,str) for note in c["notes"])
-              and len(c["notes"]) == c["warnings"], "Inconsistent preparation warnings.")
+    check_preparation(c,a["model"],d["analysisVersion"],d["originalBuild"])
     schedule = [(t,p["seed"]+i) for t in p["temperatures"] for i in range(p["replicates"])]
     check(encode(schedule) == encode([(row["temperature"],row["seed"]) for row in d["rows"]]), "Wrong run order.")
     statuses = []

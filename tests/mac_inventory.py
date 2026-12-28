@@ -49,6 +49,9 @@ def sources(rev):
         bbb-panel.json.gz bbb-policy.json.gz lab-reference.zip imatinib-graph.json public-inputs.json""")
     files("benchmarks",CF,"mac-bbb.json mac-bbb-024.json pose_audit.py ranking_study.py")
     files("docs",RES,"bbb-025-credits.md data-091.md evidence-092.md evidence-093.md evidence-094.md")
+    if "receptor_scope.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
+        add("chemflow/receptor_scope.py", CF+"receptor_scope.py")
+        add("docs/evidence-095.md", RES+"evidence-095.md")
     files("benchmarks",RES,"atlas-091.json bbb-sources.json")
     files("chemflow/dynamics",CF+"dynamics/","abl16.json gcg.json helix.json")
     files("native/data",CF+"dynamics/data/","abl.json docking.json labels.json")

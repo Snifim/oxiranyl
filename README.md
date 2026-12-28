@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.95.0 Mac development candidate · build 60** adds [explicit receptor chain selection, saved site checks and preparation evidence](docs/evidence-095.md). The readiness view illustrates why reducing false positives through deferral can leave a screening tool unusable.
+
 **0.94.0 Mac development candidate · build 59** adds [three-way ranking comparisons, assay readiness and independent cohort planning](docs/evidence-094.md). Open **Validation → Data & evidence → 1.0 readiness** to see the unresolved evidence for each claim.
 
 **0.93.0 Mac development candidate · build 58** adds [paired docking recovery, sampling diagnostics, assay limits and BBB source screening](docs/evidence-093.md). The source audit admits zero new external cases. No primary prediction changes.

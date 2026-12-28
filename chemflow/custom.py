@@ -81,7 +81,8 @@ def coordinates(job):
     rows,ranges,other,lookup=[],[],Counter(),{}
     names=set()
     components, partial = [], []
-    for chain in model:
+    protein_segments = {}
+    for segment,chain in enumerate(model):
         for res in chain:
             if res.het_flag!="A":
                 other[res.name]+=1
@@ -102,6 +103,10 @@ def coordinates(job):
                         components[-1]["extent"] = component_extent(
                             (a.pos.tolist() for a in atoms), center)
                 continue
+            if job.get("action","").startswith("study_"):
+                part = (segment, res.subchain)
+                check(protein_segments.setdefault(chain.name,part)==part,
+                      "Several polymer segments share a chain ID. Separate them before review.")
             num=res.seqid.num
             check((chain.name,num) not in names and not res.seqid.icode.strip(),
                   f"Resolve insertion code or duplicate at {chain.name} {res.name} {num}{res.seqid.icode.strip()} before import.")
@@ -199,11 +204,14 @@ def xyz(line):
     return [float(line[i:i+8]) for i in (30,38,46)]
 
 
-def validate_receptor(text,lookup,center,size,*,inventory=None):
+def validate_receptor(text,lookup,center,size,*,inventory=None,complete=False):
     check(isinstance(text,str) and len(text)<=12000000,"Provide a reviewed rigid PDBQT.")
     check(len(center)==3 and all(math.isfinite(x) for x in center) and 8<=size<=32,
           "Specify X, Y and Z and a box side between 8 and 32 Å.")
     seen=set()
+    serials=set()
+    named_atoms=set()
+    retained_residues={k[:3] for k in lookup} if complete else set()
     close=0
     for line in text.splitlines():
         if not line.strip() or line.startswith(("REMARK","TER","END","#")):
@@ -214,7 +222,21 @@ def validate_receptor(text,lookup,center,size,*,inventory=None):
         if inventory is not None:
             check(not line[26:27].strip() and not line[16:17].strip(),
                   "Resolve alternate or insertion identifiers in the prepared receptor.")
+        if complete:
+            serial=int(line[6:11])
+            identity=(line[21].strip(),int(line[22:26]),line[17:20].strip())
+            check(identity in retained_residues,
+                  "The PDBQT includes an excluded chain, component or unmatched residue. Review the source.")
+            check(serial>0 and serial not in serials and line[12:16].strip(),
+                  "Use unique atom serials and named atoms in the prepared receptor.")
+            atom_id=(*identity,line[12:16].strip())
+            check(atom_id not in named_atoms, "Duplicate prepared atom name within a residue.")
+            named_atoms.add(atom_id)
+            serials.add(serial)
         if line.split()[-1] in ("HD","H","HS"):
+            if complete:
+                check((*identity,line[12:16].strip()) not in lookup,
+                      "A source heavy atom is typed as hydrogen in the prepared receptor.")
             if inventory is not None:
                 inventory["hydrogens"] += 1
             continue
@@ -228,6 +250,9 @@ def validate_receptor(text,lookup,center,size,*,inventory=None):
             check(element.upper()==expected.upper(),"Prepared receptor atom type differs from the model.")
         seen.add(k)
         close+=int(math.dist(point,center)<=size/2+4)
+    if complete:
+        check(len(seen)==len(lookup),
+              "The PDBQT omits a retained heavy atom. Check the entire chain, including atoms outside the box.")
     check(close>=5,"No substantial protein near the search center.")
     missing=sum(1 for k,p in lookup.items() if k not in seen and
                 all(abs(x-c)<=size/2+5 for x,c in zip(p,center)))

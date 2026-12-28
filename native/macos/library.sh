@@ -37,7 +37,7 @@ fetch 'https://files.pythonhosted.org/packages/8a/92/6de34324a266b73c04ba977db58
 unzip -qo "$cache/numpy-a3856a97e4.whl" -d "$props"
 fetch 'https://files.pythonhosted.org/packages/39/4b/f2ed53d83aa44ac19599ac0a54897f867fafb95f406980d1e24083f8cbe3/pillow-13.0.0-cp312-cp312-macosx_11_0_arm64.whl' pillow-fc481f742c.whl fc481f742ccda20e9ed760b8f978dff50f2a4e9bc253ac167fb0a05b0783ef52
 unzip -qo "$cache/pillow-fc481f742c.whl" -d "$props"
-cp chemflow/{__init__.py,intake.py,report.py,lab.py,lab-reference.zip,properties.py,molecules.py,projects.py,project_assays.py,research.py,project_links.py,scheme.py} "$props/chemflow/"
+cp chemflow/{__init__.py,intake.py,report.py,lab.py,lab-reference.zip,properties.py,molecules.py,projects.py,project_assays.py,research.py,project_links.py,receptor_scope.py,scheme.py} "$props/chemflow/"
 cp native/worker.py "$props/"
 # Fail packaging if the worker and app would identify different releases.
 release=$(plutil -extract CFBundleShortVersionString raw "$bundle/Contents/Info.plist")
@@ -61,7 +61,7 @@ install -m 755 "$cache/vina-1.2.7-arm64" "$bundle/Contents/MacOS/vina"
 test "$(lipo -archs "$bundle/Contents/MacOS/vina")" = arm64
 codesign --verify --strict "$bundle/Contents/MacOS/vina"
 cp "$cache/vina-license" "$props/Vina-LICENSE.txt"
-cp docs/bbb-025-credits.md docs/data-091.md docs/evidence-092.md docs/evidence-093.md docs/evidence-094.md benchmarks/atlas-091.json benchmarks/bbb-sources.json "$bundle/Contents/Resources/"
+cp docs/bbb-025-credits.md docs/data-091.md docs/evidence-092.md docs/evidence-093.md docs/evidence-094.md docs/evidence-095.md benchmarks/atlas-091.json benchmarks/bbb-sources.json "$bundle/Contents/Resources/"
 cp benchmarks/mac-bbb-024.json chemflow/{bbb_features.py,bbb_research.py,bbb_panel.py,bbb-panel.json.gz,imatinib-graph.json,bbb-policy.json.gz,ligand_review.py} "$props/chemflow/"
 cp benchmarks/mac-bbb.json "$props/chemflow/"
 cp chemflow/{custom.py,mac_study.py,study_plan.py,study_record.py,pose_families.py,local_bbb.py,atom_preview.py,bbb-forest.json.gz,studies.py,sar.py,public-inputs.json} "$props/chemflow/"

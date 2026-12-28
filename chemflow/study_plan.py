@@ -122,13 +122,7 @@ def check_site_atom(model, center, row_id, atom_id):
           "The selected atom and box center disagree.")
 
 
-def resolve(job, model, lookup, mol, source):
-    from rdkit import Chem
-    from rdkit.Chem.rdMolDescriptors import CalcMolFormula
-    opts = settings(job.get("settings",{}))
-    center = list(map(float,job["center"]))
-    side = float(job["size"])
-    runs = schedule(opts, center, side)
+def check_site(model,center,job):
     site = job.get("site","manual")
     check(site in ("model","manual","residue","component","atom"), "Unknown box source.")
     anchor = job.get("anchor")
@@ -139,12 +133,25 @@ def resolve(job, model, lookup, mol, source):
         check(type(anchor) is int and 0<=anchor<len(entries), "Select a site again.")
         row = entries[anchor]
         target = ([x*.001 for x in row[6:9]] if site=="residue" else row["center"])
-        check(target and math.dist(center,target)<0.02, "The selected site and box no longer match.")
+        check(isinstance(target,list) and len(target)==3 and all(type(v) in (float,int) for v in target)
+              and math.dist(center,target)<0.02, "The selected site and box no longer match.")
     else:
         check(anchor is None, "Clear the previous site selection.")
+    return site, anchor
+
+
+def resolve(job, model, lookup, mol, source):
+    from rdkit import Chem
+    from rdkit.Chem.rdMolDescriptors import CalcMolFormula
+    opts = settings(job.get("settings",{}))
+    center = list(map(float,job["center"]))
+    side = float(job["size"])
+    runs = schedule(opts, center, side)
+    site, anchor = check_site(model,center,job)
     inventory = dict(hydrogens=0,elements={k:e for k,e in zip(lookup,(
         e for row in model["rows"] for e in row[2]))})
-    retained = custom.validate_receptor(job["receptor"],lookup,center,side,inventory=inventory)
+    retained = custom.validate_receptor(job["receptor"],lookup,center,side,inventory=inventory,
+                                         complete=True)
     check(not model["partialOccupancy"], "Resolve partial occupancy in the protein before docking.")
     exe = custom.engine()
     check(custom.studies.digest(exe)==custom.MAC_VINA_SHA, "Unexpected Vina build.")
@@ -169,6 +176,8 @@ def resolve(job, model, lookup, mol, source):
         rdkit=version("rdkit"), meeko=version("meeko"), python=platform.python_version(),
         gemmi=version("gemmi"), platform=platform.system()+" "+platform.mac_ver()[0]+" "+platform.machine(),
         analysis="frame-heavy-complete-link/1", **study_record.release())
+    if "receptorScope" in model:
+        plan["receptorScopeSHA256"] = digest(model["receptorScope"])
     plan["portable"] = job.get("portable",False)
     plan["sourceMap"] = study_record.source_mapping(source, mol, mapping)
     plan["ligandRoles"] = study_record.ligand_roles(mol, mapping, topo)
@@ -300,6 +309,9 @@ def archive(plan, model, batch, attempts, raw, inputs=None):
     check(len(attempts)==len(plan["runs"]) and len(raw)<=32_000_000,BAD)
     poses, offset = [], 0
     for a, spec in zip(attempts,plan["runs"]):
+        check(all(type(a[k]) is int for k in ("run","seed","count"))
+              and type(spec["run"]) is int and type(spec["seed"]) is int
+              and (a.get("exit") is None or type(a["exit"]) is int), BAD)
         check(a["id"]==f'{batch}.{spec["run"]}' and a["run"]==spec["run"] and
               a["seed"]==spec["seed"] and a["plan"]==plan["review"] and
               type(a["bytes"]) is int and 0<=a["bytes"]<=4_000_000,BAD)
@@ -350,21 +362,18 @@ def restore(data):
               and p["record"] in range(1_000_001) and type(p["record"]) is int
               and p["suffix"] in (".mol",".sdf",".smi",".cdxml")
               and p["site"] in ("manual","model","component","residue","atom"),BAD)
-        if p["site"] == "atom":
-            check_site_atom(model, p["center"], p["anchor"], p.get("atomIndex"))
-        elif p["site"] in ("component","residue"):
-            choices = model["components" if p["site"]=="component" else "rows"]
-            check(type(p["anchor"]) is int and 0 <= p["anchor"] < len(choices),BAD)
-        else:
-            check(p["anchor"] is None,BAD)
+        check_site(model,p["center"],p)
         check(p["searchSHA256"]==study_record.fingerprint(p) and
               (not p.get("reference") or p["reference"].get("threshold")==REFERENCE_ANGSTROMS),BAD)
         study_record.check_inputs(p,data.get("inputs"))
+        from .receptor_scope import prepared
+        prepared(model,p,data.get("inputs"))
     opts = settings(p["settings"])
     check(opts==p["settings"] and p["runs"]==schedule(opts,p["center"],p["size"]),BAD)
     graph = p["topology"]["graphToPose"]
     n = p["heavyAtoms"]
-    check(type(n) is int and 1<=n<=200 and sorted(graph)==list(range(n))
+    check(type(n) is int and 1<=n<=200 and all(type(i) is int for i in graph)
+          and sorted(graph)==list(range(n))
           and len(p["bonds"])<=1000 and all(len(b)==2 and b[0]!=b[1] and
               all(type(i) is int and 0<=i<n for i in b) for b in p["bonds"]),BAD)
     if data["schema"]==study_record.SCHEMA:

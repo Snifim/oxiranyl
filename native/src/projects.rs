@@ -792,7 +792,7 @@ fn results(ui: &mut Ui, p: &J, s: &J, studies: bool, job: &mut J) {
                 if r["kind"]=="evidence" {
                     ui.label(format!("{}   ·   {} complete   ·   {}",val(&d["key"]),d["complete"],
                         list(&d["statuses"]).iter().map(val).collect::<Vec<_>>().join("  ·  ")));
-                    ui.weak("Historical only. Reopen the pose and check Linked batches for current diagnostics.");
+                    ui.weak("Historical pose link. Preparation details are reported by the export. Reopen Linked batches to check the original system and current diagnostics.");
                     if let Some(parent)=list(&p["results"]).iter().find(|item|item["kind"]=="study"&&item["summary"]["archive"]==d["archive"]){
                         if ui.button("Reopen source pose").clicked(){
                             *job=json!({"op":"pose","id":parent["id"],"pose":d["pose"]});

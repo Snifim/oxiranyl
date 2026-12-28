@@ -1,0 +1,134 @@
+{
+  "schema": "oxiranyl-readiness/1",
+  "version": "0.95.0",
+  "claims": [
+    {
+      "id": "reproducibility",
+      "claim": "Software and recovery",
+      "evidence": "Development controls",
+      "source": "tests/verify_phase1.py",
+      "denominator": "Two software fixtures, two copies each",
+      "limitations": "Clean local verification does not establish independent reproduction or release authority.",
+      "owner": "Independent controller",
+      "next": "Reproduce the exact candidate on separate trusted infrastructure, review failures and compare the application and backup inventories.",
+      "sha256": "76feeff38afec21e7d211bc7540bb850ef345b45953edd4ae27a01acb5c20656"
+    },
+    {
+      "id": "SAR",
+      "claim": "Assay interpretation",
+      "evidence": "Arithmetic only",
+      "source": "docs/sar-protocol.md",
+      "denominator": "Zero independent experimental series assessed by this update",
+      "limitations": "Source labels, reported n and graph counts do not identify independent experiments. Unknown or conflicting contexts block comparisons.",
+      "owner": "Assay researcher",
+      "next": "Adjudicate chemical form, source, conditions and replication. Document variability, six development series and three separate external series before evaluating a model.",
+      "sha256": "0bb2ab041ca42b6a9831d5a9f67ef870f2ab3b1295f4114443229f6a9e76c2c3"
+    },
+    {
+      "id": "BBB",
+      "claim": "Brain penetration",
+      "evidence": "Development screen failed",
+      "source": "benchmarks/mac-bbb-092.json",
+      "denominator": "114 positive and 18 negative development parents. Zero new independent observations",
+      "limitations": "All six development rules failed. Keep 0.24 primary. No claim about human brain exposure.",
+      "owner": "Independent data custodian",
+      "next": "Establish reuse rights, study crosswalk, untouched cohorts, class support and paired power for the frozen comparison. The existing development experiments need a separate prospective plan.",
+      "sha256": "5f96df44919d4a6ee184bb68f9b8beb6c3752e5f18d8c9906629a7f9e3161f81"
+    },
+    {
+      "id": "auxiliary",
+      "claim": "Permeability, efflux and exposure",
+      "evidence": "Separate research endpoints",
+      "source": "benchmarks/bbb-intake-093.json",
+      "denominator": "Four publications screened. Zero records admitted",
+      "limitations": "An artificial membrane assay, transporter category, logBB and unbound exposure cannot substitute for each other.",
+      "owner": "Endpoint specialist",
+      "next": "Define separate species, assays and time windows. Verify baseline errors, measurement limits and coverage independently.",
+      "sha256": "5ee35f0c811cb2ea902a5614c91cb5160d452c0b1d4331260bfa2ca52102142f"
+    },
+    {
+      "id": "poses",
+      "claim": "Docking recovery",
+      "evidence": "Retrospective pilots",
+      "source": "benchmarks/pose-audit.json",
+      "denominator": "Two saved cases. Zero independent held-out complexes",
+      "limitations": "The saved 1IEP pilot passed its own recovery criteria. The CP-17 pilot missed. CP-17 covalent work and 9SDR remain on hold.",
+      "owner": "Structural reviewer",
+      "next": "Adjudicate assembly, density, topology and atom mapping. Freeze an independent family panel and appropriate controls before reference disclosure.",
+      "sha256": "6fac12391d61fd0b7e81029b9efe751dfac649f387a37eb3d331f8f39072972d"
+    },
+    {
+      "id": "selection",
+      "claim": "Does MD improve pose selection?",
+      "evidence": "Synthetic comparison only",
+      "source": "examples/validation/trio-results.json",
+      "denominator": "One invented case, three planned seeds, one missing",
+      "limitations": "No physical engine ran in the example. A checksum cannot prove prospective blinding or improved recovery.",
+      "owner": "Independent benchmark custodian",
+      "next": "Record witnessed commitments for all three methods, verify the prepared systems, then compare original pose selection with complete failures retained.",
+      "sha256": "886f1341b4d615ed03f3f79a41418b2476229caa2f250f7c40cde03b4b6faf69"
+    },
+    {
+      "id": "sampling",
+      "claim": "Dynamics and uncertainty",
+      "evidence": "Trace diagnostics only",
+      "source": "native/src/dynamics/solvent/sampling.rs",
+      "denominator": "Zero new simulations or estimates of physical convergence",
+      "limitations": "Autocorrelation estimates assume stationarity. Constant traces, limited variation or inconsistent runs can prevent interpretation.",
+      "owner": "Simulation researcher",
+      "next": "Verify parameters, equilibration, independent replicates and sensitivity to the production window by observable. Assess convergence separately from affinity.",
+      "sha256": "83ecb5aeb6cbe4f38c91f5b1c38b03b15d476d0b7a4485b5fa1aaf9f02f38b67"
+    },
+    {
+      "id": "release",
+      "claim": "Research and release decisions",
+      "evidence": "Independent decisions pending",
+      "source": "docs/workflow.md",
+      "denominator": "No independent verdict supplied with this development build",
+      "limitations": "No scientific promotion, private-data permission or 1.0 release. Local software checks cannot confer authority.",
+      "owner": "Independent controller and researcher",
+      "next": "Bind the reviewed source and artifacts. Obtain automatic independent review, then explicit researcher approval for each scientific claim.",
+      "sha256": "97d6201a29dbd5f83a324242c10da327365f9341e29a613fcd0f17f3d52b61fe"
+    }
+  ],
+  "releaseAuthorized": false,
+  "scientificPromotion": false,
+  "fictionalControls": {
+    "scope": "Invented only. No model calls or external data.",
+    "sourceRevision": "5fba40e1cd3a8b0981929061eed12e16427e45c7",
+    "sourceSHA256": "0c078a139a84d7faf8e3fd1140fe9d69fbbaa609891d2a764fbc6ca7b9de08c7",
+    "confirmatoryEligible": false,
+    "cases": [
+      {
+        "label": "Mixed calls and deferrals",
+        "called": 4,
+        "fp": 1,
+        "corrected": 1,
+        "avoidedByDeferral": 1,
+        "newErrors": 1,
+        "missed": [
+          "upperDeltaFPRBelowZero",
+          "precision",
+          "eligibleFPR",
+          "coverage",
+          "eligibleRecall"
+        ]
+      },
+      {
+        "label": "Every case deferred",
+        "called": 0,
+        "fp": 0,
+        "corrected": 0,
+        "avoidedByDeferral": 2,
+        "newErrors": 0,
+        "missed": [
+          "upperDeltaFPRBelowZero",
+          "precision",
+          "coverage",
+          "eligibleRecall",
+          "calledSensitivity"
+        ]
+      }
+    ]
+  }
+}

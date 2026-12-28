@@ -147,6 +147,7 @@ impl App {
                 if frame==0 {
                     ctx.set_theme(if step==1 || step==4 {egui::Theme::Light} else {egui::Theme::Dark});
                     match step {
+                        14|15=>self.capture_chain_selection(step==15),
                         13=>{
                             self.tab=6;
                             self.dashboard.check_trio(&mut self.jobs,true);
@@ -184,6 +185,13 @@ impl App {
                     self.v.camera.zoom=2.3;
                     self.pocket.center=Some((p[1]+p[4])*0.5);
                 }
+                if matches!(step,14|15) && frame>=1 {
+                    if self.jobs.busy() {return}
+                    assert_eq!(self.jobs.custom["chains"],if step==14 {2} else {1});
+                    if step==15 {
+                        assert_eq!(self.jobs.custom["receptorScope"]["selection"]["roles"]["P"],"exclude");
+                    }
+                }
                 if step==13 && frame>=1 && !self.dashboard.check_trio(&mut self.jobs,false) {return}
                 if (step==4 || step==5) && frame>=1 {
                     if self.jobs.busy() {return}
@@ -216,7 +224,7 @@ impl App {
             std::fs::File::create_new(&name).unwrap().write_all(&bytes).unwrap();
             println!("{} · {name}",self.adapter);
             t.capture_started=None;t.capture_request=None;t.frames=0;t.step+=1;
-            if t.step==if research {14} else {8} {
+            if t.step==if research {16} else {8} {
                 self.capture=None;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }

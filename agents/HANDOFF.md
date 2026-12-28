@@ -1,5 +1,11 @@
 # Active handoff · 28 December 2026
 
+## 0.95.0 · receptor selection and traceability
+
+Base 5fba40e1cd3a8b0981929061eed12e16427e45c7. See [specification](../docs/roadmap-095-spec.md) and [guide](../docs/evidence-095.md). Structure and QA advisors reviewed public source twice. Historical data stays readable. Recheck chain choices before reuse. The Mac parser control tests reconstruction and rejects mismatched anchors and excluded inventories even after recalculating checksums. No search or MD was run. Role selection does not verify assembly or graph identity. Legacy single-chain worker requests still receive complete coverage checks without an inferred role.
+
+The invented comparison ran twice on the base revision with identical bytes. Six controls passed. The two invented examples fail coverage and recall. No training, new cohort or model promotion. The [1.0 roadmap](../docs/roadmap-100.md) remains open. Independent review, researcher authorization and endpoint evidence remain outstanding.
+
 ## Independent BBB comparison preparation
 
 [Custodian worksheet and synthetic comparison design](../docs/bbb-rehearsal.md). The optional statistical exercise is outside software discovery. Check approval and run evidence before use. Source review and syntax checks cannot establish its statistical behavior. No independent data or new model is bundled.

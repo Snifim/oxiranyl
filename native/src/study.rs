@@ -3,6 +3,7 @@ use super::*;
 use glam::Vec3;
 use serde_json::json;
 mod protocol;
+mod receptor;
 pub(crate) mod ensemble;
 mod box_tools;
 pub(crate) use protocol::dashboard;
@@ -46,6 +47,8 @@ pub fn suffix(name: &str) -> String {
 pub struct Wizard {
     pub page: usize,
     protocol: protocol::Protocol,
+    #[serde(default)]
+    scope: receptor::Selection,
     protein: String,
     coordinates: String,
     model_index: usize,
@@ -105,6 +108,7 @@ impl Wizard {
         self.protein=text(&f["protein"]);
         self.coordinates=text(&f["coordinates"]);
         self.receptor=text(&f["receptor"]);
+        self.scope.sync(&r["model"]);
         self.ligand=text(&f["ligand"]);
         self.prepared="Verified receptor.pdbqt".into();
         self.filename=format!("Model.{}",self.protein);
@@ -157,11 +161,14 @@ impl Wizard {
             !(1..=4).contains(&p.cpu) || !(0.5..=5.).contains(&p.cutoff) ||
             (self.page>0 && self.receptor.is_empty()) || (self.page>1 && self.ligand.trim().is_empty()) {return None;}
         Some(json!({"action":"study_structure","protein":self.protein,"coordinates":self.coordinates,
-            "modelIndex":self.model_index,"originalSHA256":self.original_sha}))
+            "modelIndex":self.model_index,"originalSHA256":self.original_sha,"receptorSelection":self.scope.applied}))
     }
     pub fn resume_draft(&mut self,model:&J){
         self.invalidate();
         self.page=self.page.min(2);
+        if !self.scope.applied.is_object() || self.scope.applied!=model["receptorScope"]["selection"] {
+            self.require_chain_review();
+        }
         self.model_count=model["modelCount"].as_u64().unwrap_or(1) as usize;
         let p=&mut self.protocol;
         p.same_frame=false;
@@ -176,10 +183,20 @@ impl Wizard {
         if p.site!="atom" { p.atom=None; }
         self.box_tools.resume(p);
     }
+    fn require_chain_review(&mut self) {
+        self.scope=Default::default();
+        self.page=0;
+        self.protocol=Default::default();
+        self.receptor.clear();
+        self.prepared.clear();
+        self.box_visible=false;
+        self.invalidate();
+    }
     pub fn fingerprint(&self,state:&mut impl std::hash::Hasher){
         use std::hash::Hash;
         for s in [&self.protein,&self.coordinates,&self.receptor,&self.ligand,&self.ligand_file,
             &self.prepared,&self.filename,&self.protocol.reference,&self.protocol.name] {s.hash(state);}
+        self.scope.applied.to_string().hash(state);
         (self.protocol.settings().to_string(),self.page,self.record,self.model_index,self.protocol.site,
              self.protocol.anchor,self.protocol.atom,self.box_visible,self.protocol.portable).hash(state);
     }
@@ -202,7 +219,7 @@ impl Wizard {
 
     fn payload(&self, jobs: &Jobs, action: &str) -> J {
         json!({"action":action,"protein":self.protein,"coordinates":self.coordinates,
-           "modelIndex":self.model_index,"originalSHA256":self.original_sha,"receptor":self.receptor,
+           "modelIndex":self.model_index,"originalSHA256":self.original_sha,"receptor":self.receptor,"receptorSelection":self.scope.applied,
            "ligand":self.ligand,"suffix":suffix(&self.ligand_file),"record":self.record,
            "center":jobs.center,"size":jobs.size,"confirmed":action=="study_dock" && self.approved && self.site_confirmed && self.review["review"].is_string(),
            "site":self.protocol.site,"anchor":self.protocol.anchor,"atomIndex":self.protocol.atom,"settings":self.protocol.settings(),"portable":self.protocol.portable,
@@ -230,6 +247,17 @@ impl App {
         self.v.revision += 1;
         self.jobs
             .submit(self.study.payload(&self.jobs, "study_structure"));
+    }
+
+    fn check_reused_model(&mut self) {
+        if !self.study.scope.applied.is_object() ||
+            self.study.scope.applied!=self.jobs.custom["receptorScope"]["selection"] {
+            self.study.require_chain_review();
+            self.custom=None;
+            self.study.catalog=None;
+            self.jobs.custom=J::Null;
+            self.jobs.submit(self.study.payload(&self.jobs,"study_structure"));
+        }
     }
 
     fn load_protein(&mut self) {
@@ -318,6 +346,14 @@ impl App {
                 self.study.comparison.clear();
                 self.study.catalog = Some(pocket::Catalog::custom(model));
                 if !result {
+                    if self.study.scope.applied != model["receptorScope"]["selection"] {
+                        self.study.protocol=Default::default();
+                        self.study.invalidate();
+                        self.study.prepared.clear();
+                        self.study.receptor.clear();
+                        self.study.box_visible=false;
+                    }
+                    self.study.scope.sync(model);
                     self.study.model_count=model["modelCount"].as_u64().unwrap_or(1) as usize;
                     self.jobs.center = p.center.to_array();
                     self.jobs.size = 20.;
@@ -505,6 +541,7 @@ impl App {
             small(ui,"In file order. Changing models clears the receptor, box and review.");
             if chosen!=self.study.model_index+1 {
                 self.study.model_index=chosen-1;
+                self.study.scope=Default::default();
                 self.study.protocol=Default::default();
                 self.study.invalidate();
                 self.study.prepared.clear();
@@ -534,6 +571,7 @@ impl App {
             ui,
             &format!("Excluded hetero records   {}", self.jobs.custom["excluded"]),
         );
+        if !self.chain_scope(ui) {return;}
         ui.separator();
         ui.strong("Prepared receptor");
         small(ui,"Check components, hydrogens, charges and protonation independently. The app checks heavy-atom correspondence.");
@@ -762,6 +800,7 @@ impl App {
                 self.v.revision+=1;
                 self.jobs.custom=r["model"].clone();
                 self.jobs.custom["action"]=json!("structure");
+                self.check_reused_model();
                 return;
             }
             small(ui,"Save the parent study first. A variant starts a fresh review with no inherited score.");
@@ -906,6 +945,7 @@ impl App {
                 self.v.revision += 1;
                 self.jobs.custom = r["model"].clone();
                 self.jobs.custom["action"] = json!("structure");
+                self.check_reused_model();
                 return;
             }
             if ui.button("Cancel comparison").clicked() {
@@ -1200,7 +1240,17 @@ fn recovered_drafts_cannot_resume_review_or_submit_a_search(){
     assert_eq!(resumed.restore_request().unwrap()["action"],"study_structure");
     resumed.resume_draft(&json!({"rows":[]}));
     assert!(!resumed.approved && !resumed.site_confirmed && !resumed.protocol.same_frame && resumed.review.is_null());
-    assert_eq!(resumed.page,2);
+    assert_eq!(resumed.page,0);
+    assert!(resumed.receptor.is_empty());
+    assert_eq!(resumed.ligand,"synthetic");
+    let mut bound=Wizard{page:3,receptor:"keep".into(),..Default::default()};
+    bound.scope.applied=json!({"roles":{"A":"retain"},"modelSHA256":"demo"});
+    bound.resume_draft(&json!({"receptorScope":{"selection":bound.scope.applied}}));
+    assert_eq!(bound.page,2);
+    assert_eq!(bound.receptor,"keep");
+    bound.resume_draft(&json!({"receptorScope":{"selection":{"modelSHA256":"wrong"}}}));
+    assert_eq!(bound.page,0);
+    assert!(bound.receptor.is_empty());
     assert_eq!(resumed.protocol.anchor,None);
     resumed.protocol.runs=u32::MAX;
     assert!(resumed.restore_request().is_none());

@@ -1,5 +1,7 @@
 """Optional tests for the invented comparison. Require authorization before running."""
 from copy import deepcopy
+from pathlib import Path
+import json
 import math
 import unittest
 from unittest.mock import Mock
@@ -8,6 +10,17 @@ from tests import bbb_rehearsal as demo
 
 
 class InventedComparison(unittest.TestCase):
+    def assert_display(self, report, index):
+        display=json.loads(Path("benchmarks/readiness-095.json").read_text())["fictionalControls"]
+        self.assertIs(display["confirmatoryEligible"],False)
+        row=display["cases"][index]
+        self.assertEqual(row["called"],report["values"]["candidate"]["coverage"]*report["eligible"])
+        self.assertEqual(row["fp"],report["values"]["candidate"]["eligibleFPR"]*4)
+        self.assertEqual(row["newErrors"],report["newFPFromNegative"]+report["newFPFromDeferred"])
+        self.assertEqual(row["corrected"],report["fpToNegative"])
+        self.assertEqual(row["avoidedByDeferral"],report["fpToDeferred"])
+        self.assertEqual(row["missed"],report["missed"])
+
     def test_commitments_reject_truth_and_post_lock_changes(self):
         rows, forecasts, receipts = demo.fiction()
         plan, _, _ = demo.screen(rows)
@@ -39,6 +52,7 @@ class InventedComparison(unittest.TestCase):
         report = demo.assess(rows,forecasts,receipts)
         shuffled = demo.assess(list(reversed(rows)),{k:list(reversed(v)) for k,v in forecasts.items()},receipts)
         self.assertEqual(report,shuffled)
+        self.assert_display(report,0)
         self.assertFalse(report["confirmatoryEligible"])
         self.assertEqual([s["minimumParentShortfall"] for s in report["classSupport"]], [381,381])
         self.assertTrue(all(s["necessarilyBelowMinimum"] for s in report["classSupport"]))
@@ -68,6 +82,7 @@ class InventedComparison(unittest.TestCase):
 
     def test_zero_false_positives_by_silence_fails(self):
         report = demo.assess(*demo.fiction(True))
+        self.assert_display(report,1)
         c = report["values"]["candidate"]
         self.assertEqual((c["coverage"],c["eligibleFPR"],c["eligibleTNR"]), (0,0,0))
         self.assertIsNone(c["precision"])

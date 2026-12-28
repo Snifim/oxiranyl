@@ -116,6 +116,14 @@ def model_for(job):
     model["labels"] = [names[(r[0], r[1])] for r in model["rows"]]
     check(all(len(r[2])+1 == len(labels) for r, labels in zip(model["rows"], model["labels"])),
           "Incomplete receptor labels.")
+    from . import receptor_scope
+    selection = job.get("receptorSelection")
+    if selection is not None:
+        return receptor_scope.select(model,lookup,selection)
+    if job["action"]=="study_structure":
+        model["chainPreview"]=receptor_scope.inventory(model)
+    elif model["chains"]>1:
+        raise ValueError("Review each chain on the Protein step before using a multi-chain receptor.")
     return model, lookup
 
 
@@ -183,6 +191,8 @@ def restore(raw):
     check((multi or result["schema"] == "oxiranyl-mac-study/1") and result["action"]=="dock", message)
     check(result["outputSHA256"] == custom.digest(result["pdbqt"]), message)
     check(point(result["center"]) and 8 <= result["size"] <= 32, message)
+    if result["schema"] != study_record.SCHEMA:
+        check("receptorScope" not in result["model"] and "receptorScopeSHA256" not in result["review"],message)
     if multi:
         result = study_plan.restore(result)
     else:

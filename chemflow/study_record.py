@@ -116,6 +116,8 @@ def review_again(result):
     draft.update({k:files[k] for k in ("protein","coordinates","receptor","ligand","reference")})
     if p["site"] == "atom":
         draft["atomIndex"] = p["atomIndex"]
+    if "receptorScope" in result["model"]:
+        draft["receptorSelection"] = result["model"]["receptorScope"]["selection"]
     draft.update(action="study_review", sameFrame=bool(files["reference"]))
     new = process(draft)
     check(new["searchSHA256"] == p["searchSHA256"] and new["modelDigest"]==p["modelDigest"]

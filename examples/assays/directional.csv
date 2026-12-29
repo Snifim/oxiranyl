@@ -1,0 +1,12 @@
+origin,experiment,material,form,target,cell,protocol,apical_ph,basal_ph,arm,qc,dose,dose_unit,replicate,direction,papp,unit
+Lab1,RunA,Mock1,Free,human-Pgp,MDCK,Method1,7.4,7.4,raw,pass,1,uM,R3,BA,24,10^-6 cm/s
+Lab1,RunA,Mock1,Free,human-Pgp,MDCK,Method1,7.4,7.4,raw,pass,1,uM,R1,AB,10,nm/s
+Lab1,RunA,Mock1,Free,human-Pgp,MDCK,Method1,7.4,7.4,raw,pass,1,uM,R2,BA,4,10^-6 cm/s
+Lab1,RunA,Mock1,Free,human-Pgp,MDCK,Method1,7.4,7.4,raw,pass,1000,nM,R3,AB,8,10^-6 cm/s
+Lab1,RunA,Mock1,Free,human-Pgp,MDCK,Method1,7.4,7.4,raw,pass,1,uM,R1,BA,1,10^-6 cm/s
+Lab1,RunA,Mock1,Free,human-Pgp,MDCK,Method1,7.4,7.4,raw,pass,1,uM,R2,AB,2,10^-6 cm/s
+Lab2,RunB,Mock1,Free,human-Pgp,MDCK,Method1,7.4,7.4,raw,pass,1000,nM,R1,AB,2,10^-6 cm/s
+Lab2,RunB,Mock1,Free,human-Pgp,MDCK,Method1,7.4,7.4,raw,pass,1000,nM,R1,BA,50,nm/s
+Lab3,RunC,Mock1,Free,human-Pgp,MDCK,Method1,7.4,7.4,raw,pass,2,uM,R1,AB,2,10^-6 cm/s
+Lab3,RunC,Mock1,Free,human-Pgp,MDCK,Method1,7.4,7.4,raw,pass,2,uM,R1,BA,6,10^-6 cm/s
+Lab4,RunD,Mock1,Free,human-Pgp,MDCK,Method1,7.4,7.4,raw,pass,1,uM,R1,AB,2,10^-6 cm/s

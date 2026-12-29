@@ -1,7 +1,7 @@
 use super::*;
-pub(super) const VIEWS: [&str; 2] = ["Practice pair", "Public evidence"];
+pub(super) const VIEWS: [&str; 3] = ["Practice pair", "Public evidence", "Worksheet"];
 
-fn select<T: Copy + PartialEq>(
+pub(super) fn select<T: Copy + PartialEq>(
     ui: &mut Ui,
     id: &'static str,
     width: f32,
@@ -61,6 +61,8 @@ fn select<T: Copy + PartialEq>(
     })
     .labelled_by(label.id);
     ui.data_mut(|d| d.insert_temp(popup, open && !chosen));
+    #[cfg(test)]
+    ui.data_mut(|d| d.insert_temp(egui::Id::new(("assay_control", id)), response.id));
     if chosen {
         response.request_focus();
     }
@@ -174,6 +176,10 @@ impl Comparison {
     pub(in super::super) fn show(&mut self, ui: &mut Ui) {
         appearance::sections(ui, "assay_view", "Compare", &mut self.view, &VIEWS);
         ui.add_space(6.);
+        if self.view == 2 {
+            self.worksheet.show(ui);
+            return;
+        }
         if self.view == 1 {
             self.evidence.show(ui);
             return;

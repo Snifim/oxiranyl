@@ -17,6 +17,7 @@ pub(crate) const QUICK: &[(usize, &str)] = &[
     (53, "ZINC-22 learning  ·  BBB comparison"),
     (54, "Endpoint guide  ·  BBB evidence"),
     (55, "Compare assays  ·  BBB evidence"),
+    (56, "Assay worksheet  ·  BBB evidence"),
 ];
 
 fn aliases(id: usize) -> &'static str {
@@ -45,6 +46,7 @@ fn aliases(id: usize) -> &'static str {
         50 => "beta5 beta 5 b5 proteasome subunit",
         51 => "new docking study receptor site",
         52 => "bbb bpr k(p,uu,brain) kpuu kp uu brain exposure unbound partition rat mouse total",
+        56 => "bbb csv permeability replicate worksheet efflux ratios papp",
         55 => "bbb compare assays pampa efflux mdr1 pgp bcrp permeability bounds retests",
         54 => "perfusion transport efflux kp passive pampa permeability unbound brain guide",
         53 => "zinc22 representation learning fingerprint encoder neural model",
@@ -153,9 +155,13 @@ impl App {
                 }
                 self.inspector = true;
             }
-            40 | 49 | 52 | 53 | 54 | 55 => {
+            40 | 49 | 52 | 53 | 54 | 55 | 56 => {
                 self.dashboard.open_evidence();
-                self.dashboard.evidence.page = match id { 40 => 7, 52 => 8, 53 => 9, 54 => 10, 55 => 11, _ => 6 };
+                if matches!(id, 55 | 56) {
+                    self.dashboard.evidence.open_assays(id == 56);
+                } else {
+                    self.dashboard.evidence.page = match id { 40 => 7, 52 => 8, 53 => 9, 54 => 10, _ => 6 };
+                }
                 self.destination(6);
             }
             41 | 42 | 43 | 47 => {
@@ -227,6 +233,7 @@ fn task_search_handles_aliases_and_word_order() {
         (54, "bbb perfusion"),
         (54, "pampa guide"),
         (55, "efflux retests"),
+        (56, "csv papp"),
     ] {
         let name = QUICK.iter().find(|p| p.0 == id).unwrap().1;
         assert!(matches(id, name, q));

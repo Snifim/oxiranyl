@@ -5,6 +5,7 @@ mod balance;
 mod transfer;
 mod endpoints;
 mod assays;
+pub(crate) use assays::read_assay;
 
 const METHODS: [(&str, &str); 3] = [
     ("raw", "Uncalibrated"),
@@ -266,7 +267,7 @@ fn intake_page(ui: &mut Ui, excluded:&mut u32, inflation:&mut u32) {
 
 fn readiness() -> &'static J {
     static R: OnceLock<J> = OnceLock::new();
-    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0105.json")))
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0106.json")))
 }
 
 fn roadmap_page(ui:&mut Ui) {
@@ -325,6 +326,13 @@ const PAGES: [&str; 12] = [
 ];
 
 impl Evidence {
+    pub(crate) fn open_assays(&mut self, worksheet: bool) {
+        self.page = 11;
+        self.assays.open(worksheet);
+    }
+    pub(crate) fn import_assay(&mut self, data: Result<String, String>) {
+        self.assays.import(data);
+    }
     pub(crate) fn capture_lab(&mut self, step: usize) {
         self.page = 6;
         self.exercise.capture(step);

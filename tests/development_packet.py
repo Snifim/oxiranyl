@@ -106,6 +106,12 @@ ASSAY_FILES = (
     "native/src/research_data/development/assays/public.rs",
     "native/src/research_data/development/assays/view.rs",
     "native/src/research_data/development/assays/tests.rs",
+    "benchmarks/assay-arms.json", "tests/check_assay_arms.py", "docs/assay-arms.md",
+    "docs/evidence-0106.md", "examples/assays/directional.csv",
+    "native/src/research_data/development/assays/worksheet.rs",
+    "native/src/research_data/development/assays/worksheet/input.rs",
+    "native/src/research_data/development/assays/worksheet/display.rs",
+    "native/src/research_data/development/assays/worksheet/tests.rs",
 )
 
 
@@ -153,10 +159,10 @@ def check_assays(panels, retests, reference):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0105.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0106.json"))
     version = tomllib.loads((ROOT / "native/Cargo.toml").read_text(encoding="utf8"))["package"]["version"]
     require(claims.get("version") == version, "Outdated inventory")
-    expected={"reproducibility","SAR","BBB","auxiliary","perfusion","assays","poses","selection","sampling","release"}
+    expected={"reproducibility","SAR","BBB","auxiliary","perfusion","assays","worksheet","poses","selection","sampling","release"}
     rows=claims["claims"]
     require(claims["schema"]=="oxiranyl-readiness/1" and len(rows)==len(expected)
             and {row["id"] for row in rows}==expected and claims["releaseAuthorized"] is False

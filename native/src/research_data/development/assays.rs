@@ -7,6 +7,8 @@ mod public;
 #[cfg(test)]
 mod tests;
 mod view;
+mod worksheet;
+pub(crate) use worksheet::read_assay;
 
 const SCOPE: &str = "Invented measurements only. Even matching results cannot establish independent replication, BBB penetration or unbound brain exposure.";
 const ER: &str =
@@ -352,6 +354,7 @@ impl Pair {
 #[derive(Default)]
 pub(super) struct Comparison {
     view: usize,
+    worksheet: worksheet::Sheet,
     example: usize,
     pair: Pair,
     evidence: public::Selection,
@@ -362,6 +365,12 @@ impl Default for Pair {
     }
 }
 impl Comparison {
+    pub(super) fn open(&mut self, worksheet: bool) {
+        self.view = if worksheet { 2 } else { 0 };
+    }
+    pub(super) fn import(&mut self, data: Result<String, String>) {
+        self.worksheet.import(data);
+    }
     fn edited(&self) -> bool {
         self.pair != Pair::example(self.example)
     }
@@ -369,6 +378,6 @@ impl Comparison {
         json!({"schema":"oxiranyl-assay-comparison/1","activeView":view::VIEWS[self.view],
             "inventedPair":{"preset":EXAMPLES[self.example],"edited":self.edited(),
                 "assessment":self.pair.assess()},
-            "publicEvidence":self.evidence.packet(),"independentValidation":false,"trainingAdmissions":0})
+            "worksheet":"Separate export only","publicEvidence":self.evidence.packet(),"independentValidation":false,"trainingAdmissions":0})
     }
 }

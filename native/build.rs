@@ -23,7 +23,7 @@ fn provenance(build: u32) {
         println!("cargo:rerun-if-env-changed={name}");
     }
     println!("cargo:rerun-if-changed=../docs/scientific-validation.md");
-    for path in ["src", "Cargo.toml", "Cargo.lock", "build.rs", "macos", "data", "../chemflow", "../benchmarks", "../examples/validation", "../docs"] {
+    for path in ["src", "Cargo.toml", "Cargo.lock", "build.rs", "macos", "data", "../chemflow", "../benchmarks", "../examples/validation", "../examples/assays", "../docs"] {
         println!("cargo:rerun-if-changed={path}");
     }
     if let Some(dir)=git(&["rev-parse","--absolute-git-dir"]) {

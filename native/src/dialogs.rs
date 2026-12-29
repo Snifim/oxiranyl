@@ -49,6 +49,13 @@ fn enqueue(request: Request, finish: impl FnOnce(&mut App, PathBuf) + 'static) -
     })
 }
 
+/// Keep the selected path local to the bounded reader. Cancellation skips the callback.
+pub(crate) fn pick_assay() {
+    enqueue(Request::Open(&["csv"]), |app, path| {
+        app.dashboard.evidence.import_assay(crate::research_data::read_assay(&path));
+    });
+}
+
 pub fn pick(
     ext: &'static [&'static str],
     limit: u64,

@@ -249,17 +249,22 @@ fn edited_origin_and_restore_are_consistent_with_packet() {
             };
             let mut p = Panel::new(width);
             {
+                let focused = std::cell::Cell::new(false);
                 let mut draw = |ui: &mut Ui| {
                     ui.visuals_mut().dark_mode = dark;
                     ui.ctx().style_mut(|s| s.animation_time = 0.);
                     c.show(ui);
+                    let key = egui::Id::new(("assay_control", "origin"));
+                    let target = ui.data(|d| d.get_temp::<egui::Id>(key));
+                    focused.set(target.is_some_and(|id| ui.memory(|m| m.has_focus(id))));
                 };
                 p.show(&mut draw);
                 p.label("Comparison withheld");
-                // Two view tabs, example picker, two actions, two rows of four controls and three assumption menus.
-                for _ in 0..16 {
+                for _ in 0..24 {
                     p.key(egui::Key::Tab, &mut draw);
+                    if focused.get() { break; }
                 }
+                assert!(focused.get(), "Origin must be reachable in both layouts");
                 p.key(egui::Key::Enter, &mut draw);
                 p.show(&mut draw);
                 p.label("Distinct experiments");

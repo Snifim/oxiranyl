@@ -2,7 +2,7 @@
 use super::*;
 use std::sync::OnceLock;
 mod development;
-pub(crate) use development::Evidence;
+pub(crate) use development::{Evidence, read_assay};
 
 fn report() -> &'static J {
     static BBB: OnceLock<J> = OnceLock::new();

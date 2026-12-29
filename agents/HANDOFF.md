@@ -1,8 +1,10 @@
-# Active handoff · 28 December 2026
+# Active handoff · 29 December 2026
 
 Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state and the [coordination board](COORDINATION.md) on resume. Keep this file short. The [archived record](HISTORY-through-0103.md) preserves prior builds, approvals' scope, failed checks and scientific caveats. Use its section for the work at hand.
 
 ## Current state
+
+* **0.113.0 (78)** · [Guide and evidence](../docs/evidence-0113.md), [specification](../docs/roadmap-0113-spec.md). Same 12 cases, one primary mechanical proposal and three exploratory models including two charged fragments. JQ1 showed sensitivity to starting geometry and separate ranking failure. Retain all six cells and the original miss. Only replay reads existing results. Do not repeat searches or infer a bound charge or external validation. The 0.24 BBB predictor and existing holds are unchanged.
 
 * **0.112.0 (77)** · [Guide and retest](../docs/evidence-0112.md), [specification](../docs/roadmap-0112-spec.md). Inspect before import, propose reversible copies, check a bound site and show receptor-frame errors. Original panel reached 7 imports, 6 site checks and 1 mechanical proposal. The separate 3MXF challenge missed 15/15. Preserve this failure. Prioritize independent chemical-state evidence, explicit links and observed sequence boundaries before more searches. No blind reruns or release promotion.
 

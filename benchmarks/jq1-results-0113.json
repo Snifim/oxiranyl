@@ -1,0 +1,1429 @@
+{
+  "cases": {
+    "ccd-1700": {
+      "anyRank": 0,
+      "input": "92e48c6fb9170092871f1b04962b96ea678a22bf8c5b8fda916d1d85dc4c6fe1",
+      "poses": [
+        {
+          "centered": 4.9094,
+          "gained": 3,
+          "id": "1.1",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59186,
+          "rmsd": 5.0078,
+          "score": -8.623,
+          "shift": 0.9878
+        },
+        {
+          "centered": 4.6792,
+          "gained": 5,
+          "id": "1.2",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59184,
+          "rmsd": 5.08358,
+          "score": -7.929,
+          "shift": 1.9869
+        },
+        {
+          "centered": 5.9083,
+          "gained": 4,
+          "id": "1.3",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59158,
+          "rmsd": 6.0912,
+          "score": -7.912,
+          "shift": 1.4816
+        },
+        {
+          "centered": 4.9382,
+          "gained": 1,
+          "id": "1.4",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59185,
+          "rmsd": 5.12321,
+          "score": -7.716,
+          "shift": 1.3642
+        },
+        {
+          "centered": 5.1721,
+          "gained": 1,
+          "id": "1.5",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.59206,
+          "rmsd": 5.45254,
+          "score": -7.163,
+          "shift": 1.7261
+        },
+        {
+          "centered": 4.8743,
+          "gained": 3,
+          "id": "2.1",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59186,
+          "rmsd": 4.97221,
+          "score": -8.581,
+          "shift": 0.9816
+        },
+        {
+          "centered": 5.9034,
+          "gained": 4,
+          "id": "2.2",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59182,
+          "rmsd": 6.10726,
+          "score": -7.784,
+          "shift": 1.5647
+        },
+        {
+          "centered": 4.9283,
+          "gained": 1,
+          "id": "2.3",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59186,
+          "rmsd": 5.10383,
+          "score": -7.668,
+          "shift": 1.3269
+        },
+        {
+          "centered": 5.7147,
+          "gained": 2,
+          "id": "2.4",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.59207,
+          "rmsd": 6.18532,
+          "score": -6.781,
+          "shift": 2.3664
+        },
+        {
+          "centered": 5.8197,
+          "gained": 0,
+          "id": "2.5",
+          "kept": 6,
+          "lost": 4,
+          "ring": 0.59189,
+          "rmsd": 6.4527,
+          "score": -6.275,
+          "shift": 2.7871
+        },
+        {
+          "centered": 4.8823,
+          "gained": 3,
+          "id": "3.1",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59171,
+          "rmsd": 4.98053,
+          "score": -8.585,
+          "shift": 0.9842
+        },
+        {
+          "centered": 4.9878,
+          "gained": 4,
+          "id": "3.2",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59213,
+          "rmsd": 5.18279,
+          "score": -8.505,
+          "shift": 1.4084
+        },
+        {
+          "centered": 4.7816,
+          "gained": 5,
+          "id": "3.3",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59191,
+          "rmsd": 5.37364,
+          "score": -8.025,
+          "shift": 2.4519
+        },
+        {
+          "centered": 4.9256,
+          "gained": 3,
+          "id": "3.4",
+          "kept": 6,
+          "lost": 4,
+          "ring": 0.59194,
+          "rmsd": 5.42802,
+          "score": -7.32,
+          "shift": 2.2808
+        },
+        {
+          "centered": 5.2444,
+          "gained": 1,
+          "id": "3.5",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.59184,
+          "rmsd": 5.52046,
+          "score": -7.209,
+          "shift": 1.7238
+        }
+      ],
+      "rankOne": 0,
+      "runs": [
+        {
+          "bestRank": 1,
+          "bestRmsd": 5.007798962779247,
+          "count": 5,
+          "firstHit": null,
+          "leaderFamily": 1,
+          "leaderRmsd": 5.007798962779247,
+          "run": 1,
+          "seed": 1701,
+          "status": "complete"
+        },
+        {
+          "bestRank": 1,
+          "bestRmsd": 4.972213345019207,
+          "count": 5,
+          "firstHit": null,
+          "leaderFamily": 1,
+          "leaderRmsd": 4.972213345019207,
+          "run": 2,
+          "seed": 1702,
+          "status": "complete"
+        },
+        {
+          "bestRank": 1,
+          "bestRmsd": 4.9805317244310885,
+          "count": 5,
+          "firstHit": null,
+          "leaderFamily": 1,
+          "leaderRmsd": 4.9805317244310885,
+          "run": 3,
+          "seed": 1703,
+          "status": "complete"
+        }
+      ],
+      "search": "ac93e856e5459ddc4b2853c311996153fce8f7e2e1af928bbe28ca0ac8cc0048",
+      "startRing": 0.59192
+    },
+    "ccd-1705": {
+      "anyRank": 3,
+      "input": "7c1c0e0b504a410959af89271a4b6624d7b37003abd83ca1e60fd2ac854002a1",
+      "poses": [
+        {
+          "centered": 6.723,
+          "gained": 6,
+          "id": "1.1",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.0658,
+          "rmsd": 7.0737,
+          "score": -9.085,
+          "shift": 2.1997
+        },
+        {
+          "centered": 1.422,
+          "gained": 0,
+          "id": "1.2",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.06578,
+          "rmsd": 1.48697,
+          "score": -9.061,
+          "shift": 0.4346
+        },
+        {
+          "centered": 0.4497,
+          "gained": 0,
+          "id": "1.3",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.06602,
+          "rmsd": 0.53934,
+          "score": -8.948,
+          "shift": 0.2977
+        },
+        {
+          "centered": 6.7451,
+          "gained": 5,
+          "id": "2.1",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.06578,
+          "rmsd": 7.08318,
+          "score": -9.282,
+          "shift": 2.1622
+        },
+        {
+          "centered": 0.4894,
+          "gained": 0,
+          "id": "2.2",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.06574,
+          "rmsd": 0.53876,
+          "score": -9.236,
+          "shift": 0.2252
+        },
+        {
+          "centered": 1.4488,
+          "gained": 0,
+          "id": "2.3",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.06564,
+          "rmsd": 1.53047,
+          "score": -8.982,
+          "shift": 0.4933
+        },
+        {
+          "centered": 5.3717,
+          "gained": 3,
+          "id": "2.4",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.06571,
+          "rmsd": 6.36157,
+          "score": -7.236,
+          "shift": 3.4081
+        },
+        {
+          "centered": 6.7389,
+          "gained": 5,
+          "id": "3.1",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.06572,
+          "rmsd": 7.07422,
+          "score": -9.192,
+          "shift": 2.1521
+        },
+        {
+          "centered": 0.5022,
+          "gained": 0,
+          "id": "3.2",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.06579,
+          "rmsd": 0.57804,
+          "score": -8.983,
+          "shift": 0.2861
+        },
+        {
+          "centered": 1.5336,
+          "gained": 0,
+          "id": "3.3",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.06571,
+          "rmsd": 1.5936,
+          "score": -8.869,
+          "shift": 0.4333
+        },
+        {
+          "centered": 1.6808,
+          "gained": 2,
+          "id": "3.4",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.06581,
+          "rmsd": 1.8033,
+          "score": -8.607,
+          "shift": 0.6534
+        },
+        {
+          "centered": 1.5185,
+          "gained": 1,
+          "id": "3.5",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.06571,
+          "rmsd": 1.92758,
+          "score": -8.36,
+          "shift": 1.1873
+        }
+      ],
+      "rankOne": 0,
+      "runs": [
+        {
+          "bestRank": 3,
+          "bestRmsd": 0.5393396500022191,
+          "count": 3,
+          "firstHit": 2,
+          "leaderFamily": 1,
+          "leaderRmsd": 7.073697349586594,
+          "run": 1,
+          "seed": 1701,
+          "status": "complete"
+        },
+        {
+          "bestRank": 2,
+          "bestRmsd": 0.5387574413826329,
+          "count": 4,
+          "firstHit": 2,
+          "leaderFamily": 1,
+          "leaderRmsd": 7.083181745879552,
+          "run": 2,
+          "seed": 1702,
+          "status": "complete"
+        },
+        {
+          "bestRank": 2,
+          "bestRmsd": 0.5780384237702876,
+          "count": 5,
+          "firstHit": 2,
+          "leaderFamily": 1,
+          "leaderRmsd": 7.074215896365271,
+          "run": 3,
+          "seed": 1703,
+          "status": "complete"
+        }
+      ],
+      "search": "c650cedd9f96032baef841b05b628858f105ae386e1690ae8f5c19e6c4fe9f79",
+      "startRing": 0.06575
+    },
+    "ccd-1709": {
+      "anyRank": 3,
+      "input": "511aa912f612ca247f28442d1c5fe47e28df37646b936714ff03de6c09e0a7aa",
+      "poses": [
+        {
+          "centered": 0.5267,
+          "gained": 1,
+          "id": "1.1",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.05949,
+          "rmsd": 0.55792,
+          "score": -7.939,
+          "shift": 0.184
+        },
+        {
+          "centered": 1.4806,
+          "gained": 1,
+          "id": "1.2",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.05951,
+          "rmsd": 1.57221,
+          "score": -7.562,
+          "shift": 0.529
+        },
+        {
+          "centered": 5.2495,
+          "gained": 2,
+          "id": "1.3",
+          "kept": 5,
+          "lost": 5,
+          "ring": 0.05959,
+          "rmsd": 6.89523,
+          "score": -5.114,
+          "shift": 4.4707
+        },
+        {
+          "centered": 0.5252,
+          "gained": 1,
+          "id": "2.1",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.05954,
+          "rmsd": 0.5582,
+          "score": -7.938,
+          "shift": 0.1891
+        },
+        {
+          "centered": 1.6513,
+          "gained": 2,
+          "id": "2.2",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.05959,
+          "rmsd": 1.70751,
+          "score": -7.427,
+          "shift": 0.4344
+        },
+        {
+          "centered": 1.853,
+          "gained": 2,
+          "id": "2.3",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.05976,
+          "rmsd": 1.96829,
+          "score": -7.314,
+          "shift": 0.6637
+        },
+        {
+          "centered": 5.8947,
+          "gained": 3,
+          "id": "2.4",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.05976,
+          "rmsd": 5.94256,
+          "score": -7.089,
+          "shift": 0.7526
+        },
+        {
+          "centered": 1.6251,
+          "gained": 1,
+          "id": "2.5",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.05957,
+          "rmsd": 1.99014,
+          "score": -6.401,
+          "shift": 1.1487
+        },
+        {
+          "centered": 0.5616,
+          "gained": 1,
+          "id": "3.1",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.05951,
+          "rmsd": 0.61456,
+          "score": -7.905,
+          "shift": 0.2496
+        },
+        {
+          "centered": 1.8641,
+          "gained": 2,
+          "id": "3.2",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.05944,
+          "rmsd": 1.99006,
+          "score": -7.366,
+          "shift": 0.6967
+        },
+        {
+          "centered": 5.2689,
+          "gained": 4,
+          "id": "3.3",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.05988,
+          "rmsd": 5.90396,
+          "score": -6.13,
+          "shift": 2.6638
+        },
+        {
+          "centered": 5.9604,
+          "gained": 1,
+          "id": "3.4",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.05972,
+          "rmsd": 6.40533,
+          "score": -5.716,
+          "shift": 2.3457
+        },
+        {
+          "centered": 4.5781,
+          "gained": 0,
+          "id": "3.5",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.05961,
+          "rmsd": 5.52583,
+          "score": -5.041,
+          "shift": 3.0944
+        }
+      ],
+      "rankOne": 3,
+      "runs": [
+        {
+          "bestRank": 1,
+          "bestRmsd": 0.5579153306094323,
+          "count": 3,
+          "firstHit": 1,
+          "leaderFamily": 1,
+          "leaderRmsd": 0.5579153306094323,
+          "run": 1,
+          "seed": 1701,
+          "status": "complete"
+        },
+        {
+          "bestRank": 1,
+          "bestRmsd": 0.5582033101692164,
+          "count": 5,
+          "firstHit": 1,
+          "leaderFamily": 1,
+          "leaderRmsd": 0.5582033101692164,
+          "run": 2,
+          "seed": 1702,
+          "status": "complete"
+        },
+        {
+          "bestRank": 1,
+          "bestRmsd": 0.6145580105954982,
+          "count": 5,
+          "firstHit": 1,
+          "leaderFamily": 1,
+          "leaderRmsd": 0.6145580105954982,
+          "run": 3,
+          "seed": 1703,
+          "status": "complete"
+        }
+      ],
+      "search": "a1bf5bcf7ffff22002624074d1ee0e996145ebdbf09843b319614c2d42e16dbe",
+      "startRing": 0.05957
+    },
+    "sgc-1700": {
+      "anyRank": 0,
+      "input": "e11d9dc0145131917f54a993b694804aaa00acfc2f1124f27e83c45f3d328f92",
+      "poses": [
+        {
+          "centered": 4.8732,
+          "gained": 3,
+          "id": "1.1",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59098,
+          "rmsd": 4.97985,
+          "score": -8.827,
+          "shift": 1.025
+        },
+        {
+          "centered": 4.9852,
+          "gained": 4,
+          "id": "1.2",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59111,
+          "rmsd": 5.12859,
+          "score": -8.624,
+          "shift": 1.2044
+        },
+        {
+          "centered": 5.9857,
+          "gained": 3,
+          "id": "1.3",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59105,
+          "rmsd": 6.20109,
+          "score": -7.48,
+          "shift": 1.6201
+        },
+        {
+          "centered": 5.1422,
+          "gained": 1,
+          "id": "1.4",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59117,
+          "rmsd": 5.4004,
+          "score": -7.142,
+          "shift": 1.65
+        },
+        {
+          "centered": 4.8921,
+          "gained": 1,
+          "id": "1.5",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59103,
+          "rmsd": 5.04651,
+          "score": -7.027,
+          "shift": 1.2386
+        },
+        {
+          "centered": 4.8698,
+          "gained": 3,
+          "id": "2.1",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59114,
+          "rmsd": 4.97421,
+          "score": -8.821,
+          "shift": 1.0137
+        },
+        {
+          "centered": 5.9935,
+          "gained": 3,
+          "id": "2.2",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59117,
+          "rmsd": 6.21521,
+          "score": -7.326,
+          "shift": 1.6453
+        },
+        {
+          "centered": 5.0828,
+          "gained": 1,
+          "id": "2.3",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59126,
+          "rmsd": 5.23447,
+          "score": -7.189,
+          "shift": 1.2508
+        },
+        {
+          "centered": 5.6274,
+          "gained": 1,
+          "id": "2.4",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.5911,
+          "rmsd": 6.185,
+          "score": -7.175,
+          "shift": 2.5664
+        },
+        {
+          "centered": 4.8769,
+          "gained": 1,
+          "id": "2.5",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.5911,
+          "rmsd": 5.03567,
+          "score": -6.889,
+          "shift": 1.2546
+        },
+        {
+          "centered": 4.8744,
+          "gained": 3,
+          "id": "3.1",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59106,
+          "rmsd": 4.97292,
+          "score": -8.832,
+          "shift": 0.9848
+        },
+        {
+          "centered": 5.9516,
+          "gained": 3,
+          "id": "3.2",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59119,
+          "rmsd": 6.15194,
+          "score": -7.457,
+          "shift": 1.5574
+        },
+        {
+          "centered": 5.1328,
+          "gained": 1,
+          "id": "3.3",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.59118,
+          "rmsd": 5.38857,
+          "score": -7.172,
+          "shift": 1.6406
+        },
+        {
+          "centered": 5.6062,
+          "gained": 1,
+          "id": "3.4",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.5914,
+          "rmsd": 6.18702,
+          "score": -7.036,
+          "shift": 2.6173
+        },
+        {
+          "centered": 5.8317,
+          "gained": 1,
+          "id": "3.5",
+          "kept": 6,
+          "lost": 4,
+          "ring": 0.59118,
+          "rmsd": 6.30678,
+          "score": -6.917,
+          "shift": 2.4013
+        }
+      ],
+      "rankOne": 0,
+      "runs": [
+        {
+          "bestRank": 1,
+          "bestRmsd": 4.979848355639084,
+          "count": 5,
+          "firstHit": null,
+          "leaderFamily": 1,
+          "leaderRmsd": 4.979848355639084,
+          "run": 1,
+          "seed": 1701,
+          "status": "complete"
+        },
+        {
+          "bestRank": 1,
+          "bestRmsd": 4.974213761830818,
+          "count": 5,
+          "firstHit": null,
+          "leaderFamily": 1,
+          "leaderRmsd": 4.974213761830818,
+          "run": 2,
+          "seed": 1702,
+          "status": "complete"
+        },
+        {
+          "bestRank": 1,
+          "bestRmsd": 4.972919072011347,
+          "count": 5,
+          "firstHit": null,
+          "leaderFamily": 1,
+          "leaderRmsd": 4.972919072011347,
+          "run": 3,
+          "seed": 1703,
+          "status": "complete"
+        }
+      ],
+      "search": "ced7ab07abc6f5f9f5e1a16b8870f45fb09051615757f9c7a7c17b8f418328e2",
+      "startRing": 0.59114
+    },
+    "sgc-1701": {
+      "anyRank": 3,
+      "input": "418d07012cb460f525ad396589e0736fa8249934c7a7bf50f12473fef5b8ca73",
+      "poses": [
+        {
+          "centered": 0.4165,
+          "gained": 0,
+          "id": "1.1",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.0595,
+          "rmsd": 0.4288,
+          "score": -8.4,
+          "shift": 0.1019
+        },
+        {
+          "centered": 1.6087,
+          "gained": 2,
+          "id": "1.2",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.05927,
+          "rmsd": 1.69991,
+          "score": -8.187,
+          "shift": 0.5494
+        },
+        {
+          "centered": 5.9477,
+          "gained": 2,
+          "id": "1.3",
+          "kept": 10,
+          "lost": 0,
+          "ring": 0.05954,
+          "rmsd": 5.99951,
+          "score": -7.106,
+          "shift": 0.7867
+        },
+        {
+          "centered": 0.467,
+          "gained": 1,
+          "id": "2.1",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.05946,
+          "rmsd": 0.47365,
+          "score": -8.285,
+          "shift": 0.0791
+        },
+        {
+          "centered": 6.7401,
+          "gained": 5,
+          "id": "2.2",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.05939,
+          "rmsd": 7.07699,
+          "score": -8.034,
+          "shift": 2.1575
+        },
+        {
+          "centered": 1.6274,
+          "gained": 2,
+          "id": "2.3",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.05944,
+          "rmsd": 1.72336,
+          "score": -7.974,
+          "shift": 0.567
+        },
+        {
+          "centered": 5.9571,
+          "gained": 3,
+          "id": "2.4",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.0595,
+          "rmsd": 6.01301,
+          "score": -6.976,
+          "shift": 0.8179
+        },
+        {
+          "centered": 6.3925,
+          "gained": 3,
+          "id": "2.5",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.05936,
+          "rmsd": 6.75188,
+          "score": -6.654,
+          "shift": 2.1735
+        },
+        {
+          "centered": 0.4865,
+          "gained": 0,
+          "id": "3.1",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.05942,
+          "rmsd": 0.51093,
+          "score": -8.196,
+          "shift": 0.156
+        },
+        {
+          "centered": 1.6299,
+          "gained": 2,
+          "id": "3.2",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.05959,
+          "rmsd": 1.71698,
+          "score": -8.041,
+          "shift": 0.5399
+        },
+        {
+          "centered": 5.9969,
+          "gained": 3,
+          "id": "3.3",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.05962,
+          "rmsd": 6.0793,
+          "score": -7.086,
+          "shift": 0.9976
+        },
+        {
+          "centered": 5.8013,
+          "gained": 1,
+          "id": "3.4",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.05954,
+          "rmsd": 5.86695,
+          "score": -6.425,
+          "shift": 0.8754
+        },
+        {
+          "centered": 5.3085,
+          "gained": 4,
+          "id": "3.5",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.0594,
+          "rmsd": 6.06738,
+          "score": -6.227,
+          "shift": 2.9381
+        }
+      ],
+      "rankOne": 3,
+      "runs": [
+        {
+          "bestRank": 1,
+          "bestRmsd": 0.42880230801015856,
+          "count": 3,
+          "firstHit": 1,
+          "leaderFamily": 1,
+          "leaderRmsd": 0.42880230801015856,
+          "run": 1,
+          "seed": 1701,
+          "status": "complete"
+        },
+        {
+          "bestRank": 1,
+          "bestRmsd": 0.4736473780247044,
+          "count": 5,
+          "firstHit": 1,
+          "leaderFamily": 1,
+          "leaderRmsd": 0.4736473780247044,
+          "run": 2,
+          "seed": 1702,
+          "status": "complete"
+        },
+        {
+          "bestRank": 1,
+          "bestRmsd": 0.5109326387013484,
+          "count": 5,
+          "firstHit": 1,
+          "leaderFamily": 1,
+          "leaderRmsd": 0.5109326387013484,
+          "run": 3,
+          "seed": 1703,
+          "status": "complete"
+        }
+      ],
+      "search": "60f2e99dcd3d58d870be7bb55de464c4cb81b92031922352f0c4c097e65943c9",
+      "startRing": 0.0595
+    },
+    "sgc-1714": {
+      "anyRank": 0,
+      "input": "35f856b09718114cfa13ecff3a9e34a394bcc1f8e0e154e1a9178a5ff7715144",
+      "poses": [
+        {
+          "centered": 4.8649,
+          "gained": 3,
+          "id": "1.1",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.58691,
+          "rmsd": 4.98082,
+          "score": -8.891,
+          "shift": 1.0684
+        },
+        {
+          "centered": 5.5893,
+          "gained": 1,
+          "id": "1.2",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.58701,
+          "rmsd": 6.20607,
+          "score": -7.111,
+          "shift": 2.6972
+        },
+        {
+          "centered": 5.1987,
+          "gained": 1,
+          "id": "1.3",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.58678,
+          "rmsd": 5.43603,
+          "score": -7.096,
+          "shift": 1.5886
+        },
+        {
+          "centered": 5.6769,
+          "gained": 2,
+          "id": "1.4",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.58693,
+          "rmsd": 6.19824,
+          "score": -6.973,
+          "shift": 2.4881
+        },
+        {
+          "centered": 5.3674,
+          "gained": 3,
+          "id": "1.5",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.58682,
+          "rmsd": 6.38284,
+          "score": -6.84,
+          "shift": 3.4542
+        },
+        {
+          "centered": 4.8603,
+          "gained": 3,
+          "id": "2.1",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.58676,
+          "rmsd": 4.97741,
+          "score": -8.876,
+          "shift": 1.0733
+        },
+        {
+          "centered": 5.2234,
+          "gained": 1,
+          "id": "2.2",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.58672,
+          "rmsd": 5.47936,
+          "score": -7.245,
+          "shift": 1.6552
+        },
+        {
+          "centered": 5.6721,
+          "gained": 2,
+          "id": "2.3",
+          "kept": 6,
+          "lost": 4,
+          "ring": 0.58659,
+          "rmsd": 6.19796,
+          "score": -6.986,
+          "shift": 2.4984
+        },
+        {
+          "centered": 6.1471,
+          "gained": 4,
+          "id": "2.4",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.58679,
+          "rmsd": 6.42548,
+          "score": -6.758,
+          "shift": 1.8709
+        },
+        {
+          "centered": 6.853,
+          "gained": 3,
+          "id": "2.5",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.58693,
+          "rmsd": 7.39976,
+          "score": -6.674,
+          "shift": 2.7915
+        },
+        {
+          "centered": 4.8812,
+          "gained": 3,
+          "id": "3.1",
+          "kept": 7,
+          "lost": 3,
+          "ring": 0.5869,
+          "rmsd": 4.99203,
+          "score": -8.829,
+          "shift": 1.0461
+        },
+        {
+          "centered": 4.9895,
+          "gained": 3,
+          "id": "3.2",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.58684,
+          "rmsd": 5.15428,
+          "score": -8.635,
+          "shift": 1.2927
+        },
+        {
+          "centered": 5.9402,
+          "gained": 4,
+          "id": "3.3",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.5867,
+          "rmsd": 6.13838,
+          "score": -7.802,
+          "shift": 1.547
+        },
+        {
+          "centered": 5.2037,
+          "gained": 1,
+          "id": "3.4",
+          "kept": 9,
+          "lost": 1,
+          "ring": 0.58678,
+          "rmsd": 5.43598,
+          "score": -7.217,
+          "shift": 1.5719
+        },
+        {
+          "centered": 4.8927,
+          "gained": 1,
+          "id": "3.5",
+          "kept": 8,
+          "lost": 2,
+          "ring": 0.58681,
+          "rmsd": 5.09086,
+          "score": -7.216,
+          "shift": 1.4064
+        }
+      ],
+      "rankOne": 0,
+      "runs": [
+        {
+          "bestRank": 1,
+          "bestRmsd": 4.980823331992024,
+          "count": 5,
+          "firstHit": null,
+          "leaderFamily": 1,
+          "leaderRmsd": 4.980823331992024,
+          "run": 1,
+          "seed": 1701,
+          "status": "complete"
+        },
+        {
+          "bestRank": 1,
+          "bestRmsd": 4.9774092982776335,
+          "count": 5,
+          "firstHit": null,
+          "leaderFamily": 1,
+          "leaderRmsd": 4.9774092982776335,
+          "run": 2,
+          "seed": 1702,
+          "status": "complete"
+        },
+        {
+          "bestRank": 1,
+          "bestRmsd": 4.992029679657429,
+          "count": 5,
+          "firstHit": null,
+          "leaderFamily": 1,
+          "leaderRmsd": 4.992029679657429,
+          "run": 3,
+          "seed": 1703,
+          "status": "complete"
+        }
+      ],
+      "search": "4222777e839b92e6927d1d8f811f8313238cc54755741602f72c01fdb64234a7",
+      "startRing": 0.58685
+    }
+  },
+  "pools": {
+    "ccd": {
+      "failed": [],
+      "pool": [
+        {
+          "energy": 97.147555,
+          "fromDefault": 0.0,
+          "relative": 1.01739,
+          "seed": 1700,
+          "separation": 1.524685
+        },
+        {
+          "energy": 96.13017,
+          "fromDefault": 1.582785,
+          "relative": 0.0,
+          "seed": 1701,
+          "separation": 1.111076
+        },
+        {
+          "energy": 97.147555,
+          "fromDefault": 3.7e-05,
+          "relative": 1.01739,
+          "seed": 1702,
+          "separation": 3.7e-05
+        },
+        {
+          "energy": 97.147556,
+          "fromDefault": 1.111226,
+          "relative": 1.01739,
+          "seed": 1703,
+          "separation": 1.111226
+        },
+        {
+          "energy": 104.114936,
+          "fromDefault": 1.111709,
+          "relative": 7.98477,
+          "seed": 1704,
+          "separation": 1.111709
+        },
+        {
+          "energy": 96.13017,
+          "fromDefault": 1.524685,
+          "relative": 0.0,
+          "seed": 1705,
+          "separation": 1.524685
+        },
+        {
+          "energy": 97.147556,
+          "fromDefault": 1.111226,
+          "relative": 1.01739,
+          "seed": 1706,
+          "separation": 1.111226
+        },
+        {
+          "energy": 96.440703,
+          "fromDefault": 1.514276,
+          "relative": 0.31053,
+          "seed": 1707,
+          "separation": 0.081863
+        },
+        {
+          "energy": 96.440703,
+          "fromDefault": 1.565493,
+          "relative": 0.31053,
+          "seed": 1708,
+          "separation": 1.114104
+        },
+        {
+          "energy": 96.440703,
+          "fromDefault": 1.565502,
+          "relative": 0.31053,
+          "seed": 1709,
+          "separation": 1.114105
+        },
+        {
+          "energy": 97.147557,
+          "fromDefault": 1.111227,
+          "relative": 1.01739,
+          "seed": 1710,
+          "separation": 1.111227
+        },
+        {
+          "energy": 97.147555,
+          "fromDefault": 1.111225,
+          "relative": 1.01739,
+          "seed": 1711,
+          "separation": 1.111225
+        },
+        {
+          "energy": 96.440703,
+          "fromDefault": 1.51428,
+          "relative": 0.31053,
+          "seed": 1712,
+          "separation": 0.081863
+        },
+        {
+          "energy": 97.147556,
+          "fromDefault": 1.111226,
+          "relative": 1.01739,
+          "seed": 1713,
+          "separation": 1.111226
+        },
+        {
+          "energy": 97.147556,
+          "fromDefault": 1.111226,
+          "relative": 1.01739,
+          "seed": 1714,
+          "separation": 1.111226
+        },
+        {
+          "energy": 105.68087,
+          "fromDefault": 1.525872,
+          "relative": 9.5507,
+          "seed": 1715,
+          "separation": 0.03956
+        }
+      ],
+      "ringAtoms": 19,
+      "selected": [
+        1700,
+        1705,
+        1709
+      ]
+    },
+    "sgc": {
+      "failed": [],
+      "pool": [
+        {
+          "energy": 75.876688,
+          "fromDefault": 0.0,
+          "relative": 3.72135,
+          "seed": 1700,
+          "separation": 1.564515
+        },
+        {
+          "energy": 72.155338,
+          "fromDefault": 1.564515,
+          "relative": 0.0,
+          "seed": 1701,
+          "separation": 1.564515
+        },
+        {
+          "energy": 72.155339,
+          "fromDefault": 1.564508,
+          "relative": 0.0,
+          "seed": 1702,
+          "separation": 4.7e-05
+        },
+        {
+          "energy": 75.87669,
+          "fromDefault": 1.111455,
+          "relative": 3.72135,
+          "seed": 1703,
+          "separation": 1.111455
+        },
+        {
+          "energy": 72.155339,
+          "fromDefault": 1.490936,
+          "relative": 0.0,
+          "seed": 1704,
+          "separation": 1.111338
+        },
+        {
+          "energy": 75.876688,
+          "fromDefault": 1.111454,
+          "relative": 3.72135,
+          "seed": 1705,
+          "separation": 1.111454
+        },
+        {
+          "energy": 78.115252,
+          "fromDefault": 1.49464,
+          "relative": 5.95991,
+          "seed": 1706,
+          "separation": 1.111079
+        },
+        {
+          "energy": 73.738348,
+          "fromDefault": 1.555822,
+          "relative": 1.58301,
+          "seed": 1707,
+          "separation": 0.021859
+        },
+        {
+          "energy": 72.155339,
+          "fromDefault": 1.5645,
+          "relative": 0.0,
+          "seed": 1708,
+          "separation": 3.2e-05
+        },
+        {
+          "energy": 78.115252,
+          "fromDefault": 1.547768,
+          "relative": 5.95991,
+          "seed": 1709,
+          "separation": 0.044153
+        },
+        {
+          "energy": 77.510225,
+          "fromDefault": 1.111188,
+          "relative": 5.35489,
+          "seed": 1710,
+          "separation": 1.111188
+        },
+        {
+          "energy": 75.876688,
+          "fromDefault": 2.8e-05,
+          "relative": 3.72135,
+          "seed": 1711,
+          "separation": 2.8e-05
+        },
+        {
+          "energy": 76.52126,
+          "fromDefault": 0.00515,
+          "relative": 4.36592,
+          "seed": 1712,
+          "separation": 0.00515
+        },
+        {
+          "energy": 74.369978,
+          "fromDefault": 1.491038,
+          "relative": 2.21464,
+          "seed": 1713,
+          "separation": 1.111315
+        },
+        {
+          "energy": 77.035794,
+          "fromDefault": 1.112326,
+          "relative": 4.88046,
+          "seed": 1714,
+          "separation": 1.112326
+        },
+        {
+          "energy": 73.738349,
+          "fromDefault": 1.555807,
+          "relative": 1.58301,
+          "seed": 1715,
+          "separation": 0.021848
+        }
+      ],
+      "ringAtoms": 19,
+      "selected": [
+        1700,
+        1701,
+        1714
+      ]
+    }
+  }
+}

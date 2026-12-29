@@ -183,6 +183,12 @@ def process(job):
     action = job["action"]
     if action in ("study_library", "study_select"):
         return library(job, Path.home()/"Library/Application Support/Oxiranyl/Structure Library")
+    if action == "study_starts":
+        from .ligand_starts import survey
+        result = survey(custom.checked_ligand(graph(job)))
+        result.update(request=job["request"],source=custom.digest(job["ligand"]),
+                      suffix=job["suffix"],record=job["record"])
+        return result
     if action in ("study_inspect", "study_resolve"):
         from .structure_review import process as inspect_structure
         return inspect_structure(job)

@@ -268,9 +268,14 @@ fn intake_page(ui: &mut Ui, excluded:&mut u32, inflation:&mut u32) {
     }
 }
 
+fn jq1_report() -> &'static J {
+    static REPORT: OnceLock<J> = OnceLock::new();
+    REPORT.get_or_init(|| data::json(include_str!("../../../benchmarks/jq1-results-0113.json")))
+}
+
 fn readiness() -> &'static J {
     static R: OnceLock<J> = OnceLock::new();
-    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0112.json")))
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0113.json")))
 }
 
 fn roadmap_page(ui:&mut Ui) {
@@ -287,6 +292,27 @@ fn roadmap_page(ui:&mut Ui) {
             ui.label(txt("evidence"));
             ui.label(txt("denominator"));
             small(ui,txt("limitations"));
+            if txt("id")=="poses" {
+                ui.collapsing("JQ1 · starting geometry and ranking",|ui|{
+                    small(ui,"3MXF development case · known site and modeled lysine. Each start had three Vina searches. A hit requires a pose within 2 Å of the deposited ligand after symmetry mapping in the receptor frame.");
+                    for (key, title) in [("ccd","CCD · charge +1"),("sgc","SGC · neutral")] {
+                        ui.strong(title);
+                        for seed in list(&jq1_report()["pools"][key]["selected"]) {
+                            let r=&jq1_report()["cases"][format!("{key}-{seed}")];
+                            let n=list(&r["runs"]).len();
+                            ui.push_id((key,seed.to_string()),|ui|{
+                                ui.collapsing(format!("Start {seed}   ·   top {}/{}   ·   any {}/{}",r["rankOne"],n,r["anyRank"],n),|ui|{
+                                    ui.label(format!("Initial ring RMSD {:.3} Å", r["startRing"].as_f64().unwrap()));
+                                    for run in list(&r["runs"]) {
+                                        small(ui,&format!("Search {}  ·  first {:.2} Å  ·  best {:.2} Å (rank {})",run["seed"],run["leaderRmsd"].as_f64().unwrap(),run["bestRmsd"].as_f64().unwrap(),run["bestRank"]));
+                                    }
+                                });
+                            });
+                        }
+                    }
+                    small(ui,"Ring RMSD fits the seven-membered ring alone. The default missed in both states. CCD start 1705 found close poses but ranked them lower. Different starting shapes prevent isolating a charge effect. This test cannot establish affinity or the bound state.");
+                });
+            }
             if txt("id")=="BBB" {
                 ui.collapsing("How deferrals can hide errors",|ui|{
                     small(ui,"Invented scores only. No predictor was run.");
@@ -372,6 +398,8 @@ impl Evidence {
             "transferPlan":include_str!("../../../docs/bbb-0103-plan.md"),
             "sourceDigests":data::json(include_str!("../../../benchmarks/exposure-sources-0103.json")),
             "neuralPlan":include_str!("../../../docs/bbb-0102-plan.md"),
+            "jq1Development":{"scope":"3MXF known site · starting geometry challenge · no affinity or protonation inference",
+                              "thresholdAngstrom":2.0,"results":jq1_report()},
             "readiness":readiness(),"planning":planning(self.excluded_pct,self.extra_design_pct), "sourceAudit":source_audit(), "historicalBBB":report(), "historicalLogD74":logd(),
             "selection":{"page":PAGES[self.page],"cutoffScope":"BBB development only","method":METHODS[self.method].0,
                          "positive":if self.high {0.85} else {0.70},"negative":0.35},

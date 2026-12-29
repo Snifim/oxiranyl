@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.113.0 Mac lab build · build 78** adds [reviewable charged fragments and ligand starting conformers](docs/evidence-0113.md). Choose **Compare ring starts** in Docking → Ligand. Inspect [all 18 JQ1 searches](benchmarks/jq1-results-0113.json) and the [12-structure preparation retest](benchmarks/fragment-results-0113.json). The known pocket shows both sampling and ranking failures.
+
 **0.112.0 Mac lab build · build 77** adds [protein inspection, reversible state selection and reference recovery](docs/evidence-0112.md). Find a bound component and nearby chains even before strict import. The [12-case comparison](benchmarks/receptor-results-0112.json) includes withheld cases and the failed secondary pose challenge.
 
 [Public receptor audit](docs/receptor-coverage-0111.md) · 12 unedited entries, five assessable for site placement and one complete software path. Review the failure modes before using local preparation.

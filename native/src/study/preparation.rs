@@ -516,6 +516,17 @@ impl App {
                     39
                 );
                 assert!(!w.approved && !w.site_confirmed && w.review.is_null());
+                w.page = 1;
+                w.ligand = "C1CCCCCC1".into();
+                w.ligand_file = "ring.smi".into();
+                self.jobs.submit(w.survey_job());
+            }
+            7 => {
+                let w = &mut self.study;
+                assert_eq!(list(&w.starts.result["selected"]).len(),3,"{}",self.jobs.status);
+                assert_eq!(w.starts.result["ringAtoms"],7);
+                assert!(w.error.is_empty());
+                println!("Ring-start comparison complete · bundled worker");
                 return true;
             }
             _ => unreachable!(),

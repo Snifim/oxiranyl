@@ -207,9 +207,10 @@ fn preparation(ui: &mut Ui, p: &J, model: &J) {
         small(
             ui,
             &format!(
-                "Oxiranyl {} ({}) · 3D regenerated · seed 1700",
+                "Oxiranyl {} ({}) · 3D regenerated · seed {}",
                 p["application"].as_str().unwrap_or("—"),
-                p["build"].as_str().unwrap_or("—")
+                p["build"].as_str().unwrap_or("—"),
+                p["embeddingSeed"].as_u64().unwrap_or(1700)
             ),
         );
         small(

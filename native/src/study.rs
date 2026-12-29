@@ -8,6 +8,8 @@ mod receptor;
 mod preparation;
 #[cfg(target_os="macos")]
 mod inspection;
+#[cfg(target_os="macos")]
+mod starts;
 mod subunits;
 pub(crate) mod ensemble;
 mod box_tools;
@@ -54,6 +56,11 @@ pub fn suffix(name: &str) -> String {
 pub struct Wizard {
     pub page: usize,
     protocol: protocol::Protocol,
+    #[serde(default)]
+    start_seed: Option<u64>,
+    #[cfg(target_os="macos")]
+    #[serde(skip)]
+    starts: starts::Survey,
     #[serde(default)]
     scope: receptor::Selection,
     #[serde(skip)]
@@ -160,6 +167,8 @@ impl Wizard {
         self.coordinates=text(&f["coordinates"]);
         self.receptor=text(&f["receptor"]);
         self.scope.sync(&r["model"]);
+        self.reset_starts();
+        self.start_seed=p["embeddingSeed"].as_u64();
         self.ligand=text(&f["ligand"]);
         self.prepared="Verified receptor.pdbqt".into();
         self.filename=format!("Model.{}",self.protein);
@@ -247,6 +256,7 @@ impl Wizard {
         use std::hash::Hash;
         for s in [&self.protein,&self.original_sha,&self.coordinates,&self.receptor,&self.ligand,&self.ligand_file,
             &self.prepared,&self.filename,&self.protocol.reference,&self.protocol.name] {s.hash(state);}
+        self.start_seed.hash(state);
         self.scope.applied.to_string().hash(state);
         (self.protocol.settings().to_string(),self.page,self.record,self.model_index,self.protocol.site,
              self.protocol.anchor,self.protocol.atom,self.box_visible,self.protocol.portable).hash(state);
@@ -259,6 +269,11 @@ impl Wizard {
                 ".mol" | ".sdf" | ".cdxml"
             ))
         .then_some((&self.ligand_file, &self.ligand, self.record))
+    }
+    fn reset_starts(&mut self) {
+        self.start_seed=None;
+        #[cfg(target_os="macos")]
+        {self.starts=starts::Survey::default();}
     }
     fn invalidate(&mut self) {
         #[cfg(target_os="macos")]
@@ -274,7 +289,7 @@ impl Wizard {
         json!({"action":action,"protein":self.protein,"coordinates":self.coordinates,
            "modelIndex":self.model_index,"originalSHA256":self.original_sha,"receptor":self.receptor,"receptorSelection":self.scope.applied,
            "ligand":self.ligand,"suffix":suffix(&self.ligand_file),"record":self.record,
-           "embeddingSeed":self.review["embeddingSeed"].as_u64().unwrap_or(1700),
+           "embeddingSeed":self.review["embeddingSeed"].as_u64().or(self.start_seed).unwrap_or(1700),
            "center":jobs.center,"size":jobs.size,"confirmed":action=="study_dock" && self.approved && self.site_confirmed && self.review["review"].is_string(),
            "site":self.protocol.site,"anchor":self.protocol.anchor,"atomIndex":self.protocol.atom,"settings":self.protocol.settings(),"portable":self.protocol.portable,
            "reference":self.protocol.reference,"sameFrame":self.protocol.same_frame,"review":self.review["review"]})
@@ -350,6 +365,11 @@ impl App {
     }
 
     pub fn study_reply(&mut self, action: &str, data: J) {
+        #[cfg(target_os="macos")]
+        if action=="study_starts" {
+            self.study.receive_starts(data, &self.jobs);
+            return;
+        }
         #[cfg(target_os="macos")]
         if matches!(action,"study_inspect"|"study_resolve"){
             self.inspection_reply(action,data);
@@ -595,6 +615,7 @@ impl App {
                 ui.label(format!(
                     "{}   ·   {elapsed} s",
                     match self.jobs.action.as_str() {
+                        "study_starts" => "Comparing ligand starts",
                         "study_prepare_receptor" => "Preparing rigid receptor",
                         "study_dock" => "Running Vina",
                         "study_review" => "Checking inputs",
@@ -602,7 +623,7 @@ impl App {
                     }
                 ));
             });
-            if self.jobs.action=="study_prepare_receptor" && ui.button("Cancel preparation").clicked(){
+            if matches!(self.jobs.action.as_str(),"study_prepare_receptor"|"study_starts") && ui.button("Cancel preparation").clicked(){
                 self.jobs.cancel.store(true,std::sync::atomic::Ordering::Relaxed);
             }
             if self.jobs.action == "study_dock" && ui.button("Cancel run").clicked() {
@@ -759,6 +780,7 @@ impl App {
             .clicked()
         {
             w.origin = self.projects.origin.clone();
+            w.reset_starts();
             w.ligand = self.source.clone();
             w.ligand_file = self.file.clone();
             w.record = self.record;
@@ -771,6 +793,7 @@ impl App {
                         app.study.error = "Select a single record in Molecular Workspace first.".into();
                     } else {
                         app.study.origin = J::Null;
+                        app.study.reset_starts();
                         app.study.ligand = text;
                         app.study.ligand_file = name;
                         app.study.record = 0;
@@ -782,6 +805,7 @@ impl App {
         }
         if ui.button("Enter isomeric SMILES").clicked() {
             w.origin = J::Null;
+            w.reset_starts();
             w.ligand.clear();
             w.ligand_file = "Input.smi".into();
             w.record = 0;
@@ -796,6 +820,7 @@ impl App {
             )
             .changed()
         {
+            w.reset_starts();
             w.invalidate();
         }
         if !w.ligand.is_empty() {
@@ -804,6 +829,8 @@ impl App {
                 w.ligand_file,
                 w.record + 1
             ));
+            #[cfg(target_os="macos")]
+            w.start_controls(ui, &mut self.jobs);
         }
         small(ui,"Selection captures this record. Later Workspace changes won’t change the study. Docking rebuilds the ligand from its graph.");
         if ui
@@ -955,6 +982,9 @@ impl App {
         if r["review"]["coordinateReview"].is_object(){
             inspection::show_recipe(ui,&r["review"]["coordinateReview"]);
         }else{inspection::provenance(ui,&self.study.coordinates);}
+        if r["review"]["build"].is_string() {
+            small(ui,&format!("Ligand starting geometry · ETKDGv3 seed {}", r["review"]["embeddingSeed"].as_u64().unwrap_or(1700)));
+        }
         protocol::recovery_summary(ui,r,self.pose);
         if self.study.preview.active() {
             let p=&self.study.preview.preview;
@@ -1004,6 +1034,7 @@ impl App {
                 self.reference=Reference::capture(r,self.pose);
                 self.study.preview.clear();
                 self.study.origin=J::Null;
+                self.study.reset_starts();
                 self.study.ligand=block;
                 self.study.ligand_file="ligand-variant.mol".into();
                 self.study.record=0;
@@ -1150,6 +1181,7 @@ impl App {
                 self.study.reset = false;
                 self.study.invalidate();
                 self.study.origin=J::Null;
+                self.study.reset_starts();
                 self.study.ligand.clear();
                 self.study.ligand_file.clear();
                 self.study.record = 0;

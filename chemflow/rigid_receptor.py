@@ -22,6 +22,11 @@ def source_checks(job, model, lookup):
     check("X5C" not in model["excluded"], "X5C adduct present. Free receptor chemistry unresolved.")
     text = job["coordinates"]
     st, block = read(text, job["protein"], model["modelIndex"])
+    from .structure_review import unpack
+    _, recipe = unpack(text, job["protein"], model["modelIndex"])
+    if recipe and recipe.get("fragmentEnds"):
+        check(roles and all(v == "retain" for v in roles.values()),
+              "Keep all protein chains for this fragment hypothesis.")
     if job["protein"] == "pdb":
         check(not any(line.startswith(("LINK  ", "SSBOND", "CONECT")) for line in text.splitlines()),
               "Explicit links or connectivity require a separately reviewed PDBQT.")

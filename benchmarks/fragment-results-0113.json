@@ -1,0 +1,171 @@
+{
+  "1DRF": {
+    "issues": 1,
+    "prepared": null,
+    "stop": "No missing N-terminal sequence identified",
+    "target": "FOL"
+  },
+  "1FKJ": {
+    "issues": 0,
+    "prepared": null,
+    "stop": "No missing N-terminal sequence identified",
+    "target": "FK5"
+  },
+  "1IEP": {
+    "fragmentEnds": [
+      {
+        "after": 17,
+        "before": 2,
+        "chain": "A",
+        "distance": 19.1724,
+        "first": "A:225 MET",
+        "last": "A:498 GLN"
+      },
+      {
+        "after": 17,
+        "before": 2,
+        "chain": "B",
+        "distance": 18.0163,
+        "first": "B:225 MET",
+        "last": "B:498 GLN"
+      }
+    ],
+    "heavy": 4460,
+    "imported": true,
+    "issues": 4,
+    "prepared": {
+      "chargeSum": -18.0,
+      "heavy": 4460,
+      "nearestByCopy": [
+        2.6685,
+        2.7385
+      ],
+      "polar": 944
+    },
+    "target": "STI",
+    "targets": [
+      {
+        "centroidError": 5.2e-05,
+        "chain": "A",
+        "heavy": 37,
+        "insertion": "",
+        "label": [
+          "G"
+        ],
+        "minPadding": 6.0081,
+        "nearby": 16,
+        "nearbyChains": "A",
+        "number": 201,
+        "passGeometry": true,
+        "size": 29.799999237060547,
+        "suggestionRank": 1
+      },
+      {
+        "centroidError": 4.2e-05,
+        "chain": "B",
+        "heavy": 37,
+        "insertion": "",
+        "label": [
+          "J"
+        ],
+        "minPadding": 6.0088,
+        "nearby": 16,
+        "nearbyChains": "B",
+        "number": 202,
+        "passGeometry": true,
+        "size": 30.0,
+        "suggestionRank": 2
+      }
+    ]
+  },
+  "1RBP": {
+    "issues": 1,
+    "prepared": null,
+    "stop": "No missing N-terminal sequence identified",
+    "target": "RTL"
+  },
+  "1X70": {
+    "issues": 9,
+    "prepared": null,
+    "stop": "No missing N-terminal sequence identified",
+    "target": "715"
+  },
+  "1YET": {
+    "fragmentEnds": [
+      {
+        "after": 13,
+        "before": 2,
+        "chain": "A",
+        "distance": 22.0045,
+        "first": "A:11 PRO",
+        "last": "A:223 GLU"
+      }
+    ],
+    "heavy": 1679,
+    "imported": true,
+    "issues": 2,
+    "prepared": {
+      "chargeSum": -11.0,
+      "heavy": 1679,
+      "nearestByCopy": [
+        2.7567
+      ],
+      "polar": 366
+    },
+    "target": "GDM",
+    "targets": [
+      {
+        "centroidError": 7e-05,
+        "chain": "A",
+        "heavy": 40,
+        "insertion": "",
+        "label": [
+          "B"
+        ],
+        "minPadding": 6.0092,
+        "nearby": 12,
+        "nearbyChains": "A",
+        "number": 275,
+        "passGeometry": true,
+        "size": 21.5,
+        "suggestionRank": 1
+      }
+    ]
+  },
+  "2PRG": {
+    "issues": 5,
+    "prepared": null,
+    "stop": "Requires evidence for missing sequence at both ends of every peptide.",
+    "target": "BRL"
+  },
+  "2W26": {
+    "issues": 22,
+    "prepared": null,
+    "stop": "No missing N-terminal sequence identified",
+    "target": "RIV"
+  },
+  "3ERT": {
+    "issues": 16,
+    "prepared": null,
+    "stop": "Resolve metals, disorder, explicit H or invalid coordinates first.",
+    "target": "OHT"
+  },
+  "3MXF": {
+    "issues": 5,
+    "prepared": null,
+    "stop": "No missing N-terminal sequence identified",
+    "target": "JQ1"
+  },
+  "3PTB": {
+    "issues": 54,
+    "prepared": null,
+    "stop": "No missing N-terminal sequence identified",
+    "target": "BEN"
+  },
+  "3TCT": {
+    "issues": 27,
+    "prepared": null,
+    "stop": "Resolve metals, disorder, explicit H or invalid coordinates first.",
+    "target": "3MI"
+  }
+}

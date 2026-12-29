@@ -72,6 +72,10 @@ def sources(rev):
     if "structure_review.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/structure_review.py", CF+"structure_review.py")
         add("docs/evidence-0112.md", RES+"evidence-0112.md")
+    if "fragment_ends.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
+        add("chemflow/fragment_ends.py", CF+"fragment_ends.py")
+        add("chemflow/ligand_starts.py", CF+"ligand_starts.py")
+        add("docs/evidence-0113.md", RES+"evidence-0113.md")
     if "evidence-0110.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
         add("docs/evidence-0110.md", RES+"evidence-0110.md")
     if "evidence-0101.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():

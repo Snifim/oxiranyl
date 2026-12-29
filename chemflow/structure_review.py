@@ -28,7 +28,8 @@ def unpack(text, fmt, index):
     raw, sep, body = text.rpartition(marker(fmt))
     check(sep and MARK not in raw and len(body) <= 500000, "Invalid structure recipe.")
     rec = json.loads(body)
-    check(type(rec) is dict and set(rec) == {"format", "model", "source", "states", "tail", "view"}
+    check(type(rec) is dict and set(rec) - {"fragmentEnds"} == {"format", "model", "source", "states", "tail", "view"}
+          and ("fragmentEnds" not in rec or (type(rec["fragmentEnds"]) is list and rec["fragmentEnds"]))
           and rec["format"] == fmt and type(rec["model"]) is int and rec["model"] == index
           and rec["source"] == digest(raw) and encode(raw, rec) == text,
           "Structure recipe does not match this source and model.")
@@ -139,14 +140,14 @@ def lysine_tail(st, index, c, r):
                 added=xyz.tolist())
 
 
-def apply(st, rec, verify=True):
+def apply(st, rec, verify=True, block=None):
     from scipy.spatial import cKDTree
     model = st[rec["model"]]
     rows = proteins(model)
     check(len(rows) <= 15000 and all(len(r)<=256 for _,r in rows),
           "Model too large for review.")
     states, tail = rec["states"], rec["tail"]
-    check(type(states) is dict and type(tail) is str and (states or tail)
+    check(type(states) is dict and type(tail) is str and (states or tail or rec.get("fragmentEnds"))
           and len({label(c, r) for c, r in rows}) == len(rows), "Ambiguous residue identity.")
     selected, moved, affected = {}, set(), []
     for i, (c, r) in enumerate(rows):
@@ -189,6 +190,10 @@ def apply(st, rec, verify=True):
         hits = [(c, r) for c, r in rows if label(c, r) == tail]
         check(len(hits) == 1 and tail not in affected, "Lysine anchor missing or disordered.")
         modeled = lysine_tail(st, rec["model"], *hits[0])
+    if "fragmentEnds" in rec:
+        from .fragment_ends import propose
+        check(not states and not tail, "Fragment ends require an otherwise unchanged source.")
+        propose(st, rec["model"], block, approved=rec["fragmentEnds"])
     result = view_hash(model)
     if verify:
         check(result == rec["view"], "Reconstructed geometry differs. Inspect the original again.")
@@ -206,7 +211,7 @@ def read(text, fmt, index):
             check(not any(line.startswith(("LINK  ", "CONECT", "SSBOND")) for line in raw.splitlines())
                   and (block is None or not block.find_values("_struct_conn.id")),
                   "Linked lysine model requires separate review.")
-        apply(st, rec)
+        apply(st, rec, block=block)
     return st, block
 
 
@@ -330,18 +335,28 @@ def process(job):
           "Review the original PDB or mmCIF up to 24 MB.")
     source = digest(raw)
     check(job["source"] == source, "Source changed. Reopen the protein.")
-    st, _ = read(raw, fmt, index)
+    st, block = read(raw, fmt, index)
     response = dict(request=job["request"], source=source, modelIndex=index)
     if job["action"] == "study_inspect":
         response.update(inventory(st, index, raw, fmt))
+        if block is not None and any("unobserved N-terminal" in i["detail"] for i in response["issues"]):
+            from .fragment_ends import propose
+            try:
+                response["fragmentEnds"] = propose(st, index, block)
+            except ValueError as exc:
+                response["fragmentReason"] = str(exc)
         return response
     check(job["action"] == "study_resolve", "Unknown inspection request.")
     states, tail = job["states"], job["tail"]
     check(type(states) is dict and type(tail) is str, "Missing state choices.")
     text = raw
-    if states or tail:
+    ends = job.get("fragmentEnds", [])
+    check(type(ends) is list, "Invalid fragment request.")
+    if states or tail or ends:
         rec = dict(source=source, format=fmt, model=index, states=states, tail=tail)
-        rec["view"], response["modeled"] = apply(st, rec, verify=False)
+        if ends:
+            rec["fragmentEnds"] = response["fragmentEnds"] = ends
+        rec["view"], response["modeled"] = apply(st, rec, verify=False, block=block)
         text = encode(raw, rec)
     model, _ = model_for(dict(action="study_structure", protein=fmt, coordinates=text, modelIndex=index))
     response.update(states=states, tail=tail, coordinates=text, model=dict(model, action="structure"))

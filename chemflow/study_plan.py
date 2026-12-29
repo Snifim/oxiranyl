@@ -158,7 +158,7 @@ def resolve(job, model, lookup, mol, source):
     exe = custom.engine()
     check(custom.studies.digest(exe)==custom.MAC_VINA_SHA, "Unexpected Vina build.")
     seed = job.get("embeddingSeed", 1700)
-    check(type(seed) is int and 1700 <= seed <= 1702, "Invalid starting conformer seed.")
+    check(type(seed) is int and 1700 <= seed <= 1715, "Invalid starting conformer seed.")
     prepared = custom.prepare_ligand(mol, seed)
     n = mol.GetNumHeavyAtoms()
     topo = topology(prepared,n)
@@ -183,6 +183,9 @@ def resolve(job, model, lookup, mol, source):
     from .structure_review import unpack
     _, recipe = unpack(job["coordinates"], job["protein"], model["modelIndex"])
     if recipe:
+        if recipe.get("fragmentEnds"):
+            from .fragment_ends import check_site as check_fragment_site
+            check_fragment_site(model, site, anchor)
         plan["coordinateReview"] = recipe
     if "receptorScope" in model:
         plan["receptorScopeSHA256"] = digest(model["receptorScope"])
@@ -378,7 +381,7 @@ def restore(data):
               and p["site"] in ("manual","model","component","residue","atom"),BAD)
         if "embeddingSeed" in p:
             seed = p["embeddingSeed"]
-            check(type(seed) is int and seed in (1701,1702) and
+            check(type(seed) is int and 1701 <= seed <= 1715 and
                   p["preparation"] == f"Canonical graph · ETKDGv3 seed {seed} · MMFF94 ≤3000 iterations · Meeko", BAD)
         check_site(model,p["center"],p)
         check(p["searchSHA256"]==study_record.fingerprint(p) and

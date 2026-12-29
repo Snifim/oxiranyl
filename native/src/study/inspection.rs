@@ -18,6 +18,7 @@ pub(super) struct Inspection {
     report: J,
     states: J,
     tail: String,
+    fragment: bool,
     draft: J,
     confirming: Option<J>,
     error: String,
@@ -46,14 +47,16 @@ impl Inspection {
             self.site = J::Null;
             self.states = json!({});
             self.tail.clear();
+            self.fragment = false;
         }
         json!({"action":action,"request":request,"coordinates":self.raw,"source":self.source,
-          "modelIndex":self.index,"protein":self.format,"states":self.states,"tail":self.tail})
+          "modelIndex":self.index,"protein":self.format,"states":self.states,"tail":self.tail,
+          "fragmentEnds":if self.fragment {self.report["fragmentEnds"].clone()} else {json!([])}})
     }
     fn valid(&self, d: &J) -> bool {
         let m = &d["model"];
         let data = string(&d["coordinates"]);
-        let modified = !self.tail.is_empty() || self.states != json!({});
+        let modified = self.fragment || !self.tail.is_empty() || self.states != json!({});
         let raw_ok = if modified {
             let rec = data
                 .split_once(TAG)
@@ -64,6 +67,11 @@ impl Inspection {
                 && rec["model"] == self.index
                 && rec["states"] == self.states
                 && rec["tail"] == self.tail
+                && if self.fragment {
+                    !list(&self.report["fragmentEnds"]).is_empty()
+                    && rec["fragmentEnds"] == self.report["fragmentEnds"]
+                    && d["fragmentEnds"] == rec["fragmentEnds"]
+                } else { rec["fragmentEnds"].is_null() }
                 && rec["format"] == self.format
                 && string(&rec["view"]).len() == 64
         } else {
@@ -154,6 +162,7 @@ impl Inspection {
             "fileSHA256":self.original,"decodedSHA256":self.source,"format":self.format,
             "modelIndex":self.index,"residues":r["residues"],"issues":r["issues"],
             "notes":r["notes"],"boundComponents":r["sites"],"alternateSets":r["groups"],
+            "isolatedFragment":self.fragment,"fragmentProposal":r["fragmentEnds"],"fragmentReason":r["fragmentReason"],
             "proposedStates":self.states,"proposedTail":self.tail,"rememberedSite":self.site,
             "candidateSHA256":self.draft["model"]["fileSHA256"],
             "status":"Inspection only. No preparation, docking or scientific approval.",
@@ -346,6 +355,13 @@ impl Inspection {
                     )
                     .changed();
             }
+        }
+        if !list(&r["fragmentEnds"]).is_empty() {
+            ui.separator();
+            fragment_summary(ui,r);
+            changed |= ui.checkbox(&mut self.fragment, "Model isolated chains with charged ends").changed();
+        } else if let Some(reason)=r["fragmentReason"].as_str() {
+            small(ui,&format!("Isolated fragments unavailable · {reason}"));
         }
         if changed {
             self.draft = J::Null;
@@ -542,10 +558,22 @@ pub(super) fn provenance(ui: &mut Ui, text: &str) {
         }
     }
 }
+fn fragment_summary(ui: &mut Ui, r: &J) {
+    if list(&r["fragmentEnds"]).is_empty() { return; }
+    ui.strong("Exploratory fragment model");
+    small(ui,"The deposited sequence continues. A positive N end and negative C end with one new OXT per chain can change electrostatics. Missing residues stay absent.");
+    for end in list(&r["fragmentEnds"]) {
+        ui.label(format!("{} – {}",string(&end["first"]),string(&end["last"])));
+        small(ui,&format!("{} before · {} after · nearest component {:.1} Å", end["before"],end["after"],end["distance"].as_f64().unwrap_or_default()));
+        small(ui,&format!("Proposed OXT (Å)  {}",end["oxygen"]));
+    }
+    small(ui,"Keep every protein chain. Choose a measured component with at least six heavy atoms for the box.");
+}
 pub(super) fn show_recipe(ui: &mut Ui, r: &J) {
     if r.is_object() {
         {
             ui.strong("Exploratory coordinate copy");
+            fragment_summary(ui,r);
             ui.label(format!(
                 "{} residue alternate choices",
                 r["states"].as_object().map_or(0, |m| m.len())
@@ -647,6 +675,7 @@ mod tests {
             let mut panel = crate::ui_test::Panel::new(width);
             let mut jobs = Jobs::default();
             panel.show(|ui| {
+                i.report["fragmentEnds"]=json!([{"first":"A:225 MET","last":"A:498 GLN","distance":17.4,"oxygen":[-10.553,52.53,26.34],"before":2,"after":17}]);
                 i.panel(ui, &mut jobs);
                 show_recipe(ui, &json!({"tail":"A:123 LYS","states":{"A:2 ALA":"A"}}));
             });

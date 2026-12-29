@@ -2,6 +2,7 @@
 
 | Area | Start here | Boundary |
 |---|---|---|
+| Starting geometry and terminal hypotheses | [Guide](../docs/evidence-0113.md), [ends](../chemflow/fragment_ends.py), [selection](../chemflow/ligand_starts.py), [controls](../tests/check_receptor_0113.py) | Explicit fragment choice. Require matching original labels and replay. Keep conformer and search seeds separate. |
 | Structure review | [Guide](../docs/evidence-0112.md), [worker](../chemflow/structure_review.py), [inspector](../native/src/study/inspection.rs), [reference](../native/src/study/reference_delta.rs), [panel](../benchmarks/receptor_panel_0112.py) | Retain original bytes. Recompute before applying. Report inferred atoms and secondary results separately. |
 | Rigid receptor | [Guide](../docs/evidence-0111.md), [Mac proposal](../native/src/study/preparation.rs), [worker](../chemflow/rigid_receptor.py), [controls](../tests/check_rigid_0111.py) | Explicit chain roles and histidines. Heavy atom correspondence, response and charge checks. No repair, pH inference, automatic searches or transfer of MD parameters. |
 | Integrated lab work | [Guide](../docs/evidence-0110.md), [overview](../native/src/projects/overview.rs), [pair](../chemflow/campaign.py), [geometry](../native/src/study/pocket_review.rs), [paired BBB](../benchmarks/paired_110.py) | Exact chemical states, fixed receptor, development aggregates only |

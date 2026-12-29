@@ -306,8 +306,7 @@ def verify_geometry(ligand):
           "Minimized coordinates disagree with source stereochemistry. Check the specified state.")
 
 
-def prepare_ligand(mol, seed=1700):
-    import meeko
+def starting_geometry(mol, seed=1700):
     from rdkit import Chem
     from rdkit.Chem import AllChem
     ligand=Chem.AddHs(mol)
@@ -316,6 +315,12 @@ def prepare_ligand(mol, seed=1700):
     check(AllChem.EmbedMolecule(ligand,params)==0 and AllChem.MMFFOptimizeMolecule(ligand,maxIters=3000)==0,
           "Ligand embedding or MMFF minimization failed.")
     verify_geometry(ligand)
+    return ligand
+
+
+def prepare_ligand(mol, seed=1700):
+    import meeko
+    ligand = starting_geometry(mol, seed)
     setup,=meeko.MoleculePreparation().prepare(ligand)
     body,ok,_=meeko.PDBQTWriterLegacy.write_string(setup,add_index_map=True)
     check(ok,"Ligand PDBQT preparation failed.")

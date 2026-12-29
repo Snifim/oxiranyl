@@ -511,18 +511,23 @@ def analyze(p, job, verify_bbb=None):
         related = s["compound"] == selected["compound"]
         if not related and sid not in hints:
             continue
-        result = next((r for r in reversed(p["results"]) if r["state"] == sid and r["kind"]=="bbb"),None)
+        candidates = [r for r in reversed(p["results"]) if r["state"] == sid and r["kind"] == "bbb"]
+        result = next((r for r in candidates if not r.get("imported")),
+                      candidates[0] if candidates else None)
         payload = verify_bbb(result, s) if result and verify_bbb else None
         summary = result["summary"] if payload else {}
         if result and not payload:
             summary = dict(status="Evidence withheld", reason="Saved BBB evidence failed verification. Review the original report.")
         imported = bool(result and result.get("imported"))
         eligible = related and (sid == selected["id"] or hints.get(sid) in ("Same isomeric graph","Possible charge form"))
-        if eligible and not imported and summary.get("score") is not None:
+        reason = ("Different compound or graph" if not eligible else
+                  "No result" if not result else "Imported only" if imported else
+                  "Unverified" if not payload else "No score" if summary.get("score") is None else "")
+        if not reason:
             local.append(summary)
         forms.append(dict(state=sid,name=s["name"],canonical=s["canonical"],related=related,
                           suggestion=hints.get(sid,""),properties=s["properties"],warnings=s["warnings"],
-                          eligible=eligible, sourceOverlap=payload["overlap"]["sourceParent"] if payload else None,
+                          eligible=eligible, included=not reason, inclusion=reason or "Included", sourceOverlap=payload["overlap"]["sourceParent"] if payload else None,
                           imported=imported, result=result["id"] if result else None, bbb=summary,
                           png=depict(mols[sid]) if sid in mols and (len(forms)<12 or sid==selected["id"]) else None))
         if payload and not imported and "logD74" in payload:
@@ -626,9 +631,14 @@ def html(report):
                      "</p><p>"+display(d["assumptions"])+"</p>")
         table("At the specified pH",["pH","Neutral fraction","logD","Low","High"],
               [[d["point"][k] for k in ("ph","neutral","logd","low","high")]])
-    table("BBB input sensitivity · 0.24 raw scores",["State","Status","Score","Similarity","Source overlap","Fit overlap","Imported"],
+    table("BBB input sensitivity · 0.24 raw scores",["State","Status","Score","Similarity","Source overlap","Fit overlap","Imported","Relationship","Local range"],
           ((f["name"]+" · "+f["state"],f["bbb"].get("label") or f["bbb"].get("status","No result"),f["bbb"].get("score"),
-            f["bbb"].get("similarity"),f["sourceOverlap"],f["bbb"].get("usedForFit"),f["imported"]) for f in report["forms"]))
+            f["bbb"].get("similarity"),f["sourceOverlap"],f["bbb"].get("usedForFit"),f["imported"],f.get("suggestion", "Not recorded"),f.get("inclusion", "Not recorded")) for f in report["forms"]))
+    comp = report["comparison"]
+    if "count" in comp:
+        width = display(comp["spread"]) if comp.get("spread") is not None else "Unavailable"
+        parts.append("<p>Included forms · " + display(comp["count"]) +
+                     " · Raw score range width · " + width + "</p>")
     if any("logD74" in f for f in report["forms"]):
         parts.append("<p>Separate local predictions for the pH 7.4 endpoint. Ionization scenarios and BBB calls are unchanged. "
                      "Model trained on AstraZeneca measurements from ChEMBL via MoleculeNet.</p>")

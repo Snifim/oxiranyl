@@ -5,6 +5,37 @@ use eframe::egui::{self, Align2, FontId, Sense, Ui};
 struct State {
     widths: Vec<f32>,
     sort: Option<(usize, bool)>,
+    metrics: Option<(u64, Vec<f32>, bool)>,
+}
+
+impl State {
+    fn measure(
+        &mut self,
+        headers: &[&str],
+        rows: &[Vec<String>],
+        scale: f32,
+        dark: bool,
+        mut width: impl FnMut(&str, bool) -> f32,
+    ) {
+        use std::hash::{Hash, Hasher};
+        let mut signature = std::collections::hash_map::DefaultHasher::new();
+        headers.hash(&mut signature);
+        rows.hash(&mut signature);
+        scale.to_bits().hash(&mut signature);
+        dark.hash(&mut signature);
+        let signature = signature.finish();
+        if self.metrics.as_ref().is_none_or(|m| m.0 != signature) {
+            let mut minima: Vec<_> = headers.iter().map(|h| width(h, false) + 28.).collect();
+            let mut bounds = false;
+            for row in rows {
+                for (i, s) in row.iter().enumerate() {
+                    minima[i] = minima[i].max(width(s, i != 0) + 20.);
+                    bounds |= s.trim_start().starts_with(['<', '>', '≤', '≥']);
+                }
+            }
+            self.metrics = Some((signature, minima, bounds));
+        }
+    }
 }
 
 fn magnitude(s: &str) -> Option<f64> {
@@ -53,8 +84,11 @@ pub fn show(
     rows: &[Vec<String>],
     mut selected: Option<&mut usize>,
 ) {
-    if headers.is_empty() || rows.iter().any(|row|row.len()!=headers.len()) {
-        ui.colored_label(ui.visuals().error_fg_color, "Incomplete table · column count mismatch");
+    if headers.is_empty() || rows.iter().any(|row| row.len() != headers.len()) {
+        ui.colored_label(
+            ui.visuals().error_fg_color,
+            "Incomplete table · column count mismatch",
+        );
         return;
     }
     let key = ui.id().with(("table", id, headers));
@@ -68,11 +102,16 @@ pub fn show(
             .size()
             .x
     };
-    let mut minima: Vec<_> = headers.iter().map(|h| width(h, &normal) + 28.).collect();
-    for row in rows {
-        for (i, s) in row.iter().enumerate() {
-            minima[i] = minima[i].max(width(s, if i == 0 { &normal } else { &number }) + 20.);
-        }
+    state.measure(
+        headers,
+        rows,
+        ui.ctx().pixels_per_point(),
+        ui.visuals().dark_mode,
+        |s, numeric| width(s, if numeric { &number } else { &normal }),
+    );
+    let (_, minima, bounds) = state.metrics.as_ref().unwrap();
+    if *bounds {
+        crate::small(ui, "Sort by reported bound · inequalities retained");
     }
     let extra =
         ((ui.available_width() - minima.iter().sum::<f32>() - 4.) / headers.len() as f32).max(0.);
@@ -85,31 +124,49 @@ pub fn show(
     let total = widths.iter().sum::<f32>();
     let overflow = total > ui.available_width() + 1.;
     if overflow {
+        if !state.widths.is_empty() && ui.button("Reset column widths").clicked() {
+            state.widths.clear();
+            ui.ctx().request_repaint();
+        }
         // Keep qualifier, value and units readable together. A horizontally
         // clipped table may leave only a ">" in the last visible column.
-        if headers.len()>1 && rows.len()<=200 {
-            ui.push_id(key,|ui|{
-                let mut col=state.sort.map_or(0,|s|s.0.min(headers.len()-1));
-                ui.horizontal_wrapped(|ui|{
+        if headers.len() > 1 && rows.len() <= 200 {
+            ui.push_id(key, |ui| {
+                let mut col = state.sort.map_or(0, |s| s.0.min(headers.len() - 1));
+                ui.horizontal_wrapped(|ui| {
                     ui.label("Sort");
-                    egui::ComboBox::from_id_salt("by").selected_text(headers[col]).show_ui(ui,|ui|{
-                        for (i,h) in headers.iter().enumerate(){
-                            if ui.selectable_value(&mut col,i,*h).clicked(){state.sort=Some((col,false));}
-                        }
-                    });
-                    let direction=match state.sort {None=>"Source order",Some((_,true))=>"Descending",_=>"Ascending"};
-                    if ui.button(direction).clicked(){
-                        state.sort=Some((col,state.sort==Some((col,false))));
+                    egui::ComboBox::from_id_salt("by")
+                        .selected_text(headers[col])
+                        .show_ui(ui, |ui| {
+                            for (i, h) in headers.iter().enumerate() {
+                                if ui.selectable_value(&mut col, i, *h).clicked() {
+                                    state.sort = Some((col, false));
+                                }
+                            }
+                        });
+                    let direction = match state.sort {
+                        None => "Source order",
+                        Some((_, true)) => "Descending",
+                        _ => "Ascending",
+                    };
+                    if ui.button(direction).clicked() {
+                        state.sort = Some((col, state.sort == Some((col, false))));
                     }
-                    if state.sort.is_some() && ui.button("Reset").clicked(){state.sort=None;}
+                    if state.sort.is_some() && ui.button("Reset").clicked() {
+                        state.sort = None;
+                    }
                 });
-                for i in order(rows,state.sort) {
-                    let row=&rows[i];
-                    if let Some(current)=selected.as_deref_mut(){
-                        if ui.selectable_label(*current==i,&row[0]).clicked(){*current=i;}
-                    }else{ui.strong(&row[0]);}
-                    for (label,v) in headers.iter().zip(row).skip(1){
-                        ui.horizontal_wrapped(|ui|{
+                for i in order(rows, state.sort) {
+                    let row = &rows[i];
+                    if let Some(current) = selected.as_deref_mut() {
+                        if ui.selectable_label(*current == i, &row[0]).clicked() {
+                            *current = i;
+                        }
+                    } else {
+                        ui.strong(&row[0]);
+                    }
+                    for (label, v) in headers.iter().zip(row).skip(1) {
+                        ui.horizontal_wrapped(|ui| {
                             ui.weak(*label);
                             ui.monospace(v);
                         });
@@ -117,7 +174,7 @@ pub fn show(
                     ui.separator();
                 }
             });
-            ui.data_mut(|d|d.insert_temp(key,state));
+            ui.data_mut(|d| d.insert_temp(key, state));
             return;
         }
         crate::small(ui, "Scroll sideways for more columns");
@@ -199,4 +256,27 @@ fn numeric_order_preserves_source_and_absent_values() {
     assert_eq!(order(&data, Some((0, false))), [1, 0, 4, 3, 2]);
     assert_eq!(order(&data, Some((0, true))), [3, 4, 0, 1, 2]);
     assert_eq!(order(&data, None), [0, 1, 2, 3, 4]);
+}
+
+#[test]
+fn stable_table_skips_remeasurement_and_refreshes_bounds() {
+    let mut state = State::default();
+    let mut rows = vec![vec!["Test".to_string(), "42".to_string()]; 200];
+    let mut calls = 0;
+    let mut measure = |_: &str, _: bool| {
+        calls += 1;
+        12.
+    };
+    let headers = ["Name", "IC50"];
+    state.measure(&headers, &rows, 1., true, &mut measure);
+    assert!(!state.metrics.as_ref().unwrap().2);
+    for _ in 0..100 {
+        state.measure(&headers, &rows, 1., true, |_, _| panic!("Redundant layout"));
+    }
+    rows[4][1] = ">42".into();
+    state.measure(&headers, &rows, 1., true, &mut measure);
+    assert!(state.metrics.as_ref().unwrap().2);
+    state.measure(&headers, &rows, 2., true, &mut measure);
+    state.measure(&headers, &rows, 2., false, &mut measure);
+    assert_eq!(calls, 4 * (2 + 2 * 200));
 }

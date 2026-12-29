@@ -99,7 +99,7 @@ pub struct View {
     pub(crate) site_marker:Option<crate::study::SiteMarker>,
     pub search_box: Option<(Vec3, f32)>,
     field: Option<Draw>,
-    field_key: Option<(usize, i32)>,
+    field_key: Option<(usize, u64, Vec3, u32)>,
     pub camera: Camera,
     pub style: usize,
     pub layers_open: bool,
@@ -119,6 +119,7 @@ pub struct View {
     ligand: Option<Draw>,
     wire_mesh: Option<Draw>,
     volume: Option<wgpu::BindGroup>,
+    cloud_key: Option<u64>,
     stamp: String,
     pub status: String,
     pub revision: u64,
@@ -216,6 +217,7 @@ impl View {
             ligand: None,
             wire_mesh: None,
             volume: None,
+            cloud_key: None,
             stamp: String::new(),
             status: String::new(),
             revision: 0,
@@ -278,8 +280,8 @@ impl View {
         self.ligand_depths = None;
         self.camera.reset_view()
     }
-    pub fn field(&mut self, grid: &[f32], probe: usize, center: Vec3, cutoff: f32) {
-        let key = (grid.len() == 55 * 55 * 55).then_some((probe, (cutoff * 100.).round() as i32));
+    pub fn field(&mut self, grid: &[f32], probe: usize, revision:u64, center: Vec3, cutoff: f32) {
+        let key = (grid.len() == 55 * 55 * 55).then_some((probe, revision, center, cutoff.to_bits()));
         if self.field_key != key {
             self.field_key = key;
             self.field = key.and_then(|_| {
@@ -529,11 +531,12 @@ impl View {
                 self.status.clear();
             }
             let mut mesh = Mesh::default();
-            self.volume = comparison
-                .as_ref()
-                .filter(|c| c.cloud)
-                .and_then(|c| c.volume())
-                .map(|v| self.renderer.upload_volume(&v));
+            let cloud=comparison.as_ref().filter(|c| c.cloud);
+            let cloud_key=cloud.map(|c|c.density_key());
+            if self.cloud_key!=cloud_key {
+                self.volume=cloud.and_then(|c| c.volume()).map(|v|self.renderer.upload_volume(&v));
+                self.cloud_key=cloud_key;
+            }
             let tint = comparison
                 .as_ref()
                 .and_then(|c| c.draw_traces(&mut mesh, mol));
@@ -691,12 +694,11 @@ impl View {
                 ui,
                 catalog,
                 mol,
-                &self.camera,
-                origin,
-                radius,
-                rect,
-                clicked,
-                &reserved,
+                crate::pocket::Viewport {
+                    cam: &self.camera,
+                    depth: self.camera.displayed_limits(key.is_some()),
+                    origin, radius, rect, clicked, reserved: &reserved,
+                },
             );
         }
     }

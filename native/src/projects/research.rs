@@ -511,7 +511,7 @@ impl Analysis {
                         if f["state"] == self.report["selected"] {
                             ui.label("Selected");
                         }
-                        if f["eligible"] != true {
+                        if let Some(reason) = f["inclusion"].as_str() { ui.label(reason); } else if f["eligible"] != true {
                             ui.label("Outside comparison");
                         }
                         ui.weak(val(&f["suggestion"]));

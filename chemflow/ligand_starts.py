@@ -2,7 +2,7 @@
 import math
 
 from . import custom
-from .sar import check
+from .contracts import check
 
 
 def fitted(a, b):

@@ -18,6 +18,17 @@ struct Residue {
     extra: bool,
 }
 
+/// Snapshot of the frame used for both label projection and hit testing.
+pub struct Viewport<'a> {
+    pub cam: &'a render::Camera,
+    pub depth: (f32, f32),
+    pub origin: Vec3,
+    pub radius: f32,
+    pub rect: Rect,
+    pub clicked: bool,
+    pub reserved: &'a [Rect],
+}
+
 pub struct Catalog {
     hash: String,
     rows: Vec<Residue>,
@@ -709,13 +720,9 @@ impl Pocket {
         ui: &Ui,
         model: &Catalog,
         mol: &Molecule,
-        cam: &render::Camera,
-        origin: Vec3,
-        radius: f32,
-        rect: Rect,
-        clicked: bool,
-        reserved: &[Rect],
+        viewport: Viewport<'_>,
     ) {
+        let Viewport { cam, depth, origin, radius, rect, clicked, reserved } = viewport;
         if self.hide_all || !rect.is_positive() {
             return;
         }
@@ -765,7 +772,7 @@ impl Pocket {
                 if !r.extra && !(if main { self.backbone } else { self.side }) {
                     continue;
                 }
-                let (back,front)=cam.limits();
+                let (back,front)=depth;
                 if !self.isolate && !(back..=front).contains(&(cam.rot*(a.xyz-origin)).z) {continue;}
                 let p = project(a.xyz);
                 if !rect.contains(p) {
@@ -1109,11 +1116,15 @@ mod tests {
                     ui,
                     &model,
                     &mol,
-                    &render::Camera::default(),
-                    Vec3::ZERO,
-                    8.,
-                    Rect::from_min_size(pos2(0., 0.), vec2(500., 500.)),
-                    false, &[],
+                    Viewport {
+                        cam: &render::Camera::default(),
+                        depth: render::Camera::default().displayed_limits(false),
+                        origin: Vec3::ZERO,
+                        radius: 8.,
+                        rect: Rect::from_min_size(pos2(0., 0.), vec2(500., 500.)),
+                        clicked: false,
+                        reserved: &[],
+                    },
                 )
             });
             assert_eq!(
@@ -1128,11 +1139,15 @@ mod tests {
                     ui,
                     &model,
                     &mol,
-                    &render::Camera::default(),
-                    Vec3::ZERO,
-                    8.,
-                    Rect::from_min_size(pos2(0., 0.), vec2(500., 500.)),
-                    ui.input(|i| i.pointer.primary_clicked()), &[],
+                    Viewport {
+                        cam: &render::Camera::default(),
+                        depth: render::Camera::default().displayed_limits(false),
+                        origin: Vec3::ZERO,
+                        radius: 8.,
+                        rect: Rect::from_min_size(pos2(0., 0.), vec2(500., 500.)),
+                        clicked: ui.input(|i| i.pointer.primary_clicked()),
+                        reserved: &[],
+                    },
                 )
             });
             assert_eq!(p.points.len(), if hidden { 1 } else { 2 });

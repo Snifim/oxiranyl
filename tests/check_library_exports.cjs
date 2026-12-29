@@ -36,7 +36,7 @@ function node(tag,text){
     };
 }
 const panel=node("section");
-Object.assign(ctx,{node,selected:null,inspect:()=>{},$:()=>panel,badge:text=>node("badge",text),
+Object.assign(ctx,{node,selected:null,selectionVersion:0,drafts:new Map(),closeView(){},inspect:()=>{},$:()=>panel,badge:text=>node("badge",text),
     bytes:()=>"bytes",action:(text,click)=>({...node("button",text),click})});
 vm.runInNewContext(src.slice(src.indexOf("function details("),src.indexOf("function showTab(")),ctx);
 ctx.details({...local,files:[],history:[{stamp:"2000-01-01",action:sentinel,name:sentinel}]});

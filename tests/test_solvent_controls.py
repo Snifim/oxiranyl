@@ -30,6 +30,28 @@ class SolventControls(unittest.TestCase):
         self.plan = dict(model="helix", run=1, rank=1, temperatures=[298], seed=42,
                          replicates=1, salt=150, equil=1000, steps=1000, intervals=2)
 
+    def test_shared_view_budget_and_boundary(self):
+        from chemflow.dynamics.solvent_metrics import boundary_matches
+        traces = {"kelvin": [300.], "bar": [1.], "density": [1.01]}
+        final = {k:v[0] for k,v in traces.items()}
+        self.assertTrue(boundary_matches(traces,final))
+        for name in final:
+            self.assertFalse(boundary_matches(traces,dict(final, **{name:0})))
+        runs = self.runs
+        limits = []
+        def pair(db, state, left, right, focus, limit):
+            limits.append(limit)
+            return [dict(frames=[str(focus)*12]*limit) for _ in range(2)]
+        with patch.object(runs, "view_pair", side_effect=pair):
+            full = dict(details="x"*160, samples=201)
+            shown = runs.with_views(full, None, None, 0, 1, 47, budget=1100)
+            self.assertLessEqual(len(runs.encode(shown).encode()), 1100)
+            self.assertEqual(shown["samples"],201)
+            self.assertLess(limits[-1],limits[0])
+            self.assertNotIn("views",full)
+            with self.assertRaisesRegex(ValueError, "Display limit"):
+                runs.with_views(full, None, None, 0, 1, 47, budget=120)
+
     def test_catalog_links_exact_source_without_starting_or_restoring_a_system(self):
         runs = self.runs
         src = dict(run=2, rank=1, pose="2.1", archive="a"*64, formula="CH4O")

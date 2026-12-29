@@ -694,7 +694,7 @@ mod tests {
                 .take()
                 .unwrap()
                 .recv_timeout(Duration::from_secs(90))
-                .unwrap()
+                .unwrap().0
                 .unwrap();
             view.accept(reply);
             view.cancel = None;

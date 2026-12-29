@@ -144,20 +144,41 @@ function metadata(record,csv,full=false){
  };
  blob([Object.keys(x),Object.values(x)].map(row=>row.map(cell).join(",")).join("\r\n"),"text/csv",name+".csv");
 }
+const drafts=new Map(), saving=new Set();
+let selectionVersion=0;
 async function edit(x,fields){
- const value=await api("edit",{id:x.id,...fields});
- items=items.map(r=>r.id===x.id?value:r);await refresh();details(value);render();statusLine("Catalog updated")
+ if(saving.has(x.id)){
+  statusLine("Save in progress. Newer edits are still drafts.");
+  return;
+ }
+ saving.add(x.id);
+ const draft=drafts.get(x.id);
+ try{
+  const value=await api("edit",{id:x.id,...fields});
+  items=items.map(r=>r.id===x.id?value:r);
+  if(draft && Object.keys(draft).every(k=>fields[k]===draft[k]) && draft===drafts.get(x.id))drafts.delete(x.id);
+  // A return to the same record must also refresh full-record exports.
+  if(selected?.id===x.id)details(value);
+  await refresh();
+  render();
+  if(selected?.id===x.id)statusLine(drafts.has(x.id)?"Earlier changes saved. Save again for newer edits.":"Catalog updated");
+ }finally{saving.delete(x.id)}
 }
 function details(x){
+ if(selected?.id!==x?.id){
+  selectionVersion++;
+  if(selected)closeView();
+ }
  selected=x;inspect(!!x);
  $("detail").scrollTop=0;
  if(!x){put("detail",node("h2","Record details"),node("p","Choose a result to inspect its source, preview a file or save it to your library."));return}
  const panel=$("detail");panel.replaceChildren(badge(x.source),badge(x.kind),node("h2",x.title),node("p",x.accession));
  const fields={};
  for(const [k,label] of [["collection","Collection"],["tags","Tags"],["notes","Notes"]]){
-  const l=node("label",label),input=node(k==="notes"?"textarea":"input");input.value=x[k]||"";input.maxLength=8000;l.append(input);fields[k]=input
+  const l=node("label",label),input=node(k==="notes"?"textarea":"input");input.value=drafts.get(x.id)?.[k]??x[k]??"";input.maxLength=8000;l.append(input);fields[k]=input
  }
  const values=()=>Object.fromEntries(Object.entries(fields).map(([k,e])=>[k,e.value]));
+ for(const input of Object.values(fields))input.oninput=()=>drafts.set(x.id,values());
  panel.append(action(x.saved?"Save changes":"Save record",()=>edit(x,values()),"primary"),
  action(x.favorite?"★ Favorite":"☆ Favorite",()=>edit(x,{...values(),favorite:!x.favorite})));
  if(x.saved)panel.append(action("Archive",()=>edit(x,{...values(),saved:false})));
@@ -351,12 +372,12 @@ function draw(){
 }
 async function preview(x,f,index){
  if(!f.sha&&$("offline").checked)throw Error("Download a local copy before using offline preview.");
- const version=++renderer;statusLine("Loading preview of "+f.name+"…");
+ const version=++renderer, selection=selectionVersion;statusLine("Loading preview of "+f.name+"…");
  try{
   const response=await api("preview",{id:x.id,index,sha:f.sha},true);
   const fmt=format(f.name),isMap=["map","mrc"].includes(fmt);
   const raw=isMap?await response.arrayBuffer():await response.text();
-  if(renderer!==version)return;
+  if(renderer!==version||selection!==selectionVersion||selected?.id!==x.id)return;
   if(!window.$3Dmol)throw Error("3Dmol.js is unavailable. See library installation instructions.");
   $("discovery").hidden=true;$("viewer").hidden=false;$("caption").textContent=x.accession;
   $("stylebar").hidden=isMap;$("contour").hidden=!isMap;put("chains");
@@ -423,7 +444,7 @@ async function poll(){
   if(prior!==signature){
    await refresh();render();
    const latest=saved.find(x=>x.id===selected?.id);
-   if(latest&&latest.history.length!==selected.history.length&&!document.activeElement.matches("input,textarea"))details(latest)
+   if(latest&&!drafts.has(latest.id)&&latest.history.length!==selected.history.length&&!document.activeElement.matches("input,textarea"))details(latest)
   }
   prior=signature;
   const active=jobs.filter(j=>["Queued","Running"].includes(j.state));
@@ -486,11 +507,15 @@ async function init(){
  $("import").onclick=()=>$("files").click();
  $("files").onchange=async()=>{
   const files=[...$("files").files];$("files").value="";
+  let origin=selectionVersion, place=epoch;
   for(const file of files){
    statusLine("Importing "+file.name);
    try{
     const record=await api("import",file,false,true);
-    await refresh();showTab(1);details(record);statusLine("Verified and stored "+file.name);
+    await refresh();
+    if(selectionVersion!==origin||epoch!==place){render();continue}
+    showTab(1);details(record);statusLine("Verified and stored "+file.name);
+    origin=selectionVersion;place=epoch;
     if(files.length===1&&["mol","sdf","cdxml"].includes(format(file.name))){
      const local=record.local.find(f=>f.name===file.name);
      if(local)await preview(record,local)
@@ -524,7 +549,18 @@ async function init(){
   if(e.key==="Escape"){if(!$("viewer").hidden)closeView();else if(innerWidth<=760)panels(false,false)}
   if((e.ctrlKey||e.metaKey)&&e.key==="k"){e.preventDefault();if(tab===4)showTab(0);closeView();$("query").focus()}
  };
- $("offline").onchange=()=>{render();statusLine($("offline").checked?"Offline · cached searches and saved files only. Existing transfers continue.":"Public search enabled")};
+ const offline=$("offline");
+ async function mode(){
+  const value=offline.checked;
+  offline.disabled=true;
+  try{
+   await api("transfer-mode",{offline:value});
+   render();statusLine(value?"Offline · queued downloads paused. Active transfers continue.":"Public search enabled · retry paused downloads individually.");
+  }catch(e){offline.checked=true;fail(e)}
+  finally{offline.disabled=false}
+ }
+ offline.onchange=mode;
+ await mode();
  showTab(0);$("source").value=prefs.source||"All sources";render();await poll();setInterval(()=>poll().catch(fail),1200);
 }
 init().catch(fail);

@@ -92,7 +92,8 @@ class InventoryTests(unittest.TestCase):
                     sar.audit_groups(records)
 
     def test_threshold_and_range(self):
-        gate = dict(n=5, called=4, mae=.45, medianMAE=.5, spearman=.5)
+        groups = {k: dict(n=5, called=4, mae=.45) for k in "ABC"}
+        gate = dict(n=15, called=12, mae=.45, medianMAE=.5, spearman=.5, bySeries=groups)
         self.assertTrue(sar.passes(gate))
         for change in (dict(called=3),dict(mae=.45001),dict(mae=0,medianMAE=0)):
             self.assertFalse(sar.passes(dict(gate,**change)))

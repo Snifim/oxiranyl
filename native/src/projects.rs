@@ -2,6 +2,8 @@
 use super::*;
 use serde_json::json;
 mod research;
+mod creation;
+type ProjectResult = (Result<J, String>, Option<creation::Receipt>);
 mod backups;
 mod study_report;
 mod campaign;
@@ -46,7 +48,7 @@ pub(crate) struct Projects {
     cancel: Option<jobs::Cancel>,
     confirm: J,
     manage: bool,
-    rx: Option<mpsc::Receiver<Result<J, String>>>,
+    rx: Option<mpsc::Receiver<ProjectResult>>,
     status: String,
     selected: String,
     compare: String,
@@ -237,6 +239,10 @@ impl Projects {
             "project":job["project"],"rev":job["rev"],"states":job["states"],"reference":job["reference"]}));
         self.status = "Working locally…".into();
         std::thread::spawn(move || {
+            let receipt = match creation::begin(&mut job) {
+                Ok(p) => p,
+                Err(e) => {let _ = tx.send((Err(e),None)); return;}
+            };
             let preview = (job["op"] == "preview").then(|| job.clone());
             let submitted = matches!(val(&job["op"]), "campaign_plan" | "series_report" | "pose").then(||job.clone());
             let reply = jobs::invoke_task(job, None, cancel).map(|mut value| {
@@ -247,7 +253,7 @@ impl Projects {
                 }
                 value
             });
-            let _ = tx.send(reply);
+            let _ = tx.send((reply,receipt));
         });
     }
 
@@ -593,6 +599,11 @@ impl Projects {
                 ui.weak("Portable v3 archives include their ligand. Trajectories stay in Local studies on this Mac.");
             }
         }
+        self.compound_page(ui, workspace, job)
+    }
+
+    fn compound_page(&mut self,ui:&mut Ui, workspace:Option<&str>,mut job:J)->J {
+        let p=&self.data["current"];
         let states = list(&p["states"]);
         if states.is_empty() {
             ui.label("No compounds yet. Add a structure or a portable docking archive.");
@@ -1382,7 +1393,19 @@ impl App {
                     return;
                 }
                 Err(_) => Err("Project worker interrupted. Refresh before retrying.".into()),
-                Ok(value) => value,
+                Ok((mut value, receipt)) => {
+                    if value.is_ok() {
+                        if let Some(request) = receipt {
+                            // Only acknowledge after the UI has received the result.
+                            if request.acknowledge().is_err() {
+                                if let Ok(ref mut reply) = value {
+                                    reply["message"]="Saved. Receipt cleanup failed. Check My Projects before making another copy.".into();
+                                }
+                            }
+                        }
+                    }
+                    value
+                },
             };
             self.projects.rx = None;
             match reply {

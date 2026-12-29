@@ -1,7 +1,7 @@
 """Explicit geometric proposals in a reviewed coordinate frame, never ligand predictions."""
 from itertools import product
 import math
-from .sar import check
+from .contracts import check
 
 # Versioned because a proposal must reconstruct from immutable archived inputs.
 METHOD = "opposing-rays/1"

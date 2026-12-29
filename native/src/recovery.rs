@@ -58,6 +58,31 @@ struct State {
     record: usize,
     atom: Option<usize>,
 }
+#[derive(Serialize)]
+struct CheckpointData<'a> {
+    state: &'a State,
+    pocket: &'a pocket::Pocket,
+    sheet: &'a worksheet::Sheet,
+    source: &'a str,
+    reaction: &'a str,
+    draft: Option<&'a study::Wizard>,
+    saved: Option<&'a str>,
+}
+
+struct Bounded(Vec<u8>);
+impl Write for Bounded {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        if data.len() > MAX_BYTES as usize - self.0.len() {
+            return Err(io::Error::other("Recovery size limit"));
+        }
+        self.0.extend_from_slice(data);
+        Ok(data.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Snapshot {
     state: State,
@@ -144,7 +169,10 @@ pub(crate) fn atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
         f.write_all(bytes)?;
         f.sync_all()?;
         drop(f);
-        fs::rename(&tmp, path)
+        fs::rename(&tmp, path)?;
+        #[cfg(unix)]
+        fs::File::open(dir)?.sync_all()?;
+        Ok(())
     })();
     if result.is_err() {
         let _ = fs::remove_file(tmp);
@@ -213,8 +241,11 @@ fn message(outcome: io::Result<Checkpoint>) -> &'static str {
     }
 }
 
+type SavedCopy = (Checkpoint, Vec<Recent>, Option<(usize, PathBuf)>, u64);
+
 #[derive(Default)]
 pub struct Recovery {
+    writer: Option<std::thread::JoinHandle<io::Result<SavedCopy>>>,
     dir: Option<PathBuf>,
     prefs: Option<Preferences>,
     pub enabled: bool,
@@ -259,9 +290,45 @@ impl Recovery {
         }
         (true, true)
     }
-    pub fn rotate(&mut self) {
+    fn drain(&mut self) -> io::Result<()> {
+        if let Some(handle) = self.writer.take() {
+            let (_, files, current, fingerprint) = handle
+                .join()
+                .map_err(|_| io::Error::other("Recovery writer interrupted"))??;
+            self.files = files;
+            self.current = current;
+            self.last = Some(fingerprint);
+            self.confirm = None;
+        }
+        Ok(())
+    }
+
+    // One in-flight write. Later automatic saves sample the newest revision
+    // instead of retaining a backlog of complete studies.
+    fn schedule(&mut self, kind: usize, data: Vec<u8>, fingerprint: u64) -> io::Result<()> {
+        if self.writer.is_some() {
+            return Err(io::Error::other("Recovery write pending"));
+        }
+        let dir = self.dir.clone();
+        let current = self.current.clone();
+        self.writer = Some(std::thread::Builder::new().name("Recovery".into()).spawn(
+            move || {
+                let mut target = Recovery {
+                    dir,
+                    current,
+                    ..Default::default()
+                };
+                let saved = target.write(kind, &data, false)?;
+                Ok((saved, target.files, target.current, fingerprint))
+            },
+        )?);
+        Ok(())
+    }
+    pub fn rotate(&mut self) -> io::Result<()> {
+        let outcome = self.drain();
         self.current = None;
         self.last = None;
+        outcome
     }
     fn write(&mut self, kind: usize, bytes: &[u8], manual: bool) -> io::Result<Checkpoint> {
         let Some(dir) = &self.dir else {
@@ -332,6 +399,10 @@ impl App {
         }
     }
     fn checkpoint(&mut self, force: bool) -> io::Result<Checkpoint> {
+        self.recovery.drain()?;
+        self.save_checkpoint(force, false)
+    }
+    fn save_checkpoint(&mut self, force: bool, background: bool) -> io::Result<Checkpoint> {
         let Some(dir) = &self.recovery.dir else {
             return Ok(Checkpoint::Skipped);
         };
@@ -407,11 +478,22 @@ impl App {
         } else {
             None
         };
-        let body = serde_json::json!({"state":s,"pocket":annotations,"sheet":self.sheet,"source":self.source,
-            "reaction":self.jobs.reaction,"draft":(kind==4).then_some(&self.study),"saved":saved});
-        let outcome = self
-            .recovery
-            .write(kind, &serde_json::to_vec(&body)?, force)?;
+        let body = CheckpointData {
+            state: &s,
+            pocket: annotations,
+            sheet: &self.sheet,
+            source: &self.source,
+            reaction: &self.jobs.reaction,
+            draft: (kind == 4).then_some(&self.study),
+            saved: saved.as_deref(),
+        };
+        let mut buf = Bounded(Vec::new());
+        serde_json::to_writer(&mut buf, &body)?;
+        if background {
+            self.recovery.schedule(kind, buf.0, fingerprint)?;
+            return Ok(Checkpoint::Skipped);
+        }
+        let outcome = self.recovery.write(kind, &buf.0, force)?;
         self.recovery.last = Some(fingerprint);
         Ok(outcome)
     }
@@ -419,13 +501,22 @@ impl App {
         if self.recovery.dir.is_none() {
             return;
         }
+        if let Some(handle) = &self.recovery.writer {
+            if !handle.is_finished() {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                return;
+            }
+            if self.recovery.drain().is_err() {
+                self.jobs.status = "Recovery write failed. Export your work before closing.".into();
+            }
+        }
         let now = ctx.input(|i| i.time);
         if self.recovery.next <= now
             && (!self.jobs.busy() || self.jobs.action == "study_dock")
             && !self.studies_open
             && !ctx.input(|i| i.pointer.any_down())
         {
-            if self.checkpoint(false).is_err() {
+            if self.save_checkpoint(false, true).is_err() {
                 self.jobs.status =
                     "Could not save recovery copy. Export your work before closing.".into();
             }
@@ -434,12 +525,13 @@ impl App {
         ctx.request_repaint_after(std::time::Duration::from_secs(3));
     }
     pub fn finish_recovery(&mut self) {
+        let _ = self.recovery.drain();
         if !self.jobs.busy() || self.jobs.action == "study_dock" {
             let _ = self.checkpoint(false);
         }
     }
     fn load_snapshot(&mut self, index: usize) -> Option<()> {
-        if self.jobs.busy() || self.recovery.pending.is_some() {
+        if self.jobs.busy() || self.recovery.pending.is_some() || self.recovery.writer.is_some() {
             return None;
         }
         let file = self.recovery.files.get(index)?;
@@ -590,8 +682,14 @@ impl App {
         self.study_reply(action, data);
         self.commit_snapshot(*snap, doc);
     }
+    pub(super) fn rotate_recovery(&mut self) {
+        if self.recovery.rotate().is_err() {
+            self.jobs.status =
+                "The last recovery write failed. Check your previous saved copy.".into();
+        }
+    }
     fn commit_snapshot(&mut self, mut snap: Snapshot, doc: Option<document::Prepared>) {
-        self.recovery.rotate();
+        self.rotate_recovery();
         self.studies_open = false;
         self.recovery.resume = false;
         if let Some(doc) = doc {
@@ -668,6 +766,12 @@ impl App {
         self.selected = s.atom;
     }
     pub fn recovery_panel(&mut self, ui: &mut Ui) {
+        if self.recovery.writer.is_some() {
+            ui.spinner();
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(100));
+            return;
+        }
         ui.heading("Local recovery");
         small(ui,"Up to six local copies include input text and worksheet rows. Only public or synthetic data belongs here. Export results separately.");
         ui.horizontal_wrapped(|ui| {
@@ -839,7 +943,7 @@ fn local_copies_are_private_bounded_and_read_with_limits() {
         ..Default::default()
     };
     for i in 0..KEEP + 2 {
-        r.rotate();
+        r.rotate().unwrap();
         r.write(i % 4, b"123", true).unwrap();
     }
     assert_eq!(recent(&dir).len(), KEEP);
@@ -880,6 +984,55 @@ fn layout_preserves_only_explicit_layer_choices_and_accepts_older_files() {
             .unwrap()
             .valid());
     }
+}
+
+#[test]
+fn busy_writer_never_accepts_a_second_snapshot() {
+    let (resume, pause) = std::sync::mpsc::channel();
+    let mut r = Recovery {
+        writer: Some(std::thread::spawn(move || {
+            pause.recv().unwrap();
+            Err(io::Error::other("simulated storage failure"))
+        })),
+        ..Default::default()
+    };
+    assert!(r.schedule(1, Vec::new(), 7).is_err());
+    assert!(r.last.is_none());
+    resume.send(()).unwrap();
+    assert!(r.rotate().is_err());
+    assert!(r.last.is_none() && r.writer.is_none());
+}
+
+#[test]
+fn autosave_commits_only_completed_writes_and_preserves_prior_copy() {
+    let dir = std::env::temp_dir().join(format!("writer-{}-{}", std::process::id(), now()));
+    fs::create_dir(&dir).unwrap();
+    let mut r = Recovery {
+        dir: Some(dir.clone()),
+        ..Default::default()
+    };
+    r.schedule(0, b"first".to_vec(), 1).unwrap();
+    assert!(r.schedule(0, b"later".to_vec(), 2).is_err());
+    assert!(r.last.is_none());
+    r.drain().unwrap();
+    let target = r.current.clone().unwrap();
+    assert_eq!(r.last, Some(1));
+    r.dir = Some(target.1.clone());
+    r.schedule(1, b"unwritable".to_vec(), 3).unwrap();
+    assert!(r.drain().is_err());
+    assert_eq!(r.last, Some(1));
+    assert_eq!(fs::read(&target.1).unwrap(), b"first");
+    r.dir = Some(target.1.clone());
+    r.schedule(1, b"unwritable".to_vec(), 3).unwrap();
+    assert!(r.rotate().is_err());
+    assert_eq!(fs::read(&target.1).unwrap(), b"first");
+    r.dir = Some(dir.clone());
+    r.current = Some(target.clone());
+    r.schedule(0, b"second".to_vec(), 4).unwrap();
+    r.rotate().unwrap();
+    assert_eq!(fs::read(&target.1).unwrap(), b"second");
+    assert!(r.writer.is_none() && r.current.is_none() && r.last.is_none());
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]

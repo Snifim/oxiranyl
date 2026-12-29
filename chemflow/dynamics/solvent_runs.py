@@ -335,15 +335,21 @@ def load(root,key,left=0,right=None,focus=None):
         solvent_metrics.analyze(db, doc, system, result)
         result["summary"] = analysis.scheduled_summary(result["runs"], plan)
         result["viewRevision"] = view_revision(db, s)
-        result["views"] = view_pair(db, s, left, right, focus)
-        # Keep full-grid analysis even when many contact tracks compete with
-        # snapshots for the bounded worker response. Exact samples remain loadable.
-        while len(encode(result).encode()) > 15 * 1024 * 1024:
-            m = len(result["views"][0]["frames"])
-            if m <= 3:
-                break
-            result["views"] = view_pair(db, s, left, right, focus, max(3, m // 2))
-        return result
+        return with_views(result, db, s, left, right, focus)
+
+
+def with_views(result, db, state, left, right, focus, budget=15 * 1024 * 1024):
+    """Keep the analysis grid. Reduce only displayed snapshots, preserving focus."""
+    remaining = budget - len(encode(result).encode()) - len(b',"views":')
+    limit = 64
+    while True:
+        pair = view_pair(db, state, left, right, focus, limit)
+        size = len(encode(pair).encode())
+        if size <= remaining:
+            return dict(result, views=pair)
+        n = len(pair[0]["frames"])
+        require(n > 3, "Display limit exceeded. Results remain on disk.")
+        limit = max(3, min(n-1, n * remaining // size))
 
 
 def view_revision(db, s):
@@ -373,7 +379,7 @@ def playback(root, key, revision, left, right, focus):
         s, _ = restore(db, key)
         require(s["leg"] > 0 and revision == view_revision(db, s),
                 "Study changed. Reopen it from Local studies.")
-        return dict(viewRevision=revision, views=view_pair(db, s, left, right, focus))
+        return with_views(dict(viewRevision=revision), db, s, left, right, focus)
 
 
 def context(system, kelvin, seed, pressure, threads, backend="CPU", expected=None, *, dt=1):

@@ -3,7 +3,7 @@ from collections import Counter
 import json
 import math
 
-from .sar import check
+from .contracts import check
 from .structure_review import alt, label, valid
 from .rigid_receptor import STANDARD
 

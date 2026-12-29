@@ -453,7 +453,7 @@ impl App {
                         self.reopen_study();
                     }
                     for (i, s) in SYSTEMS[..4].iter().enumerate() {
-                        if ui.button(*s).clicked() {
+                        if ui.button(*s).clicked() && self.allow_study_change() {
                             self.open_tab(0);
                             self.system = i;
                             self.cp_check = false;
@@ -530,8 +530,7 @@ impl App {
                 .chain(routes::QUICK)
                 .chain(ACTIONS)
                 .filter(|(id, name)| {
-                    self.disabled_reason(*id).is_none()
-                        && self.can_jump(*id)
+                    self.can_jump(*id)
                         && (routes::matches(*id,name,&query)
                             || (*id == 11 && export_name(self.tab).to_lowercase().contains(&query)))
                         && (*id != 28 || matches!(self.tab, 0 | 1 | 4 | 5))
@@ -542,7 +541,8 @@ impl App {
                 ui.label("No matching commands");
                 return;
             }
-            let row = &mut self.shell.row;
+            let mut selected=self.shell.row;
+            let row = &mut selected;
             *row = (*row).min(rows.len() - 1);
             let moved = ctx.input(|i| {
                 if i.key_pressed(egui::Key::ArrowDown) {
@@ -556,7 +556,8 @@ impl App {
                 }
             });
             if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
-                choice = Some(rows[*row].0);
+                let id=rows[*row].0;
+                if self.disabled_reason(id).is_none(){choice = Some(id);}
             }
             ui.separator();
             egui::ScrollArea::vertical()
@@ -564,7 +565,8 @@ impl App {
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 3.;
                     for (i, &&(id, name)) in rows.iter().enumerate() {
-                        let r = ui.add_sized(
+                        let reason=self.disabled_reason(id);
+                        let r = ui.add_enabled_ui(reason.is_none(),|ui|ui.add_sized(
                             [ui.available_width(), 30.],
                             egui::SelectableLabel::new(
                                 i == *row,
@@ -574,7 +576,8 @@ impl App {
                                     name
                                 },
                             ),
-                        );
+                        )).inner;
+                        if let Some(why)=reason { crate::small(ui,why); }
                         if i == *row && (moved || input.changed()) {
                             r.scroll_to_me(None);
                         }
@@ -583,6 +586,7 @@ impl App {
                         }
                     }
                 });
+            self.shell.row=selected;
             small(ui, "↑ ↓  Navigate      Return  Open      Esc  Dismiss");
         });
         if choice.is_some()

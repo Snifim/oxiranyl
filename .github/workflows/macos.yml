@@ -33,6 +33,15 @@ jobs:
             done
             exit 1
           }
+      - name: Keep build provenance without the installer
+        uses: actions/upload-artifact@v6
+        with:
+          name: mac-source-checks-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            build/macos-target/macos-toolchain.txt
+            build/macos-target/macos-inventory.json
       - name: Require independent approval for this exact revision before distributing
         env:
           GH_TOKEN: ${{ github.token }}

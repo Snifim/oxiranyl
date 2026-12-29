@@ -420,7 +420,7 @@ impl Book {
             };
             format!("\"{protect}{}\"", s.replace('"', "\"\""))
         }
-        let mut out=String::from("Name,Form,Scale (mmol/eq),Equiv,Molar mass (g/mol),Purity (%),Density (g/mL),Stock (mol/L),Amount (mmol),Mass to weigh (mg),Volume (mL),Theoretical (mg),Isolated (mg),Yield (%),Check,Role,Formula,SMILES,Input SHA256,Group,RDKit,Suggested equivalents,Step,Row,Source role,Record,Source step ID,Source MW,Reviewed coefficient,Mode,Reference,Desired,Limiting,Equation reviewed,Measured,Unit,Material basis,Assay basis,Intermediate source,History,Of planned theoretical mass (%)\r\n");
+        let mut out=String::from("Name,Form,Scale (mmol/eq),Equiv,Molar mass (g/mol),Purity (%),Density (g/mL),Stock (mol/L),Amount (mmol),Mass to weigh (mg),Volume (mL),Theoretical (mg),Isolated (mg),Yield (%),Check,Role,Formula,SMILES,Input SHA256,Group,RDKit,Suggested equivalents,Step,Row,Source role,Record,Source step ID,Source MW,Reviewed coefficient,Mode,Reference,Desired,Limiting,Equation reviewed,Measured,Unit,Material basis,Assay basis,Intermediate source,History,Of planned theoretical mass (%),Identity review,Source warnings,Product denominator\r\n");
         for (i, s) in self.steps.iter().enumerate() {
             let calc = s.calculate(&self.stale(i));
             let manual = Source::default();
@@ -533,6 +533,13 @@ impl Book {
                         String::new()
                     },
                     text(a.yield_pct.filter(|_| !s.reconcile)),
+                    if o.review { "Check identity and stereo" } else if r.origin.is_none() {
+                        "Manual"
+                    } else { "No source flag" }.into(),
+                    src.warnings.join(" · "),
+                    if !prod { "" } else if s.reconcile {
+                        "Limiting reagent"
+                    } else { "Planned theoretical mass" }.into(),
                 ];
                 out.push_str(&fields.iter().map(|s| cell(s)).collect::<Vec<_>>().join(","));
                 out.push_str("\r\n");

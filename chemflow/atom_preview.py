@@ -5,7 +5,7 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import AllChem, rdMolDescriptors
 
 from .mac_study import graph, conformer
-from .sar import check
+from .contracts import check
 
 ELEMENTS = ("C", "N", "O", "F", "Cl", "Br")
 

@@ -2,8 +2,14 @@ import {importer,previewImage,roles} from './scheme.js';
 // Session-only worksheet. Scale is the amount represented by one equivalent.
 const blank=()=>({name:'',role:'reactant',kind:'solid',mw:'',equiv:'1',purity:'100',density:'',stock:'',isolated:''});
 const sheet={scale:'1',rows:[blank()]};
-const kinds={solid:'By mass',liquid:'Neat liquid',stock:'Stock solution',product:'Yield'};
-const valid=x=>Number.isFinite(+x)&&+x>0;
+const kinds={solid:'By mass',liquid:'Neat liquid',stock:'Stock solution',product:'Product'};
+const number=x=>{
+  const s=String(x).trim();
+  if(!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(s))return false;
+  const n=Number(s);
+  return n===0?!/[1-9]/.test(s.split(/e/i)[0]):n>=1e-9&&n<=1e9;
+};
+const valid=x=>number(x)&&+x>0;
 const format=x=>x==null?'—':Number(x.toPrecision(6)).toString();
 
 export function amounts(scale,row){
@@ -22,7 +28,7 @@ export function amounts(scale,row){
     if(row.kind==='product'){
       result.mg=pure;
       if(row.isolated!==''){
-        if(!Number.isFinite(+row.isolated)||+row.isolated<0)return {...result,error:'Check isolated mass'};
+        if(!number(row.isolated))return {...result,error:'Check isolated mass'};
         result.yieldPct=row.isolated*row.purity/pure;
       }
     }else{
@@ -43,12 +49,14 @@ function cell(value){
 }
 export function worksheetCSV(state=sheet){
   const rows=[['Name','Form','Scale (mmol/eq)','Equiv','Molar mass (g/mol)','Purity (%)','Density (g/mL)',
-    'Stock (mol/L)','Amount (mmol)','Mass to weigh (mg)','Volume (mL)','Theoretical (mg)','Isolated (mg)','Yield (%)','Check','Role','Formula','SMILES','Input SHA256','Group','RDKit','Suggested equivalents']];
+    'Stock (mol/L)','Amount (mmol)','Mass to weigh (mg)','Volume (mL)','Theoretical (mg)','Isolated (mg)','Of planned theoretical mass (%)','Check','Role','Formula','SMILES','Input SHA256','Group','RDKit','Suggested equivalents','Source record','Identity review','Warnings','Basis']];
   for(const r of state.rows){
     const v=amounts(state.scale,r),product=r.kind==='product',stock=r.kind==='stock';
     rows.push([r.name,kinds[r.kind],state.scale,r.equiv,stock?'':r.mw,stock?'':r.purity,r.kind==='liquid'?r.density:'',
       stock?r.stock:'',v.mmol,product?'':v.mg,v.ml,product?v.mg:'',product?r.isolated:'',v.yieldPct,
-      v.error||(v.yieldPct>100?'Check yield above 100%':''),roles[r.role],r.formula,r.smiles,r.sha256,r.group,r.rdkit,r.suggested]);
+      v.error||(v.yieldPct>100?'Check recovery above 100% of plan':''),roles[r.role],r.formula,r.smiles,r.sha256,r.group,r.rdkit,r.suggested,
+      r.record,r.review?'Check identity and stereo':r.sha256?'No source flag':'Manual',
+      r.warnings,'Plan']);
   }
   return rows.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
 }
@@ -76,7 +84,7 @@ export async function addCompound(item){
 export function importedRows(data,index){
   return data.steps[index].rows.map(r=>({...blank(),...r,mw:String(Number(Number(r.mw).toFixed(6))),
     kind:r.role==='product'?'product':'solid',equiv:r.equiv==null?'':String(r.equiv),
-    sha256:data.sha256,group:index+1,rdkit:data.rdkit,suggested:r.equiv}));
+    sha256:data.sha256,group:index+1,warnings:(data.warnings||[]).join(" · "),rdkit:data.rdkit,suggested:r.equiv}));
 }
 
 function appendRows(rows){
@@ -160,8 +168,8 @@ export function renderWorksheet(target,current){
       value.replaceChildren();
       if(v.mg!=null)value.append(el('strong',format(v.mg)+' mg'+(r.kind==='product'?' theoretical':'')));
       if(v.ml!=null)value.append(el('strong',v.ml<1?format(v.ml*1000)+' µL':format(v.ml)+' mL'));
-      if(v.yieldPct!=null)value.append(el('span',format(v.yieldPct)+'% yield'));
-      if(v.error||v.yieldPct>100)value.append(el('small',v.error||'Check yield above 100%'));
+      if(v.yieldPct!=null)value.append(el('span',format(v.yieldPct)+'% of plan'));
+      if(v.error||v.yieldPct>100)value.append(el('small',v.error||'Check recovery above 100% of plan'));
     }
     kind.onchange=()=>{
       r.kind=kind.value;
@@ -180,7 +188,7 @@ export function renderWorksheet(target,current){
   const notes=el('details');notes.append(el('summary','Units and assumptions'),
     el('p','Set scale to the mmol of your 1-equivalent reference. Imports suggest ratios only for unique elemental balances of the drawn reactants and products. Agents are excluded. Ratios stay editable and do not automatically rebalance after changes. Confirm the limiting reagent yourself.'),
     el('p','Mass in mg equals mmol × g/mol divided by the purity fraction. Neat liquid volume uses density in g/mL. Stock volume in mL equals mmol divided by the stated molarity, which already accounts for concentration.'),
-    el('p','For a product, set equivalents to the expected stoichiometric ratio at full conversion. The theoretical mass is for pure product. Yield uses the isolated mass times its purity fraction. Verify form, units and concentrations before use.'));
+    el('p','For a product, set equivalents to the expected stoichiometric ratio at full conversion. The theoretical mass is for pure product. Percent of plan uses purity-corrected isolated mass. For limiting-reagent yield, use Reconcile in the Mac app. Verify form, units and concentrations before use.'));
   panel.append(top,scroll,notes);
   target.replaceChildren(upload,panel,el('p','Use public or synthetic examples in this workspace. Rows stay in this tab until reload. Export CSV to keep a copy.','evidenceNote'));
 }

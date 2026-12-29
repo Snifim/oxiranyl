@@ -93,6 +93,8 @@ def route(h):
             result=lib.edit(uid,a)
         elif path=="prefs":
             result=lib.prefs(a)
+        elif path=="transfer-mode":
+            result=lib.set_offline(a["offline"])
         elif path=="queue":
             result=lib.enqueue(uid,int(a["index"]))
         elif path=="jobs":
@@ -101,6 +103,8 @@ def route(h):
             lib.control(uid,path=="retry")
             result=True
         elif path=="thumbnail":
+            if lib.offline:
+                raise ValueError("Offline. Remote thumbnails paused.")
             with sources.connect(lib.details(uid)["thumbnail"]) as r:
                 data=r.read(1024**2)
                 mime=r.headers.get_content_type()
@@ -125,6 +129,8 @@ def route(h):
                 spec=lib.details(uid)["files"][a["index"]]
                 name=spec["name"]
                 for attempt in range(3):
+                    if lib.offline:
+                        raise ValueError("Offline. Choose a local preview.")
                     try:
                         with sources.connect(spec["url"]) as stream:
                             data,stride=view(stream,name)

@@ -1,6 +1,6 @@
 """Read-only receptor-frame comparisons. No superposition or score-based sorting."""
 from math import dist, sqrt, isfinite
-from .sar import check
+from .contracts import check
 
 # Frozen policy for historical archives and the current geometric diagnostic.
 REFERENCE_ANGSTROMS = 2.0

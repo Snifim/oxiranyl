@@ -97,10 +97,13 @@ fn export_keeps_plan_percent_separate_from_yield() {
     b.steps[0].rows[2].isolated = "120".into();
     b.steps[0].rows[2].purity = "100".into();
     let csv = b.csv();
-    assert!(csv.lines().next().unwrap().ends_with("Of planned theoretical mass (%)"));
+    let columns:Vec<_>=csv.lines().next().unwrap().split(',').collect();
+    let percent=columns.iter().position(|&n| n=="Of planned theoretical mass (%)").unwrap();
+    assert_eq!(percent,40);
+    assert_eq!(&columns[percent+1..],&["Identity review","Source warnings","Product denominator"]);
     let product: Vec<_> = csv.lines().nth(3).unwrap().split(',').map(|x| x.trim_matches('"')).collect();
     assert_eq!(product[13], "");
-    assert_eq!(product.last().unwrap().parse::<f64>().unwrap(), 25.);
+    assert_eq!(product[percent].parse::<f64>().unwrap(), 25.);
     let plan = b.steps[0].clone();
     let s = &mut b.steps[0];
     s.reconcile = true;
@@ -114,8 +117,8 @@ fn export_keeps_plan_percent_separate_from_yield() {
     assert_eq!(row.split(',').nth(13).unwrap().trim_matches('"').parse::<f64>().unwrap(),50.);
     let planned = csv.lines().nth(7).unwrap();
     assert_eq!(planned.split(',').nth(13).unwrap().trim_matches('"'), "");
-    assert_eq!(planned.split(',').next_back().unwrap().trim_matches('"').parse::<f64>().unwrap(),25.);
-    assert_eq!(row.split(',').next_back().unwrap().trim_matches('"'),"");
+    assert_eq!(planned.split(',').nth(percent).unwrap().trim_matches('"').parse::<f64>().unwrap(),25.);
+    assert_eq!(row.split(',').nth(percent).unwrap().trim_matches('"'),"");
 }
 
 #[test]

@@ -119,6 +119,9 @@ impl App {
             } else if id >= 200 {
                 self.projects.jump(id-200);
                 self.destination(14);
+            } else if id==6 {
+                self.dashboard.inventory=false;
+                self.destination(6);
             } else if id == 9 && self.disabled_reason(id).is_some() {
                 self.destination(0);
             } else {

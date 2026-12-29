@@ -14,7 +14,7 @@ from uuid import uuid4
 from . import custom
 from .pose_families import families, REFERENCE_ANGSTROMS
 from . import study_record
-from .sar import check
+from .contracts import check
 
 ARCHIVE_BYTES = 64_000_000
 SCHEMA = "oxiranyl-mac-study/2"
@@ -329,7 +329,7 @@ def execute(job, plan, prepared, exe, model):
 
 
 def archive(plan, model, batch, attempts, raw, inputs=None):
-    from .mac_study import view_digest
+    from .contracts import view_digest
     check(len(batch)==32 and all(c in "0123456789abcdef" for c in batch),BAD)
     check(len(attempts)==len(plan["runs"]) and len(raw)<=32_000_000,BAD)
     poses, offset = [], 0

@@ -1,5 +1,6 @@
 """Pure inference on a digest-locked data bundle. No training dependency or network."""
 import base64
+from heapq import nsmallest
 import gzip
 import hashlib
 import json
@@ -65,9 +66,12 @@ def classify(value, similarity, rule):
 
 
 def neighbors(q, refs):
-    sims = DataStructs.BulkTanimotoSimilarity(q, [ft.FP.GetFingerprint(Chem.MolFromSmiles(r[0])) for r in refs])
+    # The desktop spawns a fresh worker per query. Do not keep a process
+    # cache or persist fingerprints on disk for this single-use lookup.
+    bank = [ft.FP.GetFingerprint(Chem.MolFromSmiles(r[0])) for r in refs]
+    sims = DataStructs.BulkTanimotoSimilarity(q, bank)
     rows = []
-    for i in sorted(range(len(refs)), key=lambda j: -sims[j])[:3]:
+    for i in nsmallest(3, range(len(refs)), key=lambda j: (-sims[j], j)):
         s, name, value, row = refs[i]
         rows.append(dict(smiles=s, name=name, logBB=value, row=row, similarity=sims[i]))
     return rows

@@ -6,6 +6,34 @@ on:
 permissions:
   contents: read
 jobs:
+  native:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Native software regressions
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "14.0"
+        run: |
+          test "$(uname -m)" = arm64
+          set -eo pipefail
+          mkdir -p build
+          { git rev-parse HEAD; uname -m; rustc -Vv; cargo -V; shasum -a 256 native/Cargo.lock; } > build/native-run.txt
+          cargo test --locked --manifest-path native/Cargo.toml --bin oxiranyl 2>&1 | tee -a build/native-run.txt
+          cargo clippy --locked --manifest-path native/Cargo.toml --bin oxiranyl --no-deps -- -D clippy::suspicious_assignment_formatting
+          node --test tests/stoichiometry.test.mjs
+          node tests/check_library_exports.cjs
+          node tests/check_library_search.cjs
+          node tests/check_library_async.cjs
+      - name: Retain native results including ignored checks
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: native-software-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/native-run.txt
+          retention-days: 14
   software:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

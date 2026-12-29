@@ -10,7 +10,7 @@ from pathlib import Path
 import sqlite3
 
 from . import custom, study_plan, study_record
-from .sar import check
+from .contracts import check, finite_float, view_digest
 
 LIMIT = 24_000_000
 EXTENSIONS = (".pdb", ".cif", ".mmcif")
@@ -248,7 +248,7 @@ def restore(raw):
         record = dict(pairs)
         check(len(record)==len(pairs), "Duplicate archive field.")
         return record
-    result = json.loads(raw, object_pairs_hook=unique)
+    result = json.loads(raw, object_pairs_hook=unique, parse_float=finite_float, parse_constant=finite_float)
     message = "Invalid or inconsistent Oxiranyl study."
     multi = result["schema"] in study_record.READERS
     def point(p):
@@ -260,6 +260,7 @@ def restore(raw):
     check(result["outputSHA256"] == custom.digest(result["pdbqt"]), message)
     check(point(result["center"]) and 8 <= result["size"] <= 32, message)
     if result["schema"] != study_record.SCHEMA:
+        check(result.get("inputs") is None, "Historical studies are view-only. Unexpected inputs.")
         check("receptorScope" not in result["model"] and "receptorScopeSHA256" not in result["review"],message)
     if multi:
         result = study_plan.restore(result)
@@ -305,11 +306,3 @@ def restore(raw):
     check(len(model["ranges"])<=15000,message)
     check(result["viewSHA256"] == view_digest(result),message)
     return result
-
-
-def view_digest(result):
-    # Hash the rendering inputs too, including the complete residue / atom labels.
-    data={key:result[key] for key in ("model","poses","bonds","center","size","outputSHA256")}
-    if result.get("viewVersion")==2:
-        data["viewVersion"] = 2
-    return custom.digest(json.dumps(data,sort_keys=True,allow_nan=False))

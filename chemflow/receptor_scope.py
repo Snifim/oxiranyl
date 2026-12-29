@@ -2,7 +2,7 @@
 from collections import OrderedDict
 import re
 
-from .sar import check
+from .contracts import check
 
 SCHEMA = "oxiranyl-receptor-scope/1"
 ERROR = "Receptor selection changed. Review all protein chains again."

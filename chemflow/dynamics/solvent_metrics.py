@@ -224,3 +224,11 @@ def analyze(db, doc, system, result):
         run["pairMeans"] = {k: values(v / n) for k, v in totals.items()}
         tail = late_npt(result["log"], i, result["plan"])
         run["diagnostics"] = review(run, tail, result["plan"])
+        # This protocol samples the same State at the phase boundary.
+        if len(tail) == 5 and not boundary_matches(run["traces"], tail[-1]):
+            run["diagnostics"]["flags"].append("Inconsistent NPT / production boundary")
+
+
+def boundary_matches(traces, last):
+    return all(abs(traces[field][0] - last[field]) <= 1e-6
+               for field in ("kelvin", "bar", "density"))

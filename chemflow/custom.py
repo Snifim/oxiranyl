@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 
 from . import studies
-from .sar import check
+from .contracts import check
 
 PUBLIC = studies.HOME/"public-v1"
 LOCK = Lock()

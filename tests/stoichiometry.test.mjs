@@ -27,6 +27,12 @@ test('product mass and assay-corrected yield, including zero recovery',()=>{
   const product={kind:'product',equiv:1,mw:200,isolated:160,purity:95};
   assert.deepEqual(amounts(1,product),{mmol:1,mg:200,yieldPct:76});
   assert.equal(amounts(1,{...product,isolated:'0'}).yieldPct,0);
+  for(const isolated of ['1e-400','-1','1e500',' ','0x10'])assert.ok(amounts(1,{...product,isolated}).error);
+  const csv=worksheetCSV({scale:1,rows:[{...product,review:true,record:2,isolated:100,purity:100}]});
+  assert.match(csv,/Of planned theoretical mass/);
+  assert.match(csv,/Check identity and stereo/);
+  assert.match(csv,/"50"/);
+  assert.doesNotMatch(csv,/Yield/);
   assert.equal(amounts(1,{...product,isolated:''}).yieldPct,undefined);
   assert.match(worksheetCSV({scale:1,rows:[{...product,isolated:250}]}),/above 100%/);
 });

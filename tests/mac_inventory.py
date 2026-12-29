@@ -48,62 +48,40 @@ def sources(rev):
         research.py sar.py scheme.py studies.py study_plan.py study_record.py bbb-forest.json.gz
         bbb-panel.json.gz bbb-policy.json.gz lab-reference.zip imatinib-graph.json public-inputs.json""")
     files("benchmarks",CF,"mac-bbb.json mac-bbb-024.json pose_audit.py ranking_study.py")
-    files("docs",RES,"bbb-025-credits.md data-091.md evidence-092.md evidence-093.md evidence-094.md")
+    tree = git("ls-tree", "--name-only", rev+":native/macos").decode().splitlines()
+    if "guides.txt" in tree:
+        guides = git("show", rev+":native/macos/guides.txt").decode().splitlines()
+        version = tomllib.loads(git("show", rev+":native/Cargo.toml").decode())["package"]["version"]
+        required = "evidence-" + "".join(version.split(".")[:2]) + ".md"
+        require(required in guides and all(re.fullmatch("[a-z0-9-]+[.]md", g) for g in guides),
+                "Missing current guide or invalid guide path")
+        files("docs", RES, " ".join(guides))
+        add("chemflow/contracts.py", CF+"contracts.py")
+    else:
+        # Revisions before the manifest used this allowlist, up through 0.152.
+        historical = set(git("ls-tree","--name-only",rev+":docs").decode().splitlines())
+        for name in """bbb-025-credits.md data-091.md evidence-092.md evidence-093.md evidence-094.md evidence-095.md evidence-096.md evidence-097.md evidence-098.md evidence-099.md evidence-0991.md evidence-0992.md evidence-0100.md evidence-0101.md evidence-0102.md evidence-0103.md evidence-0104.md evidence-0105.md evidence-0106.md evidence-0110.md evidence-0111.md evidence-0112.md evidence-0113.md evidence-0120.md evidence-0150.md evidence-0151.md evidence-0152.md""".split():
+            if name in historical:
+                add("docs/"+name, RES+name)
     if "receptor_scope.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/receptor_scope.py", CF+"receptor_scope.py")
-        add("docs/evidence-095.md", RES+"evidence-095.md")
-    if "evidence-096.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-096.md", RES+"evidence-096.md")
-    if "evidence-097.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-097.md", RES+"evidence-097.md")
-    if "evidence-0102.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-0102.md", RES+"evidence-0102.md")
-    if "evidence-0103.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-0103.md", RES+"evidence-0103.md")
-    if "evidence-0104.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-0104.md", RES+"evidence-0104.md")
-    if "evidence-0105.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-0105.md", RES+"evidence-0105.md")
-    if "evidence-0106.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-0106.md", RES+"evidence-0106.md")
     if "rigid_receptor.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/rigid_receptor.py", CF+"rigid_receptor.py")
-        add("docs/evidence-0111.md", RES+"evidence-0111.md")
     if "structure_review.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/structure_review.py", CF+"structure_review.py")
-        add("docs/evidence-0112.md", RES+"evidence-0112.md")
     if "fragment_ends.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/fragment_ends.py", CF+"fragment_ends.py")
         add("chemflow/ligand_starts.py", CF+"ligand_starts.py")
-        add("docs/evidence-0113.md", RES+"evidence-0113.md")
-    if "evidence-0110.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-0110.md", RES+"evidence-0110.md")
-    if "evidence-0101.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-0101.md", RES+"evidence-0101.md")
     if "campaign.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/campaign.py", CF+"campaign.py")
-        add("docs/evidence-0100.md", RES+"evidence-0100.md")
     if "site_inspection.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/site_inspection.py",CF+"site_inspection.py")
-        add("docs/evidence-0151.md",RES+"evidence-0151.md")
-    if "evidence-0152.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-0152.md",RES+"evidence-0152.md")
     if "pocket_search.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/pocket_search.py",CF+"pocket_search.py")
-        add("docs/evidence-0150.md",RES+"evidence-0150.md")
     if "series_evidence.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/series_evidence.py", CF+"series_evidence.py")
         add("chemflow/series_print.py", CF+"series_print.py")
-        add("docs/evidence-0120.md", RES+"evidence-0120.md")
-    if "evidence-0992.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-0992.md", RES+"evidence-0992.md")
-    if "evidence-0991.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-0991.md", RES+"evidence-0991.md")
-    if "evidence-099.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-099.md", RES+"evidence-099.md")
         add("chemflow/project_report.py", CF+"project_report.py")
-    if "evidence-098.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
-        add("docs/evidence-098.md", RES+"evidence-098.md")
         add("chemflow/project_diagnostics.py", CF+"project_diagnostics.py")
     if "project_backup.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/project_backup.py", CF+"project_backup.py")

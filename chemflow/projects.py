@@ -1,5 +1,6 @@
 """Offline projects. Only the packaged worker chooses the database location."""
 from contextlib import closing
+from functools import partial
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -7,6 +8,9 @@ import re
 from pathlib import Path
 import sqlite3
 import uuid
+from typing import NamedTuple
+
+from .contracts import finite_float
 
 from . import project_assays as assay, project_links as links
 from .project_assays import check
@@ -31,7 +35,7 @@ def decode(text):
         check(len(obj) == len(pairs), "Repeated field in project.")
         return obj
 
-    obj = json.loads(text, object_pairs_hook=unique)
+    obj = json.loads(text, object_pairs_hook=unique, parse_float=finite_float, parse_constant=finite_float)
     encode(obj)  # rejects non-finite values, including overflowing exponents
     return obj
 
@@ -468,6 +472,204 @@ def checked_revision(pid, row, rev):
     return result
 
 
+def _load(db, pid, rev=None):
+    query = "SELECT rev,data,sha,updated,change FROM history WHERE pid=?"
+    sql = query + (" ORDER BY rev DESC LIMIT 1" if rev is None else " AND rev=?")
+    row = db.execute(sql, (pid,) if rev is None else (pid,rev)).fetchone()
+    result = checked_revision(pid, row, rev)
+    if rev is not None:
+        check_history(result)
+    else:
+        header = db.execute("SELECT pid,rev,name,tags,archived,count FROM heads WHERE pid=?", (pid,)).fetchone()
+        check(header and header_valid(*header) and
+              header == project_header(result),
+              "Project index differs from saved history. Preserve the original and check a backup.")
+    for item in result["assays"]:
+        migrate_row(item["row"])
+    return result
+
+def _catalog(db):
+    # Header checks avoid deserializing every project when switching windows.
+    def header_text(raw):
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return None  # Mark the whole header unavailable, never repair a label.
+
+    rows = []
+    original_factory = db.text_factory
+    try:
+        db.text_factory = header_text
+        for header in db.execute("""SELECT pid,rev,name,tags,archived,count,
+                    (SELECT max(rev) FROM history WHERE pid=heads.pid)
+                    FROM heads ORDER BY rowid DESC"""):
+            i, r, n, t, a, c, latest = header
+            if not header_valid(*header[:6]) or r != latest:
+                rows.append(dict(id=None, unavailable=True))
+            else:
+                rows.append(dict(id=i, rev=r, name=n, tags=t, archived=bool(a), count=c))
+    finally:
+        db.text_factory = original_factory
+    # A lost index entry must not silently remove a project from a lookup.
+    if db.execute("""SELECT 1 FROM (SELECT DISTINCT pid FROM history) AS projects WHERE NOT EXISTS
+                  (SELECT 1 FROM heads WHERE pid=projects.pid) LIMIT 1""").fetchone():
+        rows.append(dict(id=None, unavailable=True))
+    return rows
+
+
+def _resolve(archive, selected, load, catalog):
+    """Retain at most one candidate, but still detect a damaged later entry."""
+    match = None
+    ambiguous = False
+
+    def consider(project):
+        nonlocal match, ambiguous
+        for item in project["results"]:
+            if item["kind"] == "study" and item["summary"]["archive"] == archive:
+                if match is None:
+                    match = project, item
+                else:
+                    ambiguous = True
+
+    if selected is not None:
+        consider(load(selected))
+    if match is None:
+        for header in catalog():
+            check(not header.get("unavailable"),
+                  "Incomplete project index. Open the matching project in My Projects first.")
+            if header["id"] != selected:
+                candidate = load(header["id"])
+                if not candidate["archived"]:
+                    consider(candidate)
+    check(match, "No matching archive. Add the original v3 study in My Projects → Studies first.")
+    check(not ambiguous, "More than one project has this archive. Select one in My Projects.")
+    return match
+
+
+def _creation_receipt(job):
+    # The creation-specific nonce is also the new project ID. Revision one
+    # binds the payload without introducing schema changes for old backups.
+    token = job.get("operationId")
+    if token is None:
+        return None, ""
+    check(job["op"] in ("unpack", "create", "duplicate", "practice")
+          and type(token) is str and re.fullmatch("[a-f0-9]{32}", token),
+          "Invalid project creation receipt.")
+    return token, " · request " + digest(encode(job))
+
+
+
+_REPORTS = frozenset(("study_report", "campaign_plan", "series_report"))
+_READS = _REPORTS.union(("catalog", "resolve", "open", "pose", "download", "original",
+                        "csv", "registry", "preview", "export", "analysis", "report"))
+_WRITES = frozenset(("create", "practice", "unpack", "edit", "archive", "recover", "duplicate",
+                     "import", "attach", "evidence", "annotate", "bbb", "conformer", "measure"))
+
+
+class _Operation(NamedTuple):
+    name: str
+    project: str | None
+    read_only: bool
+
+    @classmethod
+    def decode(cls, job):
+        op = job.get("op")
+        check(isinstance(op, str) and (op in _READS or op in _WRITES), "Unknown project action.")
+        key = job.get("project")
+        check(key is None or isinstance(key, str), "Invalid project identifier.")
+        return cls(op, key, op in _READS)
+
+
+def _attach(p, job, put):
+    text = job["text"]
+    info, spec = study(text)
+    check(not any(r["summary"].get("archive") == info["archive"] for r in p["results"]),
+          "This study is already registered.")
+    request = job.get("origin")
+    if job.get("target"):
+        check(request is None, "Select only one destination.")
+        request = links.origin(p, by_id(p["states"], job["target"]))
+    selected = links.destination(p, spec, request)
+    if not selected:
+        selected, _ = register(p, spec, put)
+    p["results"].append(dict(id=uid(), state=selected, kind="study", blob=put(text),
+                             created=timestamp(), summary=info))
+    return selected, "Added verified archive and source ligand"
+
+
+def _state_action(p, job, put, get):
+    op, change, reply = job["op"], None, {}
+    s = by_id(p["states"], job["state"])
+    b = s["binding"]
+    raw = get(b["sourceSHA256"])
+    if op == "annotate":
+        s.update(metadata(job, "name lab series notes tags"))
+        change = "Edited state notes"
+    elif op == "open":
+        from .molecules import read, preview
+        records, graphs = read(raw.encode(), b["suffix"])
+        info = json.loads(preview(records, graphs, b["record"], raw.encode(), b["suffix"]))
+        check(info["identity"] == b, "Workspace source no longer matches registry.")
+        reply.update(text=raw, origin=links.origin(p,s), filename=s["filename"], record=b["record"], document=info,
+                     destination=job.get("destination","workspace"))
+        if job.get("id"):
+            r = by_id(p["results"], job["id"])
+            check(r["state"] == s["id"] and r["kind"] in ("bbb","conformer")
+                  and not r.get("imported"), "Recompute imported records locally before use.")
+            payload = decode(get(r["blob"]))
+            check(result_summary(r["kind"], payload, s) == r["summary"], "Result mismatch.")
+            if r["kind"] == "conformer":
+                check(len(payload["xyz"]) == len(info["records"][b["record"]]["atoms"])
+                      and payload["labels"] == info.get("expectedStereo"),
+                      "Saved conformer does not match the selected atoms or stereochemistry.")
+            reply.update(destination=r["kind"], payload=payload)
+    elif op == "original":
+        reply.update(download=get(s["original"]), filename=s["filename"]
+                     if s["original"] == b["sourceSHA256"] else "original.smi")
+    else:
+        from .mac_study import process
+        check(not s["warnings"], "Resolve flagged chemistry before computing a project result.")
+        data = process(dict(action="study_"+op, ligand=raw, record=b["record"],
+                            suffix=b["suffix"], drawReferences=False))
+        summary = result_summary(op, data, s)
+        p["results"].append(dict(id=uid(), state=s["id"], kind=op,
+                                 created=timestamp(), blob=put(encode(data)), summary=summary))
+        change = "Saved BBB report" if op == "bbb" else "Saved conformer"
+    return change, reply
+
+
+def _measurement(p, job):
+    op, key, change, reply = job["op"], p["id"], None, {}
+    text = job["text"] if "text" in job else assay.write([job["row"]], spreadsheet=False)
+    previous = by_id(p["assays"],job["replace"]) if job.get("replace") else None
+    active = [a for a in p["assays"] if a is not previous]
+    rows = assay.parse(text, {s["id"]:s for s in p["states"]}, active)
+    if previous:
+        check("text" not in job and len(rows)==1 and rows[0]["state"]==previous["row"]["state"]
+              and rows[0]!=previous["row"], "Correct a single observation on its original state.")
+    token = digest(encode([key,p["rev"],text,job.get("replace")]))
+    if op == "preview":
+        reply.update(preview=rows, token=token, previous=previous)
+    else:
+        check(job["token"] == token, "Preview the current values again.")
+        p["assays"]=active
+        for row in rows:
+            p["assays"].append(dict(id=uid(), created=timestamp(), row=row))
+        change = ("Corrected measurement "+previous["id"] if previous else f"Added {len(rows)} measured rows")
+    return change, reply
+
+
+def _commit_revision(db, p, label):
+    db.execute("PRAGMA user_version=2")
+    p.update(rev=p["rev"]+1, change=label, updated=timestamp())
+    data = encode(p)
+    check(len(data.encode()) <= MAX_MANIFEST, "Project metadata exceeds 6 MB. Split the project.")
+    db.execute("INSERT INTO history VALUES(?,?,?,?,?,?)",
+               (p["id"], p["rev"], data, digest(data), p["updated"], label))
+    db.execute("INSERT OR REPLACE INTO heads VALUES(?,?,?,?,?,?)",
+               (p["id"],p["rev"],p["name"],p["tags"],p["archived"],len(p["states"])))
+
+
 def store(db, job, before_upgrade=None, tasks=None):
     def put(text):
         key = digest(text)
@@ -494,58 +696,22 @@ def store(db, job, before_upgrade=None, tasks=None):
               links.matches(by_id(p["states"], item["state"]), spec), "Study identity changed.")
         return raw
 
-    def load(pid, rev=None):
-        query = "SELECT rev,data,sha,updated,change FROM history WHERE pid=?"
-        sql = query + (" ORDER BY rev DESC LIMIT 1" if rev is None else " AND rev=?")
-        row = db.execute(sql, (pid,) if rev is None else (pid,rev)).fetchone()
-        result = checked_revision(pid, row, rev)
-        if rev is not None:
-            check_history(result)
-        else:
-            header = db.execute("SELECT pid,rev,name,tags,archived,count FROM heads WHERE pid=?", (pid,)).fetchone()
-            check(header and header_valid(*header) and
-                  header == project_header(result),
-                  "Project index differs from saved history. Preserve the original and check a backup.")
-        for item in result["assays"]:
-            migrate_row(item["row"])
-        return result
-
-    def catalog():
-        # Header checks avoid deserializing every project when switching windows.
-        def header_text(raw):
-            try:
-                return raw.decode("utf-8")
-            except UnicodeDecodeError:
-                return None  # Mark the whole header unavailable, never repair a label.
-
-        rows = []
-        original_factory = db.text_factory
-        try:
-            db.text_factory = header_text
-            for header in db.execute("""SELECT pid,rev,name,tags,archived,count,
-                        (SELECT max(rev) FROM history WHERE pid=heads.pid)
-                        FROM heads ORDER BY rowid DESC"""):
-                i, r, n, t, a, c, latest = header
-                if not header_valid(*header[:6]) or r != latest:
-                    rows.append(dict(id=None, unavailable=True))
-                else:
-                    rows.append(dict(id=i, rev=r, name=n, tags=t, archived=bool(a), count=c))
-        finally:
-            db.text_factory = original_factory
-        # A lost index entry must not silently remove a project from a lookup.
-        if db.execute("""SELECT 1 FROM (SELECT DISTINCT pid FROM history) AS projects WHERE NOT EXISTS
-                      (SELECT 1 FROM heads WHERE pid=projects.pid) LIMIT 1""").fetchone():
-            rows.append(dict(id=None, unavailable=True))
-        return rows
-
-    op = job["op"]
-    key = job.get("project")
+    load = partial(_load, db)
+    catalog = partial(_catalog, db)
+    op, key, _ = _Operation.decode(job)
     reply = dict(op=op)
     change = None
     if op == "catalog" and not key:
         return dict(reply, catalog=catalog())
-    if op in ("create","practice"):
-        p = dict(id=uid(), rev=0, archived=False, states=[], results=[], assays=[],
+    token, receipt = _creation_receipt(job)
+    if token and db.execute("SELECT 1 FROM history WHERE pid=?", (token,)).fetchone():
+        first = load(token, 1)
+        check(first["change"].endswith(receipt), "Creation request differs from the saved receipt.")
+        p = load(token)
+        reply["message"] = f"Already saved · reopened revision {p['rev']} without a second copy."
+        reply["replayed"] = True
+    elif op in ("create","practice"):
+        p = dict(id=token or uid(), rev=0, archived=False, states=[], results=[], assays=[],
                  **metadata(job,"name tags notes"))
         change = "Created project"
         if op == "practice":
@@ -557,26 +723,9 @@ def store(db, job, before_upgrade=None, tasks=None):
         for text in blobs.values():
             put(text)
         change = f"Imported snapshot of {p['id']} · v{p['rev']}"
-        p.update(id=uid(), rev=0, archived=False)
+        p.update(id=token or uid(), rev=0, archived=False)
     elif op == "resolve":
-        def matching(candidate):
-            return [(candidate, item) for item in candidate["results"]
-                    if item["kind"] == "study" and item["summary"]["archive"] == job["archive"]]
-
-        # Verify the selected project first. A damaged selection cannot be
-        # silently replaced by an archive found under another project ID.
-        matches = matching(load(key)) if key is not None else []
-        if not matches:
-            for header in catalog():
-                check(not header.get("unavailable"),
-                      "Incomplete project index. Open the matching project in My Projects first.")
-                if header["id"] != key:
-                    candidate = load(header["id"])
-                    if not candidate["archived"]:
-                        matches.extend(matching(candidate))
-        check(matches, "No matching archive. Add the original v3 study in My Projects → Studies first.")
-        check(len(matches) == 1, "More than one project has this archive. Select one in My Projects.")
-        p, item = matches[0]
+        p, item = _resolve(job["archive"], key, load, catalog)
         reply.update(archive=checked_archive(item), selected=item["state"])
     else:
         p = load(key)
@@ -600,7 +749,7 @@ def store(db, job, before_upgrade=None, tasks=None):
             change = "Edited project"
         elif op == "duplicate":
             change = f"Duplicated {key} · v{p['rev']}"
-            p.update(id=uid(), rev=0, archived=False, name=p["name"][:150]+" · Copy")
+            p.update(id=token or uid(), rev=0, archived=False, name=p["name"][:150]+" · Copy")
         elif op == "archive":
             p["archived"] = not p["archived"]
             change = "Archived" if p["archived"] else "Restored project"
@@ -617,20 +766,7 @@ def store(db, job, before_upgrade=None, tasks=None):
             if change.startswith("0 "):
                 reply["message"], change = "Already registered · selected existing state", None
         elif op == "attach":
-            text = job["text"]
-            info, spec = study(text)
-            check(not any(r["summary"].get("archive") == info["archive"] for r in p["results"]),
-                  "This study is already registered.")
-            request = job.get("origin")
-            if job.get("target"):
-                check(request is None, "Select only one destination.")
-                request = links.origin(p, by_id(p["states"], job["target"]))
-            selected = links.destination(p, spec, request)
-            if not selected:
-                selected, _ = register(p, spec, put)
-            p["results"].append(dict(id=uid(), state=selected, kind="study", blob=put(text),
-                                     created=timestamp(), summary=info))
-            reply["selected"], change = selected, "Added verified archive and source ligand"
+            reply["selected"], change = _attach(p, job, put)
         elif op == "evidence":
             sid = by_id(p["states"], job["state"])["id"]
             summary = checked_evidence(p, sid, job["data"], get)
@@ -645,42 +781,8 @@ def store(db, job, before_upgrade=None, tasks=None):
             else:
                 reply.update(download=research.html(report), filename="research-v"+str(p["rev"])+".html")
         elif op in ("open","annotate","bbb","conformer","original"):
-            s = by_id(p["states"], job["state"])
-            b = s["binding"]
-            raw = get(b["sourceSHA256"])
-            if op == "annotate":
-                s.update(metadata(job, "name lab series notes tags"))
-                change = "Edited state notes"
-            elif op == "open":
-                from .molecules import read, preview
-                records, graphs = read(raw.encode(), b["suffix"])
-                info = json.loads(preview(records, graphs, b["record"], raw.encode(), b["suffix"]))
-                check(info["identity"] == b, "Workspace source no longer matches registry.")
-                reply.update(text=raw, origin=links.origin(p,s), filename=s["filename"], record=b["record"], document=info,
-                             destination=job.get("destination","workspace"))
-                if job.get("id"):
-                    r = by_id(p["results"], job["id"])
-                    check(r["state"] == s["id"] and r["kind"] in ("bbb","conformer")
-                          and not r.get("imported"), "Recompute imported records locally before use.")
-                    payload = decode(get(r["blob"]))
-                    check(result_summary(r["kind"], payload, s) == r["summary"], "Result mismatch.")
-                    if r["kind"] == "conformer":
-                        check(len(payload["xyz"]) == len(info["records"][b["record"]]["atoms"])
-                              and payload["labels"] == info.get("expectedStereo"),
-                              "Saved conformer does not match the selected atoms or stereochemistry.")
-                    reply.update(destination=r["kind"], payload=payload)
-            elif op == "original":
-                reply.update(download=get(s["original"]), filename=s["filename"]
-                             if s["original"] == b["sourceSHA256"] else "original.smi")
-            else:
-                from .mac_study import process
-                check(not s["warnings"], "Resolve flagged chemistry before computing a project result.")
-                data = process(dict(action="study_"+op, ligand=raw, record=b["record"],
-                                    suffix=b["suffix"], drawReferences=False))
-                summary = result_summary(op, data, s)
-                p["results"].append(dict(id=uid(), state=s["id"], kind=op,
-                                         created=timestamp(), blob=put(encode(data)), summary=summary))
-                change = "Saved BBB report" if op == "bbb" else "Saved conformer"
+            change, fields = _state_action(p, job, put, get)
+            reply.update(fields)
         elif op in ("download","pose"):
             r = by_id(p["results"], job["id"])
             text = get(r["blob"])
@@ -692,22 +794,8 @@ def store(db, job, before_upgrade=None, tasks=None):
             else:
                 reply.update(download=text, filename=r["kind"]+"-"+r["id"][:8]+".json")
         elif op in ("preview","measure"):
-            text = job["text"] if "text" in job else assay.write([job["row"]], spreadsheet=False)
-            previous = by_id(p["assays"],job["replace"]) if job.get("replace") else None
-            active = [a for a in p["assays"] if a is not previous]
-            rows = assay.parse(text, {s["id"]:s for s in p["states"]}, active)
-            if previous:
-                check("text" not in job and len(rows)==1 and rows[0]["state"]==previous["row"]["state"]
-                      and rows[0]!=previous["row"], "Correct a single observation on its original state.")
-            token = digest(encode([key,p["rev"],text,job.get("replace")]))
-            if op == "preview":
-                reply.update(preview=rows, token=token, previous=previous)
-            else:
-                check(job["token"] == token, "Preview the current values again.")
-                p["assays"]=active
-                for row in rows:
-                    p["assays"].append(dict(id=uid(), created=timestamp(), row=row))
-                change = ("Corrected measurement "+previous["id"] if previous else f"Added {len(rows)} measured rows")
+            change, fields = _measurement(p, job)
+            reply.update(fields)
         elif op == "csv":
             reply.update(download=assay.write([a["row"] for a in p["assays"]]), filename="measurements.csv")
         elif op == "registry":
@@ -728,16 +816,9 @@ def store(db, job, before_upgrade=None, tasks=None):
     if change:
         if before_upgrade:
             before_upgrade()
-        db.execute("PRAGMA user_version=2")
-        p.update(rev=p["rev"]+1, change=change, updated=timestamp())
-        data = encode(p)
-        check(len(data.encode()) <= MAX_MANIFEST, "Project metadata exceeds 6 MB. Split the project.")
-        db.execute("INSERT INTO history VALUES(?,?,?,?,?,?)",
-                   (p["id"], p["rev"], data, digest(data), p["updated"], change))
-        db.execute("INSERT OR REPLACE INTO heads VALUES(?,?,?,?,?,?)",
-                   (p["id"],p["rev"],p["name"],p["tags"],p["archived"],len(p["states"])))
+        _commit_revision(db, p, change + receipt)
         reply["message"] = change
-    history = [dict(rev=r, updated=t, change=c) for r,t,c in db.execute(
+    history = [dict(rev=r, updated=t, change=re.sub(r" · request [0-9a-f]{64}$", "", c)) for r,t,c in db.execute(
         "SELECT rev,updated,change FROM history WHERE pid=? ORDER BY rev DESC LIMIT 100", (p["id"],))]
     return dict(reply, current=p, history=history, catalog=catalog())
 
@@ -775,7 +856,8 @@ def dispatch(job, root, *, _tasks=None):
     check(not path.is_symlink(), "Use a local project store.")
     if job["op"] == "catalog" and not job.get("project") and not path.exists():
         return dict(op="catalog", catalog=[])
-    report = job["op"] in ("study_report","campaign_plan","series_report")
+    operation = _Operation.decode(job)
+    report = operation.name in _REPORTS
     if report:
         check(path.is_file() and path.stat().st_size > 0, "Registry missing. Recover a verified copy first.")
     else:
@@ -786,7 +868,7 @@ def dispatch(job, root, *, _tasks=None):
         target = path.resolve().as_uri()+"?mode=ro" if report else path
         with closing(sqlite3.connect(target, timeout=3, uri=report)) as db, db:
             db.execute("PRAGMA trusted_schema=OFF")
-            if job["op"] in ("catalog","resolve","open","pose","download","original","csv","registry","preview","export","analysis","report","study_report","campaign_plan","series_report") and db.execute("PRAGMA user_version").fetchone()[0] in (1,2):
+            if operation.read_only and db.execute("PRAGMA user_version").fetchone()[0] in (1,2):
                 db.execute("BEGIN")
             else:
                 db.execute("BEGIN IMMEDIATE")
@@ -798,8 +880,7 @@ def dispatch(job, root, *, _tasks=None):
                 for statement in SCHEMA:
                     db.execute(statement)
                 db.execute("PRAGMA user_version=1")
-            if version == 1 and job["op"] not in ("catalog","resolve","open","pose","download","original",
-                                                   "csv","registry","preview","export","analysis","report","study_report","campaign_plan","series_report"):
+            if version == 1 and not operation.read_only:
                 # Keep uncommitted blob pages out of the v1 source file while the
                 # backup reader copies its last committed revision.
                 db.execute("PRAGMA cache_spill=OFF")

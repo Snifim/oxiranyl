@@ -258,6 +258,20 @@ impl Study {
                 muted(ui,"No screening thresholds exceeded. Inspect traces before inferring equilibrium.");
             }
         }
+        if load_saved {
+            self.send(json!({"op":"load","key":d["key"]}));
+        } else if resume {
+            self.send(json!({"op":"resume","confirmed":true,"key":d["key"],
+                             "pauseMinutes":self.pause_minutes}));
+        }
+        else if !runs.is_empty() {self.run_comparisons(ui);}
+    }
+
+    fn run_comparisons(&mut self,ui:&mut Ui) {
+        let d=&self.result;
+        let p=&d["plan"];
+        let runs=list(&d["runs"]);
+        let ps=num(&p["timestepFs"])*0.001;
         if !runs.is_empty() {
             if ui.button("Review sampling by run…").clicked() {
                 self.sampling_field=0;
@@ -470,12 +484,6 @@ impl Study {
             }
             }
             muted(ui,"Exploratory. Samples within each trace are correlated. These readings cannot establish equilibrium or binding affinity.");
-        }
-        if load_saved {
-            self.send(json!({"op":"load","key":d["key"]}));
-        } else if resume {
-            self.send(json!({"op":"resume","confirmed":true,"key":d["key"],
-                             "pauseMinutes":self.pause_minutes}));
         }
     }
 

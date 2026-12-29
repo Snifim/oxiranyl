@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 from . import custom
-from .sar import check
+from .contracts import check
 
 SCHEMA = "oxiranyl-mac-study/3"
 PROTOCOL = "oxiranyl-plan/2"

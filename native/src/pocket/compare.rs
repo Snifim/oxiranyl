@@ -776,6 +776,11 @@ impl Panel {
                 }
             });
         }
+        self.pair_list(ui,status);
+    }
+
+    fn pair_list(&mut self,ui:&mut Ui,status:&mut String) {
+        let rows=self.screened.as_ref().unwrap_or(&self.rows);
         let ids: Vec<_> = rows
             .iter()
             .enumerate()

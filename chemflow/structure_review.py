@@ -5,7 +5,7 @@ import json
 import math
 
 from .custom import digest
-from .sar import check
+from .contracts import check
 
 MARK = "OXIRANYL_STATE_1 "
 LIMIT = 24_000_000
@@ -155,6 +155,8 @@ def apply(st, rec, verify=True, block=None):
           and len({label(c, r) for c, r in rows}) == len(rows), "Ambiguous residue identity.")
     selected, moved, affected = {}, set(), []
     for i, (c, r) in enumerate(rows):
+        if label(c, r) in states:
+            check(not duplicate_positions(r), f"Duplicate atom positions at {label(c,r)}. Inspect the source.")
         options = alternatives(r)
         if not options:
             continue
@@ -198,6 +200,9 @@ def apply(st, rec, verify=True, block=None):
         from .fragment_ends import propose
         check(not states and not tail, "Fragment ends require an otherwise unchanged source.")
         propose(st, rec["model"], block, approved=rec["fragmentEnds"])
+    if states:
+        from .site_inspection import peptide_guard
+        peptide_guard(model, states)
     result = view_hash(model)
     if verify:
         check(result == rec["view"], "Reconstructed geometry differs. Inspect the original again.")
@@ -400,16 +405,10 @@ def process(job):
     ends = job.get("fragmentEnds", [])
     check(type(ends) is list, "Invalid fragment request.")
     if states or tail or ends:
-        for c, r in proteins(st[index]):
-            if label(c, r) in states:
-                check(not duplicate_positions(r), f"Duplicate atom positions at {label(c,r)}. Inspect the source.")
         rec = dict(source=source, format=fmt, model=index, states=states, tail=tail)
         if ends:
             rec["fragmentEnds"] = response["fragmentEnds"] = ends
         rec["view"], response["modeled"] = apply(st, rec, verify=False, block=block)
-        if states:
-            from .site_inspection import peptide_guard
-            peptide_guard(st[index], states)
         text = encode(raw, rec)
     model, _ = model_for(dict(action="study_structure", protein=fmt, coordinates=text, modelIndex=index))
     response.update(states=states, tail=tail, coordinates=text, model=dict(model, action="structure"))

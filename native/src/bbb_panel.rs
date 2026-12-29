@@ -103,14 +103,37 @@ fn valid(r: &J, record: usize) -> bool {
         && p["label"] == label
         && p["reason"].is_string()
         && refs.len() == 3
-        && refs.iter().all(|v| {
-            v["name"].is_string()
-                && v["smiles"].is_string()
-                && v["row"].is_string()
-                && bounded(&v["similarity"])
-                && v["sameGraph"].is_boolean()
-                && v["logBB"].is_number()
-        })
+        && refs.iter().all(|v| valid_neighbor(&r["smiles"], v))
+}
+
+// Similarity 1 can also occur for different graphs. Compare the exact
+// canonical strings supplied by the same worker policy, including stereo.
+fn valid_neighbor(query: &J, v: &J) -> bool {
+    v["name"].is_string() && v["row"].is_string()
+        && v["smiles"].as_str().is_some_and(|s| !s.is_empty())
+        && query.as_str().is_some_and(|s| !s.is_empty())
+        && bounded(&v["similarity"]) && v["logBB"].is_number()
+        && v["sameGraph"] == (&v["smiles"] == query)
+        && (v["sameGraph"] != true || v["similarity"].as_f64() == Some(1.))
+}
+
+#[test]
+fn graph_identity_requires_agreement_even_for_fingerprint_ties() {
+    use serde_json::json;
+    let query = json!("C[C@H](O)Cl");
+    let mut v = json!({"row":"1","name":"A","smiles":"C[C@@H](O)Cl",
+                       "logBB":0.,"sameGraph":true,"similarity":1.});
+    assert!(!valid_neighbor(&query, &v));
+    v["sameGraph"] = false.into();
+    assert!(valid_neighbor(&query,&v));
+    v["smiles"] = query.clone();
+    assert!(!valid_neighbor(&query,&v));
+    v["sameGraph"] = true.into();
+    assert!(valid_neighbor(&query,&v));
+    v["similarity"] = 0.99.into();
+    assert!(!valid_neighbor(&query,&v));
+    v["smiles"] = json!("C[C@H](O)Cl.[Na+]");
+    assert!(!valid_neighbor(&query,&v));
 }
 
 pub(super) fn archive() -> &'static J {

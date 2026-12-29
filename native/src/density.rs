@@ -11,6 +11,14 @@ pub struct Volume {
 }
 
 impl Comparison<'_> {
+    pub fn density_key(&self) -> u64 {
+        use std::hash::{Hash,Hasher};
+        let mut h=std::collections::hash_map::DefaultHasher::new();
+        (self.scope as u8).hash(&mut h);
+        if self.scope==Scope::Single {self.selected.hash(&mut h);}
+        self.rows.hash(&mut h);
+        h.finish()
+    }
     pub fn volume(&self) -> Option<Volume> {
         let (low, high) = limits(&self.rows)?;
         let mut poses = Vec::new();
@@ -180,6 +188,16 @@ mod tests {
             selected_visible: true,
             opacity: 0.58,
         };
+        let key = c.density_key();
+        c.opacity = 0.3;
+        c.selected = (0, 0);
+        assert_eq!(key, c.density_key());
+        c.scope = Scope::Single;
+        let first = c.density_key();
+        assert_ne!(key, first);
+        c.selected = (0, 1);
+        assert_ne!(first, c.density_key());
+        c.scope = Scope::Leaders;
         let leaders = c.volume().unwrap();
         assert_eq!(leaders.center, Vec3::ZERO);
         assert_eq!(leaders.samples[leaders.samples.len() / 2], [1., 0.]);

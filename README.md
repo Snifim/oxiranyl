@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.160.0 Mac lab build · build 84** adds [evidence and recovery controls](docs/evidence-0160.md) for saved studies, assay series, form comparisons, exports and interrupted project operations. See the [audit and acceptance criteria](docs/roadmap-0160-spec.md).
+
 **0.153.0 Mac lab build · build 83** brings [reviewed site choices, archive checks and paired site comparisons](docs/evidence-0153.md). Use the searchable Guide for method details. The saved geometry methods both recovered 0/4 comparable sites. The development build retains all scientific holds.
 
 **0.152.0 Mac lab build · build 82** adds [nearby-point inspection and saved comparison checks](docs/evidence-0152.md). The 12-pair development replay showed no site recovery gain. Shifted points remain read-only.

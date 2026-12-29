@@ -243,6 +243,7 @@ pub struct Jobs {
     pub step: usize,
     pub reaction: String,
     pub grid: Vec<f32>,
+    pub grid_revision: u64,
     pub probe: usize,
     pub slice: usize,
     pub benchmark: J,
@@ -399,6 +400,7 @@ impl Jobs {
                 self.step = 0;
             }
             "grid" => {
+                self.grid_revision = self.grid_revision.wrapping_add(1);
                 self.grid = list(&v)
                     .iter()
                     .map(|x| x.as_f64().unwrap() as f32)

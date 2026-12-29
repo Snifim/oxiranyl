@@ -889,6 +889,14 @@ impl Study {
             p.framing = Framing::Atoms;
             p.reference = false;
         }
+        self.comparison_scene(ui,renderer);
+    }
+
+    fn comparison_scene(&mut self,ui:&mut Ui,renderer:&Arc<render::Renderer>) {
+        let d=&self.result;
+        let p=&mut self.playback;
+        let runs=list(&d["runs"]);
+        let ex=&mut self.explore;
         let fit = (ex.graph == Graph::Breakdown).then_some(ex.fit);
         p.draw(renderer, d, &self.selected, ex, fit);
         let s = p.sample[p.frame];

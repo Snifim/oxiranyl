@@ -63,6 +63,7 @@ class Library:
         self.root.mkdir(mode=0o700,parents=True,exist_ok=True)
         self.lock=threading.RLock()
         self.active={}
+        self.offline = False
         self.working=False
         with self.db() as db:
             if db.execute("pragma user_version").fetchone()[0]>1:
@@ -158,6 +159,7 @@ class Library:
         return self.details(uid)
 
     def discover(self,source,q,page,offline=False):
+        offline = offline or self.offline
         key=json.dumps([source,q.strip(),page])
         with self.db() as db:
             cached=db.execute("select * from searches where key=?",(key,)).fetchone()
@@ -252,12 +254,23 @@ class Library:
                 return path,row["name"]
         raise ValueError("Unknown file.")
 
+    def set_offline(self, enabled):
+        if type(enabled) is not bool:
+            raise ValueError("Choose a transfer mode.")
+        with self.lock,self.db() as db:
+            if enabled:
+                db.execute("update jobs set state='Interrupted',detail='Paused offline. Retry to resume.' where state='Queued'")
+            self.offline = enabled
+        return enabled
+
     def enqueue(self,uid,index):
         spec=self.details(uid)["files"][index]
         suffix(spec["name"])
         jid=str(uuid4())
         part=self.location()/(jid+".part")
         with self.lock,self.db() as db:
+            if self.offline:
+                raise ValueError("Offline. Enable public search to download.")
             if db.execute("select 1 from jobs where item=? and spec=? and state in ('Running','Queued')",
                           (uid,json.dumps(spec))).fetchone():
                 raise ValueError("Already queued.")
@@ -279,6 +292,8 @@ class Library:
 
     def control(self,jid,retry=False):
         with self.lock,self.db() as db:
+            if retry and self.offline:
+                raise ValueError("Offline. Enable public search before retrying.")
             if retry and jid in self.active:
                 raise ValueError("Wait for the interrupted request to stop before retrying.")
             if retry:
@@ -292,7 +307,7 @@ class Library:
         while True:
             with self.lock,self.db() as db:
                 row=db.execute("select * from jobs where state='Queued' order by rowid limit 1").fetchone()
-                if not row:
+                if self.offline or not row:
                     self.working=False
                     return
                 jid=row["id"]

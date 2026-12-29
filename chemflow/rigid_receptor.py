@@ -5,7 +5,7 @@ import math
 import re
 
 from . import custom
-from .sar import check
+from .contracts import check
 
 STANDARD = frozenset("ALA ARG ASN ASP CYS GLN GLU GLY HIS ILE LEU LYS MET PHE PRO SER THR TRP TYR VAL".split())
 HISTIDINE = {"HID": {"ND1"}, "HIE": {"NE2"}, "HIP": {"ND1", "NE2"}}

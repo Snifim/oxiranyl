@@ -346,7 +346,7 @@ impl Motion {
         }
         ui.horizontal_wrapped(|ui| {
             if self.page<5 && (self.page==4 || self.movie.is_some()){
-                if ui.selectable_label(!layout.dynamics_hidden,"Inspector").on_hover_text("Show or hide dynamics controls").clicked(){layout.dynamics_hidden=!layout.dynamics_hidden;}
+                if ui.selectable_label(!layout.dynamics_hidden,"Inspector").on_hover_text("Show or hide dynamics controls").clicked(){layout.dynamics_hidden = !layout.dynamics_hidden;}
             }
             if self.page==3 && crate::jobs::extended_reader() && ui.add_enabled(!jobs.busy(),egui::Button::new("Water demo · 350 K"))
                 .on_hover_text("Open a saved synthetic trajectory without running a simulation. Replaces the displayed result.").clicked(){

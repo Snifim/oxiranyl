@@ -12,9 +12,11 @@ pub(crate) fn source_hash(text: &str) -> String {
         fn CC_SHA256(data: *const u8, len: u32, out: *mut u8) -> *mut u8;
     }
     let mut bytes = [0u8; 32];
-    // Documents are bounded to 8 MiB. Both buffers live through this synchronous call.
+    // Both buffers live through this synchronous call. Receipts also hash
+    // serialized project operations, which may be larger than an 8 MiB document.
+    let len = u32::try_from(text.len()).expect("Bounded application input");
     unsafe {
-        CC_SHA256(text.as_ptr(), text.len() as u32, bytes.as_mut_ptr());
+        CC_SHA256(text.as_ptr(), len, bytes.as_mut_ptr());
     }
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }

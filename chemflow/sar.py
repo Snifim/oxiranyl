@@ -1,5 +1,6 @@
 """Retrospective endpoint audit and fixed, group-validated public panel model."""
 from collections import Counter
+from .contracts import check
 import csv
 from hashlib import sha256
 from io import StringIO
@@ -14,11 +15,6 @@ SEED = 1701
 UNITS = {"M": 1., "mM": 1e-3, "uM": 1e-6, "µM": 1e-6, "nM": 1e-9, "pM": 1e-12}
 COLUMNS = ("id,smiles,series,source,license,protocol,target,endpoint,time_h,unit,value,sd,relation,"
            "countertarget,counter_unit,counter_value,counter_sd,split,replicates").split(",")
-
-
-def check(ok, message):
-    if not ok:
-        raise ValueError(message)
 
 
 def molar(value, unit):
@@ -70,8 +66,25 @@ def withheld(reason, **extra):
     return dict(status="Withheld",reason=reason,prediction=None,seed=SEED,**extra)
 
 
+def series_coverage(rows):
+    # Development safeguard. Each scheduled group must contribute, even if
+    # pooled coverage would pass by predicting the largest group alone.
+    total = len(rows)
+    represented = sum(row["called"] > 0 for row in rows.values())
+    covered = sum(row["n"] > 0 and 5 * row["called"] >= 4 * row["n"] for row in rows.values())
+    errors = [r["mae"] for r in rows.values() if r["called"]]
+    return dict(calledSeries=represented, coveredSeries=covered,
+                macroMAE=sum(errors)/len(errors) if errors else None,
+                coveragePass=total >= 3 and total == covered)
+
+
 def passes(m):
-    return (m["called"] * 5 >= 4 * m["n"] and m.get("mae", 1) <= .50 and
+    rows = m.get("bySeries") or {}
+    return (series_coverage(rows)["coveragePass"]
+            and all(0 <= row["called"] <= row["n"] for row in rows.values())
+            and sum(row["n"] for row in rows.values()) == m["n"]
+            and sum(row["called"] for row in rows.values()) == m["called"]
+            and m["called"] * 5 >= 4 * m["n"] and m.get("mae", 1) <= .50 and
             m["medianMAE"] > 0 and m["mae"] <= m["medianMAE"] * .9 and m["spearman"] > 0)
 
 
@@ -166,6 +179,8 @@ def evaluate(features, y, groups, test, query, record_ids=None):
                       coverage95=np.percentile(called/scheduled, [2.5,97.5]).tolist(),
                       maeDraws=int((called>0).sum()), errorScope="Called points only",
                       seriesMAE={g:v["mae"] for g,v in per_group.items()})
+        result.update(series_coverage(per_group), emptyDraws=int((called == 0).sum()),
+                      coverageRule="At least 80% called within each scheduled series")
         if len(idx)<3:
             return result
         rho = spearmanr(pred[valid], y[idx]).statistic if np.ptp(pred[valid]) and np.ptp(y[idx]) else 0.

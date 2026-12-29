@@ -163,12 +163,21 @@ fn projection(d: &J, key: &str, bit: u8, idx: usize) -> J {
             } else if let Some(x) = values(r, field, key, bit, n) {
                 let screen = evidence::screen(d, i);
                 if binary {
-                    row["timeline"] = if r["fp"].get(key).is_some() { "Explicit timeline" } else { "Sparse zero inferred from the complete contact inventory" }.into();
+                    row["timeline"] = if r["fp"].get(key).is_some() {
+                        "Explicit timeline"
+                    } else {
+                        "Sparse zero inferred from the complete contact inventory"
+                    }
+                    .into();
                 }
                 let stats = stats(&x, binary, screen, r["means"][field].as_f64());
                 let mismatch = stats["reason"] == "Missing or inconsistent saved mean";
                 row["statistics"] = stats;
-                if mismatch {"Inconsistent saved mean"} else {screen}
+                if mismatch {
+                    "Inconsistent saved mean"
+                } else {
+                    screen
+                }
             } else {
                 "Trace unavailable"
             }
@@ -210,47 +219,74 @@ pub(super) fn checked_groups(d: &J) -> Option<J> {
     let mut groups = vec![];
     let size = count(&d["plan"]["replicates"]);
     let p = &d["plan"];
-    let all_clear = runs.len()==size*list(&p["temperatures"]).len() &&
-        (0..runs.len()).all(|i|evidence::screen(d,i)=="Recorded");
+    let all_clear = runs.len() == size * list(&p["temperatures"]).len()
+        && (0..runs.len()).all(|i| evidence::screen(d, i) == "Recorded");
     for (idx, temp) in list(&p["temperatures"]).iter().enumerate() {
-        let start = idx*size;
-        let group=&runs[start.min(runs.len())..(start+size).min(runs.len())];
-        let observed=group.iter().map(|r|count(&r["seed"])).collect::<Vec<_>>();
-        let pending=(group.len()..size).map(|i|count(&p["seed"])+i).collect::<Vec<_>>();
-        let mut clear=vec![];
-        let mut review=vec![];
-        for (off,seed) in observed.iter().enumerate() {
-            if evidence::screen(d,start+off)=="Recorded" {clear.push(*seed);} else {review.push(*seed);}
+        let start = idx * size;
+        let group = &runs[start.min(runs.len())..(start + size).min(runs.len())];
+        let observed = group.iter().map(|r| count(&r["seed"])).collect::<Vec<_>>();
+        let pending = (group.len()..size)
+            .map(|i| count(&p["seed"]) + i)
+            .collect::<Vec<_>>();
+        let mut clear = vec![];
+        let mut review = vec![];
+        for (off, seed) in observed.iter().enumerate() {
+            if evidence::screen(d, start + off) == "Recorded" {
+                clear.push(*seed);
+            } else {
+                review.push(*seed);
+            }
         }
         let mut values = json!({});
         let mut delta = json!({});
-        for k in ["rmsd", "contacts", "hb"] {
+        for k in [
+            "rmsd",
+            "potential",
+            "kelvin",
+            "bar",
+            "volume",
+            "density",
+            "contacts",
+            "hb",
+            "polar",
+            "packing",
+        ] {
+            // valid_records already reconciled all four contact means with raw masks.
             let read = |r: &J| {
-                if k == "rmsd" {
-                    mean(&list(&r["traces"][k]).iter().map(num).collect::<Vec<_>>())
-                } else {
+                if matches!(k, "contacts" | "hb" | "polar" | "packing") {
                     num(&r["means"][k])
+                } else {
+                    let trace = list(&r["traces"][k]);
+                    trace.iter().map(num).sum::<f64>() / trace.len() as f64
                 }
             };
             let series = group.iter().map(read).collect::<Vec<_>>();
-            if group.iter().zip(&series).any(|(r,v)|r["means"][k].as_f64().is_none_or(|saved|(saved-v).abs()>1e-6)) {
+            if group.iter().zip(&series).any(|(r, v)| {
+                r["means"][k]
+                    .as_f64()
+                    .is_none_or(|saved| (saved - v).abs() > 1e-6)
+            }) {
                 return None;
             }
             if !series.is_empty() {
                 values[k] = estimate(&series)?;
             }
             if idx > 0 && all_clear {
-                let differences = series.iter().zip(runs).map(|(v, first)| v-read(first)).collect::<Vec<_>>();
+                let differences = series
+                    .iter()
+                    .zip(runs)
+                    .map(|(v, first)| v - read(first))
+                    .collect::<Vec<_>>();
                 delta[k] = estimate(&differences)?;
             }
         }
-        let paired=if idx>0 {observed.clone()} else {vec![]};
-        let mut group=json!({"temperature":temp,"n":group.len(),"planned":size,
+        let paired = if idx > 0 { observed.clone() } else { vec![] };
+        let mut group = json!({"temperature":temp,"n":group.len(),"planned":size,
             "observedSeeds":observed,"clearSeeds":clear,"reviewSeeds":review,"pendingSeeds":pending,
             "pairs":paired.len(),"pairedSeeds":paired,"usedForContrast":if all_clear {paired.as_slice()} else {&[]},
             "values":values,"delta":delta});
-        if idx>0 && !all_clear {
-            group["contrastWithheld"]="Missing or flagged runs".into();
+        if idx > 0 && !all_clear {
+            group["contrastWithheld"] = "Missing or flagged runs".into();
         }
         groups.push(group);
     }
@@ -267,6 +303,12 @@ pub(super) fn export(d: &J, key: &str, bit: u8) -> Result<Vec<u8>, String> {
         .collect::<Vec<_>>();
     // Never leave a stale or unverified aggregate beside the reviewed export.
     let reviewed = checked_groups(d);
+    out["groupReview"] = json!({"version":2, "status":if reviewed.is_some() {
+        "Recomputed from production traces and contact masks"
+    } else {"Withheld · inconsistent schedule, trace, or contact evidence"},
+    "units":{"rmsd":"Å","potential":"kJ/mol","kelvin":"K","bar":"bar","volume":"nm³",
+        "density":"g/mL","contacts":"residues/frame","hb":"residues/frame",
+        "polar":"residues/frame","packing":"residues/frame"}});
     out["summary"] = json!(reviewed);
     out["samplingReview"] = json!({"schema":"oxiranyl-sampling/1","revision":d["viewRevision"],
         "method":"Full grid including sample 1. Equal halves omit odd center. Initial positive adjacent autocorrelation pairs from lag 0, common centered denominator, stop by half the trace. Variance multiplier at least 1.",
@@ -326,7 +368,9 @@ pub(super) fn show(ui: &mut Ui, d: &J, key: &str, bit: u8, idx: &mut usize) {
         ui.push_id(i, |ui| {
             ui.group(|ui| {
                 ui.strong(format!("{}    ·    {}", label(row), raw(&row["status"])));
-                if let Some(source)=row["timeline"].as_str(){muted(ui,source);}
+                if let Some(source) = row["timeline"].as_str() {
+                    muted(ui, source);
+                }
                 let t = &row["statistics"];
                 if !t.is_object() {
                     return;
@@ -374,22 +418,25 @@ mod tests {
     use super::*;
     #[test]
     fn sampling_controls_fit_and_switch() {
-        let d=evidence::tests::fixture();
-        for width in [340.,580.,1050.] {
-            for scale in [1.,2.] {
-                let mut p=crate::ui_test::Panel::new(width);
+        let d = evidence::tests::fixture();
+        for width in [340., 580., 1050.] {
+            for scale in [1., 2.] {
+                let mut p = crate::ui_test::Panel::new(width);
                 p.scale(scale);
-                let mut field=0;
-                let mut draw=|ui: &mut Ui| show(ui,&d,"",1,&mut field);
+                let mut field = 0;
+                let mut draw = |ui: &mut Ui| show(ui, &d, "", 1, &mut field);
                 p.show(&mut draw);
                 for (_, title, _) in FIELDS {
-                    p.click(title,&mut draw);
+                    p.click(title, &mut draw);
                     p.show(&mut draw);
-                    for (label,rect,_) in &p.labels {
-                        assert!(rect.right()<=width+1., "clipping {title} {label} at {width}");
+                    for (label, rect, _) in &p.labels {
+                        assert!(
+                            rect.right() <= width + 1.,
+                            "clipping {title} {label} at {width}"
+                        );
                     }
                 }
-                assert_eq!(field,6);
+                assert_eq!(field, 6);
             }
         }
     }
@@ -440,7 +487,9 @@ mod tests {
             }
             r["traces"]["kelvin"] = json!(vec![r["temperature"].clone(); 501]);
             r["traces"]["volume"] = json!(vec![9; 501]);
-            r["means"]["rmsd"] = 1.into();
+            for k in ["rmsd", "potential", "kelvin", "bar", "volume", "density"] {
+                r["means"][k] = r["traces"][k][0].clone();
+            }
             r["means"]["contacts"] = json!(if i == 0 { 250. / 501. } else { 0. });
             for k in ["polar", "packing", "hb"] {
                 r["means"][k] = 0.into();
@@ -455,6 +504,17 @@ mod tests {
         let groups = checked_groups(&d).unwrap();
         assert_eq!(groups[0]["values"]["rmsd"]["mean"], 1.);
         assert_eq!(groups[1]["pairs"], 2);
+        assert_eq!(groups[1]["delta"].as_object().unwrap().len(), 10);
+        assert_eq!(groups[0]["values"]["volume"]["mean"], 9.);
+        let mut mismatch = d.clone();
+        mismatch["runs"][0]["means"]
+            .as_object_mut()
+            .unwrap()
+            .remove("potential");
+        assert!(checked_groups(&mismatch).is_none());
+        mismatch = d.clone();
+        mismatch["runs"][0]["means"]["density"] = json!(3.);
+        assert!(checked_groups(&mismatch).is_none());
         assert!((num(&groups[1]["delta"]["contacts"]["mean"]) + 125. / 501.).abs() < 1e-10);
         for (k, v) in [
             ("volume", 8.),
@@ -474,40 +534,40 @@ mod tests {
             assert!(checked_groups(&bad).is_none());
             assert!(projection(&bad, "", 1, 0)["rows"][0]["statistics"].is_null());
         }
-        let mut pending=d.clone();
+        let mut pending = d.clone();
         pending["runs"].as_array_mut().unwrap().truncate(2);
-        pending["leg"]=2.into();
-        let planned=checked_groups(&pending).unwrap();
-        assert_eq!(planned[1]["n"],0);
-        assert_eq!(planned[1]["pendingSeeds"],json!([42,43]));
+        pending["leg"] = 2.into();
+        let planned = checked_groups(&pending).unwrap();
+        assert_eq!(planned[1]["n"], 0);
+        assert_eq!(planned[1]["pendingSeeds"], json!([42, 43]));
         assert!(planned[1]["delta"]["rmsd"].is_null());
-        let mut incomplete=d.clone();
+        let mut incomplete = d.clone();
         incomplete["runs"].as_array_mut().unwrap().pop();
-        incomplete["leg"]=3.into();
-        let group=&checked_groups(&incomplete).unwrap()[1];
-        assert_eq!(group["pairedSeeds"],json!([42]));
+        incomplete["leg"] = 3.into();
+        let group = &checked_groups(&incomplete).unwrap()[1];
+        assert_eq!(group["pairedSeeds"], json!([42]));
         assert!(group["contrastWithheld"].is_string());
-        incomplete["runs"][0]["diagnostics"]["flags"]=json!(["Review"]);
-        let groups=checked_groups(&incomplete).unwrap();
-        assert_eq!(groups[1]["pairedSeeds"],json!([42]));
-        assert_eq!(groups[1]["usedForContrast"],json!([]));
-        assert_eq!(groups[0]["reviewSeeds"],json!([42]));
-        let mut bad=d.clone();
-        bad["runs"][0]["diagnostics"]["flags"]=json!(["Review"]);
-        let check=checked_groups(&bad).unwrap();
-        assert_eq!(check[0]["reviewSeeds"],json!([42]));
-        assert_eq!(check[1]["delta"],json!({}));
-        bad["runs"][0]["means"]["rmsd"]=json!(9.);
+        incomplete["runs"][0]["diagnostics"]["flags"] = json!(["Review"]);
+        let groups = checked_groups(&incomplete).unwrap();
+        assert_eq!(groups[1]["pairedSeeds"], json!([42]));
+        assert_eq!(groups[1]["usedForContrast"], json!([]));
+        assert_eq!(groups[0]["reviewSeeds"], json!([42]));
+        let mut bad = d.clone();
+        bad["runs"][0]["diagnostics"]["flags"] = json!(["Review"]);
+        let check = checked_groups(&bad).unwrap();
+        assert_eq!(check[0]["reviewSeeds"], json!([42]));
+        assert_eq!(check[1]["delta"], json!({}));
+        bad["runs"][0]["means"]["rmsd"] = json!(9.);
         assert!(checked_groups(&bad).is_none());
-        let report:J=serde_json::from_slice(&export(&bad,"A:5",1).unwrap()).unwrap();
+        let report: J = serde_json::from_slice(&export(&bad, "A:5", 1).unwrap()).unwrap();
         assert!(report["summary"].is_null());
         assert!(report["samplingReview"]["observables"][0]["groups"][0]["rangeOfMeans"].is_null());
         let before = d.clone();
         let view = projection(&d, "A:5", 1, 6);
         let out: J = serde_json::from_slice(&export(&d, "A:5", 1).unwrap()).unwrap();
         assert_eq!(out["samplingReview"]["observables"][6], view);
-        assert_eq!(out["summary"],out["samplingReview"]["recomputedGroups"]);
-        assert_eq!(view["rows"][0]["timeline"],"Explicit timeline");
+        assert_eq!(out["summary"], out["samplingReview"]["recomputedGroups"]);
+        assert_eq!(view["rows"][0]["timeline"], "Explicit timeline");
         assert!(raw(&view["rows"][1]["timeline"]).starts_with("Sparse zero"));
         assert_eq!(d, before);
         assert_eq!(view["rows"][0]["statistics"]["samples"], 501);

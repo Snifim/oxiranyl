@@ -3,7 +3,7 @@ import json
 import math
 
 from . import structure_review as sr
-from .sar import check
+from .contracts import check
 
 MAX_SHOWN = 64
 

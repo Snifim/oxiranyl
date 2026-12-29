@@ -359,6 +359,9 @@ impl Camera {
         }
         crate::small(ui,"Cyan to gold shows lower to higher local mean scores. Shading emphasizes overlap and saturates at high opacity.");
     }
+    pub fn displayed_limits(&self, section_active:bool) -> (f32,f32) {
+        if section_active {self.limits()} else {(-1e6,1e6)}
+    }
     pub fn limits(&self) -> (f32, f32) {
         match self.section {
             1 => (-1e6, self.clip),
@@ -683,7 +686,7 @@ impl Camera {
             -2. * self.pan.y / h,
         ];
         // Standalone wireframe has no section controls. Keep a saved cut inactive there.
-        let (back, front) = if protein.is_some() { self.limits() } else { (-1e6, 1e6) };
+        let (back, front) = self.displayed_limits(protein.is_some());
         let (alpha, ribbons) = self.display_opacities(volume.is_some() && opacity > 0.);
         uniform[6] = [front, self.strength, cloud_gain(opacity), alpha];
         uniform[7] = [back, ribbons, self.light.to_radians(), self.shadow];
@@ -849,6 +852,8 @@ fn limits_and_reset_use_physical_scene_depth() {
     let mut p = crate::ui_test::Panel::new(310.);
     p.click("Slice", |ui| camera.layers(ui, 3, false, None));
     assert_eq!(camera.limits(), (-3., 3.));
+    assert_eq!(camera.displayed_limits(false),(-1e6,1e6));
+    assert_eq!(camera.displayed_limits(true),(-3.,3.));
     camera.clip = 2.;
     camera.thickness = 1.;
     assert_eq!(camera.limits(), (1.5, 2.5));

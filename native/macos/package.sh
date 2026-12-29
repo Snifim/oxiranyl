@@ -5,9 +5,13 @@ cd "$(dirname "$0")/../.."
     echo 'Build on macOS with Rust and Xcode command line tools.' >&2
     exit 1
 }
+export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
 export MACOSX_DEPLOYMENT_TARGET=14.0
+rustc -Vv
+cargo --version
 export CARGO_TARGET_DIR="$PWD/build/macos-target"
 mkdir -p "$CARGO_TARGET_DIR"
+bash native/macos/build-record.sh > "$CARGO_TARGET_DIR/macos-toolchain.txt"
 stage=$(mktemp -d "$CARGO_TARGET_DIR/package.XXXXXXXX")
 bundle="$stage/image/Oxiranyl.app"
 exe="$bundle/Contents/MacOS/Oxiranyl"
@@ -60,6 +64,7 @@ otool -L "$exe"
 bash native/macos/library.sh "$bundle"
 codesign --force --sign - --timestamp=none "$bundle"
 codesign --verify --strict --verbose=2 "$bundle"
+python3 -B tests/mac_inventory.py "$bundle" "$(git rev-parse HEAD)" > "$CARGO_TARGET_DIR/macos-inventory.json"
 ln -s /Applications "$stage/image/Applications"
 cd build
 dmg=Oxiranyl-Apple-Silicon.dmg

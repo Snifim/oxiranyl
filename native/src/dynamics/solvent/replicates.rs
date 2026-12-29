@@ -175,9 +175,9 @@ pub(super) fn show(ui: &mut Ui, d: &J, key: &str, bit: u8) -> bool {
                 ui.label(format!("{} − {} K    {mean:+.1} percentage points",
                              out.groups[1].0, out.groups[0].0));
             } else {
-                ui.label("Mean difference withheld · missing or flagged runs");
+                ui.label("Differences withheld · missing or flagged runs");
             }
-            muted(ui, format!("Individual differences in percentage points by seed label   ·   {}",pairs.join("   ·   ")));
+            if out.pending + out.flagged == 0 { muted(ui, format!("Individual differences in percentage points by seed label   ·   {}",pairs.join("   ·   "))); }
         }
         if !out.sparse.is_empty() {
             let entries=out.sparse.iter().map(|(k,s)|format!("{k} K seed {s}")).collect::<Vec<_>>();

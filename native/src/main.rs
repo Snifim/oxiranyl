@@ -208,7 +208,7 @@ struct App {
     show_selected: bool,
     cloud_opacity: f32,
     equilibrium: orientations::Equilibrium,
-    grid_image: Option<(usize, usize, egui::TextureHandle)>,
+    grid_image: Option<(usize, usize, u64, egui::TextureHandle)>,
     selected: Option<usize>,
 }
 impl App {
@@ -492,7 +492,9 @@ impl App {
                 if study_heading(ui, &mut self.system, ready, self.display_font) {
                     if old==self.system {self.begin_export();}
                 }
-                if old!=self.system { self.changed_docking_system(); }
+                if old!=self.system {
+                    if self.allow_study_change() {self.changed_docking_system();} else {self.system=old;}
+                }
             });
     }
     fn return_to_custom_study(&mut self) {
@@ -503,6 +505,13 @@ impl App {
             self.changed_docking_system();
         }
         self.inspector=true;
+    }
+    fn allow_study_change(&mut self) -> bool {
+        if self.study.preview.active() {
+            self.jobs.status="Close the pose preview before switching studies.".into();
+            return false;
+        }
+        !self.jobs.busy()
     }
     fn changed_docking_system(&mut self) {
         self.heatmap=false;
@@ -920,11 +929,56 @@ impl App {
                         });
     }
     fn toggle_labels(&mut self) {
-        self.pocket.active=!self.pocket.active;
+        self.pocket.active = !self.pocket.active;
         if self.pocket.active {
             self.heatmap=false;self.show_field=false;
             if self.v.style==2 {self.v.style=0;}
         }
+    }
+    fn probe_slice(&mut self,ui:&mut Ui) {
+        if self.jobs.grid.len() != 55 * 55 * 55 {
+            ui.label("Select a probe to load its verified local map.");
+            return;
+        }
+        let x = self.jobs.slice;
+        if self
+            .grid_image
+            .as_ref()
+            .is_none_or(|a| a.0 != x || a.1 != self.jobs.probe || a.2 != self.jobs.grid_revision)
+        {
+            let mut rgb = Vec::new();
+            let stops = [
+                (-1.2, [14., 155., 154.]),
+                (-0.2, [74., 116., 199.]),
+                (0., [240., 244., 250.]),
+                (2., [245., 166., 117.]),
+                (15., [174., 44., 78.]),
+            ];
+            for z in (0..55).rev() {
+                for y in 0..55 {
+                    let v = self.jobs.grid[x + 55 * (y + 55 * z)].clamp(-1.2, 15.);
+                    let pair = stops.windows(2).find(|p| v <= p[1].0).unwrap();
+                    let t = (v - pair[0].0) / (pair[1].0 - pair[0].0);
+                    for k in 0..3 {
+                        rgb.push((pair[0].1[k] * (1. - t) + pair[1].1[k] * t) as u8)
+                    }
+                }
+            }
+            let im = egui::ColorImage::from_rgb([55, 55], &rgb);
+            self.grid_image = Some((
+                x,
+                self.jobs.probe,
+                self.jobs.grid_revision,
+                ui.ctx()
+                    .load_texture("map", im, egui::TextureOptions::LINEAR),
+            ));
+        }
+        title(ui, "Vina probe field");
+        ui.label(format!("{}    YZ slice at X = {:.3} Å    ·    Teal −1.2   /   White 0   /   Red ≥15 kcal/mol",jobs::PROBES[self.jobs.probe],num(&self.d.abl["results"]["grid_center"][0])+(x as f64-27.)*0.375));
+        let size = ui.available_size().min_elem().max(1.);
+        ui.centered_and_justified(|ui| {
+            ui.image((self.grid_image.as_ref().unwrap().3.id(), egui::Vec2::splat(size)));
+        });
     }
     fn scene(&mut self, ui: &mut Ui) {
         if self.tab == 1 {
@@ -936,48 +990,7 @@ impl App {
             return;
         }
         if self.system == 2 && !self.heatmap && self.show_field && !self.iso {
-            if self.jobs.grid.len() != 55 * 55 * 55 {
-                ui.label("Select a probe to load its verified local map.");
-                return;
-            }
-            let x = self.jobs.slice;
-            if self
-                .grid_image
-                .as_ref()
-                .is_none_or(|a| a.0 != x || a.1 != self.jobs.probe)
-            {
-                let mut rgb = Vec::new();
-                let stops = [
-                    (-1.2, [14., 155., 154.]),
-                    (-0.2, [74., 116., 199.]),
-                    (0., [240., 244., 250.]),
-                    (2., [245., 166., 117.]),
-                    (15., [174., 44., 78.]),
-                ];
-                for z in (0..55).rev() {
-                    for y in 0..55 {
-                        let v = self.jobs.grid[x + 55 * (y + 55 * z)].clamp(-1.2, 15.);
-                        let pair = stops.windows(2).find(|p| v <= p[1].0).unwrap();
-                        let t = (v - pair[0].0) / (pair[1].0 - pair[0].0);
-                        for k in 0..3 {
-                            rgb.push((pair[0].1[k] * (1. - t) + pair[1].1[k] * t) as u8)
-                        }
-                    }
-                }
-                let im = egui::ColorImage::from_rgb([55, 55], &rgb);
-                self.grid_image = Some((
-                    x,
-                    self.jobs.probe,
-                    ui.ctx()
-                        .load_texture("map", im, egui::TextureOptions::LINEAR),
-                ));
-            }
-            title(ui, "Vina probe field");
-            ui.label(format!("{}    YZ slice at X = {:.3} Å    ·    Teal −1.2   /   White 0   /   Red ≥15 kcal/mol",jobs::PROBES[self.jobs.probe],num(&self.d.abl["results"]["grid_center"][0])+(x as f64-27.)*0.375));
-            let size = ui.available_size().min_elem().max(1.);
-            ui.centered_and_justified(|ui| {
-                ui.image((self.grid_image.as_ref().unwrap().2.id(), egui::Vec2::splat(size)));
-            });
+            self.probe_slice(ui);
             return;
         }
         let mut model = self.d.structures[usize::from(self.system == 2)].clone();
@@ -1028,6 +1041,7 @@ impl App {
                         &[]
                     },
                     self.jobs.probe,
+                    self.jobs.grid_revision,
                     center,
                     self.cutoff,
                 );
@@ -1127,7 +1141,7 @@ impl App {
                 };
                 if !preview && matches!(self.system,2|4) && jobs::extended_reader() {
                     if self.system==2 || self.jobs.custom["poses"][self.pose]["rank"].is_number() {
-                        let ready=!self.jobs.busy() && self.motion.solvent.available() && !self.motion.refine.in_progress();
+                        let ready = !self.jobs.busy() && self.motion.solvent.available() && !self.motion.refine.in_progress();
                         self.motion.solvent.dock_buttons(ui,ready,self.system,self.trial,self.pose,&self.jobs.custom);
                     }
                     let cat=if self.system==2 {Some(&self.d.catalogs[1])}else{self.study.catalog.as_ref()};

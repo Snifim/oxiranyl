@@ -77,7 +77,7 @@ fn default_camera(example: bool) -> render::Camera {
     let mut camera = render::Camera::default();
     if example {
         camera.rot =
-            glam::Quat::from_xyzw(0.28898378, 0.89905565, 0.31473974, 0.09553121).normalize();
+            glam::Quat::from_xyzw(0.288_983_8, 0.89905565, 0.31473974, 0.09553121).normalize();
     }
     camera
 }

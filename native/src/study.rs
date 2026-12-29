@@ -169,7 +169,7 @@ impl Wizard {
 
     fn load_verified_inputs(&mut self,r:&J){
         let f=&r["inputs"];
-        if !f.is_object(){return;}
+        if r["schema"] != "oxiranyl-mac-study/3" || r["review"]["portable"] != true || !f.is_object(){return;}
         let p=&r["review"];
         let s=&p["settings"];
         let text=|v:&J| v.as_str().unwrap_or_default().to_owned();
@@ -190,7 +190,7 @@ impl Wizard {
         let t=&mut self.protocol;
         t.portable=true;
         t.reference=text(&f["reference"]);
-        t.same_frame=!t.reference.is_empty();
+        t.same_frame = !t.reference.is_empty();
         if t.same_frame{t.name="Included reference".into();}
         t.atom=p["atomIndex"].as_u64().map(|v|v as usize);
         self.void_site=p["cavity"].clone();
@@ -356,16 +356,13 @@ impl App {
         self.file_error.is_none() && !self.editor.active() && !self.jobs.busy()
     }
 
-    // Portable studies already restored the exact inputs. Older studies may
-    // borrow the original record from Workspace after checking its digest.
+    // Only a portable archive has a verified link to its original record.
     fn pose_edit_source(&self) -> Option<(&str, &str, usize)> {
-        let (name, source, record) = if self.study.ligand.is_empty() {
-            if !self.workspace_ready_for_docking() { return None; }
-            (&self.file, &self.source, self.record)
-        } else {
-            (&self.study.ligand_file, &self.study.ligand, self.study.record)
-        };
         let plan = &self.jobs.custom["review"];
+        if self.jobs.custom["schema"] != "oxiranyl-mac-study/3" || plan["portable"] != true {
+            return None;
+        }
+        let (name, source, record) = (&self.study.ligand_file, &self.study.ligand, self.study.record);
         if source.is_empty() || (plan["record"].is_number() && plan["record"] != record)
             || (plan["suffix"].is_string() && plan["suffix"] != suffix(name)) {
             return None;
@@ -529,7 +526,7 @@ impl App {
                 data["originalSHA256"].as_str().unwrap().into(),
             ),
             "study_structure" | "study_dock" | "study_restore" => {
-                self.recovery.rotate();
+                self.rotate_recovery();
                 let result = action != "study_structure";
                 let model = if result { &data["model"] } else { &data };
                 let p = Arc::new(Protein::read(&model["rows"], &model["ranges"]));
@@ -980,7 +977,7 @@ impl App {
         if adduct {ui.label("X5C adduct present · Inspect the deposited structure. A verified free receptor is required.");}
         #[cfg(target_os="macos")]
         let valid_box=self.applied_void(ui) && valid_box;
-        let allowed=!adduct && (self.study.protocol.reference.is_empty()||self.study.protocol.same_frame);
+        let allowed = !adduct && (self.study.protocol.reference.is_empty()||self.study.protocol.same_frame);
         if ui
             .add_enabled(allowed && valid_box && !changed && !resized,primary_button(ui, "Check inputs and review"))
             .clicked()
@@ -1209,7 +1206,7 @@ impl App {
             if can_edit {
                 request=ui.button("Preview in pocket").clicked();
             } else {
-                small(ui,"Open the exact original ligand record in Workspace and finish any pending edits.");
+                small(ui,"Pose editing requires a portable v3 study with its verified ligand. Earlier studies are view-only.");
             }
         });
         self.study.edit_visible=edit.body_returned.is_some();
@@ -1598,6 +1595,10 @@ fn portable_inputs_never_restore_authorization_or_archived_commands() {
     let mut result:J=serde_json::from_str(include_str!("../../examples/tutorial/07-repeated-study.json")).unwrap();
     result["inputs"]=json!({"protein":"pdb","coordinates":"source","ligand":"ligand","receptor":"receptor","reference":"","prepared":"prepared","confirmed":true,"args":["unexpected"]});
     let mut state=Wizard::default();
+    state.load_verified_inputs(&result);
+    assert!(state.ligand.is_empty() && state.receptor.is_empty());
+    result["schema"]="oxiranyl-mac-study/3".into();
+    result["review"]["portable"]=true.into();
     state.load_verified_inputs(&result);
     let mut jobs=Jobs::default();
     jobs.center=vec3(&result["center"]).to_array();

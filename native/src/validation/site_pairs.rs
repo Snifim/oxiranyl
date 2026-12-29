@@ -9,6 +9,8 @@ pub(super) struct Trial {
     methods: [String; 2],
     fixed: Option<J>,
     outcomes: String,
+    confirm_reset: bool,
+    scored: Option<Result<J,String>>,
     error: String,
 }
 fn id(value: &str) -> bool {
@@ -221,16 +223,30 @@ impl Trial {
                     if ui.button("Save plan…").clicked(){*status=save("site-plan.json",&crate::provenance::export(plan));}
                     ui.button("Edit plan and clear results").clicked()
                 }).inner;
-                if edit { self.fixed=None; self.outcomes.clear(); return; }
+                if edit { self.confirm_reset=true; }
+                if self.confirm_reset {
+                    let clear=self.outcomes.is_empty() || ui.horizontal_wrapped(|ui|{
+                        if ui.button("Keep results").clicked(){self.confirm_reset=false;}
+                        ui.button("Discard entered results").clicked()
+                    }).inner;
+                    if clear {
+                        self.fixed=None;
+                        self.outcomes.clear();
+                        self.scored=None;
+                        self.confirm_reset=false;
+                        return;
+                    }
+                }
                 small(ui,"Paired cases only. Enter ID, A distance, A margin, B distance, B margin in Å. Same reference and frame. Use - - only if no center was proposed.");
-                ui.add(egui::TextEdit::multiline(&mut self.outcomes).hint_text("case1  4.8  2.1  -  -").desired_rows(3));
-                match score(plan,&self.outcomes){
+                let changed=ui.add(egui::TextEdit::multiline(&mut self.outcomes).hint_text("case1  4.8  2.1  -  -").desired_rows(3)).changed();
+                if changed || self.scored.is_none(){self.scored=Some(score(plan,&self.outcomes));}
+                match self.scored.as_ref().expect("scored above"){
                     Ok(r)=>{
                         counts(ui,&r["overall"]);
                         ui.collapsing("By family",|ui|{
                             if let Some(groups)=r["families"].as_object(){for (name,summary) in groups{ui.strong(name);counts(ui,summary);}}
                         });
-                        if ui.button("Save paired report…").clicked(){*status=save("paired-sites.json",&crate::provenance::export(&r));}
+                        if ui.button("Save paired report…").clicked(){*status=save("paired-sites.json",&crate::provenance::export(r));}
                     },
                     Err(e)=>{ui.label(e);}
                 }

@@ -1,0 +1,401 @@
+{
+  "methods": {
+    "benchmarks/test_unbound_0150.py": "05476e79e29161bb4f788a21bbf83dcf98097e29603928e1820fd0d00c70ddf1",
+    "benchmarks/unbound-0150.json": "f6cbb039605c4c91dc38fa26460a77e0cd55e5d1332a4fe835144a39ab388dc3",
+    "benchmarks/unbound-screen-0150.csv": "57e5ae92174c7cdcb62d7c652b335a18c10dbe10790e9f1450c164adcfb187e3",
+    "benchmarks/unbound_0150.py": "6db177c998dfa9e081d3a891b386fb65dde085d3098102cdd1cc9ba1425fd510",
+    "benchmarks/unbound_metadata_0150.py": "b190a9bc84a8c50878cc862482e6cdb5916192dfe102e641f7d7f194ebd2b759",
+    "benchmarks/unbound_score_0150.py": "a30a305257503f4ca04b2c03f1c5244597495df3cba121e6e3902df0de0d4783",
+    "docs/unbound-0150.md": "6cad4682be363f6d86b16ce1496f8f180e5ce0fc423a58dcbcff5c31516583d9"
+  },
+  "plan": "f6cbb039605c4c91dc38fa26460a77e0cd55e5d1332a4fe835144a39ab388dc3",
+  "rows": [
+    {
+      "apo": "9C54",
+      "automatic": false,
+      "baseline": [
+        23.16541166305755,
+        31.386275993936742,
+        -3.4871236899090468
+      ],
+      "candidates": [],
+      "failure": "Expected a protein model with complete N, CA, C and O backbones.",
+      "file": "ddd041b2fa2277b7c830694a34f1bfe4d1962452c6132b46b5c331b4ef937bbd"
+    },
+    {
+      "apo": "5H1J",
+      "automatic": false,
+      "baseline": [
+        14.035632491241046,
+        49.12893564447707,
+        48.86054877374143
+      ],
+      "candidates": [],
+      "failure": "Expected a protein model with complete N, CA, C and O backbones.",
+      "file": "f36c81a06ec891bb06d94ed9dd32c4c504d3cec6e98aa0ec11b475edde0541dc"
+    },
+    {
+      "apo": "2VFY",
+      "automatic": false,
+      "baseline": [
+        14.581735624999988,
+        -13.359440625000007,
+        -6.290232500000001
+      ],
+      "candidates": [],
+      "failure": "Expected a protein model with complete N, CA, C and O backbones.",
+      "file": "c8d25d80fdf0c0aa4db1a2c23f35e661d3519247e3153357658aac05500b2a99"
+    },
+    {
+      "apo": "4IZE",
+      "automatic": false,
+      "automaticFailure": "Review structure connections in a separate PDBQT.",
+      "baseline": [
+        -22.533616426756993,
+        -1.4567984758679076,
+        2.1692447078746815
+      ],
+      "candidates": [],
+      "chainDecisions": 1,
+      "clusters": 0,
+      "file": "9974abe206867771215461b249a03771f693189696a37303fc0f51312ecfe6ea",
+      "histidines": 0,
+      "model": "9974abe206867771215461b249a03771f693189696a37303fc0f51312ecfe6ea",
+      "residues": 151,
+      "searchSeconds": 0.0198
+    },
+    {
+      "apo": "3HNY",
+      "automatic": false,
+      "baseline": [
+        3.4759645732689277,
+        6.760644927536228,
+        12.618234299516928
+      ],
+      "candidates": [],
+      "failure": "Expected a protein model with complete N, CA, C and O backbones.",
+      "file": "2748c83e8aae338a2376e813c1abe46465d8f37b88d0c86112cd0d9534dd97e6"
+    },
+    {
+      "apo": "4IPC",
+      "automatic": false,
+      "baseline": [
+        -7.102506951871651,
+        7.86774224598931,
+        -10.864627807486608
+      ],
+      "candidates": [],
+      "failure": "Expected a protein model with complete N, CA, C and O backbones.",
+      "file": "5d1ee4f43e1750f182e62cb18976f110bd34ca14e10da8b64d441d8e15efc563"
+    },
+    {
+      "apo": "4YUM",
+      "automatic": false,
+      "baseline": [
+        4.228419070512824,
+        10.008402243589739,
+        13.681880608974366
+      ],
+      "candidates": [],
+      "failure": "Expected a protein model with complete N, CA, C and O backbones.",
+      "file": "8cabb4c72dd1f00bad36a112a24f5700d66ffdaeb2a4b4e92751138e22063453"
+    },
+    {
+      "apo": "1SMB",
+      "automatic": false,
+      "baseline": [
+        -1.8715757832345472,
+        53.29798137171891,
+        26.958730736663824
+      ],
+      "candidates": [],
+      "failure": "Expected a protein model with complete N, CA, C and O backbones.",
+      "file": "51037664ef85ffd613a938bd0939f5ce859b71132107fd5cb3664ba24531a86b"
+    },
+    {
+      "apo": "1UCH",
+      "automatic": false,
+      "baseline": [
+        41.06940060790268,
+        32.35338601823702,
+        52.13208267477205
+      ],
+      "candidates": [],
+      "failure": "Resolve alternate location , duplicate or occupancy 0 at A ARG 136 CD.",
+      "file": "1cb554af7225225ebc9ca3c588d05f23c1d7185b04bbd53d263c07d7b30e84da"
+    },
+    {
+      "allHIEFailure": "A:335 ALA \u00b7 missing OXT \u00b7 unexpected none. Review termini and side chains externally.",
+      "apo": "8Z3H",
+      "automatic": false,
+      "automaticFailure": "Choose HID, HIE or HIP for each retained histidine.",
+      "baseline": [
+        -14.173452336448602,
+        -19.56012523364486,
+        -7.393343925233642
+      ],
+      "candidates": [
+        {
+          "boxEligible": true,
+          "center": [
+            -14,
+            -28,
+            -6
+          ],
+          "identity": "d79f73b6486b8da14b4c34e16a956be3e55f232b5320aa6df278da9bc42ec9c2",
+          "issues": [
+            "1 source atom labels inside 3.25 \u00c5 \u00b7 A:467 HOH O"
+          ],
+          "rank": 0,
+          "side": 18,
+          "sourceBlocked": true
+        }
+      ],
+      "chainDecisions": 1,
+      "clusters": 1,
+      "file": "00f861f5b9dfaa5e94d0400930cd904f434414f9e349639f2c379615ddd596df",
+      "histidines": 4,
+      "model": "00f861f5b9dfaa5e94d0400930cd904f434414f9e349639f2c379615ddd596df",
+      "residues": 132,
+      "searchSeconds": 0.0148
+    },
+    {
+      "allHIEFailure": "A:599 SER \u00b7 missing OXT \u00b7 unexpected none. Review termini and side chains externally.",
+      "apo": "1NM8",
+      "automatic": false,
+      "automaticFailure": "Choose HID, HIE or HIP for each retained histidine.",
+      "baseline": [
+        48.62979401781913,
+        30.27536720407295,
+        11.807726771319457
+      ],
+      "candidates": [
+        {
+          "boxEligible": true,
+          "center": [
+            32,
+            16,
+            8
+          ],
+          "identity": "143552c1f7e7c2266aa2e94351c9323284d4e23fce3d7964811877eb8bd27438",
+          "issues": [
+            "1 source atom labels inside 3.25 \u00c5 \u00b7 A:691 HOH O"
+          ],
+          "rank": 0,
+          "side": 16,
+          "sourceBlocked": true
+        },
+        {
+          "boxEligible": true,
+          "center": [
+            66,
+            54,
+            10
+          ],
+          "identity": "05c186e4949200d7704e725752631886f7d145ce31f845bdcf45d0d20df4aea2",
+          "issues": [
+            "2 source atom labels inside 3.25 \u00c5 \u00b7 A:673 HOH O, A:737 HOH O"
+          ],
+          "rank": 1,
+          "side": 16,
+          "sourceBlocked": true
+        },
+        {
+          "boxEligible": true,
+          "center": [
+            46,
+            28,
+            12
+          ],
+          "identity": "d5c30c90dc7d230e345c0a19461099995e47c22a1d9079ff32302c2602830224",
+          "issues": [
+            "2 source atom labels inside 3.25 \u00c5 \u00b7 A:781 HOH O, A:837 HOH O"
+          ],
+          "rank": 2,
+          "side": 30,
+          "sourceBlocked": true
+        },
+        {
+          "boxEligible": true,
+          "center": [
+            46,
+            20,
+            14
+          ],
+          "identity": "13b7af16ee1603be0ca581c1750a515269eb78b6e18e45a201ba3b221eab0dfc",
+          "issues": [
+            "5 source atom labels inside 3.25 \u00c5 \u00b7 A:1004 HOH O, A:1031 HOH O, A:650 HOH O, A:685 HOH O, A:863 HOH O"
+          ],
+          "rank": 3,
+          "side": 26,
+          "sourceBlocked": true
+        },
+        {
+          "boxEligible": true,
+          "center": [
+            52,
+            24,
+            0
+          ],
+          "identity": "c00c3add0ac31a51b5e71f35b348d1873e8df01b92c1e583b4af380c8493b5b8",
+          "issues": [
+            "3 source atom labels inside 3.25 \u00c5 \u00b7 A:694 HOH O, A:846 HOH O, A:868 HOH O"
+          ],
+          "rank": 4,
+          "side": 16,
+          "sourceBlocked": true
+        },
+        {
+          "boxEligible": true,
+          "center": [
+            46,
+            8,
+            10
+          ],
+          "identity": "207b02f172ed0f61bf32c764abee5970e9f40768612e3bb8ac8b59c238ec22e3",
+          "issues": [],
+          "rank": 5,
+          "side": 16,
+          "sourceBlocked": false
+        },
+        {
+          "boxEligible": true,
+          "center": [
+            52,
+            30,
+            30
+          ],
+          "identity": "1e0993f31d0c1ad50078ef52a6819f113850ecb32ec7a0d7d87e8ed44f7d6369",
+          "issues": [
+            "1 source atom labels inside 3.25 \u00c5 \u00b7 A:652 HOH O"
+          ],
+          "rank": 6,
+          "side": 16,
+          "sourceBlocked": true
+        },
+        {
+          "boxEligible": true,
+          "center": [
+            62,
+            20,
+            18
+          ],
+          "identity": "2fb248b8ad93f9d8d3a5b9da8643357a70da40dde6cdd7c367d42cf6a0ef734d",
+          "issues": [
+            "2 source atom labels inside 3.25 \u00c5 \u00b7 A:1008 HOH O, A:888 HOH O"
+          ],
+          "rank": 7,
+          "side": 18,
+          "sourceBlocked": true
+        },
+        {
+          "boxEligible": true,
+          "center": [
+            78,
+            26,
+            20
+          ],
+          "identity": "48150681b0ef6892d215de40b052a27a2cb6fb97ad36857391041728a83061f6",
+          "issues": [
+            "1 source atom labels inside 3.25 \u00c5 \u00b7 A:892 HOH O"
+          ],
+          "rank": 8,
+          "side": 16,
+          "sourceBlocked": true
+        },
+        {
+          "boxEligible": true,
+          "center": [
+            52,
+            8,
+            4
+          ],
+          "identity": "e6a301d9f19bb53732447927573f58f5f86d1934d75ea28254126b31cb6073bd",
+          "issues": [
+            "1 source atom labels inside 3.25 \u00c5 \u00b7 A:631 HOH O"
+          ],
+          "rank": 9,
+          "side": 22,
+          "sourceBlocked": true
+        },
+        {
+          "boxEligible": true,
+          "center": [
+            38,
+            26,
+            4
+          ],
+          "identity": "62ccd1d9ec7073250a14eb84aba53c9a747cf00ab72ca004992c56bcc43f34fa",
+          "issues": [
+            "3 source atom labels inside 3.25 \u00c5 \u00b7 A:642 HOH O, A:758 HOH O, A:775 HOH O"
+          ],
+          "rank": 10,
+          "side": 16,
+          "sourceBlocked": true
+        },
+        {
+          "boxEligible": true,
+          "center": [
+            26,
+            36,
+            16
+          ],
+          "identity": "7a35133f8546ebc473b32723f6408b1e7f423fc5fb0074e76ec8fe7fc074f897",
+          "issues": [],
+          "rank": 11,
+          "side": 16,
+          "sourceBlocked": false
+        }
+      ],
+      "chainDecisions": 1,
+      "clusters": 15,
+      "file": "cdb73bb5efe60cb9a0f6a01c73f7a7129f0aa7b8680e6adc9be7762f5d577a0b",
+      "histidines": 21,
+      "model": "cdb73bb5efe60cb9a0f6a01c73f7a7129f0aa7b8680e6adc9be7762f5d577a0b",
+      "residues": 591,
+      "searchSeconds": 0.0766
+    },
+    {
+      "allHIEFailure": "Review structure connections in a separate PDBQT.",
+      "apo": "1QMT",
+      "automatic": false,
+      "automaticFailure": "Review structure connections in a separate PDBQT.",
+      "baseline": [
+        56.83898820326678,
+        10.970425589836667,
+        0.526263157894738
+      ],
+      "candidates": [
+        {
+          "boxEligible": true,
+          "center": [
+            66,
+            20,
+            2
+          ],
+          "identity": "7c8e6ef4c0dc7b10bbad43d82a79578eddb88c1cd82199b3f3186a80ac4eafd4",
+          "issues": [
+            "1 source atom labels inside 3.25 \u00c5 \u00b7 A:2016 HOH O"
+          ],
+          "rank": 0,
+          "side": 18,
+          "sourceBlocked": true
+        }
+      ],
+      "chainDecisions": 1,
+      "clusters": 1,
+      "file": "2b0841561770f7f44c121eb99b2f8b9ced6133f82efe0e682df229bc525992fd",
+      "histidines": 5,
+      "model": "2b0841561770f7f44c121eb99b2f8b9ced6133f82efe0e682df229bc525992fd",
+      "residues": 134,
+      "searchSeconds": 0.0145
+    }
+  ],
+  "versions": [
+    "0.7.5",
+    "2.5.5",
+    "1.18.1",
+    "0.8.0",
+    "2026.09.3"
+  ]
+}

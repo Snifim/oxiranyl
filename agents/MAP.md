@@ -2,6 +2,7 @@
 
 | Area | Start here | Boundary |
 |---|---|---|
+| Nearby point review | [Guide](../docs/evidence-0152.md), [replay](../benchmarks/nearby_0152.py), [viewer and receipts](../native/src/study/cavities/nearby.rs) | Read-only. No automatic water removal or shift. |
 | Early site inspection | [Guide](../docs/evidence-0151.md), [worker](../chemflow/site_inspection.py), [review](../native/src/study/cavities/evidence.rs), [controls](../tests/check_lab_0151.py) | Original atom evidence is transient. Protein can only preview. Apply from Site and preserve the original archive digest. |
 | Alternate states and waters | [Protocol](../docs/unbound-states-0150.md), [outcomes](../docs/unbound-state-results-0150.md), [copy audit](../benchmarks/unbound_states_0150.py), [controls](../benchmarks/test_unbound_states_0150.py) | Same-panel sensitivity only. Preserve source atoms, coupled-state checks, separate review and application queues, and withheld cases. |
 | Unbound comparison | [Frozen protocol](../docs/unbound-0150.md), [all outcomes](../docs/unbound-results-0150.md), [source tests](../tests/check_unbound_import.py) | Preserve both locks. Distinguish withheld references, missing proposals, water obstruction and preparation. No panel reuse for confirmation. |

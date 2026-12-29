@@ -1,0 +1,334 @@
+{
+  "anyRank": {
+    "after": 0,
+    "before": 0
+  },
+  "attempts": 12,
+  "first": {
+    "after": 0,
+    "before": 0
+  },
+  "gains": 0,
+  "losses": 0,
+  "paired": 4,
+  "predictions": "e8b2de06d96c6612758badd03035f136f6424d9cdd2bc649cd943ed7b162680a",
+  "references": 6,
+  "rows": [
+    {
+      "apo": "9C54",
+      "reference": false,
+      "variants": [
+        {
+          "hold": "no reference",
+          "variant": "highest"
+        },
+        {
+          "hold": "no reference",
+          "variant": "runner-up"
+        }
+      ]
+    },
+    {
+      "apo": "5H1J",
+      "reference": true,
+      "variants": [
+        {
+          "hold": "occupancy",
+          "variant": "highest"
+        },
+        {
+          "hold": "occupancy",
+          "variant": "runner-up"
+        }
+      ]
+    },
+    {
+      "apo": "2VFY",
+      "reference": true,
+      "variants": [
+        {
+          "after": {
+            "anySuccess": false,
+            "first": {
+              "contains": false,
+              "distance": 9.396367994765226,
+              "margin": -1.281508722598696,
+              "rank": 3,
+              "success": false
+            }
+          },
+          "before": {
+            "anySuccess": false,
+            "first": {
+              "contains": false,
+              "distance": 9.396367994765226,
+              "margin": -1.281508722598696,
+              "rank": 3,
+              "success": false
+            }
+          },
+          "count": 6,
+          "shifts": [
+            {
+              "peak": {
+                "contains": false,
+                "distance": 24.27447657847024,
+                "margin": -18.706033424869453,
+                "success": false
+              },
+              "peakNewSide": {
+                "contains": false,
+                "distance": 24.27447657847024,
+                "margin": -18.706033424869453,
+                "success": false
+              },
+              "rank": 5,
+              "shifted": {
+                "contains": false,
+                "distance": 24.521598109736697,
+                "margin": -18.706033424869453,
+                "success": false
+              },
+              "shiftedFixedSide": {
+                "contains": false,
+                "distance": 24.521598109736697,
+                "margin": -18.706033424869453,
+                "success": false
+              }
+            }
+          ],
+          "variant": "highest"
+        },
+        {
+          "after": {
+            "anySuccess": false,
+            "first": {
+              "contains": false,
+              "distance": 9.396367994765226,
+              "margin": -1.281508722598696,
+              "rank": 3,
+              "success": false
+            }
+          },
+          "before": {
+            "anySuccess": false,
+            "first": {
+              "contains": false,
+              "distance": 9.396367994765226,
+              "margin": -1.281508722598696,
+              "rank": 3,
+              "success": false
+            }
+          },
+          "count": 6,
+          "shifts": [
+            {
+              "peak": {
+                "contains": false,
+                "distance": 24.27447657847024,
+                "margin": -18.706033424869453,
+                "success": false
+              },
+              "peakNewSide": {
+                "contains": false,
+                "distance": 24.27447657847024,
+                "margin": -18.706033424869453,
+                "success": false
+              },
+              "rank": 5,
+              "shifted": {
+                "contains": false,
+                "distance": 24.521598109736697,
+                "margin": -18.706033424869453,
+                "success": false
+              },
+              "shiftedFixedSide": {
+                "contains": false,
+                "distance": 24.521598109736697,
+                "margin": -18.706033424869453,
+                "success": false
+              }
+            }
+          ],
+          "variant": "runner-up"
+        }
+      ]
+    },
+    {
+      "apo": "4IZE",
+      "reference": false,
+      "variants": [
+        {
+          "hold": "no reference",
+          "variant": "original"
+        }
+      ]
+    },
+    {
+      "apo": "3HNY",
+      "reference": false,
+      "variants": [
+        {
+          "hold": "occupancy",
+          "variant": "highest"
+        },
+        {
+          "hold": "occupancy",
+          "variant": "runner-up"
+        }
+      ]
+    },
+    {
+      "apo": "4IPC",
+      "hold": "incompatible alternates",
+      "reference": false,
+      "variants": []
+    },
+    {
+      "apo": "4YUM",
+      "hold": "incompatible alternates",
+      "reference": false,
+      "variants": []
+    },
+    {
+      "apo": "1SMB",
+      "hold": "incompatible alternates",
+      "reference": false,
+      "variants": []
+    },
+    {
+      "apo": "1UCH",
+      "reference": true,
+      "variants": [
+        {
+          "hold": "import",
+          "variant": "original"
+        }
+      ]
+    },
+    {
+      "apo": "8Z3H",
+      "reference": true,
+      "variants": [
+        {
+          "after": {
+            "anySuccess": false,
+            "first": null
+          },
+          "before": {
+            "anySuccess": false,
+            "first": null
+          },
+          "count": 1,
+          "shifts": [],
+          "variant": "original"
+        }
+      ]
+    },
+    {
+      "apo": "1NM8",
+      "reference": true,
+      "variants": [
+        {
+          "after": {
+            "anySuccess": false,
+            "first": {
+              "contains": false,
+              "distance": 19.89812937998514,
+              "margin": -14.001092959504945,
+              "rank": 6,
+              "success": false
+            }
+          },
+          "before": {
+            "anySuccess": false,
+            "first": {
+              "contains": false,
+              "distance": 19.89812937998514,
+              "margin": -14.001092959504945,
+              "rank": 6,
+              "success": false
+            }
+          },
+          "count": 12,
+          "shifts": [
+            {
+              "peak": {
+                "contains": false,
+                "distance": 21.908800252786865,
+                "margin": -15.117800062708397,
+                "success": false
+              },
+              "peakNewSide": {
+                "contains": false,
+                "distance": 21.908800252786865,
+                "margin": -15.117800062708397,
+                "success": false
+              },
+              "rank": 7,
+              "shifted": {
+                "contains": false,
+                "distance": 22.20098438750799,
+                "margin": -15.117800062708397,
+                "success": false
+              },
+              "shiftedFixedSide": {
+                "contains": false,
+                "distance": 22.20098438750799,
+                "margin": -15.117800062708397,
+                "success": false
+              }
+            },
+            {
+              "peak": {
+                "contains": false,
+                "distance": 22.171195674677506,
+                "margin": -11.001092959504945,
+                "success": false
+              },
+              "peakNewSide": {
+                "contains": false,
+                "distance": 22.171195674677506,
+                "margin": -13.001092959504945,
+                "success": false
+              },
+              "rank": 10,
+              "shifted": {
+                "contains": false,
+                "distance": 21.027849341095077,
+                "margin": -13.001092959504945,
+                "success": false
+              },
+              "shiftedFixedSide": {
+                "contains": false,
+                "distance": 21.027849341095077,
+                "margin": -11.001092959504945,
+                "success": false
+              }
+            }
+          ],
+          "variant": "original"
+        }
+      ]
+    },
+    {
+      "apo": "1QMT",
+      "reference": true,
+      "variants": [
+        {
+          "after": {
+            "anySuccess": false,
+            "first": null
+          },
+          "before": {
+            "anySuccess": false,
+            "first": null
+          },
+          "count": 1,
+          "shifts": [],
+          "variant": "original"
+        }
+      ]
+    }
+  ]
+}

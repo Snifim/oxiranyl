@@ -134,6 +134,9 @@ ASSAY_FILES = (
     "chemflow/series_evidence.py", "chemflow/series_print.py", "chemflow/projects.py",
     "native/src/projects/evidence.rs", "native/src/projects/campaign.rs", "native/src/projects.rs",
     "native/src/main.rs", "native/src/view.rs", "native/src/study/inspection/choices.rs", "native/src/study/cavities/evidence.rs",
+    "tests/check_wire_0152.py", "benchmarks/nearby-lock-0152.json", "benchmarks/nearby_0152.py", "tests/check_lab_0152.py",
+    "benchmarks/nearby-predictions-0152.json", "benchmarks/nearby-results-0152.json",
+    "native/src/study/cavities/nearby.rs", "docs/evidence-0152.md", "docs/roadmap-0152-spec.md",
     "chemflow/site_inspection.py", "tests/check_lab_0151.py", "docs/evidence-0151.md", "docs/roadmap-0151-spec.md",
     "chemflow/pocket_search.py", "native/src/study/cavities.rs", "native/src/study/box_tools.rs",
     "native/src/jobs.rs", "tests/check_lab_0150.py", "docs/evidence-0150.md", "docs/roadmap-0150-spec.md",
@@ -185,7 +188,7 @@ def check_assays(panels, retests, reference):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0151.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0152.json"))
     version = tomllib.loads((ROOT / "native/Cargo.toml").read_text(encoding="utf8"))["package"]["version"]
     require(claims.get("version") == version, "Outdated inventory")
     expected={"reproducibility","SAR","BBB","auxiliary","perfusion","assays","worksheet","poses","selection","sampling","release"}

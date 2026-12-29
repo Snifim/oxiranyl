@@ -1,0 +1,954 @@
+{
+  "lock": "4cb87df86da4ccb6813492e936207a9cf43f6cee32463a0a35a864905115726e",
+  "method": "same-component/1",
+  "rows": [
+    {
+      "apo": "9C54",
+      "hold": null,
+      "variants": [
+        {
+          "digest": "898873a5e8df84936e203a0741e696c421e2ea9581b82c62dbb4b6070dcc620d",
+          "sites": [
+            {
+              "center": [
+                32,
+                20,
+                8
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "94632e8fe755f1fa1339858da6d4abda53b77f7a6a26ce7cfb258ef9ac340e27",
+                "point": null,
+                "rank": 0,
+                "status": "no-clear-point"
+              },
+              "rank": 1,
+              "side": 18
+            },
+            {
+              "center": [
+                16,
+                46,
+                -18
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "7f1ea7f36940d56ef67ffa1127bfd297d90cef782841a1941f449742cf01b3aa",
+                "point": null,
+                "rank": 1,
+                "status": "no-clear-point"
+              },
+              "rank": 2,
+              "side": 16
+            },
+            {
+              "center": [
+                24,
+                54,
+                -4
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "9e3925eb0aa53d01eeb66fa09b86b51af38298557bd3641ed6805acb1256b699",
+                "point": null,
+                "rank": 2,
+                "status": "no-clear-point"
+              },
+              "rank": 3,
+              "side": 16
+            },
+            {
+              "center": [
+                32,
+                26,
+                -18
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "18545dc26b368028576c10a0bfe895ab9a70d8da59249e655edac8434ddd4342",
+                "point": null,
+                "rank": 3,
+                "status": "no-clear-point"
+              },
+              "rank": 4,
+              "side": 16
+            }
+          ],
+          "variant": "highest"
+        },
+        {
+          "digest": "14c3a54eaf605f26243dcf9751642e9a1276b8a28c4d6a6e469209eeb19a924d",
+          "sites": [
+            {
+              "center": [
+                32,
+                20,
+                8
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "47c0d302e8bce31a5da08f5945983645e30ff9d109d4fc4508d181c097efa369",
+                "point": null,
+                "rank": 0,
+                "status": "no-clear-point"
+              },
+              "rank": 1,
+              "side": 18
+            },
+            {
+              "center": [
+                24,
+                54,
+                -4
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "9ee275de6cc04bcddab06b87c750a25596373932558077d7353a3ae9c3fb47ce",
+                "point": null,
+                "rank": 1,
+                "status": "no-clear-point"
+              },
+              "rank": 2,
+              "side": 16
+            },
+            {
+              "center": [
+                16,
+                46,
+                -18
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "0d1f503897c5418175f16c06faa2bacc9d0150cf331543d146bab586460e9c77",
+                "point": null,
+                "rank": 2,
+                "status": "no-clear-point"
+              },
+              "rank": 3,
+              "side": 16
+            }
+          ],
+          "variant": "runner-up"
+        }
+      ]
+    },
+    {
+      "apo": "5H1J",
+      "hold": null,
+      "variants": [
+        {
+          "hold": "occupancy",
+          "sites": [],
+          "variant": "highest"
+        },
+        {
+          "hold": "occupancy",
+          "sites": [],
+          "variant": "runner-up"
+        }
+      ]
+    },
+    {
+      "apo": "2VFY",
+      "hold": null,
+      "variants": [
+        {
+          "digest": "e1bfe58b6e9a8f2167736680a0bfde98f9e893ed6e99b8c7462495b7d50fbcd1",
+          "sites": [
+            {
+              "center": [
+                14,
+                -26,
+                -8
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "5b457e8fa66dfae951c71aac4fc2257e42203d7d3af96770670fce9c7b739174",
+                "point": null,
+                "rank": 0,
+                "status": "no-clear-point"
+              },
+              "rank": 1,
+              "side": 16
+            },
+            {
+              "center": [
+                14,
+                -4,
+                14
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 3,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 3,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "e6ca9f72cabe21adeef9b1f850ce477d802197a059364ac5c10a540ca7a32776",
+                "point": null,
+                "rank": 1,
+                "status": "no-clear-point"
+              },
+              "rank": 2,
+              "side": 18
+            },
+            {
+              "center": [
+                20,
+                -14,
+                0
+              ],
+              "clear": true,
+              "nearby": {
+                "considered": 0,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 0,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "0eb759f36a34fb0b399a1d1934de71af1f6a6be0e6cd33fafb5ead888ba4a71d",
+                "point": null,
+                "rank": 2,
+                "status": "excluded"
+              },
+              "rank": 3,
+              "side": 22
+            },
+            {
+              "center": [
+                16,
+                -16,
+                -26
+              ],
+              "clear": true,
+              "nearby": {
+                "considered": 0,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 0,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "531654392393e176174c2fb908e9d6677d1ef8ac3c4f1151d224f093d24b40db",
+                "point": null,
+                "rank": 3,
+                "status": "excluded"
+              },
+              "rank": 4,
+              "side": 16
+            },
+            {
+              "center": [
+                10,
+                -20,
+                -24
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 3,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 1,
+                  "passing": 2,
+                  "size": 0
+                },
+                "identity": "24a89dea81596dc5b426fccd4cf6d997cc6aab9bcb43a771f0c64a9e5c5d387c",
+                "point": {
+                  "center": [
+                    10,
+                    -22,
+                    -24
+                  ],
+                  "liningOK": true,
+                  "pairs": 9,
+                  "radiusMilli": 3267,
+                  "shiftSquared": 4,
+                  "side": 16,
+                  "sourceClearance": "3.2666277718772934"
+                },
+                "rank": 4,
+                "status": "comparison"
+              },
+              "rank": 5,
+              "side": 16
+            },
+            {
+              "center": [
+                14,
+                -20,
+                -4
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "d3d373b0033f0a2bbf0e62001440d8a134945fe597bf2197708d1c19b4d33109",
+                "point": null,
+                "rank": 5,
+                "status": "no-clear-point"
+              },
+              "rank": 6,
+              "side": 16
+            }
+          ],
+          "variant": "highest"
+        },
+        {
+          "digest": "43b723dc041c7d9798cacde878f4c44e2c7c9202d81381f6278f7d88dacf7159",
+          "sites": [
+            {
+              "center": [
+                14,
+                -26,
+                -8
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "50cb284047e98c99b53fe6304a389f2e4a43013ff733ad95d13765094aee435c",
+                "point": null,
+                "rank": 0,
+                "status": "no-clear-point"
+              },
+              "rank": 1,
+              "side": 16
+            },
+            {
+              "center": [
+                14,
+                -4,
+                14
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 3,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 3,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "6c2ebbe402b2655602d0e6486546d854222675b51ad59cc72c55268116c72756",
+                "point": null,
+                "rank": 1,
+                "status": "no-clear-point"
+              },
+              "rank": 2,
+              "side": 18
+            },
+            {
+              "center": [
+                20,
+                -14,
+                0
+              ],
+              "clear": true,
+              "nearby": {
+                "considered": 0,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 0,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "7d155aafafb33460b80a28e1133d170c8e6e78058fbe2e1b51a743f39c054061",
+                "point": null,
+                "rank": 2,
+                "status": "excluded"
+              },
+              "rank": 3,
+              "side": 22
+            },
+            {
+              "center": [
+                16,
+                -16,
+                -26
+              ],
+              "clear": true,
+              "nearby": {
+                "considered": 0,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 0,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "1f6dbb6da970c2fb6f0327688b0610a773c95ebfa933c0acbdaac81559376679",
+                "point": null,
+                "rank": 3,
+                "status": "excluded"
+              },
+              "rank": 4,
+              "side": 16
+            },
+            {
+              "center": [
+                10,
+                -20,
+                -24
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 3,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 1,
+                  "passing": 2,
+                  "size": 0
+                },
+                "identity": "9b4e50df5301d7315ba7898c5cfea9d8e0912810d7f14f62ccbf538e9b581f24",
+                "point": {
+                  "center": [
+                    10,
+                    -22,
+                    -24
+                  ],
+                  "liningOK": true,
+                  "pairs": 9,
+                  "radiusMilli": 3267,
+                  "shiftSquared": 4,
+                  "side": 16,
+                  "sourceClearance": "3.2666277718772934"
+                },
+                "rank": 4,
+                "status": "comparison"
+              },
+              "rank": 5,
+              "side": 16
+            },
+            {
+              "center": [
+                14,
+                -20,
+                -4
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "aa526ec8014719f5d3ff657cb3069f235085d6818c7bfbf7a8aeee787a2c8ba3",
+                "point": null,
+                "rank": 5,
+                "status": "no-clear-point"
+              },
+              "rank": 6,
+              "side": 16
+            }
+          ],
+          "variant": "runner-up"
+        }
+      ]
+    },
+    {
+      "apo": "4IZE",
+      "hold": null,
+      "variants": [
+        {
+          "digest": "fe826c4d453bc38f80ff72b3c6b2d8e67a8c821718d782c588aa1c94b4563573",
+          "sites": [],
+          "variant": "original"
+        }
+      ]
+    },
+    {
+      "apo": "3HNY",
+      "hold": null,
+      "variants": [
+        {
+          "hold": "occupancy",
+          "sites": [],
+          "variant": "highest"
+        },
+        {
+          "hold": "occupancy",
+          "sites": [],
+          "variant": "runner-up"
+        }
+      ]
+    },
+    {
+      "apo": "4IPC",
+      "hold": "incompatible alternates",
+      "variants": []
+    },
+    {
+      "apo": "4YUM",
+      "hold": "incompatible alternates",
+      "variants": []
+    },
+    {
+      "apo": "1SMB",
+      "hold": "incompatible alternates",
+      "variants": []
+    },
+    {
+      "apo": "1UCH",
+      "hold": null,
+      "variants": [
+        {
+          "hold": "import",
+          "sites": [],
+          "variant": "original"
+        }
+      ]
+    },
+    {
+      "apo": "8Z3H",
+      "hold": null,
+      "variants": [
+        {
+          "digest": "5e97c4841ce14ff90a213e2d9f861575aa5dd549ffc587f3f4d503f8505178c5",
+          "sites": [
+            {
+              "center": [
+                -14,
+                -28,
+                -6
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 3,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 3,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "d79f73b6486b8da14b4c34e16a956be3e55f232b5320aa6df278da9bc42ec9c2",
+                "point": null,
+                "rank": 0,
+                "status": "no-clear-point"
+              },
+              "rank": 1,
+              "side": 18
+            }
+          ],
+          "variant": "original"
+        }
+      ]
+    },
+    {
+      "apo": "1NM8",
+      "hold": null,
+      "variants": [
+        {
+          "digest": "2fdb3f7b5d8dcb288b3b4b918e1174936db27852991deb0c93588f462ef99f02",
+          "sites": [
+            {
+              "center": [
+                32,
+                16,
+                8
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 5,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 5,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "143552c1f7e7c2266aa2e94351c9323284d4e23fce3d7964811877eb8bd27438",
+                "point": null,
+                "rank": 0,
+                "status": "no-clear-point"
+              },
+              "rank": 1,
+              "side": 16
+            },
+            {
+              "center": [
+                66,
+                54,
+                10
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 4,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 4,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "05c186e4949200d7704e725752631886f7d145ce31f845bdcf45d0d20df4aea2",
+                "point": null,
+                "rank": 1,
+                "status": "no-clear-point"
+              },
+              "rank": 2,
+              "side": 16
+            },
+            {
+              "center": [
+                46,
+                28,
+                12
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 5,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 5,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "d5c30c90dc7d230e345c0a19461099995e47c22a1d9079ff32302c2602830224",
+                "point": null,
+                "rank": 2,
+                "status": "no-clear-point"
+              },
+              "rank": 3,
+              "side": 30
+            },
+            {
+              "center": [
+                46,
+                20,
+                14
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 3,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 3,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "13b7af16ee1603be0ca581c1750a515269eb78b6e18e45a201ba3b221eab0dfc",
+                "point": null,
+                "rank": 3,
+                "status": "no-clear-point"
+              },
+              "rank": 4,
+              "side": 26
+            },
+            {
+              "center": [
+                52,
+                24,
+                0
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 5,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 5,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "c00c3add0ac31a51b5e71f35b348d1873e8df01b92c1e583b4af380c8493b5b8",
+                "point": null,
+                "rank": 4,
+                "status": "no-clear-point"
+              },
+              "rank": 5,
+              "side": 16
+            },
+            {
+              "center": [
+                46,
+                8,
+                10
+              ],
+              "clear": true,
+              "nearby": {
+                "considered": 0,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 0,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "207b02f172ed0f61bf32c764abee5970e9f40768612e3bb8ac8b59c238ec22e3",
+                "point": null,
+                "rank": 5,
+                "status": "excluded"
+              },
+              "rank": 6,
+              "side": 16
+            },
+            {
+              "center": [
+                52,
+                30,
+                30
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 1,
+                  "passing": 1,
+                  "size": 0
+                },
+                "identity": "1e0993f31d0c1ad50078ef52a6819f113850ecb32ec7a0d7d87e8ed44f7d6369",
+                "point": {
+                  "center": [
+                    52,
+                    32,
+                    30
+                  ],
+                  "liningOK": true,
+                  "pairs": 9,
+                  "radiusMilli": 3631,
+                  "shiftSquared": 4,
+                  "side": 16,
+                  "sourceClearance": "3.6306324517912842"
+                },
+                "rank": 6,
+                "status": "comparison"
+              },
+              "rank": 7,
+              "side": 16
+            },
+            {
+              "center": [
+                62,
+                20,
+                18
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "2fb248b8ad93f9d8d3a5b9da8643357a70da40dde6cdd7c367d42cf6a0ef734d",
+                "point": null,
+                "rank": 7,
+                "status": "no-clear-point"
+              },
+              "rank": 8,
+              "side": 18
+            },
+            {
+              "center": [
+                78,
+                26,
+                20
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "48150681b0ef6892d215de40b052a27a2cb6fb97ad36857391041728a83061f6",
+                "point": null,
+                "rank": 8,
+                "status": "no-clear-point"
+              },
+              "rank": 9,
+              "side": 16
+            },
+            {
+              "center": [
+                52,
+                8,
+                4
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 1,
+                  "passing": 1,
+                  "size": 0
+                },
+                "identity": "e6a301d9f19bb53732447927573f58f5f86d1934d75ea28254126b31cb6073bd",
+                "point": {
+                  "center": [
+                    48,
+                    8,
+                    4
+                  ],
+                  "liningOK": true,
+                  "pairs": 7,
+                  "radiusMilli": 3606,
+                  "shiftSquared": 16,
+                  "side": 18,
+                  "sourceClearance": "3.606192035929312"
+                },
+                "rank": 9,
+                "status": "comparison"
+              },
+              "rank": 10,
+              "side": 22
+            },
+            {
+              "center": [
+                38,
+                26,
+                4
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 2,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 2,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "62ccd1d9ec7073250a14eb84aba53c9a747cf00ab72ca004992c56bcc43f34fa",
+                "point": null,
+                "rank": 10,
+                "status": "no-clear-point"
+              },
+              "rank": 11,
+              "side": 16
+            },
+            {
+              "center": [
+                26,
+                36,
+                16
+              ],
+              "clear": true,
+              "nearby": {
+                "considered": 0,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 0,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "7a35133f8546ebc473b32723f6408b1e7f423fc5fb0074e76ec8fe7fc074f897",
+                "point": null,
+                "rank": 11,
+                "status": "excluded"
+              },
+              "rank": 12,
+              "side": 16
+            }
+          ],
+          "variant": "original"
+        }
+      ]
+    },
+    {
+      "apo": "1QMT",
+      "hold": null,
+      "variants": [
+        {
+          "digest": "104456e7de14da057046fec4a4cd1ba39f07fa8f443aa1818fe244acbb27fa32",
+          "sites": [
+            {
+              "center": [
+                66,
+                20,
+                2
+              ],
+              "clear": false,
+              "nearby": {
+                "considered": 4,
+                "counts": {
+                  "lining": 0,
+                  "obstructed": 4,
+                  "passing": 0,
+                  "size": 0
+                },
+                "identity": "7c8e6ef4c0dc7b10bbad43d82a79578eddb88c1cd82199b3f3186a80ac4eafd4",
+                "point": null,
+                "rank": 0,
+                "status": "no-clear-point"
+              },
+              "rank": 1,
+              "side": 18
+            }
+          ],
+          "variant": "original"
+        }
+      ]
+    }
+  ]
+}

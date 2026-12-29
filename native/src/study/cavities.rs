@@ -3,12 +3,14 @@ use super::*;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 mod evidence;
+mod nearby;
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Default)]
 pub(super) struct Search {
     pending: Option<(u64, usize)>,
+    receipt: Option<String>,
     result: J,
     notice: String,
     filter: usize,
@@ -78,6 +80,7 @@ pub(crate) struct SiteMarker {
     center: Vec3,
     rank: usize,
     points: Vec<(Vec3, bool)>,
+    comparison: Option<Vec3>,
 }
 
 impl SiteMarker {
@@ -101,6 +104,39 @@ impl SiteMarker {
                 + egui::vec2(p.x, -p.y) * camera.zoom * rect.width().min(rect.height())
                     / (2. * extent.max(0.01))
         };
+        let at = project(self.center);
+        let mut text = format!("Void {} · preview", self.rank);
+        if let Some(other) = self.comparison {
+            let to = project(other);
+            let shift = other.distance(self.center);
+            let distance = at.distance(to);
+            let overlap = distance < 24.;
+            text = if overlap {
+                format!("Overlap · {shift:.2} Å · rotate")
+            } else {
+                format!("Void {} · {shift:.2} Å shift", self.rank)
+            };
+            let gold = Color32::from_rgb(255, 207, 88);
+            let radius = if overlap { 14. } else { 9. };
+            let x = egui::vec2(radius, 0.);
+            let y = egui::vec2(0., radius);
+            for (width, color) in [(4_f32, Color32::BLACK), (2_f32, gold)] {
+                let stroke = egui::Stroke::new(width, color);
+                if !overlap {
+                    let dir = (to - at) / distance;
+                    let steps = (distance / 10.).ceil().clamp(1., 128.) as usize;
+                    let step = (distance - 22.) / steps as f32;
+                    for i in 0..steps {
+                        let start = at + dir * (11. + step * i as f32);
+                        painter.line_segment([start, start + dir * step * 0.5], stroke);
+                    }
+                }
+                painter.add(egui::Shape::closed_line(
+                    vec![to + x, to + y, to - x, to - y],
+                    stroke,
+                ));
+            }
+        }
         for &(p, water) in &self.points {
             let at = project(p);
             let fill = if water {
@@ -121,29 +157,112 @@ impl SiteMarker {
                 );
             }
         }
-        let at = project(self.center);
         for (width, color) in [(4_f32, Color32::BLACK), (2_f32, Color32::WHITE)] {
             for offset in [egui::vec2(9., 0.), egui::vec2(0., 9.)] {
                 painter.line_segment([at - offset, at + offset], egui::Stroke::new(width, color));
             }
         }
-        let text = format!("Void {} · preview", self.rank);
         let font = egui::FontId::proportional(13.);
-        let where_ = at + egui::vec2(0., -15.);
         let layout = painter.layout_no_wrap(text, font, Color32::WHITE);
-        let bounds = egui::Align2::CENTER_BOTTOM.anchor_size(where_, layout.size());
+        let size = layout.size();
+        let safe = rect.intersect(painter.clip_rect()).shrink(5.);
+        if !rect.contains(at) || safe.width() < size.x || safe.height() < size.y {
+            return;
+        }
+        let clamp =
+            |pos: egui::Pos2| egui::Rect::from_min_size(pos.clamp(safe.min, safe.max - size), size);
+        // Check *after* clamping. At the edge a label may slide over a different atom.
+        let open = |r: &egui::Rect| {
+            !r.expand(16.).contains(at)
+                && !self
+                    .comparison
+                    .is_some_and(|other| r.expand(21.).contains(project(other)))
+                && !self
+                    .points
+                    .iter()
+                    .any(|(p, _)| r.expand(12.).contains(project(*p)))
+        };
+        let top = at - egui::vec2(size.x * 0.5, size.y + 19.);
+        let bottom = at + egui::vec2(-size.x * 0.5, 19.);
+        let right = at + egui::vec2(19., -size.y * 0.5);
+        let left = at - egui::vec2(size.x + 19., size.y * 0.5);
+        let positions = [
+            top,
+            bottom,
+            right,
+            left,
+            safe.left_top(),
+            safe.right_top(),
+            safe.left_bottom(),
+            safe.right_bottom(),
+        ];
+        // In a crowded viewport retain the inspector's shift caption rather than cover evidence.
+        let Some(bounds) = positions.into_iter().map(clamp).find(open) else {
+            return;
+        };
         painter.rect_filled(bounds.expand(4.), 4., Color32::from_black_alpha(205));
         painter.galley(bounds.min, layout, Color32::WHITE);
     }
 }
 
+fn start(w: &mut Wizard, jobs: &mut Jobs, receipt: Option<String>) {
+    if jobs.busy() {
+        return;
+    }
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    w.voids = Search {
+        pending: Some((id, w.page)),
+        receipt,
+        ..Default::default()
+    };
+    jobs.submit(
+        json!({"action":"study_cavities","request":id,"protein":w.protein,
+        "coordinates":w.coordinates,"modelIndex":w.model_index,"receptorSelection":w.scope.applied,
+        "compareNearby":true}),
+    );
+}
+
 impl App {
+    fn choose_comparison(&mut self) {
+        let page = self.study.page;
+        let binding = self.study.voids.result["binding"].clone();
+        self.study.voids.notice.clear();
+        pick(&["json"], nearby::LIMIT, move |app, choice| {
+            let w = &mut app.study;
+            if app.system != 4
+                || app.tab != 0
+                || w.page != page
+                || app.jobs.busy()
+                || w.chain_preview().is_some()
+                || w.inspection.is_some()
+                || !matches(&binding, &app.jobs.custom, &w.scope.applied)
+                || w.voids.result["binding"] != binding
+                || !list(&app.jobs.custom["partialOccupancy"]).is_empty()
+            {
+                app.jobs.status =
+                    "Comparison canceled. Return to the same file, model and chains.".into();
+                return;
+            }
+            match choice {
+                Ok((_, text)) => start(w, &mut app.jobs, Some(text)),
+                Err(reason) => w.voids.notice = reason,
+            }
+        });
+    }
     pub(super) fn void_reply(&mut self, data: J) {
         let w = &mut self.study;
         let result = &mut w.voids;
-        let Some((id, page)) = result.pending.take() else {
+        let Some((id, page)) = result.pending else {
             return;
         };
+        if data["request"]
+            .as_u64()
+            .is_some_and(|request| request != id)
+        {
+            return;
+        }
+        result.pending = None;
+        let receipt = result.receipt.take();
         result.result = J::Null;
         if self.system == 4
             && self.tab == 0
@@ -152,8 +271,17 @@ impl App {
             && data["request"] == id
             && !self.jobs.cancel.load(Ordering::Relaxed)
             && matches(&data["binding"], &self.jobs.custom, &w.scope.applied)
+            && list(&self.jobs.custom["partialOccupancy"]).is_empty()
             && evidence::valid(&data, &w.coordinates)
+            && nearby::valid(&data)
         {
+            if let Some(text) = receipt {
+                result.notice=if nearby::check(&data,&text){
+                    "Exact match to a fresh search. This verifies the comparison file only."
+                }else{
+                    "Comparison mismatch. Check the file, model, chains and app version. Showing fresh results only."
+                }.into();
+            }
             result.result = data;
         } else {
             result.notice = if data.is_null() {
@@ -171,11 +299,16 @@ impl App {
         }
         let result = &mut w.voids;
         if !matches(&result.result["binding"], m, &w.scope.applied) {
+            if result.result.is_object() {
+                result.notice.clear();
+            }
             result.result = J::Null;
             result.preview = None;
         }
         let mut selected = None;
         let mut inspect = false;
+        let mut verify = false;
+        let mut search = false;
         let partial = list(&m["partialOccupancy"]);
         if !partial.is_empty() {
             result.preview = None;
@@ -193,11 +326,10 @@ impl App {
         let response=ui.collapsing("Explore voids without a bound ligand", |ui|{
             small(ui,"Exploratory geometry · 2 Å grid. Rotation, missing atoms and chain selection can affect rank. Confirm the biological site separately.");
             if ui.add_enabled(!self.jobs.busy() && w.scope.applied.is_object(),egui::Button::new("Find voids")).clicked() {
-                let id=NEXT.fetch_add(1,Ordering::Relaxed);
-                *result=Search{pending:Some((id,w.page)),..Default::default()};
-                self.jobs.submit(json!({"action":"study_cavities","request":id,"protein":w.protein,
-                    "coordinates":w.coordinates,"modelIndex":w.model_index,"receptorSelection":w.scope.applied}));
+                search=true;
+                return;
             }
+            if result.receipt.is_some(){small(ui,"Recomputing the comparison…");}
             if !result.notice.is_empty(){ ui.label(&result.notice); }
             if !result.result.is_object(){return;}
             let data=&result.result;
@@ -212,6 +344,12 @@ impl App {
                     }
                 }
             });
+            ui.horizontal_wrapped(|ui|{
+                if ui.button("Save comparison…").on_hover_text("Includes all proposals, original obstruction coordinates and nearby points. Keep locally.").clicked(){
+                    self.jobs.status=nearby::export(data);
+                }
+                verify=ui.add_enabled(!self.jobs.busy(),egui::Button::new("Check comparison…")).on_hover_text("Choose a comparison saved by this version. Recompute from the current structure and check for an exact match.").clicked();
+            });
             if candidates.is_empty(){small(ui,"No qualifying voids. Select a residue or component instead.");return;}
             if w.page==0 {small(ui,"Preview only. These results stay available on Site for the same chains. Apply a center there after choosing the receptor and ligand.");}
             if let Some(i)=evidence::regions(ui,data,&mut result.filter,&mut result.preview,w.page==2){
@@ -220,6 +358,14 @@ impl App {
         });
         if response.body_returned.is_none() {
             result.preview = None;
+        }
+        if search {
+            start(&mut self.study, &mut self.jobs, None);
+            return;
+        }
+        if verify {
+            self.choose_comparison();
+            return;
         }
         if inspect {
             self.inspect_original(self.study.model_index);
@@ -348,6 +494,7 @@ fn preview_is_read_only_even_on_projected_handle() {
         center: corner,
         rank: 2,
         points: vec![(corner, true)],
+        comparison: None,
     };
     let rect = egui::Rect::from_min_size(egui::pos2(10., 10.), egui::vec2(250., 250.));
     let p = camera.rot * corner;

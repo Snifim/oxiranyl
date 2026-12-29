@@ -225,6 +225,11 @@ pub(super) fn marker(data: &J, index: Option<usize>) -> Option<crate::study::Sit
         .collect();
     Some(crate::study::SiteMarker {
         center: Vec3::from_array(center),
+        comparison: serde_json::from_value::<[f32; 3]>(
+            data["comparison"]["rows"][i]["point"]["center"].clone(),
+        )
+        .ok()
+        .map(Vec3::from_array),
         rank: i + 1,
         points,
     })
@@ -302,12 +307,19 @@ pub(super) fn regions(
             3
         }
     };
-    let mut counts = [rows.len(), 0, 0, 0];
+    let comparison = |i: usize| data["comparison"]["rows"][i]["point"].is_object();
+    let mut counts = [
+        rows.len(),
+        0,
+        0,
+        0,
+        (0..rows.len()).filter(|i| comparison(*i)).count(),
+    ];
     for i in 0..rows.len() {
         counts[bucket(i)] += 1;
     }
     ui.horizontal_wrapped(|ui| {
-        for (i, label) in ["All", "Clear", "Water review", "Other holds"]
+        for (i, label) in ["All", "Clear", "Water review", "Other holds", "Nearby"]
             .iter()
             .enumerate()
         {
@@ -329,8 +341,18 @@ pub(super) fn regions(
             *preview = None;
         }
     }
+    if *filter == 4 && counts[4] == 0 {
+        small(
+            ui,
+            "No comparison point passed. Open Water review to inspect exclusions.",
+        );
+    }
     for (i, p) in rows.iter().enumerate() {
-        if *filter != 0 && bucket(i) != *filter {
+        if !match *filter {
+            0 => true,
+            4 => comparison(i),
+            k => bucket(i) == k,
+        } {
             continue;
         }
         let d = &evidence[i];
@@ -346,6 +368,7 @@ pub(super) fn regions(
                     "{:.2} Å retained clearance",
                     num(&p["radiusMilli"]) / 1000.
                 ));
+                super::nearby::show(ui, data, i);
                 explain(ui, d);
                 super::details(ui, p);
                 if can_apply
@@ -363,9 +386,9 @@ pub(super) fn regions(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
-    fn fixture() -> J {
+    pub(in crate::study::cavities) fn fixture() -> J {
         let sha = source_hash("sample");
         let mut value = json!({"binding":{"file":sha,"source":sha},"clusters":3,
             "candidates":[],"inspection":[]});

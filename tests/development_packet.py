@@ -135,6 +135,7 @@ ASSAY_FILES = (
     "chemflow/series_evidence.py", "chemflow/series_print.py", "chemflow/projects.py",
     "native/src/projects/evidence.rs", "native/src/projects/campaign.rs", "native/src/projects.rs",
     "native/src/main.rs", "native/src/view.rs", "native/src/study/inspection/choices.rs", "native/src/study/cavities/evidence.rs",
+    "tests/check_wire_0160.py", "benchmarks/nearby-replay-0160.json",
     "tests/check_wire_0152.py", "benchmarks/nearby-lock-0152.json", "benchmarks/nearby_0152.py", "tests/check_lab_0152.py",
     "benchmarks/nearby-predictions-0152.json", "benchmarks/nearby-results-0152.json",
     "native/src/study/cavities/nearby.rs", "docs/evidence-0152.md", "docs/roadmap-0152-spec.md",

@@ -402,7 +402,7 @@ mod tests {
     #[ignore = "Approved public 12-pair replay on the staged Mac only"]
     fn packaged_wire_public_panel() {
         let output = std::process::Command::new(std::env::var("OXIRANYL_SITE_PYTHON").unwrap())
-            .args(["-I", "-B", "tests/check_wire_0152.py", "--packaged"])
+            .args(["-I", "-B", "tests/check_wire_0160.py", "--packaged"])
             .current_dir(
                 std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                     .parent()

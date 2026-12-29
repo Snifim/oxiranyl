@@ -266,7 +266,7 @@
     "tests/check_lab_0152.py": "9a2e76248566768b3ea61d526fccd0ef0ad2a9bf47eec0798c84ff6b683b8059",
     "benchmarks/nearby-predictions-0152.json": "e8b2de06d96c6612758badd03035f136f6424d9cdd2bc649cd943ed7b162680a",
     "benchmarks/nearby-results-0152.json": "e0951f1c064bfe523379a1c4c6e99bfd4a33bdd2b38f2e02fdcb49a91de8c1b6",
-    "native/src/study/cavities/nearby.rs": "62455a886a39927360d8b36f8614fbe96f27b4559d494243840e99ce0d8b3ba5",
+    "native/src/study/cavities/nearby.rs": "36b3d5909b6326a9badf2efe330496022edf7af3ccc36d1048d9991a02517394",
     "docs/evidence-0152.md": "5877d41cf1382c8d5a403a4bca943af27befb3be5b00242a857c83f216808682",
     "docs/roadmap-0152-spec.md": "4c2352f063770836b422425b124f4434f991dc4acdfd126459ded7bf28b2f3db",
     "chemflow/site_inspection.py": "a85a72343a4d6fc501866cc1e521f95b5b6e96ad88610d085f5a0fc2dbcb5d0d",
@@ -310,13 +310,15 @@
     "native/src/pocket.rs": "d25fe998a48900b448f8a5d06f1e0578c5205615e06bfa40325f028d23ae111e",
     "tests/standard_suite.txt": "452d328b9a96597be784d03be57a35d6d010ff152d1def9bca0c8a23a86adaac",
     "docs/evidence-0160.md": "bf4f96f6a4e4739d29f728be527edbf69cad7032aab0d4f8687dabd32c11ae42",
-    "docs/roadmap-0160-spec.md": "cf80494308eea29208812f722136e18429539eec9248bb4e009e87a3b8945b47",
+    "docs/roadmap-0160-spec.md": "bfbd271ecf896300e65f04afa1cdaaa3a5db4b39dd24961eaa9149bf37f67b9b",
     "chemflow/contracts.py": "de0806bb79a30050c0ccabefaa207c724048487117a6bde6a83aaa4f4b988f34",
     "tests/test_lab_0160.py": "455e95de563c1a120b8e153d98143ad39a65b8c85c819f708dfe42024d028e2f",
     "tests/check_library_async.cjs": "f63fbcefe9dbc0d4c014a0e604dd8e9cb62491e60838ff2b9270822a6176184b",
     "native/src/projects/creation.rs": "e4596dcbb4b40f85842a42c48627529e02dec02f7c09a6395cec94a60284df22",
     "native/src/recovery.rs": "1eee2cd9e08f91910b8763b1ceac561e13a827e832bdcb17154612806cfa2c53",
     "chemflow/library/store.py": "a1055acedf388183d5616602f9ce1d9484406ea9466d5b74eb9a26066107e0ed",
-    "native/macos/guides.txt": "d47f07e0dd42449e60f899a2ddde51b448e040d9a7aff8578ddc10cd042fe292"
+    "native/macos/guides.txt": "d47f07e0dd42449e60f899a2ddde51b448e040d9a7aff8578ddc10cd042fe292",
+    "tests/check_wire_0160.py": "72605c43dd0d0a6e13b3572698d02b8999e4e99620df93f443b24b972dc49fe7",
+    "benchmarks/nearby-replay-0160.json": "407af42a1836d8b17564767eee0078433bca4e9d56257dbffd454034d3d65cd5"
   }
 }

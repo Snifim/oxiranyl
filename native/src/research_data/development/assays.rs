@@ -353,7 +353,7 @@ impl Pair {
 
 #[derive(Default)]
 pub(super) struct Comparison {
-    view: usize,
+    pub(super) view: usize,
     worksheet: worksheet::Sheet,
     example: usize,
     pair: Pair,
@@ -367,6 +367,9 @@ impl Default for Pair {
 impl Comparison {
     pub(super) fn open(&mut self, worksheet: bool) {
         self.view = if worksheet { 2 } else { 0 };
+    }
+    pub(super) fn check_report(&mut self, data:Result<String,String>){
+        self.worksheet.check_report(data);
     }
     pub(super) fn import(&mut self, data: Result<String, String>) {
         self.worksheet.import(data);

@@ -81,7 +81,7 @@ impl Preview {
 
 #[derive(Default)]
 pub(super) struct Finder {
-    key: Option<(String, usize)>,
+    key: Option<(String, usize, J)>,
     chains: BTreeMap<String, Chain>,
     chain: Option<String>,
     residues: Vec<Entry>,
@@ -121,12 +121,13 @@ impl Finder {
         if self
             .key
             .as_ref()
-            .is_some_and(|(s, n)| s == digest && *n == model)
+            .is_some_and(|(s, n, selection)| s == digest && *n == model
+                && selection == &m["receptorScope"]["selection"])
         {
             return;
         }
         *self = Self {
-            key: Some((digest.to_owned(), model)),
+            key: Some((digest.to_owned(), model, m["receptorScope"]["selection"].clone())),
             changed: true,
             ..Self::default()
         };
@@ -135,6 +136,8 @@ impl Finder {
                 continue;
             };
             let chain = r[0].as_str().unwrap_or("").to_string();
+            let roles=&m["receptorScope"]["selection"]["roles"];
+            if roles.is_object() && roles[chain.as_str()] != "retain" {continue}
             self.chains.entry(chain.clone()).or_default().residues += 1;
             self.residues.push(Entry {
                 index: i,
@@ -223,7 +226,11 @@ impl Finder {
         if sites.len() > 5 {
             text.push_str(&format!("  +{}", sites.len() - 5));
         }
-        format!("Cα atoms in box   {text}")
+        let roles=self.key.as_ref().and_then(|(_,_,s)|s["roles"].as_object());
+        match roles {
+            Some(map) => format!("Retained Cα atoms in box   {text} · {} chains excluded from model",map.values().filter(|v| **v=="exclude").count()),
+            None => format!("Source Cα atoms in box   {text} · chain roles unverified"),
+        }
     }
 
     pub(super) fn show(
@@ -421,7 +428,7 @@ impl App {
             self.anchor_site("residue", i);
         }
     }
-    pub(super) fn anchor_site(&mut self, site: Site, i: usize) {
+    pub(in crate::study) fn anchor_site(&mut self, site: Site, i: usize) {
         let Some(center) = site_xyz(&self.jobs.custom, site, i) else {
             return;
         };
@@ -521,6 +528,18 @@ mod tests {
         assert!(f.chain_summary([0.; 3], 20.).contains("A (1)"));
         assert!(f.chain_summary([0.; 3], 20.).contains("a (1)"));
         assert!(f.chain_summary([90.; 3], 20.).contains("No Cα"));
+        let mut scoped=m.clone();
+        scoped["receptorScope"]=J::Null;
+        f.index(&scoped);
+        assert!(f.chain_summary([0.;3],20.).contains("roles unverified"));
+        scoped["receptorScope"]=json!({"selection":{"roles":{"A":"retain","a":"exclude"}}});
+        f.index(&scoped);
+        let coverage=f.chain_summary([0.;3],20.);
+        assert!(coverage.contains("A (1)") && !coverage.contains("a (1)"));
+        assert_eq!(f.residues.len(),1);
+        scoped["receptorScope"]["selection"]["roles"]=json!({"A":"exclude","a":"retain"});
+        f.index(&scoped);
+        assert_eq!(f.residues[0].index,1);
     }
     #[test]
     fn subunit_preview_maps_hits_back_to_unfiltered_model() {

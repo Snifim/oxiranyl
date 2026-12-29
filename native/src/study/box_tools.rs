@@ -76,7 +76,7 @@ impl Default for BoxTools {
         }
     }
 }
-fn fit(span: f32, padding: f32) -> Result<f32, String> {
+pub(super) fn fit(span: f32, padding: f32) -> Result<f32, String> {
     if !span.is_finite() || span < 0. || !(0.0..=12.).contains(&padding) {
         return Err("Invalid box dimensions.".into());
     }

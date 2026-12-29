@@ -31,6 +31,11 @@ pub(crate) fn sections(
                 ui.weak(name);
             }
             dropdown(ui, id, 218., RichText::new(names[*index]).strong(), |ui| {
+                if names.len() > 11 {
+                    ui.spacing_mut().interact_size.y = 24.;
+                    ui.spacing_mut().item_spacing.y = 2.;
+                    ui.spacing_mut().button_padding.y = 3.;
+                }
                 for (i, label) in names.iter().enumerate() {
                     if ui.selectable_value(index, i, *label).clicked() {
                         // Keyboard activation has no outside pointer click to dismiss the popup.

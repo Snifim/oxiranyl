@@ -112,6 +112,12 @@ ASSAY_FILES = (
     "native/src/research_data/development/assays/worksheet/input.rs",
     "native/src/research_data/development/assays/worksheet/display.rs",
     "native/src/research_data/development/assays/worksheet/tests.rs",
+    "docs/evidence-0110.md", "docs/bbb-0110-plan.md", "benchmarks/paired_110.py",
+    "benchmarks/paired-0110.json", "tests/check_lab_0110.py",
+    "native/src/research_data/development/fusion.rs",
+    "native/src/study/pocket_review.rs", "native/src/projects/overview.rs",
+    "chemflow/campaign.py", "native/src/navigation_routes.rs",
+    "native/src/study/protocol/sites.rs", "native/src/document/checks.rs",
 )
 
 
@@ -159,7 +165,7 @@ def check_assays(panels, retests, reference):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0106.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0110.json"))
     version = tomllib.loads((ROOT / "native/Cargo.toml").read_text(encoding="utf8"))["package"]["version"]
     require(claims.get("version") == version, "Outdated inventory")
     expected={"reproducibility","SAR","BBB","auxiliary","perfusion","assays","worksheet","poses","selection","sampling","release"}

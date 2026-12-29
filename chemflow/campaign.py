@@ -48,6 +48,68 @@ def saved_bbb(project, state, get):
     return dict(row,**summary,version="0.24")
 
 
+def contrast(rows, sar=None):
+    """Ordered state comparison. Only the project-wide adjudication may supply a point."""
+    import math
+    a, b = rows
+    descriptors = []
+    for key in ("molar_mass_g_mol", "clogp", "tpsa_A2", "formal_charge", "hbd", "hba",
+                "rotatable_bonds", "rings", "fractionCSP3"):
+        x, y = (s["properties"].get(key) for s in rows)
+        if all(type(v) in (int, float) and math.isfinite(v) for v in (x, y)):
+            descriptors.append(dict(key=key, a=x, b=y, delta=y-x))
+    result = dict(a=a["state"], b=b["state"], descriptors=descriptors, reasons=[],
+                  activity=None, transformation=None, scope=None,
+                  limits="B minus A. Descriptive measurements only. No error propagation or mechanism inferred.")
+    reasons = result["reasons"]
+    if any(s["warnings"] for s in rows):
+        reasons.append("Review chemistry warnings before comparing activity.")
+    if a["canonical"] == b["canonical"]:
+        reasons.append("The two records have the same chemical graph.")
+    if not sar:
+        reasons.append("Choose a reference measurement to compare activity.")
+        return result
+    result["scope"] = sar["scope"]
+    result["reference"] = sar["reference"]
+    if sar["scope"] == "compound" and a["compound"] == b["compound"]:
+        reasons.append("Two states of the same compound cannot supply two compound measurements.")
+    if sar["withheld"]:
+        reasons.append(sar["withheld"])
+    points = []
+    for label, state in zip("AB", rows):
+        sid = state["state"]
+        primary = {item["id"] for item in sar["ledger"] if item["state"] == sid
+                   and item["role"] == "primary" and item["scope"] == sar["scope"]}
+        matches = [r for r in sar["rows"] if r["state"] == sid and r["id"] in primary]
+        if len(primary) != 1 or len(matches) != 1:
+            reasons.append(f"{label} needs one eligible primary point. Check exclusions and replicates.")
+            continue
+        point = matches[0]
+        check(any(o["id"] == point["id"] and o["row"] == point["row"] for o in state["assays"])
+              and point["row"]["state"] == sid and research.potency(point["row"]) == point["y"],
+              "Series point lost its observation.")
+        points.append(point)
+    if reasons:
+        return result
+    x, y = points
+    ids = [x["id"], y["id"]]
+    delta = y["y"] - x["y"]
+    result["activity"] = dict(ids=ids, endpoint=sar["context"]["endpoint"],
+                              a=x["y"], b=y["y"], delta=delta,
+                              tenfold=research.tenfold(x["row"], y["row"]),
+                              readings=[research.measurement(r["row"]) for r in points])
+    # Existing structural pairs are sorted by potency, not the requested A/B order.
+    for item in sar.get("pairs", []):
+        if set(item["ids"]) == set(ids):
+            change = item["change"]
+            if change and item["ids"] != ids:
+                change = [change[0], change[2], change[1]]
+            result["transformation"] = dict(tanimoto=item["tanimoto"], change=change,
+                                             cliff=item["cliff"], ambiguous=item["ambiguous"])
+            break
+    return result
+
+
 def comparison(project, job, get):
     """Join exact stored observations and verified pose links without estimating affinity."""
     rows = []
@@ -77,6 +139,7 @@ def comparison(project, job, get):
     out = dict(schema="oxiranyl-series/1", project=project["id"], rev=project["rev"], states=rows,
                limits="Measurements retain material and scope. RMSD hits use geometry only. "
                       "Seeds and saved revisions are not independent systems. Scores do not establish affinity.")
+    sar = None
     if job.get("reference"):
         ref = pr.by_id(project["assays"],job["reference"])
         check(ref["row"]["state"] in job["states"], "Choose a selected reference state.")
@@ -85,6 +148,8 @@ def comparison(project, job, get):
         sar = analysis["sar"]
         out["sar"] = dict(context=sar["context"], scope=sar["scope"], withheld=sar["withheld"],
                           ledger=[r for r in sar["ledger"] if r["state"] in job["states"]])
+    if len(rows) == 2:
+        out["contrast"] = contrast(rows, sar)
     check(len(pr.encode(out).encode()) <= project_report.MAX_PROJECTION,
           "Series too large. Select fewer states.")
     return out

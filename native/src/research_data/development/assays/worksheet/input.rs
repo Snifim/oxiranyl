@@ -273,6 +273,11 @@ pub(super) fn parse(text: &str) -> Result<Review, Issue> {
     issues.sort_by_key(|i| i.line);
     runs.sort_by_key(|run| run.first);
     Ok(Review {
+        #[cfg(target_os = "macos")]
+        sha256: Some(crate::document::source_hash(text)),
+        #[cfg(not(target_os = "macos"))]
+        sha256: None,
+        bytes: text.len(),
         rows,
         excluded: count - runs.len(),
         excluded_lines,

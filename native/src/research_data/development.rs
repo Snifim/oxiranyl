@@ -5,6 +5,7 @@ mod balance;
 mod transfer;
 mod endpoints;
 mod assays;
+mod fusion;
 pub(crate) use assays::read_assay;
 
 const METHODS: [(&str, &str); 3] = [
@@ -20,6 +21,8 @@ pub(crate) struct Evidence {
     transfer: transfer::State,
     guide: endpoints::Guide,
     assays: assays::Comparison,
+    fusion_reference: usize,
+    fusion_class: usize,
     method: usize,
     choice: usize,
     high: bool,
@@ -267,7 +270,7 @@ fn intake_page(ui: &mut Ui, excluded:&mut u32, inflation:&mut u32) {
 
 fn readiness() -> &'static J {
     static R: OnceLock<J> = OnceLock::new();
-    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0106.json")))
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0110.json")))
 }
 
 fn roadmap_page(ui:&mut Ui) {
@@ -310,7 +313,7 @@ fn roadmap_page(ui:&mut Ui) {
     }
 }
 
-const PAGES: [&str; 12] = [
+const PAGES: [&str; 13] = [
     "BBB development",
     "Study limits",
     "logD controls",
@@ -323,12 +326,25 @@ const PAGES: [&str; 12] = [
     "ZINC-22 learning",
     "Endpoint guide",
     "Compare assays",
+    "Model errors",
 ];
 
 impl Evidence {
+    pub(crate) fn location(&self) -> usize {
+        self.page * 3 + if self.page == 11 { self.assays.view } else { 0 }
+    }
+    pub(crate) fn restore_location(&mut self, key:usize) {
+        if key/3 < PAGES.len() {
+            self.page=key/3;
+            if self.page == 11 { self.assays.view=key%3; }
+        }
+    }
     pub(crate) fn open_assays(&mut self, worksheet: bool) {
         self.page = 11;
         self.assays.open(worksheet);
+    }
+    pub(crate) fn check_worksheet(&mut self, data: Result<String,String>){
+        self.assays.check_report(data);
     }
     pub(crate) fn import_assay(&mut self, data: Result<String, String>) {
         self.assays.import(data);
@@ -344,6 +360,9 @@ impl Evidence {
             "comparisonPlan":include_str!("../../../docs/bbb-0100-plan.md"),
             "comparisonSelection":balance::selection(self.choice),
             "neuralDevelopment":balance::neural(),
+            "pairedDevelopment":fusion::data_result(),
+            "pairedPlan":include_str!("../../../docs/bbb-0110-plan.md"),
+            "pairedSelection":fusion::selection(self.fusion_reference,self.fusion_class),
             "brainExposure":transfer::exposure(), "coReportedExposure":transfer::review(), "representationLearning":transfer::learning(),
             "assayComparison":self.assays.packet(),
             "endpointGuide":self.guide.packet(), "perfusionAudit":endpoints::perfusion(),
@@ -389,6 +408,7 @@ impl Evidence {
             9 => self.transfer.models(ui),
             10 => self.guide.show(ui),
             11 => self.assays.show(ui),
+            12 => fusion::show(ui,&mut self.fusion_reference,&mut self.fusion_class),
             4 => intake_page(ui,&mut self.excluded_pct,&mut self.extra_design_pct),
             _ => inventory(ui),
         }
@@ -401,6 +421,20 @@ impl Evidence {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn restore_worksheet_and_model_pages_without_reimport() {
+        let mut d=Evidence::default();
+        d.open_assays(true);
+        let worksheet=d.location();
+        d.open_assays(false);
+        assert_ne!(d.location(),worksheet);
+        d.restore_location(worksheet);
+        assert_eq!((d.page,d.assays.view),(11,2));
+        d.restore_location(36);
+        assert_eq!(d.page,12);
+        d.restore_location(usize::MAX);
+        assert_eq!(d.page,12);
+    }
     #[test]
     fn evidence_packet_keeps_selection_separate_from_primary_and_models() {
         let d = Evidence {
@@ -494,6 +528,7 @@ mod tests {
                     "ZINC-22 learning",
                     "Endpoint guide",
                     "Compare assays",
+                    "Model errors",
                     "BBB development",
                 ] {
                     p.section(current,page, &mut draw);

@@ -2,6 +2,7 @@
 
 | Area | Start here | Boundary |
 |---|---|---|
+| Integrated lab work | [Guide](../docs/evidence-0110.md), [overview](../native/src/projects/overview.rs), [pair](../chemflow/campaign.py), [geometry](../native/src/study/pocket_review.rs), [paired BBB](../benchmarks/paired_110.py) | Exact chemical states, fixed receptor, development aggregates only |
 | Coordination | [Operating guide](COORDINATION.md), [local board](coordinate.py), [checks](../tests/check_coordination.py), [history](HISTORY-through-0103.md) | Main writes. Advisers respond through native messages. No approval authority. |
 | Operation | [README](../README.md), [Mac guide](../docs/structure-library.md), [desktop](../docs/native.md) | Public and synthetic development only |
 | Offline inspection | [CLI](../chemflow/__main__.py), [intake](../chemflow/intake.py), [reports](../chemflow/report.py) | Preserve original bytes, check layout, embed JSON |

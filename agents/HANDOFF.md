@@ -4,6 +4,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Current state
 
+* **0.110.0 (75)** · [Guide](../docs/evidence-0110.md) and [checks](../docs/roadmap-0110-spec.md). Routes 57 and 58 open model errors and the project overview. Research only. Paired comparison retained the negative result. Keep 0.24 primary, independent and scientific holds intact. The worksheet checks original bytes on Mac. No project schema change.
+
 * **0.106.0 (74)** · [Assay worksheet](../docs/evidence-0106.md) and [verification](../docs/roadmap-0106-spec.md). Route 56 opens page 11, worksheet view. In-memory CSV review and a separate numeric report. No private records or model changes. Distinct source IDs do not verify independence. Check the next prospective experiment against original protocols before seeking new scientific approval. No release or scientific promotion.
 
 * [Original assay trace](../docs/assay-arms.md) after the installed 0.105.0 build at `3e1ad61`. All 12 publication records were reconciled. Only one of 28 observations inherits a complete directional check. No fully documented pair among 17 links. Keep the differing abstract value and the raw versus corrected tie unresolved. No eligibility or installation changes. Start with the [audit scope](../docs/roadmap-assay-arms.md) before any new approvals.

@@ -419,13 +419,14 @@ fn withheld_reference_has_priority_over_context() {
     assert!(sar_heading(&J::Null).is_none());
 }
 
-fn series(ui: &mut Ui, r: &J, job: &mut J, status: &mut String) {
+pub(super) fn series(ui: &mut Ui, r: &J, job: &mut J, status: &mut String) {
     ui.add_space(8.);
     ui.horizontal_wrapped(|ui| {
         ui.heading(format!("Series · revision {}", r["rev"]));
         export(ui, status, "series-evidence", r);
     });
     ui.weak(val(&r["limits"]));
+    overview::contrast(ui,&r["contrast"]);
     if let Some(heading) = sar_heading(&r["sar"]) {
         ui.label(heading);
     }

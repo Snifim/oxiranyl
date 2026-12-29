@@ -253,12 +253,38 @@ impl Sheet {
         if let Some(Ok(review)) = &mut self.state {
             ui.horizontal_wrapped(|ui| {
                 export = ui.button("Export worksheet…").clicked();
+                if let Some(hash) = &review.sha256 {
+                    if ui.button("Check report…").clicked() {
+                        crate::dialogs::pick(&["json"], 2_000_000, |app, data| {
+                            app.dashboard
+                                .evidence
+                                .check_worksheet(data.map(|(_, text)| text));
+                        });
+                    }
+                    if ui.button("Copy source hash").clicked() {
+                        ui.ctx().copy_text(hash.clone());
+                        self.notice = "Copied CSV SHA-256.".into();
+                    }
+                    small(
+                        ui,
+                        &format!("{} bytes · SHA-256 {}…", review.bytes, &hash[..12]),
+                    );
+                } else {
+                    small(
+                        ui,
+                        "Source hash unavailable · report verification requires macOS.",
+                    );
+                }
                 small(
                     ui,
                     "JSON · All usable pairs and exclusions by line, without source labels",
                 );
             });
+            let selection = review.selected;
             review.show(ui, &mut self.expanded);
+            if review.selected != selection {
+                self.notice.clear();
+            }
             if export {
                 self.notice = save(
                     "assay-worksheet.json",

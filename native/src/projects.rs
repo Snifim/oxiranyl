@@ -5,6 +5,7 @@ mod research;
 mod backups;
 mod study_report;
 mod campaign;
+mod overview;
 use std::sync::mpsc;
 
 #[derive(Default)]
@@ -15,6 +16,7 @@ pub(crate) struct Projects {
     backups: backups::Registry,
     study_reply: J,
     campaign: campaign::Campaign,
+    overview: overview::Desk,
     cancel: Option<jobs::Cancel>,
     confirm: J,
     manage: bool,
@@ -155,6 +157,7 @@ impl Projects {
             self.page=page;
         }
     }
+    pub(crate) fn current_page(&self) -> usize {self.page}
     pub(crate) fn compounds(&mut self) {
         self.page = 0;
     }
@@ -191,10 +194,13 @@ impl Projects {
             "analysis" | "report" | "study_report" | "export" | "preview" | "campaign_plan" | "campaign_run" | "series_report"
         )
         .then(|| cancel.clone());
+        let overview=(self.page==9 && job["op"]=="series_report").then(||json!({
+            "project":job["project"],"rev":job["rev"],"states":job["states"],"reference":job["reference"]}));
         self.status = "Working locally…".into();
         std::thread::spawn(move || {
             let preview = (job["op"] == "preview").then(|| job.clone());
             let reply = jobs::invoke_task(job, None, cancel).map(|mut value| {
+                if let Some(request)=overview {value["overviewRequest"]=request;}
                 if let Some(request) = preview {
                     value["request"] = request;
                 }
@@ -207,6 +213,7 @@ impl Projects {
     fn choose(&mut self, id: &str) {
         self.study_reply = J::Null;
         self.research = Default::default();
+        self.overview=Default::default();
         self.selected = id.into();
         let s = list(&self.data["current"]["states"])
             .iter()
@@ -244,6 +251,12 @@ impl Projects {
             } else {
                 self.study_reply = J::Null;
                 self.status = "Study selection changed. Check the links again.".into();
+            }
+            return;
+        }
+        if op=="series_report" && r["overviewRequest"].is_object() {
+            if !self.overview.accept(&self.data["current"],&self.selected,&r["overviewRequest"],r["series"].clone()) {
+                self.status="Selection changed. Compare the current states again.".into();
             }
             return;
         }
@@ -295,6 +308,7 @@ impl Projects {
             self.search.clear();
         }
         if changed || self.data["current"]["rev"] != r["current"]["rev"] {
+            self.overview=Default::default();
             self.recovery = J::Null;
             self.study_reply = J::Null;
             self.research = Default::default();
@@ -440,7 +454,7 @@ impl Projects {
         });
         appearance::sections(ui, "project_section", "Project view", &mut self.page, &[
             "Compounds","Compare","Studies","Measurements","Project & history",
-            "SAR","Ionization","BBB forms","Series study",
+            "SAR","Ionization","BBB forms","Series study","Research overview",
         ]);
         ui.add_space(8.);
         if self.page == 8 {
@@ -525,7 +539,7 @@ impl Projects {
         }
         let mut choice = None;
         let query = self.browser(ui, &mut choice, &mut job);
-        if let Some(id) = choice {
+        if let Some(id) = choice.filter(|id| *id != self.selected) {
             self.choose(&id);
         }
         let p = &self.data["current"];
@@ -550,6 +564,10 @@ impl Projects {
             }
         });
         let writable = p["archived"] != true;
+        if self.page == 9 {
+            self.overview.show(ui,p,s,&mut self.page,&mut job,&mut self.status);
+            return job;
+        }
         if self.page >= 5 {
             self.research.show(ui, p, s, self.page, &mut job);
             if let Some(id) = job["select_state"].as_str() {
@@ -564,6 +582,7 @@ impl Projects {
         match self.page {
             0 => {
                 ui.horizontal_wrapped(|ui| {
+                    if ui.button("Research overview").clicked() {self.page=9;}
                     for (label, dest) in [
                         ("Workspace", "workspace"),
                         ("Properties", "properties"),

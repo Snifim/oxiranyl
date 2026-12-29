@@ -7,6 +7,7 @@ mod receptor;
 mod subunits;
 pub(crate) mod ensemble;
 mod box_tools;
+mod pocket_review;
 pub(crate) use protocol::dashboard;
 
 // Inclusive on-disk UTF-8 limit shared with chemflow.study_plan.ARCHIVE_BYTES.
@@ -59,6 +60,10 @@ pub struct Wizard {
     model_count: usize,
     #[serde(skip)]
     pub preview: variant::Editor,
+    #[serde(skip)]
+    suggestions: Option<pocket_review::Suggestions>,
+    #[serde(skip)]
+    edit_trace:J,
     #[serde(skip)]
     pub edit_atom: usize,
     #[serde(skip)]
@@ -363,6 +368,7 @@ impl App {
                 });
                 if self.system==4 && self.tab==0 && self.study.page==4 && matches {
                     self.study.confirm_variant=false;
+                    self.study.edit_trace=pocket_review::trace(&self.jobs.custom["model"],&data).unwrap_or(J::Null);
                     self.study.preview.ready(data,&self.jobs.status);
                     self.study.preview.play_from_pose();
                     self.study.edit_visible=false;
@@ -738,6 +744,7 @@ impl App {
 
     fn box_page(&mut self, ui: &mut Ui) {
         ui.strong("Search region");
+        self.suggest_sites(ui);
         self.guided_sites(ui);
         self.site_controls(ui);
         if self.study.chain_preview().is_some() {
@@ -870,6 +877,7 @@ impl App {
             ui.label(format!("Atom {}   ·   {} → {}",self.study.edit_atom+1,p["before"].as_str().unwrap(),p["element"].as_str().unwrap()));
             ui.label(format!("{} → {}",p["sourceFormula"].as_str().unwrap(),p["formula"].as_str().unwrap()));
             small(ui,"Isolated MMFF94 relaxation · fixed receptor display. Contact distances follow the edit. No protein forces or physical time.");
+            pocket_review::display(ui,&self.study.edit_trace,self.study.preview.frame);
             if ui.button("Save variant MOL…").clicked(){
                 self.jobs.status=save("ligand-variant.mol",p["block"].as_str().unwrap().as_bytes());
             }
@@ -881,7 +889,7 @@ impl App {
             if ui.button("Save edit record…").on_hover_text("Parent identifiers, atom mapping, variant MOL hash and minimization details").clicked() {
                 let record = json!({"schema":"oxiranyl-pose-edit/1", "parent":p["binding"],
                     "parentRun":r["poses"][self.pose]["run"], "parentRank":r["poses"][self.pose]["rank"],
-                    "parentSmiles":r["smiles"],"variantSmiles":p["smiles"],"variantMOLSHA256":p["blockSHA256"],
+                    "editedAtomTrace":self.study.edit_trace,"parentSmiles":r["smiles"],"variantSmiles":p["smiles"],"variantMOLSHA256":p["blockSHA256"],
                     "matchingRecordAtom":p["sourceAtom"],"preparedAtom":p["preparedAtom"],
                     "indexing":"Pose, record and atom indices start at zero. Equivalent matches have no unique record atom.",
                     "before":p["before"],"after":p["element"],"rdkit":p["rdkit"],"method":p["method"],

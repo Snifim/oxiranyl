@@ -194,6 +194,8 @@ impl Run {
 
 #[derive(Debug)]
 struct Review {
+    sha256: Option<String>,
+    bytes: usize,
     rows: usize,
     excluded: usize,
     excluded_lines: Vec<Vec<usize>>,
@@ -217,7 +219,7 @@ impl Review {
             json!({"firstLines":[a.first,b.first],"matchedAsDeclared":reasons.is_empty(),
                   "reasons":reasons,"differenceMeanER_BMinusA":reasons.is_empty().then(|| b.mean_difference(a))})
         });
-        json!({"schema":"oxiranyl-directional-assays/1","inputRows":self.rows,
+        json!({"schema":"oxiranyl-directional-assays/2","sourceSHA256":self.sha256,"sourceBytes":self.bytes,"inputRows":self.rows,
             "usableExperiments":self.runs.len(),"excludedExperiments":self.excluded,
             "excludedExperimentLines":self.excluded_lines, "issues":self.issues,"comparison":comparison,"pappUnit":"10^-6 cm/s",
             "runs":self.runs.iter().map(Run::report).collect::<Vec<_>>(),
@@ -233,7 +235,57 @@ pub(super) struct Sheet {
     expanded: std::collections::BTreeSet<usize>,
 }
 
+impl Review {
+    fn check(&self, text: &str) -> &'static str {
+        let Some(hash) = &self.sha256 else {
+            return "Unverified · source hashing unavailable.";
+        };
+        let Ok(mut report) = serde_json::from_str::<J>(text) else {
+            return "Unverified · unreadable worksheet report.";
+        };
+        if report["schema"] != "oxiranyl-directional-assays/2"
+            || !report["sourceSHA256"].is_string()
+        {
+            return "Unverified · use a worksheet export with a CSV digest.";
+        }
+        if report["sourceSHA256"] != *hash || report["sourceBytes"] != self.bytes {
+            return "Source differs · check the exact CSV, including line endings.";
+        }
+        // Accept only native serialized exports. A second copy of a field in the
+        // supplied JSON must not be silently overwritten by the parser.
+        if serde_json::to_vec_pretty(&report).ok().as_deref() != Some(text.as_bytes()) {
+            return "Unverified · choose the original, unmodified JSON export.";
+        }
+        let stamp = &report["exportedBy"];
+        let present = |k: &str| stamp[k].as_str().is_some_and(|s| !s.trim().is_empty());
+        if !["application", "build", "buildDateUTC", "gitCommit"]
+            .iter()
+            .all(|k| present(k))
+            || !stamp["dirty"].is_boolean()
+        {
+            return "Unverified · exporter metadata missing or malformed.";
+        }
+        report.as_object_mut().unwrap().remove("exportedBy");
+        if report == self.report() {
+            "CSV and current results match · exporter identity and experimental validity are unchecked."
+        } else {
+            "CSV matches · selected experiments or reported results differ."
+        }
+    }
+}
+
 impl Sheet {
+    pub(super) fn check_report(&mut self, data: Result<String, String>) {
+        let Some(Ok(review)) = &self.state else {
+            return;
+        };
+        self.notice = match data {
+            Ok(text) => review.check(&text),
+            Err(_) => "Unverified · choose a local worksheet JSON up to 2 MB.",
+        }
+        .into();
+    }
+
     pub(super) fn import(&mut self, data: Result<String, String>) {
         self.notice.clear();
         self.expanded.clear();

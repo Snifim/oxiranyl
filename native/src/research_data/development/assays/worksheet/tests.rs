@@ -191,10 +191,14 @@ fn csv_shape_and_encoding_are_bounded() {
         "\u{feff}{}",
         EXAMPLE.replace("RunA", "\"RunA\"").replace('\n', "\r\n")
     );
-    assert_eq!(
-        input::parse(&quoted).unwrap().report(),
-        input::parse(EXAMPLE).unwrap().report()
-    );
+    let mut encoded = input::parse(&quoted).unwrap().report();
+    let mut original = input::parse(EXAMPLE).unwrap().report();
+    assert_ne!(encoded["sourceBytes"], original["sourceBytes"]);
+    for key in ["sourceBytes", "sourceSHA256"] {
+        encoded.as_object_mut().unwrap().remove(key);
+        original.as_object_mut().unwrap().remove(key);
+    }
+    assert_eq!(encoded, original);
     for bad in [
         String::new(),
         part(0),
@@ -404,4 +408,52 @@ fn excluded_lines_are_keyboard_accessible_and_reset_on_import() {
             }
         }
     }
+}
+#[cfg(target_os = "macos")]
+#[test]
+fn source_and_result_checks_are_separate() {
+    assert_eq!(
+        crate::document::source_hash("abc"),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    let mut r = input::parse(EXAMPLE).unwrap();
+    let original = String::from_utf8(provenance::export(&r.report())).unwrap();
+    assert!(r
+        .check(&original)
+        .starts_with("CSV and current results match"));
+    assert!(!original.contains("Lab1"));
+    for s in [
+        EXAMPLE.replace("Method1", "Method2"),
+        format!("\u{feff}{EXAMPLE}"),
+        EXAMPLE.replace('\n', "\r\n"),
+    ] {
+        let alt = input::parse(&s).unwrap();
+        assert_eq!(alt.report()["runs"], r.report()["runs"]);
+        assert!(alt.check(&original).starts_with("Source differs"));
+    }
+    let mut unbound: J = serde_json::from_str(&original).unwrap();
+    unbound["exportedBy"] = json!({});
+    assert!(r
+        .check(&serde_json::to_string_pretty(&unbound).unwrap())
+        .contains("exporter metadata"));
+    let mut forged = r.report();
+    forged["runs"][0]["pairs"][0]["ab"] = json!("0");
+    assert!(r
+        .check(&String::from_utf8(provenance::export(&forged)).unwrap())
+        .starts_with("CSV matches ·"));
+    assert!(r.check("{}").starts_with("Unverified"));
+    assert!(r
+        .check(&original.replace("assays/2", "assays/1"))
+        .starts_with("Unverified"));
+    assert!(r
+        .check(&original.replacen('{', "{\"inputRows\":0,", 1))
+        .starts_with("Unverified"));
+    r.selected = [1, 0];
+    assert!(r.check(&original).starts_with("CSV matches ·"));
+    let mut sheet = Sheet::default();
+    sheet.import(Ok(EXAMPLE.into()));
+    sheet.check_report(Ok(original));
+    assert!(!sheet.notice.is_empty());
+    sheet.import(Ok("bad".into()));
+    assert!(sheet.notice.is_empty());
 }

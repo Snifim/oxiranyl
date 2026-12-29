@@ -88,11 +88,14 @@ impl Desk {
             ui.label(format!("{} BBB reports · {} docking studies · {} MD records",n("bbb"),n("study"),n("evidence")));
             small(ui,"Counts include saved revisions. Open Studies to check pose links and incomplete runs.");
             ui.horizontal_wrapped(|ui|{
-                for (name,destination) in [("Structure",0),("Measurements",3),("Studies",2),("Compare series",5),("BBB forms",7)] {
+                for (name,destination) in [("Structure",0),("Measurements",3),("Studies",2),("Open SAR",5),("BBB forms",7)] {
                     if ui.button(name).clicked(){*page=destination;}
                 }
             });
             ui.horizontal_wrapped(|ui|{
+                if ui.button("Inspect this state").clicked(){
+                    *job=json!({"op":"draft_series","states":[id],"reference":""});
+                }
                 for (name,destination) in [("Open in Workspace","workspace"),("Review BBB","bbb"),("Set up docking","docking")] {
                     if ui.button(name).clicked(){*job=json!({"op":"open","state":id,"destination":destination});}
                 }
@@ -174,6 +177,11 @@ impl Desk {
         }
         small(ui,"Rechecks the project-wide measurement ledger and saved study links. No new docking or prediction.");
         if !self.series.is_null() {
+            if p["archived"] != true && ui.button("Plan a study with A and B").clicked() {
+                *job = self.selection(p, id);
+                job["op"] = "draft_series".into();
+            }
+            small(ui,"A new draft keeps this order and assay. Choose your receptor and review the site before any searches.");
             campaign::series(ui, &self.series, job, status);
         }
     }
@@ -309,10 +317,30 @@ fn reselecting_the_same_state_preserves_a_completed_pair() {
             assert!(view.draw(ui, None, false).is_null());
         });
         assert_eq!(view.overview.reference, "m");
+        panel.click("Plan a study with A and B", |ui| {
+            assert!(view.draw(ui, None, false).is_null());
+        });
+        assert_eq!(view.page, 8);
+        let draft = view.campaign.inspect();
+        assert_eq!(draft["states"], json!(["alpha", "bravo"]));
+        assert_eq!(draft["reference"], "m");
+        assert_eq!(draft["templates"], json!([]));
+        assert!(draft["confirmed"].is_null());
+        view.page = 9;
         panel.click("Second  ·  #2", |ui| {
             assert!(view.draw(ui, None, false).is_null());
         });
         assert!(view.overview.series.is_null());
         assert!(view.overview.partner.is_empty());
+        let mut single = J::Null;
+        panel.click("Inspect this state", |ui| {
+            let request = view.draw(ui, None, false);
+            if !request.is_null() {
+                single = request;
+            }
+        });
+        assert_eq!(single["states"], json!(["bravo"]));
+        assert_eq!(single["op"], "series_report");
+        assert_eq!(single["reference"], "");
     }
 }

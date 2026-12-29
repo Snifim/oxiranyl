@@ -5,6 +5,7 @@ mod research;
 mod backups;
 mod study_report;
 mod campaign;
+mod evidence;
 mod overview;
 use std::sync::mpsc;
 
@@ -49,6 +50,13 @@ fn number(v: &J) -> String {
     } else {
         v.as_f64().map_or("—".into(), |n| format!("{n:.3}"))
     }
+}
+fn pose_identity(r:&J) -> Option<String> {
+    let origin=&r["poseSource"];
+    if r["op"]!="pose" || !origin.is_object() {return None;}
+    let state=list(&r["current"]["states"]).iter().find(|s|s["id"]==origin["state"])?;
+    Some(format!("{}   ·   State {}\nStudy {}\nStart {}   ·   Run {}   ·   Pose {}",
+        val(&state["name"]),val(&origin["state"]),val(&origin["study"]),origin["start"],origin["run"],origin["rank"]))
 }
 fn short(v: &J) -> String {
     val(v).chars().take(8).collect()
@@ -199,8 +207,10 @@ impl Projects {
         self.status = "Working locally…".into();
         std::thread::spawn(move || {
             let preview = (job["op"] == "preview").then(|| job.clone());
+            let submitted = matches!(val(&job["op"]), "campaign_plan" | "series_report" | "pose").then(||job.clone());
             let reply = jobs::invoke_task(job, None, cancel).map(|mut value| {
                 if let Some(request)=overview {value["overviewRequest"]=request;}
+                if let Some(request)=submitted {value["submittedDraft"]=request;}
                 if let Some(request) = preview {
                     value["request"] = request;
                 }
@@ -261,7 +271,9 @@ impl Projects {
             return;
         }
         if matches!(op.as_str(), "series_report" | "campaign_plan") {
-            self.campaign.accept(&self.data["current"], r);
+            if !self.campaign.accept(&self.data["current"], r) {
+                self.status="Draft or selection changed. Review the current inputs again.".into();
+            }
             return;
         }
         if op == "analysis" {
@@ -272,6 +284,24 @@ impl Projects {
             self.preview = r;
             self.status = "Check all rows before saving.".into();
             return;
+        }
+        if op == "pose" {
+            let req=&r["submittedDraft"];
+            let src=&r["poseSource"];
+            let current=&self.data["current"];
+            if req["op"]!="pose" || ["id","state","pose"].iter().any(|k|!req[*k].is_string())
+                || req["project"]!=current["id"] || req["rev"]!=current["rev"]
+                || r["current"]["id"]!=current["id"] || r["current"]["rev"]!=current["rev"]
+                || src["state"]!=req["state"] || src["study"]!=req["id"]
+                || req["pose"]!=r["pose"] || r["selected"]!=src["state"]
+                || !list(&current["results"]).iter().any(|a|a["id"]==src["study"] &&
+                    a["state"]==src["state"] && a["summary"]["archive"]==src["archive"]
+                    && list(&a["summary"]["poses"]).iter().any(|p|p["id"]==req["pose"] &&
+                    p["rank"]==src["rank"] && p["run"]==src["run"])) {
+                self.pending=J::Null;
+                self.status="Pose or project changed. Reopen the saved study.".into();
+                return;
+            }
         }
         if op == "open" || op == "pose" || op == "resolve" {
             self.pending = r;
@@ -566,6 +596,13 @@ impl Projects {
         let writable = p["archived"] != true;
         if self.page == 9 {
             self.overview.show(ui,p,s,&mut self.page,&mut job,&mut self.status);
+            if job["op"]=="draft_series" {
+                self.campaign.from_selection(&job);
+                self.page=8;
+                job=if list(&job["states"]).len()==1 {
+                    self.campaign.inspect()
+                } else {J::Null};
+            }
             return job;
         }
         if self.page >= 5 {
@@ -1391,6 +1428,9 @@ impl App {
             }else{
                 ui.heading("Open saved docking pose?");
                 ui.label(format!("Project {} · {}",val(&r["current"]["name"]),if r["op"]=="resolve"{"Matching batch required"}else{val(&r["pose"])}));
+                if let Some(summary)=pose_identity(r) {
+                    ui.label(summary);
+                }
                 ui.label("This replaces the active docking setup and unsaved results. Saved studies and trajectories stay intact.");
             }
             if busy{ui.label("Finish the current job or apply or discard pending edits first.");}
@@ -1446,6 +1486,17 @@ impl App {
             };
         } else {
             let a: J = serde_json::from_str(val(&r["archive"])).map_err(|_| "Invalid archive")?;
+            if r["op"]=="pose" {
+                let source=&r["poseSource"];
+                if pose_identity(r).is_none() || source["state"]!=r["selected"]
+                    || source["archive"]!=a["archiveSHA256"]
+                    || source["start"].as_u64()!=Some(a["review"]["embeddingSeed"].as_u64().unwrap_or(1700))
+                    || !list(&r["current"]["results"]).iter().any(|item| item["id"]==source["study"]
+                        && item["state"]==source["state"] && item["summary"]["archive"]==source["archive"])
+                    || !list(&a["poses"]).iter().any(|p|p["id"]==r["pose"] && p["rank"]==source["rank"] && p["run"]==source["run"]) {
+                    return Err("Pose identity changed. Reopen the verified study.".into());
+                }
+            }
             let pose = if r["op"] == "resolve" {
                 self.motion.solvent.project_pose(&a)?
             } else {
@@ -1482,6 +1533,21 @@ mod tests {
             {"id":"bravo","name":"State B","filename":"sample.sdf","binding":{"record":1},"canonical":"CO","properties":{"formula":"CH4O"}}
         ],"results":[],"assays":[]}}));
         view
+    }
+    #[test]
+    fn matching_pose_numbers_are_bound_to_the_requested_archive() {
+        let mut view=fixture();
+        let p=&mut view.data["current"];
+        p["results"]=json!([{"id":"study2","state":"alpha","summary":{"archive":"b","poses":[{"id":"1.2","run":1,"rank":2}]}}]);
+        let mut reply=json!({"op":"pose","selected":"alpha","current":p,"pose":"1.2",
+            "poseSource":{"state":"alpha","study":"study2","archive":"b","start":1704,"run":1,"rank":2},
+            "submittedDraft":{"op":"pose","project":"p","rev":1,"id":"study2","state":"alpha","pose":"1.2"}});
+        view.accept(reply.clone());
+        let info=pose_identity(&view.pending).unwrap();
+        for label in ["State A","study2","1704","Run 1","Pose 2"] {assert!(info.contains(label));}
+        reply["submittedDraft"]["id"]="study1".into();
+        view.accept(reply);
+        assert!(view.pending.is_null());
     }
     #[test]
     fn registry_actions_follow_exact_selection_at_both_widths() {

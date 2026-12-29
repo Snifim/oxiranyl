@@ -3,6 +3,7 @@ import signal
 
 from . import project_assays, project_links, project_report, projects as pr, research
 from .project_assays import check
+from . import series_evidence
 
 
 def selection(items, ids, limit):
@@ -45,7 +46,8 @@ def saved_bbb(project, state, get):
         check(pr.encode(summary)==pr.encode(item["summary"]), "Changed BBB result.")
     except (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError, RuntimeError):
         return dict(row,status="Evidence withheld",reason="Latest report failed verification.")
-    return dict(row,**summary,version="0.24")
+    return dict(row,**summary,version="0.24", sourceParent=payload["overlap"]["sourceParent"],
+                domainThreshold=payload["policy"]["domainThreshold"])
 
 
 def contrast(rows, sar=None):
@@ -114,14 +116,23 @@ def comparison(project, job, get):
     """Join exact stored observations and verified pose links without estimating affinity."""
     rows = []
     remaining = project_report.MAX_PROJECTION
+    geometry = []
     for state in selection(project["states"], job["states"], 12):
         r = project_report.build(project, state, get)
         r.update(parent=state["parent"], compound=state["compound"], canonical=state["canonical"], properties=state["properties"],
                  warnings=state["warnings"], assays=assays(project,state), bbb=saved_bbb(project,state,get))
+        # Bound quadratic comparisons independently of the serialized report limit.
+        compatible = len(r["archives"]) <= 24
+        starts = []
         for a in r["archives"]:
             item = pr.by_id(project["results"], a["id"])
             raw = archive_data(project,item,get)
             review, ana = raw["review"], raw["analysis"]
+            if not compatible:
+                a["comparisonHold"]="Over 24 saved archives. Geometric comparisons withheld as a group."
+            starts.append(series_evidence.collect(a,raw) if compatible else None)
+            a["referenceSHA256"]=(review.get("reference") or {}).get("sha256")
+            a["coordinateReview"]=review.get("coordinateReview")
             a.update(embeddingSeed=review.get("embeddingSeed",1700),
                      preparation=review["ligandPDBQTSHA256"], atomMapUnique=review["sourceMap"]["unique"],
                      search=review["searchSHA256"], settings=review["settings"],
@@ -136,6 +147,7 @@ def comparison(project, job, get):
         remaining -= len(pr.encode(r).encode())
         check(remaining >= 0, "Series too large. Select fewer states.")
         rows.append(r)
+        geometry.append(starts)
     out = dict(schema="oxiranyl-series/1", project=project["id"], rev=project["rev"], states=rows,
                limits="Measurements retain material and scope. RMSD hits use geometry only. "
                       "Seeds and saved revisions are not independent systems. Scores do not establish affinity.")
@@ -150,6 +162,11 @@ def comparison(project, job, get):
                           ledger=[r for r in sar["ledger"] if r["state"] in job["states"]])
     if len(rows) == 2:
         out["contrast"] = contrast(rows, sar)
+    for state,starts in zip(rows,geometry,strict=True):
+        state["evidence"]=series_evidence.summarize(state,starts,out.get("sar"))
+    out["reference"]=job.get("reference") or ""
+    from .series_print import render
+    out["html"]=render(out)
     check(len(pr.encode(out).encode()) <= project_report.MAX_PROJECTION,
           "Series too large. Select fewer states.")
     return out
@@ -163,14 +180,41 @@ def prepare(project, job, get, tasks):
     templates = selection(project["results"],job["templates"],4)
     count = job["starts"]
     check(type(count) is int and 1<=count<=3, "Use one to three embedding seeds.")
+    policy=job.get("startPolicy","sequential")
+    check(policy in ("sequential","ring") and (policy!="ring" or count==3),
+          "Choose three starts for a ring survey.")
     opts = settings(job["settings"])
     cells = len(states)*len(templates)*count
     check(cells<=12 and cells*opts["runs"]<=36, "Limit each campaign to 12 combinations and 36 searches.")
     report = dict(schema="oxiranyl-campaign/1",project=project["id"],rev=project["rev"],
-                  settings=opts, states=[], templates=[], cells=[])
+                  settings=opts, states=[], templates=[], cells=[], startPolicy=policy, surveys=[],
+                  reference=job.get("reference") or "")
+    if report["reference"]:
+        check(pr.by_id(project["assays"],report["reference"])["row"]["state"] in job["states"],
+              "Measurement context changed.")
+    choices={}
+    planned={}
+    def select(state):
+        if policy=="sequential":
+            return [dict(seed=s,method="Sequential") for s in range(1700,1700+count)]
+        b=state["binding"]
+        try:
+            survey=process(dict(action="study_starts",ligand=get(b["sourceSHA256"]),
+                        record=b["record"],suffix=b["suffix"],request=1))
+        except ValueError as exc:
+            return [dict(seed=None,method=m,reason=str(exc)[:200])
+                    for m in ("Default","Low energy","Ring diversity")]
+        check(survey["source"]==b["sourceSHA256"] and survey["record"]==b["record"]
+              and survey["suffix"]==b["suffix"],"Survey source changed.")
+        report["surveys"].append(dict(state=state["id"],**survey))
+        pool={x["seed"]:x for x in survey["pool"]}
+        return [dict(pool[s],method=m) for s,m in zip(survey["selected"],
+                    ("Default","Low energy","Ring diversity"),strict=True)]
     saved = {}
+    completed=set()
     for state in states:
         project_report.check_source(state,get)
+        choices[state["id"]]=select(state)
         report["states"].append(dict(origin=project_links.origin(project,state),
             label=state["name"], canonical=state["canonical"], warnings=state["warnings"],
             observations=[a["id"] for a in assays(project,state)]))
@@ -178,7 +222,8 @@ def prepare(project, job, get, tasks):
         if item["kind"]=="study" and item["state"] in job["states"]:
             d = archive_data(project,item,get)
             if all(a["status"]=="complete" for a in d["attempts"]):
-                saved[item["state"],d["review"]["review"]] = item["id"]
+                completed.add(d["review"]["searchSHA256"])
+                saved.setdefault((item["state"],d["review"]["searchSHA256"]),[]).append(item["id"])
     seen = set()
     size = 0
     for item in templates:
@@ -198,6 +243,7 @@ def prepare(project, job, get, tasks):
         report["templates"].append(dict(id=item["id"], archive=d["archiveSHA256"], box=p["center"],
             side=p["size"], receptor=p["receptorSHA256"], scope=scope, excluded=p["excluded"],
             site=p["site"],anchor=p["anchor"],atomIndex=p.get("atomIndex"),
+            coordinateReview=p.get("coordinateReview"),
             component=d["model"]["components"][p["anchor"]] if p["site"]=="component" else None))
         size += sum(len(files[k].encode()) for k in ("coordinates","receptor"))
         for state in states:
@@ -205,9 +251,14 @@ def prepare(project, job, get, tasks):
             text = get(b["sourceSHA256"])
             size += len(text.encode())
             check(size<=96_000_000, "Campaign inputs exceed 96 MB. Use smaller batches.")
-            for seed in range(1700,1700+count):
-                cell = dict(template=item["id"], state=state["id"], embeddingSeed=seed)
+            for choice in choices[state["id"]]:
+                seed=choice["seed"]
+                cell = dict(template=item["id"], state=state["id"], embeddingSeed=seed,
+                            choice=choice,slot=len(report["cells"])+1)
                 report["cells"].append(cell)
+                if seed is None:
+                    cell.update(status="Blocked",reason=choice["reason"])
+                    continue
                 draft = dict(common,action="study_review", ligand=text,record=b["record"],
                              suffix=b["suffix"],embeddingSeed=seed)
                 try:
@@ -219,16 +270,38 @@ def prepare(project, job, get, tasks):
                       review["modelSHA256"]==p["modelSHA256"], "Receptor changed. Review it again.")
                 cell.update(review=review["review"],formula=review["formula"],charge=review["charge"],
                             mapped=review["sourceMap"]["unique"],prepared=review["ligandPDBQTSHA256"])
-                prior = saved.get((state["id"],cell["review"]))
+                fingerprint=review["searchSHA256"]
+                cell.update(search=fingerprint,receptor=review["receptorSHA256"],
+                            schedule=pr.digest(pr.encode(review["runs"])))
+                prior=saved.get((state["id"],fingerprint),[])
                 if prior:
-                    cell.update(status="Saved",result=prior)
+                    cell.update(status="Saved",results=prior)
+                    if len(prior)==1:
+                        cell["result"]=prior[0]
+                elif fingerprint in completed:
+                    cell.update(status="Duplicate",reason="Same engine input already saved for a different selected state. No evidence transferred.")
+                elif fingerprint in planned:
+                    cell.update(status="Duplicate",reason=f"Same engine input as slot {planned[fingerprint]}.")
                 else:
+                    planned[fingerprint]=cell["slot"]
                     cell.update(status="Ready")
                     if tasks is not None:
                         tasks.append((cell, draft))
     report["searches"] = opts["runs"]*sum(c["status"]=="Ready" for c in report["cells"])
     report["review"] = pr.digest(pr.encode(report))
     return report
+
+
+def checked_output(cell,result):
+    text=pr.encode(result)
+    _,_,verified=pr.read_archive(text)
+    plan=verified["review"]
+    check(plan["review"]==cell["review"] and plan["searchSHA256"]==cell["search"]
+          and plan["ligandPDBQTSHA256"]==cell["prepared"] and plan["receptorSHA256"]==cell["receptor"]
+          and plan.get("embeddingSeed",1700)==cell["embeddingSeed"]
+          and pr.digest(pr.encode(plan["runs"]))==cell["schedule"],
+          "Campaign output differs from the reviewed slot. Attachment stopped.")
+    return text
 
 
 def run(job, root):
@@ -255,7 +328,7 @@ def run(job, root):
             if any(a["status"]=="cancelled" or a["status"]=="skipped" for a in result["attempts"]):
                 stopped = True
             saved = pr.dispatch(dict(op="attach",project=pid,rev=rev,target=cell["state"],
-                                     text=pr.encode(result)),root)
+                                     text=checked_output(cell,result)),root)
             rev = saved["current"]["rev"]
             row.update(status=result["status"], archive=result["archiveSHA256"],
                        attempts=[{k:a[k] for k in ("status","count","run","seed","error")}

@@ -66,6 +66,8 @@ def topology(raw, n):
             pairs.extend(zip(items[::2],items[1::2]))
         if line.startswith(("ATOM  ","HETATM")):
             atoms.append([int(line[6:11]),line[12:16].strip(),line.split()[-1]])
+    check(not any(a[2].startswith("G") and a[2][1:].isdigit() for a in atoms),
+          "Ring-opening pseudoatoms cannot be mapped to this ligand. This study requires a supported closed-ring preparation.")
     lookup = dict(pairs)
     serials = [a[0] for a in atoms]
     heavy = [a[0] for a in atoms if a[2] not in ("HD","HS","H")]

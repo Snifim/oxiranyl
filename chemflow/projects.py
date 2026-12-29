@@ -480,9 +480,16 @@ def store(db, job, before_upgrade=None, tasks=None):
         check(row and digest(row[0]) == key, "Missing or corrupt source. Recover from a portable copy.")
         return row[0]
 
-    def checked_archive(item):
+    def checked_archive(item, pose=None):
         raw = get(item["blob"])
-        summary, spec = study(raw)
+        if pose is None:
+            summary, spec = study(raw)
+        else:
+            summary, spec, study_data = read_archive(raw)
+            details=by_id(summary["poses"],pose)
+            reply["poseSource"]=dict(study=item["id"],state=item["state"],archive=summary["archive"],
+                                    start=study_data["review"].get("embeddingSeed",1700),
+                                    run=details["run"],rank=details["rank"])
         check(encode(summary) == encode(item["summary"]) and
               links.matches(by_id(p["states"], item["state"]), spec), "Study identity changed.")
         return raw
@@ -681,7 +688,7 @@ def store(db, job, before_upgrade=None, tasks=None):
                 check(r["kind"] == "study" and job.get("state", r["state"]) == r["state"],
                       "Select a docking archive for this state.")
                 by_id(r["summary"]["poses"],job["pose"])
-                reply.update(archive=checked_archive(r), pose=job["pose"], selected=r["state"])
+                reply.update(archive=checked_archive(r,job["pose"]), pose=job["pose"], selected=r["state"])
             else:
                 reply.update(download=text, filename=r["kind"]+"-"+r["id"][:8]+".json")
         elif op in ("preview","measure"):

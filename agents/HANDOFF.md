@@ -4,6 +4,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Current state
 
+* **0.120.0 (79)** · [Guide and saved JQ1 comparison](../docs/evidence-0120.md), [scope](../docs/roadmap-0120-spec.md). Project series now support reviewed ring starts, exact pose links, measured context and linked trajectory flags. Preserve both shared misses and lower-ranked recoveries. No new public searches or model changes. Next priority is a prospectively frozen, independent comparison with explicit coverage and negative results. Retain 0.113.0 for rollback.
+
 * **0.113.0 (78)** · [Guide and evidence](../docs/evidence-0113.md), [specification](../docs/roadmap-0113-spec.md). Same 12 cases, one primary mechanical proposal and three exploratory models including two charged fragments. JQ1 showed sensitivity to starting geometry and separate ranking failure. Retain all six cells and the original miss. Only replay reads existing results. Do not repeat searches or infer a bound charge or external validation. The 0.24 BBB predictor and existing holds are unchanged.
 
 * **0.112.0 (77)** · [Guide and retest](../docs/evidence-0112.md), [specification](../docs/roadmap-0112-spec.md). Inspect before import, propose reversible copies, check a bound site and show receptor-frame errors. Original panel reached 7 imports, 6 site checks and 1 mechanical proposal. The separate 3MXF challenge missed 15/15. Preserve this failure. Prioritize independent chemical-state evidence, explicit links and observed sequence boundaries before more searches. No blind reruns or release promotion.

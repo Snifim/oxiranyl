@@ -5,6 +5,7 @@ pub(super) struct Campaign {
     states: Vec<String>,
     templates: Vec<String>,
     starts: i32,
+    ring: bool,
     runs: i32,
     effort: i32,
     seed: i32,
@@ -20,6 +21,7 @@ impl Default for Campaign {
             states: vec![],
             templates: vec![],
             starts: 1,
+            ring: false,
             runs: 3,
             effort: 4,
             seed: 1701,
@@ -44,7 +46,11 @@ fn select(ids: &mut Vec<String>, ui: &mut Ui, id: &str, label: String) {
 }
 fn export(ui: &mut Ui, status: &mut String, key: &str, doc: &J) {
     if ui.button("Save JSON…").clicked() {
-        if let Ok(bytes) = serde_json::to_vec_pretty(doc) {
+        let mut doc = doc.clone();
+        if let Some(fields) = doc.as_object_mut() {
+            fields.remove("html");
+        }
+        if let Ok(bytes) = serde_json::to_vec_pretty(&doc) {
             *status = dialogs::save_owned(&format!("{key}.json"), bytes);
         }
     }
@@ -69,31 +75,103 @@ impl Campaign {
             self.templates.push(val(&studies[0]["id"]).to_owned());
         }
         self.starts = 1;
+        self.ring = false;
     }
     pub(super) fn invalidate(&mut self) {
         self.plan = J::Null;
         self.series = J::Null;
         self.confirm = false;
     }
+    pub(super) fn from_selection(&mut self, selection: &J) {
+        *self = Self::default();
+        self.states = list(&selection["states"])
+            .iter()
+            .map(|id| val(id).to_owned())
+            .collect();
+        self.reference = val(&selection["reference"]).to_owned();
+    }
+    pub(super) fn inspect(&self) -> J {
+        let mut job = self.draft();
+        job["op"] = "series_report".into();
+        job
+    }
+    fn starts(&self) -> i32 {
+        if self.ring {
+            3
+        } else {
+            self.starts
+        }
+    }
     fn draft(&self) -> J {
-        json!({"states":self.states,"templates":self.templates,"starts":self.starts,"reference":self.reference,
+        json!({"states":self.states,"templates":self.templates,"starts":self.starts(),"reference":self.reference,
+            "startPolicy": if self.ring {"ring"} else {"sequential"},
             "settings":{"runs":self.runs,"seed":self.seed,"effort":self.effort,"cpu":2,"modes":5}})
     }
-    pub(super) fn accept(&mut self, p: &J, r: J) {
-        let dst = if r["op"] == "campaign_plan" {
-            &mut self.plan
-        } else {
-            &mut self.series
-        };
-        let payload = if r["op"] == "campaign_plan" {
+    pub(super) fn accept(&mut self, p: &J, r: J) -> bool {
+        self.confirm = false;
+        let planning = r["op"] == "campaign_plan";
+        let doc = if planning {
             &r["campaign"]
         } else {
             &r["series"]
         };
-        if payload["project"] == p["id"] && payload["rev"] == p["rev"] && p["id"].is_string() {
-            *dst = payload.clone();
+        let sent = &r["submittedDraft"];
+        let draft = self.draft();
+        let ordered: Vec<_> = list(&doc["states"])
+            .iter()
+            .map(|s| {
+                if planning {
+                    &s["origin"]["state"]
+                } else {
+                    &s["state"]
+                }
+            })
+            .collect();
+        let mut ok = p["id"].is_string()
+            && p["rev"].is_number()
+            && sent["op"] == r["op"]
+            && [sent, doc]
+                .iter()
+                .all(|s| s["project"] == p["id"] && s["rev"] == p["rev"])
+            && draft
+                .as_object()
+                .unwrap()
+                .iter()
+                .all(|(k, v)| sent.get(k) == Some(v))
+            && !self.states.is_empty()
+            && json!(ordered) == draft["states"]
+            && doc["reference"] == draft["reference"];
+        if planning {
+            let templates: Vec<_> = list(&doc["templates"]).iter().map(|t| &t["id"]).collect();
+            let cells = list(&doc["cells"]);
+            let n = self.starts() as usize;
+            ok &= !self.templates.is_empty()
+                && json!(templates) == draft["templates"]
+                && doc["startPolicy"] == draft["startPolicy"]
+                && doc["review"].is_string()
+                && draft["settings"]
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .all(|(k, v)| doc["settings"].get(k) == Some(v))
+                && cells.len() == n * self.states.len() * self.templates.len()
+                && cells.iter().enumerate().all(|(i, c)| {
+                    c["slot"] == i + 1
+                        && c["state"] == self.states[i / n % self.states.len()]
+                        && c["template"] == self.templates[i / n / self.states.len()]
+                })
+                && doc["searches"]
+                    == cells.iter().filter(|c| c["status"] == "Ready").count() * self.runs as usize;
+        } else {
+            ok &= r["op"] == "series_report";
         }
-        self.confirm = false;
+        let dst = if planning {
+            &mut self.plan
+        } else {
+            &mut self.series
+        };
+        *dst = if ok { doc.clone() } else { J::Null };
+        ok
     }
     pub(super) fn show(&mut self, ui: &mut Ui, p: &J, job: &mut J, status: &mut String) {
         if !self.receipt.is_null() {
@@ -101,9 +179,24 @@ impl Campaign {
                 ui.strong("Last campaign");
                 export(ui, status, "campaign-receipt", &self.receipt);
             });
-            for c in list(&self.receipt["ledger"]) {
-                cell(ui, p, c);
+            if ui.button("Compare campaign states").clicked() {
+                let reviewed = &self.receipt["plan"];
+                self.states = list(&reviewed["states"])
+                    .iter()
+                    .map(|s| val(&s["origin"]["state"]).to_owned())
+                    .collect();
+                self.reference = val(&reviewed["reference"]).to_owned();
+                self.invalidate();
+                *job = self.inspect();
             }
+            ui.weak(
+                "Includes all saved studies for those states. Only compatible searches are paired.",
+            );
+            ui.collapsing("Search ledger", |ui| {
+                for c in list(&self.receipt["ledger"]) {
+                    cell(ui, p, c);
+                }
+            });
         }
         ui.heading("Chemical series");
         ui.weak("Select up to 12 chemical states to compare measured activity, docked poses and linked trajectories.");
@@ -178,6 +271,16 @@ impl Campaign {
             self.invalidate();
             return;
         }
+        if self.states.len() == 2 {
+            ui.label(format!(
+                "A   {}    →    B   {}",
+                identity(p, &json!(self.states[0])),
+                identity(p, &json!(self.states[1]))
+            ));
+            if ui.small_button("Swap A and B").clicked() {
+                self.states.reverse();
+            }
+        }
         let obs = list(&p["assays"])
             .iter()
             .filter(|x| self.states.iter().any(|id| x["row"]["state"] == *id))
@@ -214,8 +317,7 @@ impl Campaign {
             )
             .clicked()
         {
-            *job = self.draft();
-            job["op"] = "series_report".into();
+            *job = self.inspect();
         }
         if self.draft() != before {
             self.series = J::Null;
@@ -251,9 +353,17 @@ impl Campaign {
             ui.label("Attach a study saved with inputs in Studies to reuse its receptor and box.");
             return;
         }
+        ui.checkbox(&mut self.ring, "Survey ring conformations");
+        if self.ring {
+            ui.weak("Three starts from 16 ligand-only trials per state. Default, lowest energy among the others, then greatest ring separation. No receptor or reference is used for selection. Acyclic states are blocked.");
+        }
         ui.horizontal_wrapped(|ui| {
-            ui.label("Starting conformers");
-            ui.add(egui::DragValue::new(&mut self.starts).range(1..=3));
+            if self.ring {
+                ui.label("3 starting conformers");
+            } else {
+                ui.label("Starting conformers");
+                ui.add(egui::DragValue::new(&mut self.starts).range(1..=3));
+            }
             ui.label("Searches each");
             ui.add(egui::DragValue::new(&mut self.runs).range(1..=8));
             ui.label("First seed");
@@ -265,7 +375,7 @@ impl Campaign {
             self.plan = J::Null;
             self.confirm = false;
         }
-        let n = self.templates.len() * self.states.len() * self.starts as usize;
+        let n = self.templates.len() * self.states.len() * self.starts() as usize;
         let searches = n * self.runs as usize;
         ui.weak(format!(
             "{n} combinations  ·  {searches} searches  ·  Up to 5 poses each  ·  2 CPU threads"
@@ -298,7 +408,37 @@ impl Campaign {
                 ui.label(val(note));
             }
         }
+        for trial in list(&self.plan["surveys"]) {
+            ui.label(format!(
+                "{}  ·  {} ring atoms  ·  {} converged  ·  {} failed",
+                identity(p, &trial["state"]),
+                trial["ringAtoms"],
+                list(&trial["pool"]).len(),
+                list(&trial["failed"]).len()
+            ));
+            for failure in list(&trial["failed"]) {
+                ui.weak(format!(
+                    "Seed {}  ·  {}",
+                    failure["seed"],
+                    val(&failure["reason"])
+                ));
+            }
+        }
         for t in list(&self.plan["templates"]) {
+            if t["coordinateReview"].is_object() {
+                let change = &t["coordinateReview"];
+                ui.label(format!(
+                    "Reviewed coordinate changes  ·  Alternate selections {}   ·   End model {}",
+                    change["states"],
+                    if change["fragmentEnds"].is_object() {
+                        "modeled charged ends"
+                    } else if val(&change["tail"]).is_empty() {
+                        "none"
+                    } else {
+                        val(&change["tail"])
+                    }
+                ));
+            }
             ui.label(format!(
                 "Template {}   ·   Center {} Å   ·   Side {} Å",
                 short(&t["id"]),
@@ -359,9 +499,30 @@ fn cell(ui: &mut Ui, p: &J, c: &J) {
         "{}   ·   Template {}   ·   Embed {}   ·   {}",
         identity(p, &c["state"]),
         short(&c["template"]),
-        c["embeddingSeed"],
+        c["embeddingSeed"]
+            .as_i64()
+            .map_or_else(|| "—".to_owned(), |n| n.to_string()),
         val(&c["status"])
     ));
+    let pick = &c["choice"];
+    if pick["relative"].is_number() {
+        ui.weak(format!(
+            "{}   ·   ΔE {} kcal/mol above survey minimum   ·   Fitted ring RMSD {} Å from default",
+            val(&pick["method"]),
+            number(&pick["relative"]),
+            number(&pick["fromDefault"])
+        ));
+    }
+    if !list(&c["results"]).is_empty() {
+        ui.label(format!(
+            "Matching studies   {}",
+            list(&c["results"])
+                .iter()
+                .map(short)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
     if c["reason"].is_string() {
         ui.weak(val(&c["reason"]));
     } else {
@@ -398,7 +559,17 @@ fn sar_heading(sar: &J) -> Option<String> {
         return None;
     }
     let mut fields = vec!["Reference measurement"];
-    for key in ["target", "endpoint", "assay", "species", "construct", "conditions", "time", "material", "source"] {
+    for key in [
+        "target",
+        "endpoint",
+        "assay",
+        "species",
+        "construct",
+        "conditions",
+        "time",
+        "material",
+        "source",
+    ] {
         let field = val(&c[key]).trim();
         if !field.is_empty() {
             fields.push(field);
@@ -413,7 +584,10 @@ fn sar_heading(sar: &J) -> Option<String> {
 #[test]
 fn withheld_reference_has_priority_over_context() {
     let mut sar = serde_json::json!({"context":{"target":"Mock","species":"synthetic"},"withheld":"Review units"});
-    assert_eq!(sar_heading(&sar).unwrap(), "Comparison withheld · Review units");
+    assert_eq!(
+        sar_heading(&sar).unwrap(),
+        "Comparison withheld · Review units"
+    );
     sar["withheld"] = J::Null;
     assert!(sar_heading(&sar).unwrap().contains("synthetic"));
     assert!(sar_heading(&J::Null).is_none());
@@ -423,10 +597,15 @@ pub(super) fn series(ui: &mut Ui, r: &J, job: &mut J, status: &mut String) {
     ui.add_space(8.);
     ui.horizontal_wrapped(|ui| {
         ui.heading(format!("Series · revision {}", r["rev"]));
+        if let Some(html) = r["html"].as_str() {
+            if ui.button("Save report…").clicked() {
+                *status = dialogs::save_owned("series-evidence.html", html.as_bytes().to_vec());
+            }
+        }
         export(ui, status, "series-evidence", r);
     });
     ui.weak(val(&r["limits"]));
-    overview::contrast(ui,&r["contrast"]);
+    overview::contrast(ui, &r["contrast"]);
     if let Some(heading) = sar_heading(&r["sar"]) {
         ui.label(heading);
     }
@@ -436,10 +615,12 @@ pub(super) fn series(ui: &mut Ui, r: &J, job: &mut J, status: &mut String) {
             ui.set_width(ui.available_width());
             ui.strong(format!("{}   ·   {}",val(&s["name"]),short(&s["state"])));
             ui.weak(val(&s["canonical"]));
+            ui.push_id(val(&s["state"]),|ui| evidence::show(ui,s,job));
             for warning in list(&s["warnings"]) {ui.label(val(warning));}
             let b=&s["bbb"];
             if b["status"]=="Exploratory" {
                 ui.label(format!("Saved BBB · 0.24    {}    ·    Raw {}    ·    Similarity {}",val(&b["label"]),number(&b["score"]),number(&b["similarity"])));
+                ui.weak(format!("Source parent {}   ·   Fit overlap {}   ·   Similarity threshold {}",b["sourceParent"],b["usedForFit"],number(&b["domainThreshold"])));
                 if b["usedForFit"]==true {ui.weak("Training parent match · Review form and training overlap.");}
                 ui.weak("Historical classification only. Evaluate each chemical state separately.");
             } else if b.is_object(){
@@ -457,6 +638,7 @@ pub(super) fn series(ui: &mut Ui, r: &J, job: &mut J, status: &mut String) {
             for a in list(&s["archives"]) {
                 ui.push_id(val(&a["archive"]),|ui|{
                     ui.collapsing(format!("Archive {}   ·   Receptor {}   ·   Embed {}",short(&a["archive"]),short(&a["receptor"]),a["embeddingSeed"]),|ui|{
+                        if let Some(reason)=a["comparisonHold"].as_str() { ui.label(reason); }
                         if a["topHits"].is_number(){
                             ui.label(format!("Reference RMSD hits   ·   First {}   ·   Any rank {}   ·   {} planned searches",a["topHits"],a["anyHits"],list(&a["attempts"]).len()));
                         } else {ui.weak("Reference recovery unavailable");}
@@ -489,6 +671,105 @@ pub(super) fn series(ui: &mut Ui, r: &J, job: &mut J, status: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "Requires the signed worker, fresh isolated test home and approved saved JQ1 controls"]
+    fn packaged_series() {
+        use std::{env, fs, time::Duration};
+        let root = env::current_dir().unwrap();
+        let home = root.join("build/lab0120/series-test-home");
+        assert_eq!(env::var_os("HOME").unwrap(), home.as_os_str());
+        assert!(home.is_dir() && home.read_dir().unwrap().next().is_none());
+        fn send(view: &mut Projects, job: J) {
+            view.send(job);
+            let reply = view
+                .rx
+                .take()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(90))
+                .unwrap()
+                .unwrap();
+            view.accept(reply);
+            view.cancel = None;
+        }
+        let mut view = Projects::default();
+        send(
+            &mut view,
+            json!({"op":"create","name":"Saved neutral test"}),
+        );
+        for file in ["04-neutral-1700-miss.json", "06-neutral-1714-miss.json"] {
+            let text =
+                fs::read_to_string(root.join("build/lab0113/JQ1-comparison").join(file)).unwrap();
+            send(
+                &mut view,
+                json!({"op":"attach","confirmed":true,"text":text}),
+            );
+        }
+        let state = view.selected.clone();
+        let results = &view.data["current"]["results"];
+        assert_eq!(list(results).len(), 2);
+        view.campaign.one_state(&state, results);
+        view.campaign.templates.push(val(&results[0]["id"]).into());
+        view.campaign.ring = true;
+        view.page = 8;
+        let mut job = view.campaign.draft();
+        job["op"] = "campaign_plan".into();
+        send(&mut view, job);
+        assert_eq!(
+            list(&view.campaign.plan["cells"]).len(),
+            3,
+            "{}",
+            view.status
+        );
+        assert!(!view.campaign.confirm);
+        let inspect = view.campaign.inspect();
+        send(&mut view, inspect);
+        let pair = &view.campaign.series["states"][0]["evidence"]["agreement"]["pairs"][0];
+        assert_eq!(pair["sharedMiss"], 3, "{}", view.status);
+        assert_eq!(pair["closestMiss"], 3);
+        let request =
+            json!({"op":"pose","state":state,"id":pair["b"],"pose":pair["rows"][0]["poseB"]});
+        let seed = pair["startB"].clone();
+        send(&mut view, request);
+        assert_eq!(view.pending["poseSource"]["start"], seed, "{}", view.status);
+        assert!(pose_identity(&view.pending).is_some());
+    }
+
+    #[test]
+    fn stale_reply_cannot_activate_export_or_campaign() {
+        let mut c = Campaign::default();
+        c.from_selection(&json!({"states":["left","right"],"reference":"ref"}));
+        c.templates = vec!["template".into()];
+        c.ring = true;
+        let p = json!({"id":"project","rev":2});
+        let mut sent = c.draft();
+        sent["op"] = "campaign_plan".into();
+        sent["project"] = p["id"].clone();
+        sent["rev"] = p["rev"].clone();
+        assert_eq!(sent["starts"], 3);
+        let cells:Vec<_>=(0..6).map(|i|json!({"slot":i+1,"template":"template","state":sent["states"][i/3],"status":"Ready"})).collect();
+        let mut plan = json!({"op":"campaign_plan","submittedDraft":sent,"campaign":{"project":"project","rev":2,
+            "states":[{"origin":{"state":"left"}},{"origin":{"state":"right"}}],"templates":[{"id":"template"}],
+            "settings":sent["settings"],"reference":"ref","startPolicy":"ring","cells":cells,"searches":18,"review":"digest"}});
+        assert!(c.accept(&p, plan.clone()));
+        c.confirm = true;
+        c.ring = false;
+        assert!(!c.accept(&p, plan.clone()));
+        assert!(c.plan.is_null() && !c.confirm);
+        c.ring = true;
+        plan["campaign"]["cells"][2]["state"] = "right".into();
+        assert!(!c.accept(&p, plan));
+        sent["op"] = "series_report".into();
+        let series = json!({"op":"series_report","submittedDraft":sent,"series":{"project":"project","rev":2,
+             "states":[{"state":"left"},{"state":"right"}],"reference":"ref"}});
+        assert!(c.accept(&p, series.clone()));
+        c.states.reverse();
+        assert!(!c.accept(&p, series));
+        assert!(c.series.is_null());
+        c.from_selection(&json!({"states":["left"],"reference":""}));
+        assert!(c.templates.is_empty() && !c.ring && c.reference.is_empty());
+    }
+
     #[test]
     fn saved_pocket_picks_a_single_template_without_reusing_authority() {
         let mut c = Campaign::default();

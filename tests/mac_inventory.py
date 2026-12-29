@@ -83,6 +83,10 @@ def sources(rev):
     if "campaign.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/campaign.py", CF+"campaign.py")
         add("docs/evidence-0100.md", RES+"evidence-0100.md")
+    if "series_evidence.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
+        add("chemflow/series_evidence.py", CF+"series_evidence.py")
+        add("chemflow/series_print.py", CF+"series_print.py")
+        add("docs/evidence-0120.md", RES+"evidence-0120.md")
     if "evidence-0992.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():
         add("docs/evidence-0992.md", RES+"evidence-0992.md")
     if "evidence-0991.md" in git("ls-tree","--name-only",rev+":docs").decode().splitlines():

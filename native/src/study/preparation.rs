@@ -457,9 +457,19 @@ impl App {
                 self.tab = 0;
                 self.system = 4;
                 self.pocket.active = false;
-                self.load_synthetic_peptide();
+                self.inspect_file("synthetic.pdb".into(),
+                    include_str!("../../../examples/tutorial/08-complete-peptide.pdb").into(),
+                    String::new(),0);
             }
             1 => {
+                let candidate=self.study.inspection.as_mut().expect("Missing inspection");
+                self.jobs.submit(candidate.job("study_resolve"));
+            }
+            2 => {
+                self.activate_inspection();
+            }
+            3 => {
+                assert!(self.study.inspection.is_none());
                 let m = &self.jobs.custom;
                 assert_eq!(m["heavyAtoms"], 30, "{}", self.jobs.status);
                 let mut job = self.study.payload(&self.jobs, "study_structure");
@@ -467,7 +477,7 @@ impl App {
                     json!({"modelSHA256":m["sha256"],"roles":{"A":"retain"}});
                 self.jobs.submit(job);
             }
-            2 => {
+            4 => {
                 let m = &self.jobs.custom;
                 let w = &mut self.study;
                 w.scope.choices =
@@ -480,13 +490,13 @@ impl App {
                 self.jobs.submit(job);
                 self.jobs.cancel.store(true, Ordering::Relaxed);
             }
-            3 => {
+            5 => {
                 assert!(!self.study.local.has_draft() && self.study.receptor.is_empty());
                 assert!(self.study.local.pending.is_none());
                 let job = self.study.preparation_request(&self.jobs.custom).unwrap();
                 self.jobs.submit(job);
             }
-            4 => {
+            6 => {
                 let w = &mut self.study;
                 assert!(
                     w.local.has_draft(),

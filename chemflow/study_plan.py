@@ -180,6 +180,10 @@ def resolve(job, model, lookup, mol, source):
         rdkit=version("rdkit"), meeko=version("meeko"), python=platform.python_version(),
         gemmi=version("gemmi"), platform=platform.system()+" "+platform.mac_ver()[0]+" "+platform.machine(),
         analysis="frame-heavy-complete-link/1", **study_record.release())
+    from .structure_review import unpack
+    _, recipe = unpack(job["coordinates"], job["protein"], model["modelIndex"])
+    if recipe:
+        plan["coordinateReview"] = recipe
     if "receptorScope" in model:
         plan["receptorScopeSHA256"] = digest(model["receptorScope"])
     if seed != 1700:

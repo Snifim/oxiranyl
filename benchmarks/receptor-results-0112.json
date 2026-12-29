@@ -1,0 +1,648 @@
+{
+  "1DRF": {
+    "alternates": 0,
+    "contacts": [
+      [
+        "A"
+      ]
+    ],
+    "dictionaries": [
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 32,
+        "measuredLabels": true
+      }
+    ],
+    "heavy": 1497,
+    "imported": true,
+    "issues": 1,
+    "observed": 186,
+    "prepared": null,
+    "rawImport": true,
+    "selected": 0,
+    "sites": [
+      {
+        "centroidError": 1.1e-05,
+        "chain": "A",
+        "heavy": 32,
+        "insertion": "",
+        "label": [
+          "D"
+        ],
+        "minPadding": 6.0271,
+        "nearby": 18,
+        "nearbyChains": "A",
+        "number": 187,
+        "passGeometry": true,
+        "size": 24.299999237060547,
+        "suggestionRank": 1
+      }
+    ],
+    "stateHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "stop": "A:12 GLN \u00b7 missing CB, CD, CG, NE2, OE1 \u00b7 unexpected none. Review termini and side chains externally.",
+    "target": "FOL"
+  },
+  "1FKJ": {
+    "alternates": 0,
+    "contacts": [
+      [
+        "A"
+      ]
+    ],
+    "dictionaries": [
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 57,
+        "measuredLabels": true
+      }
+    ],
+    "heavy": 832,
+    "hold": "HIS A:87 NE2 is within 4 \u00c5. The test HIE assignment is unresolved.",
+    "imported": true,
+    "issues": 0,
+    "observed": 107,
+    "prepared": {
+      "chargeSum": 1.0,
+      "heavy": 832,
+      "nearestByCopy": [
+        2.6873
+      ],
+      "polar": 188
+    },
+    "rawImport": true,
+    "selected": 0,
+    "sites": [
+      {
+        "centroidError": 4.8e-05,
+        "chain": "A",
+        "heavy": 57,
+        "insertion": "",
+        "label": [
+          "B"
+        ],
+        "minPadding": 6.0403,
+        "nearby": 8,
+        "nearbyChains": "A",
+        "number": 108,
+        "passGeometry": true,
+        "size": 29.600000381469727,
+        "suggestionRank": 1
+      }
+    ],
+    "stateHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "target": "FK5"
+  },
+  "1IEP": {
+    "alternates": 0,
+    "contacts": [
+      [
+        "A"
+      ],
+      [
+        "B"
+      ]
+    ],
+    "dictionaries": [
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 37,
+        "measuredLabels": true
+      },
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 37,
+        "measuredLabels": true
+      }
+    ],
+    "heavy": 4458,
+    "imported": true,
+    "issues": 4,
+    "observed": 548,
+    "prepared": null,
+    "rawImport": true,
+    "selected": 0,
+    "sites": [
+      {
+        "centroidError": 5.2e-05,
+        "chain": "A",
+        "heavy": 37,
+        "insertion": "",
+        "label": [
+          "G"
+        ],
+        "minPadding": 6.0081,
+        "nearby": 16,
+        "nearbyChains": "A",
+        "number": 201,
+        "passGeometry": true,
+        "size": 29.799999237060547,
+        "suggestionRank": 1
+      },
+      {
+        "centroidError": 4.2e-05,
+        "chain": "B",
+        "heavy": 37,
+        "insertion": "",
+        "label": [
+          "J"
+        ],
+        "minPadding": 6.0088,
+        "nearby": 16,
+        "nearbyChains": "B",
+        "number": 202,
+        "passGeometry": true,
+        "size": 30.0,
+        "suggestionRank": 2
+      }
+    ],
+    "stateHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "stop": "A:498 GLN \u00b7 missing OXT \u00b7 unexpected none. Review termini and side chains externally.",
+    "target": "STI"
+  },
+  "1RBP": {
+    "alternates": 0,
+    "contacts": [
+      [
+        "A"
+      ]
+    ],
+    "dictionaries": [
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 21,
+        "measuredLabels": true
+      }
+    ],
+    "imported": false,
+    "issues": 1,
+    "observed": 175,
+    "prepared": null,
+    "rawImport": false,
+    "selected": 0,
+    "stateHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "stop": "Expected a protein model with complete N, CA, C and O backbones.",
+    "target": "RTL"
+  },
+  "1X70": {
+    "alternates": 9,
+    "contacts": [
+      [
+        "A"
+      ],
+      [
+        "B"
+      ]
+    ],
+    "dictionaries": [
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 28,
+        "measuredLabels": true
+      },
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 28,
+        "measuredLabels": true
+      }
+    ],
+    "imported": false,
+    "issues": 9,
+    "observed": 1456,
+    "prepared": null,
+    "rawImport": false,
+    "selected": 9,
+    "stateHash": "d16b9a5a22b58930d99caa7165dd34c6547800fe17378ca5f61f46f431af0fdf",
+    "stop": "Possible link or alternate conflict between B:649 CYS SG and B:762 CYS SG. Review the coupled states.",
+    "target": "715"
+  },
+  "1YET": {
+    "alternates": 0,
+    "contacts": [
+      [
+        "A"
+      ]
+    ],
+    "dictionaries": [
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 40,
+        "measuredLabels": true
+      }
+    ],
+    "heavy": 1678,
+    "imported": true,
+    "issues": 2,
+    "observed": 213,
+    "prepared": null,
+    "rawImport": true,
+    "selected": 0,
+    "sites": [
+      {
+        "centroidError": 7e-05,
+        "chain": "A",
+        "heavy": 40,
+        "insertion": "",
+        "label": [
+          "B"
+        ],
+        "minPadding": 6.0092,
+        "nearby": 12,
+        "nearbyChains": "A",
+        "number": 275,
+        "passGeometry": true,
+        "size": 21.5,
+        "suggestionRank": 1
+      }
+    ],
+    "stateHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "stop": "A:223 GLU \u00b7 missing OXT \u00b7 unexpected none. Review termini and side chains externally.",
+    "target": "GDM"
+  },
+  "2PRG": {
+    "alternates": 0,
+    "contacts": [
+      [
+        "A"
+      ],
+      [
+        "B"
+      ]
+    ],
+    "dictionaries": [
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 25,
+        "measuredLabels": true
+      },
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 25,
+        "measuredLabels": true
+      }
+    ],
+    "heavy": 4413,
+    "imported": true,
+    "issues": 5,
+    "observed": 549,
+    "prepared": null,
+    "rawImport": true,
+    "selected": 0,
+    "sites": [
+      {
+        "centroidError": 5.7e-05,
+        "chain": "A",
+        "heavy": 25,
+        "insertion": "",
+        "label": [
+          "D"
+        ],
+        "minPadding": 6.0358,
+        "nearby": 17,
+        "nearbyChains": "A",
+        "number": 1,
+        "passGeometry": true,
+        "size": 23.5,
+        "suggestionRank": 1
+      },
+      {
+        "centroidError": 4.5e-05,
+        "chain": "B",
+        "heavy": 25,
+        "insertion": "",
+        "label": [
+          "E"
+        ],
+        "minPadding": 6.0451,
+        "nearby": 17,
+        "nearbyChains": "B",
+        "number": 2,
+        "passGeometry": true,
+        "size": 25.5,
+        "suggestionRank": 2
+      }
+    ],
+    "stateHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "stop": "Numbering gap or broken peptide before B:248. Review chain continuity.",
+    "target": "BRL"
+  },
+  "2W26": {
+    "alternates": 0,
+    "contacts": [
+      [
+        "A"
+      ]
+    ],
+    "dictionaries": [
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 29,
+        "measuredLabels": true
+      }
+    ],
+    "imported": false,
+    "issues": 22,
+    "observed": 285,
+    "prepared": null,
+    "rawImport": false,
+    "selected": 0,
+    "stateHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "stop": "Resolve insertion code or duplicate at A ALA 61A before import.",
+    "target": "RIV"
+  },
+  "3ERT": {
+    "alternates": 4,
+    "contacts": [
+      [
+        "A"
+      ]
+    ],
+    "dictionaries": [
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 29,
+        "measuredLabels": true
+      }
+    ],
+    "imported": false,
+    "issues": 16,
+    "observed": 247,
+    "prepared": null,
+    "rawImport": false,
+    "selected": 4,
+    "stateHash": "af14137723e8c57426cfbf5595793468dec83bd1b225292679052f74c5fcb15b",
+    "stop": "Expected a protein model with complete N, CA, C and O backbones.",
+    "target": "OHT"
+  },
+  "3MXF": {
+    "alternates": 4,
+    "contacts": [
+      [
+        "A"
+      ]
+    ],
+    "dictionaries": [
+      {
+        "charge": 1,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 31,
+        "measuredLabels": true
+      }
+    ],
+    "heavy": 1059,
+    "imported": true,
+    "issues": 5,
+    "observed": 127,
+    "prepared": null,
+    "rawImport": false,
+    "selected": 4,
+    "sites": [
+      {
+        "centroidError": 4.3e-05,
+        "chain": "A",
+        "heavy": 31,
+        "insertion": "",
+        "label": [
+          "B"
+        ],
+        "minPadding": 6.0483,
+        "nearby": 14,
+        "nearbyChains": "A",
+        "number": 1,
+        "passGeometry": true,
+        "size": 21.5,
+        "suggestionRank": 1
+      }
+    ],
+    "stateHash": "197a9bb8ec95e9a6a1df92c52432b4e6a05e6c8ff63a7256d35bd99efe3de693",
+    "stop": "A:141 LYS \u00b7 missing CD, CE, NZ \u00b7 unexpected none. Review termini and side chains externally.",
+    "target": "JQ1"
+  },
+  "3PTB": {
+    "alternates": 0,
+    "contacts": [
+      [
+        "A"
+      ]
+    ],
+    "dictionaries": [
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 9,
+        "measuredLabels": true
+      }
+    ],
+    "imported": false,
+    "issues": 54,
+    "observed": 223,
+    "prepared": null,
+    "rawImport": false,
+    "selected": 0,
+    "stateHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "stop": "Resolve alternate location , duplicate or occupancy 0 at A LYS 60 CG.",
+    "target": "BEN"
+  },
+  "3TCT": {
+    "alternates": 23,
+    "contacts": [],
+    "dictionaries": [
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": false,
+        "heavy": 20,
+        "measuredLabels": true
+      },
+      {
+        "charge": 0,
+        "dictionaryMatch": true,
+        "distinct": false,
+        "heavy": 20,
+        "measuredLabels": true
+      }
+    ],
+    "heavy": 1773,
+    "imported": true,
+    "issues": 27,
+    "observed": 229,
+    "prepared": null,
+    "rawImport": false,
+    "selected": 23,
+    "sites": [
+      {
+        "chain": "A",
+        "heavy": 40,
+        "insertion": "",
+        "label": [
+          "C"
+        ],
+        "number": 128,
+        "passGeometry": false,
+        "reason": "alternate or partial ligand",
+        "suggestionRank": null
+      },
+      {
+        "chain": "B",
+        "heavy": 40,
+        "insertion": "",
+        "label": [
+          "D"
+        ],
+        "number": 128,
+        "passGeometry": false,
+        "reason": "alternate or partial ligand",
+        "suggestionRank": null
+      }
+    ],
+    "stateHash": "956f6fbe5897eb57e9b30adbd959024b929fdbda48a9a3ace8c96c9008b967ef",
+    "stop": "A:125 PRO \u00b7 missing OXT \u00b7 unexpected none. Review termini and side chains externally.",
+    "target": "3MI"
+  },
+  "secondary": {
+    "alternates": 4,
+    "contacts": [
+      [
+        "A"
+      ]
+    ],
+    "dictionaries": [
+      {
+        "charge": 1,
+        "dictionaryMatch": true,
+        "distinct": true,
+        "heavy": 31,
+        "measuredLabels": true
+      }
+    ],
+    "heavy": 1062,
+    "imported": true,
+    "issues": 5,
+    "leaderDetails": [
+      {
+        "centered": 4.9094,
+        "gained": 3,
+        "kept": 8,
+        "lost": 2,
+        "shift": 0.9878
+      },
+      {
+        "centered": 4.8743,
+        "gained": 3,
+        "kept": 8,
+        "lost": 2,
+        "shift": 0.9816
+      },
+      {
+        "centered": 4.8823,
+        "gained": 3,
+        "kept": 8,
+        "lost": 2,
+        "shift": 0.9842
+      }
+    ],
+    "lysine": {
+      "chi": [
+        180,
+        180,
+        180
+      ],
+      "clearance": 3.23,
+      "passing": 10,
+      "residue": "A:141 LYS",
+      "targetDistance": 9.0554
+    },
+    "maps": 12,
+    "observed": 127,
+    "prepared": {
+      "chargeSum": 1.0,
+      "heavy": 1062,
+      "nearestByCopy": [
+        3.1485
+      ],
+      "polar": 233
+    },
+    "runs": [
+      {
+        "bestRank": 1,
+        "bestRmsd": 5.007798962779247,
+        "count": 5,
+        "firstHit": null,
+        "leaderFamily": 1,
+        "leaderRmsd": 5.007798962779247,
+        "run": 1,
+        "seed": 1701,
+        "status": "complete"
+      },
+      {
+        "bestRank": 1,
+        "bestRmsd": 4.972213345019207,
+        "count": 5,
+        "firstHit": null,
+        "leaderFamily": 1,
+        "leaderRmsd": 4.972213345019207,
+        "run": 2,
+        "seed": 1702,
+        "status": "complete"
+      },
+      {
+        "bestRank": 1,
+        "bestRmsd": 4.9805317244310885,
+        "count": 5,
+        "firstHit": null,
+        "leaderFamily": 1,
+        "leaderRmsd": 4.9805317244310885,
+        "run": 3,
+        "seed": 1703,
+        "status": "complete"
+      }
+    ],
+    "search": "ac93e856e5459ddc4b2853c311996153fce8f7e2e1af928bbe28ca0ac8cc0048",
+    "selected": 4,
+    "sites": [
+      {
+        "centroidError": 4.3e-05,
+        "chain": "A",
+        "heavy": 31,
+        "insertion": "",
+        "label": [
+          "B"
+        ],
+        "minPadding": 6.0483,
+        "nearby": 14,
+        "nearbyChains": "A",
+        "number": 1,
+        "passGeometry": true,
+        "size": 21.5,
+        "suggestionRank": 1
+      }
+    ],
+    "stateHash": "197a9bb8ec95e9a6a1df92c52432b4e6a05e6c8ff63a7256d35bd99efe3de693",
+    "target": "JQ1"
+  }
+}

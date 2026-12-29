@@ -4,6 +4,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Current state
 
+* **0.112.0 (77)** · [Guide and retest](../docs/evidence-0112.md), [specification](../docs/roadmap-0112-spec.md). Inspect before import, propose reversible copies, check a bound site and show receptor-frame errors. Original panel reached 7 imports, 6 site checks and 1 mechanical proposal. The separate 3MXF challenge missed 15/15. Preserve this failure. Prioritize independent chemical-state evidence, explicit links and observed sequence boundaries before more searches. No blind reruns or release promotion.
+
 * **0.111.0 public audit** · [Results and limits](../docs/receptor-coverage-0111.md). Installed revision 8ec723010a8a6047f772f722acc114a79af2fadd is unchanged. Of 12 unedited inputs, seven stopped at import, five had eligible target boxes and 1FKJ alone reached a proposal. Prioritize a read-only inventory of alternate positions, missing atoms, insertion IDs and sequence gaps before proposing chemistry changes. Never infer a terminal repair from OXT alone. No real-protein docking or approval to replace this app.
 
 * **0.111.0 (76)** · [Guide](../docs/evidence-0111.md) and [controls](../docs/roadmap-0111-spec.md). Mac Protein step now proposes a rigid receptor. Keep pending and proposed bytes transient. Acceptance invalidates the search. Existing archive and external receptor paths remain. The synthetic test uses 08-complete-peptide, separately from the older tutorial pair. No real-protein evaluation, BBB change or release approval. Next measure usable receptor coverage and agreement with independently reviewed inputs before broadening chemistry.

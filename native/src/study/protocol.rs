@@ -225,7 +225,7 @@ fn preparation(ui: &mut Ui, p: &J, model: &J) {
     super::receptor::summary(ui,model);
     ui.collapsing("Source vs prepared",|ui|{
         let inv=&p["inventory"];
-        ui.label(format!("Protein · {} source heavy atoms → {} prepared",model["heavyAtoms"],p["retained"]));
+        ui.label(format!("Protein · {} model heavy atoms → {} prepared",model["heavyAtoms"],p["retained"]));
         ui.label(format!("Prepared hydrogens · {}\nLigand · {} (charge {})",inv["hydrogens"],p["formula"].as_str().unwrap_or("—"),p["charge"]));
         small(ui,"Check assembly, termini, protonation and charges. Hydrogen count alone cannot verify them.");
         if p["sourceMap"].is_object(){
@@ -887,6 +887,28 @@ fn independent_run_and_rank_fit_and_select_at_different_scales() {
 
 // Mirror the archived reference rule. The adjustable clustering cutoff is independent.
 const REFERENCE_ANGSTROMS: f64 = 2.0;
+
+pub(super) fn recovery_summary(ui:&mut Ui,r:&J,index:usize){
+    let policy=&r["review"]["reference"];
+    if !policy.is_object(){return}
+    let a=&r["analysis"];
+    if !verified_recovery(a,policy){
+        small(ui,"Reference recovery unavailable · check the run and reference mapping in Validation.");
+        return
+    }
+    ui.collapsing(format!("Reference recovery · {} / {} searches",a["anyHits"],a["planned"]),|ui|{
+        super::reference_delta::show(ui,r,index);
+        ui.separator();
+        small(ui,"Heavy-atom RMSD in the receptor frame · symmetry mapped · no ligand fitting. Recovery does not establish affinity.");
+        for x in list(&a["runs"]){
+            ui.strong(format!("Run {} · seed {}",x["run"],x["seed"]));
+            ui.label(format!("{} · {}",x["status"].as_str().unwrap_or("Unknown"),recovery_outcome(x)));
+            if x["bestRank"].is_number(){
+                ui.label(format!("First {} Å · best {} Å at rank {}",measure(&x["leaderRmsd"]),measure(&x["bestRmsd"]),x["bestRank"]));
+            }
+        }
+    });
+}
 
 fn verified_recovery(a: &J, policy: &J) -> bool {
     let runs = list(&a["runs"]);

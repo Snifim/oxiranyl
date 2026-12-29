@@ -66,11 +66,8 @@ def coordinates(job):
         text=job["coordinates"]
         check(key in ("cif","pdb") and 0<len(text)<=24000000,"Use a single PDB or mmCIF coordinate model up to 24 MB.")
         sha=digest(text)
-        if key=="pdb":
-            structure=gemmi.read_pdb_string(text)
-        else:
-            block=gemmi.cif.read_string(text).sole_block()
-            structure=gemmi.make_structure_from_block(block)
+        from .structure_review import read
+        structure, block = read(text, key, job.get("modelIndex", 0))
     count = len(structure)
     index = job.get("modelIndex", 0)
     if count != 1:

@@ -15,20 +15,18 @@ LIMIT = 12_000_000
 
 def source_checks(job, model, lookup):
     """Check records that the heavy-atom display model cannot represent."""
-    import gemmi
+    from .structure_review import read
     from scipy.spatial import cKDTree
     roles = model["receptorScope"]["selection"]["roles"]
     check(not model["partialOccupancy"], "Resolve partial occupancy before preparing this protein.")
     check("X5C" not in model["excluded"], "X5C adduct present. Free receptor chemistry unresolved.")
     text = job["coordinates"]
+    st, block = read(text, job["protein"], model["modelIndex"])
     if job["protein"] == "pdb":
         check(not any(line.startswith(("LINK  ", "SSBOND", "CONECT")) for line in text.splitlines()),
               "Explicit links or connectivity require a separately reviewed PDBQT.")
-        st = gemmi.read_pdb_string(text)
     else:
-        block = gemmi.cif.read_string(text).sole_block()
         check(not block.find_values("_struct_conn.id"), "Review structure connections in a separate PDBQT.")
-        st = gemmi.make_structure_from_block(block)
     check(not st.connections, "Review explicit structure connections in a separate PDBQT.")
     excluded = []
     for chain in st[model["modelIndex"]]:

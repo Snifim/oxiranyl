@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.112.0 Mac lab build · build 77** adds [protein inspection, reversible state selection and reference recovery](docs/evidence-0112.md). Find a bound component and nearby chains even before strict import. The [12-case comparison](benchmarks/receptor-results-0112.json) includes withheld cases and the failed secondary pose challenge.
+
 [Public receptor audit](docs/receptor-coverage-0111.md) · 12 unedited entries, five assessable for site placement and one complete software path. Review the failure modes before using local preparation.
 
 **0.111.0 Mac lab build · build 76** adds [local rigid receptor preparation](docs/evidence-0111.md) for complete standard chains. Start in Docking → New study → Try synthetic peptide. Review histidine states, charges and excluded components before accepting a proposal. The external PDBQT route remains available. Verification is limited to synthetic controls.

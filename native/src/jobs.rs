@@ -160,7 +160,7 @@ pub(crate) fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> R
     });
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|_|"Worker interrupted")? {break status}
-        if job["action"]=="study_prepare_receptor" &&
+        if matches!(job["action"].as_str(),Some("study_prepare_receptor"|"study_inspect"|"study_resolve")) &&
             (cancel.load(std::sync::atomic::Ordering::Relaxed) || started.elapsed().as_secs() >= 120) {
             let _=child.kill();
             let _=child.wait();

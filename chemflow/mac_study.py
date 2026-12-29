@@ -183,6 +183,9 @@ def process(job):
     action = job["action"]
     if action in ("study_library", "study_select"):
         return library(job, Path.home()/"Library/Application Support/Oxiranyl/Structure Library")
+    if action in ("study_inspect", "study_resolve"):
+        from .structure_review import process as inspect_structure
+        return inspect_structure(job)
     if action == "study_prepare_receptor":
         from .rigid_receptor import prepare
         return prepare(job, *model_for(job))

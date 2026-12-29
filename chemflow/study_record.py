@@ -102,6 +102,11 @@ def check_inputs(p, data):
         ("reference",300_000,p["reference"]["sha256"] if p["reference"] else custom.digest(""))):
         s = data[key]
         check(type(s) is str and len(s.encode())<=limit and custom.digest(s)==expected, message)
+    from .structure_review import MARK, read, unpack
+    if "coordinateReview" in p:
+        check(unpack(data["coordinates"], data["protein"], p["modelIndex"])[1] == p["coordinateReview"], message)
+    if MARK in data["coordinates"]:
+        read(data["coordinates"], data["protein"], p["modelIndex"])
 
 
 def review_again(result):

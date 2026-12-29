@@ -6,10 +6,13 @@ mod protocol;
 mod receptor;
 #[cfg(target_os="macos")]
 mod preparation;
+#[cfg(target_os="macos")]
+mod inspection;
 mod subunits;
 pub(crate) mod ensemble;
 mod box_tools;
 mod pocket_review;
+mod reference_delta;
 pub(crate) use protocol::dashboard;
 
 // Inclusive on-disk UTF-8 limit shared with chemflow.study_plan.ARCHIVE_BYTES.
@@ -65,6 +68,12 @@ pub struct Wizard {
     #[cfg(target_os="macos")]
     #[serde(skip)]
     local: preparation::Preparation,
+    #[cfg(target_os="macos")]
+    #[serde(skip)]
+    inspection: Option<inspection::Inspection>,
+    #[cfg(target_os="macos")]
+    #[serde(skip)]
+    inspected_site:J,
     #[serde(skip)]
     suggestions: Option<pocket_review::Suggestions>,
     #[serde(skip)]
@@ -236,7 +245,7 @@ impl Wizard {
     }
     pub fn fingerprint(&self,state:&mut impl std::hash::Hasher){
         use std::hash::Hash;
-        for s in [&self.protein,&self.coordinates,&self.receptor,&self.ligand,&self.ligand_file,
+        for s in [&self.protein,&self.original_sha,&self.coordinates,&self.receptor,&self.ligand,&self.ligand_file,
             &self.prepared,&self.filename,&self.protocol.reference,&self.protocol.name] {s.hash(state);}
         self.scope.applied.to_string().hash(state);
         (self.protocol.settings().to_string(),self.page,self.record,self.model_index,self.protocol.site,
@@ -294,6 +303,13 @@ impl App {
         Some((name,source,record))
     }
 
+    fn inspect_candidate(&mut self,name:String,data:String,sha:String){
+        #[cfg(target_os="macos")]
+        self.inspect_file(name,data,sha,0);
+        #[cfg(not(target_os="macos"))]
+        self.choose_model(name,data,sha);
+    }
+
     fn choose_model(&mut self, name: String, data: String, sha: String) {
         self.study = Wizard {
             protein: if suffix(name.to_lowercase().trim_end_matches(".gz")) == ".pdb" {
@@ -328,12 +344,17 @@ impl App {
 
     fn load_protein(&mut self) {
         pick(&["pdb", "cif", "mmcif"], 24_000_000, |app, choice| match choice {
-            Ok((n, text)) => app.choose_model(n, text, String::new()),
+            Ok((n, text)) => app.inspect_candidate(n, text, String::new()),
             Err(e) => app.study.error = e,
         });
     }
 
     pub fn study_reply(&mut self, action: &str, data: J) {
+        #[cfg(target_os="macos")]
+        if matches!(action,"study_inspect"|"study_resolve"){
+            self.inspection_reply(action,data);
+            return;
+        }
         #[cfg(target_os="macos")]
         if action=="study_prepare_receptor" {
             if self.system==4 && self.tab==0 && !self.jobs.cancel.load(std::sync::atomic::Ordering::Relaxed) {
@@ -407,7 +428,7 @@ impl App {
                 }
                 self.study.entries = data;
             }
-            "study_select" => self.choose_model(
+            "study_select" => self.inspect_candidate(
                 data["name"].as_str().unwrap().into(),
                 data["coordinates"].as_str().unwrap().into(),
                 data["originalSHA256"].as_str().unwrap().into(),
@@ -498,6 +519,16 @@ impl App {
         });
     }
     pub fn study_start(&mut self, ui: &mut Ui) {
+        #[cfg(target_os="macos")]
+        if self.study.inspection.is_some(){
+            ui.vertical_centered(|ui|{
+                ui.add_space(60.);
+                title(ui,"Review the protein");
+                ui.label("Inspect the candidate before replacing the active setup.");
+                if !self.inspector && ui.button("Show inspection").clicked(){self.inspector=true;}
+            });
+            return
+        }
         let width = ui.available_width().min(460.);
         ui.add_space((ui.available_height() * 0.20).min(100.));
         ui.vertical_centered(|ui|{
@@ -527,6 +558,8 @@ impl App {
     }
 
     pub fn study_panel(&mut self, ui: &mut Ui) {
+        #[cfg(target_os="macos")]
+        if self.study.inspection.is_some(){self.inspection_panel(ui);return}
         ui.heading("Docking study");
         let page = self.study.page;
         let steps = ["Protein", "Ligand", "Site", "Review", "Results"];
@@ -595,6 +628,11 @@ impl App {
 
     fn protein_page(&mut self, ui: &mut Ui) {
         ui.strong("Protein model");
+        #[cfg(target_os="macos")]
+        if !self.study.coordinates.is_empty(){
+            inspection::provenance(ui,&self.study.coordinates);
+            if ui.button("Inspect original…").clicked(){self.inspect_original(self.study.model_index);return}
+        }
         if ui.button("Choose PDB or mmCIF…").clicked() {
             self.load_protein();
             return;
@@ -635,6 +673,10 @@ impl App {
             });
             small(ui,"In file order. Changing models clears the receptor, box and review.");
             if chosen!=self.study.model_index+1 {
+                #[cfg(target_os="macos")]
+                self.inspect_original(chosen-1);
+                #[cfg(not(target_os="macos"))]
+                {
                 self.study.model_index=chosen-1;
                 self.study.scope=Default::default();
                 self.study.protocol=Default::default();
@@ -646,6 +688,7 @@ impl App {
                 self.jobs.custom=J::Null;
                 self.v.revision+=1;
                 self.jobs.submit(self.study.payload(&self.jobs,"study_structure"));
+                }
                 return;
             }
         }
@@ -777,6 +820,8 @@ impl App {
 
     fn box_page(&mut self, ui: &mut Ui) {
         ui.strong("Search region");
+        #[cfg(target_os="macos")]
+        self.remembered_site(ui);
         self.suggest_sites(ui);
         self.guided_sites(ui);
         self.site_controls(ui);
@@ -854,6 +899,8 @@ impl App {
             r["retained"], r["center"], r["size"]
         ));
         protocol::review(ui,r,&self.jobs.custom,&mut self.jobs.status);
+        #[cfg(target_os="macos")]
+        inspection::provenance(ui,&w.coordinates);
         ui.checkbox(&mut w.site_confirmed, "I verified the binding site, chain, coordinate frame and box limits.");
         ui.checkbox(
             &mut w.approved,
@@ -904,6 +951,11 @@ impl App {
 
     fn results_page(&mut self, ui: &mut Ui) {
         let r = &self.jobs.custom;
+        #[cfg(target_os="macos")]
+        if r["review"]["coordinateReview"].is_object(){
+            inspection::show_recipe(ui,&r["review"]["coordinateReview"]);
+        }else{inspection::provenance(ui,&self.study.coordinates);}
+        protocol::recovery_summary(ui,r,self.pose);
         if self.study.preview.active() {
             let p=&self.study.preview.preview;
             ui.heading("Ligand preview");

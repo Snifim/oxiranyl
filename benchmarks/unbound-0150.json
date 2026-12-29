@@ -1,0 +1,270 @@
+{
+  "clusterSHA256": "ebfd003d4cd829b258157d1f4b0232a4794cecadfb8b53899d3833cc1207e55f",
+  "clusters": 334,
+  "counts": {
+    "assembly or identity": 779,
+    "buffer": 1,
+    "co-crystallized lipid": 4,
+    "coenzyme": 1,
+    "complex with another compound": 1,
+    "complex with chitobiose": 2,
+    "component count": 30,
+    "component type": 11,
+    "covalent": 1,
+    "development family": 50,
+    "elements": 30,
+    "fragment screen": 9,
+    "inhibitor complex title": 2,
+    "kinase context": 2,
+    "locked": 12,
+    "metal context": 4,
+    "multiple copies": 5,
+    "possible adduct": 1,
+    "repeated domain": 8
+  },
+  "development": [
+    "1IEP",
+    "3ERT",
+    "3PTB",
+    "3TCT",
+    "1FKJ",
+    "1RBP",
+    "2PRG",
+    "1YET",
+    "2W26",
+    "1DRF",
+    "3MXF",
+    "1X70",
+    "8P0T"
+  ],
+  "idsSHA256": {
+    "apo": "8313bec49096cdc9cf6dea64f1c8dcd2ea0e09f3921108de845b50aa2863b4f2",
+    "holo": "867bba4df59498576ecd978e3d8df04152d41e23349523c801706f16dd16e1e1"
+  },
+  "metadataUTC": "2026-12-29",
+  "pairs": [
+    {
+      "apo": "9C54",
+      "ccd": "FRJ",
+      "chain": "A",
+      "family": [
+        "PF00102"
+      ],
+      "heavy": 41,
+      "holo": "9C56",
+      "label": "A",
+      "ligandLabel": "B",
+      "resolution": [
+        2.05,
+        2.43
+      ],
+      "sequence": "1159519fb0dff4812a9d8f05a7611e9c7cb221b5da6f895d2419bfec664aed62",
+      "uniprot": "P17706"
+    },
+    {
+      "apo": "5H1J",
+      "ccd": "M7G",
+      "chain": "A",
+      "family": [
+        "PF23770",
+        "PF23775"
+      ],
+      "heavy": 29,
+      "holo": "5H1M",
+      "label": "A",
+      "ligandLabel": "B",
+      "resolution": [
+        2.0,
+        2.492
+      ],
+      "sequence": "aca0bbe347a04507ed94b146960cb0ce23c0f9ffdd79133460bdaef0e9dd914d",
+      "uniprot": "Q8TEQ6"
+    },
+    {
+      "apo": "2VFY",
+      "ccd": "AMP",
+      "chain": "A",
+      "family": [
+        "PF10469"
+      ],
+      "heavy": 23,
+      "holo": "2VFK",
+      "label": "A",
+      "ligandLabel": "B",
+      "resolution": [
+        1.8,
+        1.5
+      ],
+      "sequence": "8e5bf72beca0da5823b3ee6c0dcb7763e853303f3a7f430392c2a02feb611c7d",
+      "uniprot": "Q6JP77"
+    },
+    {
+      "apo": "4IZE",
+      "ccd": "O6D",
+      "chain": "A",
+      "family": [
+        "PF00340"
+      ],
+      "heavy": 35,
+      "holo": "6P9E",
+      "label": "A",
+      "ligandLabel": "B",
+      "resolution": [
+        2.0,
+        2.0
+      ],
+      "sequence": "6ec4ddb7dcb4db72fd850fe835dfba6a274e0da815fae6186451c261d92961f7",
+      "uniprot": "Q9NZH8"
+    },
+    {
+      "apo": "3HNY",
+      "ccd": "768",
+      "chain": "M",
+      "family": [
+        "PF00754"
+      ],
+      "heavy": 31,
+      "holo": "3HNB",
+      "label": "A",
+      "ligandLabel": "B",
+      "resolution": [
+        1.07,
+        1.15
+      ],
+      "sequence": "521fa949fec0b39aeed224b9913015aa2c1630deaedb16ef2c36aa7007aec214",
+      "uniprot": "P00451"
+    },
+    {
+      "apo": "4IPC",
+      "ccd": "1XU",
+      "chain": "A",
+      "family": [
+        "PF04057"
+      ],
+      "heavy": 38,
+      "holo": "4LWC",
+      "label": "A",
+      "ligandLabel": "B",
+      "resolution": [
+        1.22,
+        1.61
+      ],
+      "sequence": "b857bfb52cea3ac60d14882d06041bdb4af68b5f671e508f4f7a2cfbb74d28a1",
+      "uniprot": "P27694"
+    },
+    {
+      "apo": "4YUM",
+      "ccd": "WM3",
+      "chain": "A",
+      "family": [
+        "PF00160"
+      ],
+      "heavy": 11,
+      "holo": "4N1R",
+      "label": "A",
+      "ligandLabel": "B",
+      "resolution": [
+        1.5,
+        1.8
+      ],
+      "sequence": "71376b3a50a1cc063e09d51d93e09c4aacc3b77edd60a922db188157a62b0de4",
+      "uniprot": "P62937"
+    },
+    {
+      "apo": "1SMB",
+      "ccd": "IHP",
+      "chain": "A",
+      "family": [
+        "PF00188"
+      ],
+      "heavy": 36,
+      "holo": "4AIW",
+      "label": "A",
+      "ligandLabel": "B",
+      "resolution": [
+        1.55,
+        1.5
+      ],
+      "sequence": "2bcf6418fd0638131e3663a0615dc70a8ba66a7636a2468bd88828e4d5a13523",
+      "uniprot": "Q9H4G4"
+    },
+    {
+      "apo": "1UCH",
+      "ccd": "JXY",
+      "chain": "A",
+      "family": [
+        "PF01088"
+      ],
+      "heavy": 22,
+      "holo": "7YV4",
+      "label": "A",
+      "ligandLabel": "B",
+      "resolution": [
+        1.8,
+        1.58
+      ],
+      "sequence": "3a2e230ed99300f3b9ec134e40f4688d6a13e53814bbe6abade3979cc3322025",
+      "uniprot": "P15374"
+    },
+    {
+      "apo": "8Z3H",
+      "ccd": "R75",
+      "chain": "A",
+      "family": [
+        "PF08327"
+      ],
+      "heavy": 22,
+      "holo": "8Z3J",
+      "label": "A",
+      "ligandLabel": "B",
+      "resolution": [
+        1.5,
+        1.52
+      ],
+      "sequence": "daff8ff0fcc6b618633767bc38f28e7d9ce6e250221e9b7c837219a7e35aa472",
+      "uniprot": "O95433"
+    },
+    {
+      "apo": "1NM8",
+      "ccd": "152",
+      "chain": "A",
+      "family": [
+        "PF00755"
+      ],
+      "heavy": 11,
+      "holo": "1S5O",
+      "label": "A",
+      "ligandLabel": "B",
+      "resolution": [
+        1.6,
+        1.8
+      ],
+      "sequence": "135aa6483d8d9e3d563cffa335ed8b01e4c14864d6f637a69ca2ae27f1ddd86f",
+      "uniprot": "P43155"
+    },
+    {
+      "apo": "1QMT",
+      "ccd": "A2P",
+      "chain": "A",
+      "family": [
+        "PF00074"
+      ],
+      "heavy": 27,
+      "holo": "1H1H",
+      "label": "A",
+      "ligandLabel": "B",
+      "resolution": [
+        2.4,
+        2.0
+      ],
+      "sequence": "f20b33ffd70baa4a7e781888c715964dfb879af479f0df9e96b09d143762efe5",
+      "uniprot": "P12724"
+    }
+  ],
+  "pool": {
+    "apo": 1502,
+    "holo": 17450
+  },
+  "schema": "oxiranyl-unbound/1",
+  "source": "61887e84228f4d5036e2685d7d599d67b51ec353"
+}

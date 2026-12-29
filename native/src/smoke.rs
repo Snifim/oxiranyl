@@ -109,7 +109,8 @@ impl Capture {
         let update = std::env::args_os().any(|s| s == "--check-060");
         let design = std::env::args_os().any(|s| s == "--check-design");
         let projects=std::env::args_os().any(|s|s=="--check-projects" || s=="--check-091-data" || s=="--check-bbb-lab");
-        let pose_edit = std::env::args_os().any(|s|s=="--check-pose-edit-102");
+        let pose_edit = std::env::args_os().any(|s|s=="--check-pose-edit-102"
+            || (cfg!(target_os="macos") && s=="--check-rigid-111"));
         (pose_edit || projects || design || motion || contacts || typing || files || worksheet || update || interface
             || repeatability
             || layout
@@ -146,6 +147,15 @@ impl App {
         if self.jobs.busy() {return;}
         let step=c.step;
         c.step+=1;
+        #[cfg(target_os="macos")]
+        if std::env::args_os().any(|s|s=="--check-rigid-111") {
+            if self.synthetic_preparation_check(step) {
+                println!("synthetic peptide prepared and accepted without docking");
+                self.capture=None;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            return;
+        }
         match step {
             0=>{
                 self.tab=0;

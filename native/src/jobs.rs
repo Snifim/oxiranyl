@@ -160,6 +160,14 @@ pub(crate) fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> R
     });
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|_|"Worker interrupted")? {break status}
+        if job["action"]=="study_prepare_receptor" &&
+            (cancel.load(std::sync::atomic::Ordering::Relaxed) || started.elapsed().as_secs() >= 120) {
+            let _=child.kill();
+            let _=child.wait();
+            let _=writer.join();
+            let _=read.join();
+            return Err("Preparation cancelled or exceeded two minutes. Current receptor unchanged.".into());
+        }
         if registry && !docking && (cancel.load(std::sync::atomic::Ordering::Relaxed) || started.elapsed().as_secs() >= 90) {
             let _ = child.kill();
             let _ = child.wait();

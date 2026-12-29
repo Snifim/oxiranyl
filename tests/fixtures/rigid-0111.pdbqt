@@ -1,0 +1,46 @@
+REMARK oxiranyl-rigid/1 Meeko 0.8.0 RDKit 2026.09.3
+REMARK template Gasteiger charges, polar H, rigid protein, free charged termini
+REMARK ASP- GLU- LYS+ ARG+ neutral CYS, hetero components excluded
+REMARK model 1 file 23111db825817bc7024e18ea5e8eefc7339c56a3750e90a58f40fc581a642ab0
+REMARK modelSHA256 23111db825817bc7024e18ea5e8eefc7339c56a3750e90a58f40fc581a642ab0
+REMARK retained A
+REMARK histidine A:3 HID
+ATOM      1  C   GLY A   1       3.952   3.010  -0.044  1.00  0.00    +0.268 C
+ATOM      2  O   GLY A   1       2.967   3.780  -0.286  1.00  0.00    -0.275 OA
+ATOM      3  CA  GLY A   1       5.252   3.629   0.321  1.00  0.00    +0.353 C
+ATOM      4  N   GLY A   1       6.252   2.631   0.561  1.00  0.00    -0.357 N
+ATOM      5  H1  GLY A   1       6.376   2.507   1.576  1.00  0.00    +0.337 HD
+ATOM      6  H2  GLY A   1       5.955   1.739   0.140  1.00  0.00    +0.337 HD
+ATOM      7  H3  GLY A   1       7.143   2.930   0.140  1.00  0.00    +0.337 HD
+ATOM      8  C   ALA A   2       1.947   0.133   0.526  1.00  0.00    +0.243 C
+ATOM      9  O   ALA A   2       2.674  -0.114   1.487  1.00  0.00    -0.272 OA
+ATOM     10  CA  ALA A   2       2.481   1.108  -0.489  1.00  0.00    +0.168 C
+ATOM     11  N   ALA A   2       3.782   1.580  -0.128  1.00  0.00    -0.344 N
+ATOM     12  CB  ALA A   2       2.609   0.377  -1.817  1.00  0.00    +0.041 C
+ATOM     13  H   ALA A   2       4.559   0.931   0.063  1.00  0.00    +0.164 HD
+ATOM     14  C   HIS A   3      -1.511  -1.249   1.045  1.00  0.00    +0.242 C
+ATOM     15  O   HIS A   3      -2.165  -2.110   1.726  1.00  0.00    -0.272 OA
+ATOM     16  CA  HIS A   3      -0.054  -1.357   1.063  1.00  0.00    +0.177 C
+ATOM     17  N   HIS A   3       0.682  -0.407   0.310  1.00  0.00    -0.343 N
+ATOM     18  CB  HIS A   3       0.541  -1.820   2.385  1.00  0.00    +0.090 C
+ATOM     19  CG  HIS A   3       1.793  -2.586   2.258  1.00  0.00    +0.037 A
+ATOM     20  ND1 HIS A   3       2.485  -3.025   3.349  1.00  0.00    -0.347 N
+ATOM     21  CD2 HIS A   3       2.478  -3.075   1.169  1.00  0.00    +0.134 A
+ATOM     22  HD1 HIS A   3       2.250  -2.842   4.335  1.00  0.00    +0.167 HD
+ATOM     23  CE1 HIS A   3       3.529  -3.740   2.899  1.00  0.00    +0.196 A
+ATOM     24  NE2 HIS A   3       3.551  -3.788   1.556  1.00  0.00    -0.245 NA
+ATOM     25  H   HIS A   3       0.203  -0.060  -0.533  1.00  0.00    +0.164 HD
+ATOM     26  C   SER A   4      -4.293  -0.396  -1.000  1.00  0.00    +0.244 C
+ATOM     27  O   SER A   4      -3.495  -0.567  -1.973  1.00  0.00    -0.272 OA
+ATOM     28  CA  SER A   4      -3.724  -0.227   0.368  1.00  0.00    +0.197 C
+ATOM     29  N   SER A   4      -2.271  -0.291   0.353  1.00  0.00    -0.342 N
+ATOM     30  CB  SER A   4      -4.166   1.098   0.955  1.00  0.00    +0.191 C
+ATOM     31  OG  SER A   4      -3.657   2.138   0.168  1.00  0.00    -0.392 OA
+ATOM     32  HG  SER A   4      -3.306   2.854   0.754  1.00  0.00    +0.210 HD
+ATOM     33  H   SER A   4      -1.765   0.414  -0.202  1.00  0.00    +0.164 HD
+ATOM     34  C   GLY A   5      -5.672   0.556  -3.489  1.00  0.00    +0.063 C
+ATOM     35  OXT GLY A   5      -6.016   0.627  -4.828  1.00  0.00    -0.531 OA
+ATOM     36  CA  GLY A   5      -6.213  -0.542  -2.617  1.00  0.00    +0.173 C
+ATOM     37  N   GLY A   5      -5.691  -0.373  -1.263  1.00  0.00    -0.341 N
+ATOM     38  O   GLY A   5      -4.892   1.427  -2.988  1.00  0.00    -0.532 OA
+ATOM     39  H   GLY A   5      -6.349  -0.234  -0.483  1.00  0.00    +0.168 HD

@@ -1,0 +1,32 @@
+# Oxiranyl 0.111.0 · Prepare a receptor in the Mac study
+
+Base 7cda27859aed675fefa21c77c897492c5937f056 · Development build 76.
+
+## User outcome and boundaries
+
+Opening a supported protein, reviewing its chemistry, choosing a ligand and inspecting a proposed pocket should lead to a reviewed Vina search without an external receptor-preparation program. Preserve the reviewed external PDBQT route for unsupported cases. This build changes input preparation. It makes no accuracy, affinity or predictive claims.
+
+1. The Protein step uses only the selected model and receptor chains. Offer a local rigid preparation using the existing packaged Meeko templates. Preserve heavy atom names and coordinates, verify atom coverage, charges, hydrogen handling and assignment. No online lookup, missing-atom construction, automatic protonation choice for ambiguous histidines or automatic docking. Reject unsupported chemistry with an actionable explanation. Include component, connectivity and terminal checks.
+2. Reuse the existing worker, original-frame checks, saved study format, site suggestions and separate search authorization. Allow review, rejection and export of the prepared receptor and its assumptions. Prevent stale results after input, model, selection or option changes. Preserve an existing receptor until the proposed replacement is explicitly accepted. Do not propagate chemical edits into MD parameters.
+3. Use synthetic controls, the bundled synthetic tutorial and short synthetic docking only, with the existing Mac tools. Verify the computation, guardrails, interface, archived provenance and recovery. No new packages, network in the runtime, real-protein docking, CP-17 calculations, private studies, model work or production runs.
+4. Ask advisers to critique before implementation and inspect the result. Run native tests, root software verification and exact revision repeats. Push scoped code and documentation to the development branch. Install after Mac verification with a checked 0.110.0 backup and preserve the open session. Formal release, scientific promotion and deployment on private inputs remain separate holds.
+
+## Decisions and verification
+
+Two advisory waves ran against the base and the specified working file hashes. Main integrated all six findings. In the first wave chemistry requested explicit template and histidine checks, UX separated proposal from current state and QA required a transient, request-bound proposal and exact receptor replay. In the second wave chemistry identified an untested Cβ epimer, UX found that changed choices could look active after failure and QA demonstrated that a self-consistent but malformed response could replace a receptor. The new controls below cover those concerns. These advisers have no release authority.
+
+The worker uses the existing study transport. It accepts only coordinates, model, chain selection, explicit histidines and a request number for this step. No ligand is required. Rust separately checks the bound model and protein bytes, prior receptor, pending choices, record shape, coordinates, identities, totals, protonation types and provenance at receipt and acceptance. Drafts do not survive recovery. A cancellation can discard even a late successful response. Acceptance invalidates search review. Preparation remarks travel in the original receptor field, preserving the portable archive format and keeping ligand preparation separate. The receipt check is a consistency check within a trusted installation. It cannot authenticate arbitrary imported remarks.
+
+The synthetic five-residue example comes from RDKit MolFromSequence("GAHSG"), explicit hydrogens, EmbedMolecule with seed 7, then hydrogen removal and PDB ATOM records. It initially failed because terminal O and OXT names exchanged. The worker now restores permitted equivalent names through the atom map and checks the original coordinates. The synthetic isoleucine generator attached CD1 to the branch named CG2. Only the invented test generator corrects its branch labels by connectivity. The worker rejects incompatible input. Signed volumes in the original frame check Cα and the additional Cβ centers of THR and ILE. The tests confirm their configurations from 3D before and after branch reflection.
+
+### Mac source checks before commit
+
+* Bundled isolated Python with tests/check_rigid_0111.py --source --dock passed nine tests. Includes PDB and mmCIF, chain selection, 20 distinct central residues in tripeptides, β epimers, all three histidine states, exclusions, corrupt responses and a short tutorial ligand search with save, restore, tamper rejection and replay. The search used one thread, effort 1, seed 1701, two requested modes and a 14 Å box at HIS A:3. The positive receiver fixture is generated from the five-residue example with HID. Its bytes must match the worker output.
+* cargo test --locked --offline --manifest-path native/Cargo.toml --jobs 2 --bin oxiranyl passed 252 tests with three device or packaged checks ignored. Six preparation tests include an invalid mock, rehashed changes, narrow layouts, interrupted state, reuse and recovery. Cargo warns about future compatibility of block 0.1.6.
+* python tests/verify_phase1.py passed 229 software tests with 17 optional skips on the working tree. Coordination, assay arms, membrane and development inventory checks passed 12, 12, 19 and 5 tests respectively. The existing signed 0.110.0 bundle was copied, signature checked and compared byte for byte.
+
+### Delivery gates and next decision
+
+Run clean repeats and the development packet on the published revision. Check the staged Mac bundle against the exact inventory, exercise cancellation and retry through the isolated app, run the shipped synthetic controls, verify installed bytes and retain rollback. Report those post-commit results separately. Public receptor coverage and pose recovery are unmeasured. Keep existing BBB, covalent chemistry and release holds. Do not promote on self-tests.
+
+The next decision should be based on a prespecified, independently prepared public panel under separate approval. Measure how many inputs reach a chemically reviewed receptor, count refusals by reason and investigate every false acceptance. Compare matched atom identities, hydrogens, charges, box and top-ranked pose recovery with a frozen protocol. Do not silently drop unsupported proteins from the denominator or optimize against the evaluation panel. Prioritize the largest remediable source of lost coverage before further interface work.

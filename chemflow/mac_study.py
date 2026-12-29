@@ -183,6 +183,9 @@ def process(job):
     action = job["action"]
     if action in ("study_library", "study_select"):
         return library(job, Path.home()/"Library/Application Support/Oxiranyl/Structure Library")
+    if action == "study_prepare_receptor":
+        from .rigid_receptor import prepare
+        return prepare(job, *model_for(job))
     if action == "study_restore":
         return restore(job["saved"])
     if action == "study_regroup":

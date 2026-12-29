@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 pub(super) struct Selection {
     pub applied: J,
     #[serde(skip)]
-    choices: Option<BTreeMap<String, String>>,
+    pub(super) choices: Option<BTreeMap<String, String>>,
 }
 
 impl Selection {
@@ -15,7 +15,7 @@ impl Selection {
         self.choices = None;
     }
 
-    fn proposed(&self, model: &J) -> Option<J> {
+    pub(super) fn proposed(&self, model: &J) -> Option<J> {
         let choices = self.choices.as_ref()?;
         let parts = parts(model);
         if !model["sha256"].is_string()
@@ -168,7 +168,7 @@ impl App {
                     parts.len() - keep
                 ),
             );
-            small(ui,"Use a matching PDBQT containing every retained heavy atom. Verify the assembly, cofactors and chemical connectivity separately.");
+            small(ui,"Check the assembly, cofactors and connectivity. The receptor must include every retained heavy atom.");
             return true;
         }
         if remaining > 0 {

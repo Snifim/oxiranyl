@@ -4,6 +4,8 @@ use glam::Vec3;
 use serde_json::json;
 mod protocol;
 mod receptor;
+#[cfg(target_os="macos")]
+mod preparation;
 mod subunits;
 pub(crate) mod ensemble;
 mod box_tools;
@@ -60,6 +62,9 @@ pub struct Wizard {
     model_count: usize,
     #[serde(skip)]
     pub preview: variant::Editor,
+    #[cfg(target_os="macos")]
+    #[serde(skip)]
+    local: preparation::Preparation,
     #[serde(skip)]
     suggestions: Option<pocket_review::Suggestions>,
     #[serde(skip)]
@@ -247,6 +252,8 @@ impl Wizard {
         .then_some((&self.ligand_file, &self.ligand, self.record))
     }
     fn invalidate(&mut self) {
+        #[cfg(target_os="macos")]
+        self.local.clear_draft();
         self.comparison.clear();
         self.review = J::Null;
         self.approved = false;
@@ -327,6 +334,17 @@ impl App {
     }
 
     pub fn study_reply(&mut self, action: &str, data: J) {
+        #[cfg(target_os="macos")]
+        if action=="study_prepare_receptor" {
+            if self.system==4 && self.tab==0 && !self.jobs.cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                self.study.prepared_reply(&self.jobs.custom,data,&self.jobs.status);
+                if self.study.local.has_draft(){self.jobs.status="Review the proposed receptor on the Protein step.".into();}
+            } else {
+                self.study.local.clear_draft();
+                self.jobs.status="Preparation discarded. Current receptor unchanged.".into();
+            }
+            return;
+        }
         let pending = if action == "study_pose_edit" { self.study.pending_edit.take() } else { None };
         if data.is_null() {
             self.study.error = self.jobs.status.clone();
@@ -486,10 +504,14 @@ impl App {
             ui.set_max_width(width);
             small(ui,"NEW STUDY");
             title(ui,"Choose a protein");
-            ui.label("Open a local protein and its matching prepared receptor. Choose a bound component or a residue to place the box without typing coordinates.");
+            ui.label("Open a protein. Prepare supported chains here or import a reviewed receptor. Choose a bound component or a residue to place the box without typing coordinates.");
             ui.add_space(10.);
             ui.add_enabled_ui(!self.jobs.busy(),|ui|{
                 if ui.add(primary_button(ui,"Open protein file…")).clicked(){self.load_protein();}
+                #[cfg(target_os = "macos")]
+                if self.study.coordinates.is_empty() && ui.button("Try synthetic peptide").clicked() {
+                    self.load_synthetic_peptide();
+                }
                 if ui.button("Open saved study…").clicked(){self.reopen_study();}
                 if self.projects.supports_jump() && ui.button("Use a project pocket…").clicked(){self.jump(41);}
                 if ui.button("Choose from Structure Library").clicked(){
@@ -540,12 +562,16 @@ impl App {
                 ui.label(format!(
                     "{}   ·   {elapsed} s",
                     match self.jobs.action.as_str() {
+                        "study_prepare_receptor" => "Preparing rigid receptor",
                         "study_dock" => "Running Vina",
                         "study_review" => "Checking inputs",
                         _ => "Loading",
                     }
                 ));
             });
+            if self.jobs.action=="study_prepare_receptor" && ui.button("Cancel preparation").clicked(){
+                self.jobs.cancel.store(true,std::sync::atomic::Ordering::Relaxed);
+            }
             if self.jobs.action == "study_dock" && ui.button("Cancel run").clicked() {
                 self.ensemble.cancel();
                 self.jobs.cancel_dock();
@@ -627,7 +653,7 @@ impl App {
             small(ui,"Only local protein files appear here. Save a coordinate file in Structure Library first, then refresh.");
             small(
                 ui,
-                "You'll also need a reviewed rigid PDBQT in the same coordinate frame.",
+                "Prepare supported chains here or open a reviewed rigid PDBQT in the same coordinate frame.",
             );
             return;
         }
@@ -642,7 +668,14 @@ impl App {
         );
         if !self.chain_scope(ui) {return;}
         ui.separator();
-        ui.strong("Prepared receptor");
+        #[cfg(target_os="macos")]
+        {
+            self.study.preparation_ui(ui, &mut self.jobs);
+            if self.study.local.has_draft() || self.jobs.busy() {
+                return;
+            }
+        }
+        ui.strong("Current receptor");
         small(ui,"Check components, hydrogens, charges and protonation independently. The app checks heavy-atom correspondence.");
         if ui.button("Open reviewed PDBQT…").clicked() {
             pick(&["pdbqt"], 12_000_000, |app, choice| match choice {
@@ -658,7 +691,7 @@ impl App {
         if ui
             .add_enabled(
                 !self.study.receptor.is_empty() && self.study.error.is_empty(),
-                primary_button(ui, "Continue to ligand"),
+                primary_button(ui, "Continue with current receptor"),
             )
             .clicked()
         {

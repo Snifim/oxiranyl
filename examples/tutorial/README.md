@@ -2,6 +2,10 @@
 
 This self-contained example uses invented coordinates and a two-atom ligand. It is for practicing the Mac interface. The model is deliberately tiny and chemically artificial. Its scores have no biological interpretation.
 
+## Practice receptor preparation on Mac
+
+Select **Try synthetic peptide** in a new study or open **08-complete-peptide.pdb**. This separate model includes terminal OXT and a histidine for explicit review. Follow the [preparation guide](../../docs/evidence-0111.md). Keep **02-receptor.pdbqt** paired with **01-model.pdb** only.
+
 ## Explore a repeated study in 0.8.0
 
 1. Choose **Docking → New study → Open saved study…** and select **07-repeated-study.json**. It opens without running Vina.

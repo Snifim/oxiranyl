@@ -4,6 +4,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Current state
 
+* **0.111.0 (76)** · [Guide](../docs/evidence-0111.md) and [controls](../docs/roadmap-0111-spec.md). Mac Protein step now proposes a rigid receptor. Keep pending and proposed bytes transient. Acceptance invalidates the search. Existing archive and external receptor paths remain. The synthetic test uses 08-complete-peptide, separately from the older tutorial pair. No real-protein evaluation, BBB change or release approval. Next measure usable receptor coverage and agreement with independently reviewed inputs before broadening chemistry.
+
 * **0.110.0 (75)** · [Guide](../docs/evidence-0110.md) and [checks](../docs/roadmap-0110-spec.md). Routes 57 and 58 open model errors and the project overview. Research only. Paired comparison retained the negative result. Keep 0.24 primary, independent and scientific holds intact. The worksheet checks original bytes on Mac. No project schema change.
 
 * **0.106.0 (74)** · [Assay worksheet](../docs/evidence-0106.md) and [verification](../docs/roadmap-0106-spec.md). Route 56 opens page 11, worksheet view. In-memory CSV review and a separate numeric report. No private records or model changes. Distinct source IDs do not verify independence. Check the next prospective experiment against original protocols before seeking new scientific approval. No release or scientific promotion.

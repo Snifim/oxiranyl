@@ -1,0 +1,54 @@
+{
+  "revision": "8ec723010a8a6047f772f722acc114a79af2fadd",
+  "retrievedUTC": "2026-12-29",
+  "panel": {
+    "1IEP": {
+      "target": "STI",
+      "sha256": "0929a6fae4aa67875ed0c8d06b650f0a4ec7bb104011abfc7c8ee402c672ca27"
+    },
+    "3ERT": {
+      "target": "OHT",
+      "sha256": "93e5225a94e21f490089666c0cab160bcc33ee6701b0a44d69eb99cedf771427"
+    },
+    "3PTB": {
+      "target": "BEN",
+      "sha256": "d2744dbacfb97ec9b4ff7f5cf4b204418bccf92e46b63130bfebb3916260232f"
+    },
+    "3TCT": {
+      "target": "3MI",
+      "sha256": "ca10b127fdf121674cccb8ddf1adc9947029d3012ea9369df8d08d989992f6e3"
+    },
+    "1FKJ": {
+      "target": "FK5",
+      "sha256": "7e76aa0ca91a21f8fd3b0d2589b4906199917a5d69a4805309238362b1850cb6"
+    },
+    "1RBP": {
+      "target": "RTL",
+      "sha256": "4ca0dbacfda4b8ccd09c74220b9d4f50de531326dc732e6afac53843332e2287"
+    },
+    "2PRG": {
+      "target": "BRL",
+      "sha256": "6e6389214747dab0b289843545d5fa808f08a982f307fa0e13e24ad005936973"
+    },
+    "1YET": {
+      "target": "GDM",
+      "sha256": "551e1bcc90a9b1ec2e92452f2156e1c783f0716a61560d81320343dca7ec2a23"
+    },
+    "2W26": {
+      "target": "RIV",
+      "sha256": "d894f5934512fa68e6db571b3d89f1e1d8c59e46ecddc4fb1b66a2c5f56cb50b"
+    },
+    "1DRF": {
+      "target": "FOL",
+      "sha256": "d7b10abfcb6de9d625b7ffbb9ac085c28df97d20207c87f977831d95300623d8"
+    },
+    "3MXF": {
+      "target": "JQ1",
+      "sha256": "fb123201edb59709d14b64c5cb4296a90b6d35c45505baba48600d04e4cdd401"
+    },
+    "1X70": {
+      "target": "715",
+      "sha256": "3d987d1498edd8c3df5298801227d9add22e9b65157b8cc505ad62ca7fd81541"
+    }
+  }
+}

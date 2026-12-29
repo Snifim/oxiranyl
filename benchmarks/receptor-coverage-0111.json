@@ -1,0 +1,767 @@
+{
+  "1DRF": {
+    "combined": false,
+    "connections": {
+      "targetPartner": [],
+      "types": {}
+    },
+    "copies": 1,
+    "exploratory": {
+      "firstBackboneIssue": null,
+      "overlapping": {},
+      "sequenceOutsideATOM": [
+        {
+          "after": 0,
+          "asym": "A",
+          "before": 0,
+          "chain": "A",
+          "entity": "1",
+          "internal": 0
+        }
+      ]
+    },
+    "flags": [],
+    "geometry": true,
+    "histidines": 3,
+    "prepared": null,
+    "proteinHeavyByAuthorChain": {
+      "A": 1497
+    },
+    "reason": "A:12 GLN \u00b7 missing CB, CD, CG, NE2, OE1 \u00b7 unexpected none. Review termini and side chains externally.",
+    "sites": [
+      {
+        "centroidError": 1.1e-05,
+        "chain": "A",
+        "heavy": 32,
+        "insertion": "",
+        "label": [
+          "D"
+        ],
+        "minPadding": 6.0271,
+        "nearby": 18,
+        "nearbyChains": "A",
+        "number": 187,
+        "passGeometry": true,
+        "size": 24.299999237060547,
+        "suggestionRank": 1
+      }
+    ],
+    "stage": "preparation"
+  },
+  "1FKJ": {
+    "combined": true,
+    "connections": {
+      "targetPartner": [],
+      "types": {}
+    },
+    "copies": 1,
+    "exploratory": {
+      "firstBackboneIssue": null,
+      "overlapping": {},
+      "sequenceOutsideATOM": [
+        {
+          "after": 0,
+          "asym": "A",
+          "before": 0,
+          "chain": "A",
+          "entity": "1",
+          "internal": 0
+        }
+      ]
+    },
+    "flags": [],
+    "geometry": true,
+    "histidines": 3,
+    "prepared": {
+      "chargeSum": 1.0,
+      "heavy": 832,
+      "nearestByCopy": [
+        2.6873
+      ],
+      "polar": 188
+    },
+    "proteinHeavyByAuthorChain": {
+      "A": 832
+    },
+    "sites": [
+      {
+        "centroidError": 4.8e-05,
+        "chain": "A",
+        "heavy": 57,
+        "insertion": "",
+        "label": [
+          "B"
+        ],
+        "minPadding": 6.0403,
+        "nearby": 8,
+        "nearbyChains": "A",
+        "number": 108,
+        "passGeometry": true,
+        "size": 29.600000381469727,
+        "suggestionRank": 1
+      }
+    ],
+    "stage": "proposal"
+  },
+  "1IEP": {
+    "combined": false,
+    "connections": {
+      "targetPartner": [],
+      "types": {}
+    },
+    "copies": 2,
+    "exploratory": {
+      "firstBackboneIssue": null,
+      "overlapping": {
+        "no OXT on last observed ATOM residue": {
+          "minObservedDistance": 25.438,
+          "nearestResidue": "A:498 GLN",
+          "residueCount": 2
+        }
+      },
+      "sequenceOutsideATOM": [
+        {
+          "after": 17,
+          "asym": "A",
+          "before": 2,
+          "chain": "A",
+          "entity": "1",
+          "internal": 0
+        },
+        {
+          "after": 17,
+          "asym": "B",
+          "before": 2,
+          "chain": "B",
+          "entity": "1",
+          "internal": 0
+        }
+      ]
+    },
+    "flags": [
+      "OXT absent on last observed ATOM residue"
+    ],
+    "geometry": true,
+    "histidines": 12,
+    "prepared": null,
+    "proteinHeavyByAuthorChain": {
+      "A": 2229,
+      "B": 2229
+    },
+    "reason": "A:498 GLN \u00b7 missing OXT \u00b7 unexpected none. Review termini and side chains externally.",
+    "sites": [
+      {
+        "centroidError": 5.2e-05,
+        "chain": "A",
+        "heavy": 37,
+        "insertion": "",
+        "label": [
+          "G"
+        ],
+        "minPadding": 6.0081,
+        "nearby": 16,
+        "nearbyChains": "A",
+        "number": 201,
+        "passGeometry": true,
+        "size": 29.799999237060547,
+        "suggestionRank": 1
+      },
+      {
+        "centroidError": 4.2e-05,
+        "chain": "B",
+        "heavy": 37,
+        "insertion": "",
+        "label": [
+          "J"
+        ],
+        "minPadding": 6.0088,
+        "nearby": 16,
+        "nearbyChains": "B",
+        "number": 202,
+        "passGeometry": true,
+        "size": 30.0,
+        "suggestionRank": 2
+      }
+    ],
+    "stage": "preparation"
+  },
+  "1RBP": {
+    "combined": false,
+    "connections": {
+      "targetPartner": [],
+      "types": {
+        "disulf": 3
+      }
+    },
+    "copies": 1,
+    "exploratory": {
+      "firstBackboneIssue": {
+        "missing": [
+          "CA",
+          "C",
+          "O"
+        ],
+        "repeated": [],
+        "residue": "A:175 ASP"
+      },
+      "overlapping": {
+        "incomplete backbone": {
+          "minObservedDistance": 15.139,
+          "nearestResidue": "A:175 ASP",
+          "residueCount": 1
+        },
+        "no OXT on last observed ATOM residue": {
+          "minObservedDistance": 15.139,
+          "nearestResidue": "A:175 ASP",
+          "residueCount": 1
+        }
+      },
+      "sequenceOutsideATOM": [
+        {
+          "after": 7,
+          "asym": "A",
+          "before": 0,
+          "chain": "A",
+          "entity": "1",
+          "internal": 0
+        }
+      ]
+    },
+    "flags": [
+      "OXT absent on last observed ATOM residue",
+      "connection",
+      "missing backbone"
+    ],
+    "geometry": null,
+    "histidines": null,
+    "prepared": null,
+    "proteinHeavyByAuthorChain": {
+      "A": 1408
+    },
+    "reason": "Expected a protein model with complete N, CA, C and O backbones.",
+    "sites": null,
+    "stage": "import"
+  },
+  "1X70": {
+    "combined": false,
+    "connections": {
+      "targetPartner": [],
+      "types": {
+        "covale": 24,
+        "disulf": 11,
+        "metalc": 5
+      }
+    },
+    "copies": 2,
+    "exploratory": {
+      "firstBackboneIssue": {
+        "missing": [],
+        "repeated": [
+          "N",
+          "CA",
+          "C",
+          "O"
+        ],
+        "residue": "A:323 SER"
+      },
+      "overlapping": {
+        "alternate positions": {
+          "minObservedDistance": 10.322,
+          "nearestResidue": "A:546 VAL",
+          "residueCount": 9
+        },
+        "multiple backbone positions": {
+          "minObservedDistance": 10.322,
+          "nearestResidue": "A:546 VAL",
+          "residueCount": 9
+        }
+      },
+      "sequenceOutsideATOM": [
+        {
+          "after": 0,
+          "asym": "A",
+          "before": 0,
+          "chain": "A",
+          "entity": "1",
+          "internal": 0
+        },
+        {
+          "after": 0,
+          "asym": "B",
+          "before": 0,
+          "chain": "B",
+          "entity": "1",
+          "internal": 0
+        }
+      ]
+    },
+    "flags": [
+      "alternate or duplicate",
+      "connection",
+      "metal",
+      "partial protein occupancy"
+    ],
+    "geometry": null,
+    "histidines": null,
+    "prepared": null,
+    "proteinHeavyByAuthorChain": {
+      "A": 5984,
+      "B": 6005
+    },
+    "reason": "Expected a protein model with complete N, CA, C and O backbones.",
+    "sites": null,
+    "stage": "import"
+  },
+  "1YET": {
+    "combined": false,
+    "connections": {
+      "targetPartner": [],
+      "types": {}
+    },
+    "copies": 1,
+    "exploratory": {
+      "firstBackboneIssue": null,
+      "overlapping": {
+        "no OXT on last observed ATOM residue": {
+          "minObservedDistance": 22.005,
+          "nearestResidue": "A:223 GLU",
+          "residueCount": 1
+        }
+      },
+      "sequenceOutsideATOM": [
+        {
+          "after": 13,
+          "asym": "A",
+          "before": 2,
+          "chain": "A",
+          "entity": "1",
+          "internal": 0
+        }
+      ]
+    },
+    "flags": [
+      "OXT absent on last observed ATOM residue"
+    ],
+    "geometry": true,
+    "histidines": 4,
+    "prepared": null,
+    "proteinHeavyByAuthorChain": {
+      "A": 1678
+    },
+    "reason": "A:223 GLU \u00b7 missing OXT \u00b7 unexpected none. Review termini and side chains externally.",
+    "sites": [
+      {
+        "centroidError": 7e-05,
+        "chain": "A",
+        "heavy": 40,
+        "insertion": "",
+        "label": [
+          "B"
+        ],
+        "minPadding": 6.0092,
+        "nearby": 12,
+        "nearbyChains": "A",
+        "number": 275,
+        "passGeometry": true,
+        "size": 21.5,
+        "suggestionRank": 1
+      }
+    ],
+    "stage": "preparation"
+  },
+  "2PRG": {
+    "combined": false,
+    "connections": {
+      "targetPartner": [],
+      "types": {}
+    },
+    "copies": 2,
+    "exploratory": {
+      "firstBackboneIssue": null,
+      "overlapping": {
+        "no OXT on last observed ATOM residue": {
+          "minObservedDistance": 32.937,
+          "nearestResidue": "C:703 THR",
+          "residueCount": 1
+        }
+      },
+      "sequenceOutsideATOM": [
+        {
+          "after": 0,
+          "asym": "A",
+          "before": 0,
+          "chain": "A",
+          "entity": "1",
+          "internal": 0
+        },
+        {
+          "after": 0,
+          "asym": "B",
+          "before": 0,
+          "chain": "B",
+          "entity": "1",
+          "internal": 25
+        },
+        {
+          "after": 7,
+          "asym": "C",
+          "before": 5,
+          "chain": "C",
+          "entity": "2",
+          "internal": 44
+        }
+      ]
+    },
+    "flags": [
+      "OXT absent on last observed ATOM residue",
+      "number discontinuity",
+      "peptide gap"
+    ],
+    "geometry": true,
+    "histidines": 14,
+    "prepared": null,
+    "proteinHeavyByAuthorChain": {
+      "A": 2178,
+      "B": 1977,
+      "C": 258
+    },
+    "reason": "Numbering gap or broken peptide before B:248. Review chain continuity.",
+    "sites": [
+      {
+        "centroidError": 5.7e-05,
+        "chain": "A",
+        "heavy": 25,
+        "insertion": "",
+        "label": [
+          "D"
+        ],
+        "minPadding": 6.0358,
+        "nearby": 17,
+        "nearbyChains": "A",
+        "number": 1,
+        "passGeometry": true,
+        "size": 23.5,
+        "suggestionRank": 1
+      },
+      {
+        "centroidError": 4.5e-05,
+        "chain": "B",
+        "heavy": 25,
+        "insertion": "",
+        "label": [
+          "E"
+        ],
+        "minPadding": 6.0451,
+        "nearby": 17,
+        "nearbyChains": "B",
+        "number": 2,
+        "passGeometry": true,
+        "size": 25.5,
+        "suggestionRank": 2
+      }
+    ],
+    "stage": "preparation"
+  },
+  "2W26": {
+    "combined": false,
+    "connections": {
+      "targetPartner": [],
+      "types": {
+        "disulf": 8,
+        "metalc": 11
+      }
+    },
+    "copies": 1,
+    "exploratory": {
+      "firstBackboneIssue": {
+        "missing": [
+          "CA",
+          "C",
+          "O"
+        ],
+        "repeated": [],
+        "residue": "A:244 THR"
+      },
+      "overlapping": {
+        "incomplete backbone": {
+          "minObservedDistance": 28.984,
+          "nearestResidue": "A:244 THR",
+          "residueCount": 1
+        },
+        "insertion code": {
+          "minObservedDistance": 11.267,
+          "nearestResidue": "A:223A GLY",
+          "residueCount": 9
+        },
+        "no OXT on last observed ATOM residue": {
+          "minObservedDistance": 28.984,
+          "nearestResidue": "A:244 THR",
+          "residueCount": 1
+        }
+      },
+      "sequenceOutsideATOM": [
+        {
+          "after": 0,
+          "asym": "A",
+          "before": 0,
+          "chain": "A",
+          "entity": "1",
+          "internal": 0
+        },
+        {
+          "after": 0,
+          "asym": "B",
+          "before": 0,
+          "chain": "B",
+          "entity": "2",
+          "internal": 0
+        }
+      ]
+    },
+    "flags": [
+      "OXT absent on last observed ATOM residue",
+      "connection",
+      "insertion",
+      "metal",
+      "missing backbone",
+      "number discontinuity"
+    ],
+    "geometry": null,
+    "histidines": null,
+    "prepared": null,
+    "proteinHeavyByAuthorChain": {
+      "A": 1819,
+      "B": 376
+    },
+    "reason": "Resolve insertion code or duplicate at A ALA 61A before import.",
+    "sites": null,
+    "stage": "import"
+  },
+  "3ERT": {
+    "combined": false,
+    "connections": {
+      "targetPartner": [],
+      "types": {}
+    },
+    "copies": 1,
+    "exploratory": {
+      "firstBackboneIssue": {
+        "missing": [],
+        "repeated": [
+          "N",
+          "CA",
+          "C",
+          "O"
+        ],
+        "residue": "A:381 CYS"
+      },
+      "overlapping": {
+        "alternate positions": {
+          "minObservedDistance": 5.054,
+          "nearestResidue": "A:522 MET",
+          "residueCount": 4
+        },
+        "incomplete backbone": {
+          "minObservedDistance": 29.752,
+          "nearestResidue": "A:552 PRO",
+          "residueCount": 1
+        },
+        "multiple backbone positions": {
+          "minObservedDistance": 5.054,
+          "nearestResidue": "A:522 MET",
+          "residueCount": 4
+        },
+        "no OXT on last observed ATOM residue": {
+          "minObservedDistance": 29.752,
+          "nearestResidue": "A:552 PRO",
+          "residueCount": 1
+        }
+      },
+      "sequenceOutsideATOM": [
+        {
+          "after": 2,
+          "asym": "A",
+          "before": 12,
+          "chain": "A",
+          "entity": "1",
+          "internal": 0
+        }
+      ]
+    },
+    "flags": [
+      "OXT absent on last observed ATOM residue",
+      "alternate or duplicate",
+      "missing backbone",
+      "partial protein occupancy"
+    ],
+    "geometry": null,
+    "histidines": null,
+    "prepared": null,
+    "proteinHeavyByAuthorChain": {
+      "A": 1962
+    },
+    "reason": "Expected a protein model with complete N, CA, C and O backbones.",
+    "sites": null,
+    "stage": "import"
+  },
+  "3MXF": {
+    "combined": false,
+    "connections": {
+      "targetPartner": [],
+      "types": {}
+    },
+    "copies": 1,
+    "exploratory": {
+      "firstBackboneIssue": null,
+      "overlapping": {
+        "alternate positions": {
+          "minObservedDistance": 10.933,
+          "nearestResidue": "A:103 THR",
+          "residueCount": 4
+        }
+      },
+      "sequenceOutsideATOM": [
+        {
+          "after": 0,
+          "asym": "A",
+          "before": 0,
+          "chain": "A",
+          "entity": "1",
+          "internal": 0
+        }
+      ]
+    },
+    "flags": [
+      "alternate or duplicate",
+      "partial protein occupancy"
+    ],
+    "geometry": null,
+    "histidines": null,
+    "prepared": null,
+    "proteinHeavyByAuthorChain": {
+      "A": 1074
+    },
+    "reason": "Resolve alternate location A, duplicate or occupancy 0.5 at A SER 51 CB.",
+    "sites": null,
+    "stage": "import"
+  },
+  "3PTB": {
+    "combined": false,
+    "connections": {
+      "targetPartner": [],
+      "types": {
+        "disulf": 6,
+        "metalc": 6
+      }
+    },
+    "copies": 1,
+    "exploratory": {
+      "firstBackboneIssue": null,
+      "overlapping": {
+        "insertion code": {
+          "minObservedDistance": 4.692,
+          "nearestResidue": "A:221A ALA",
+          "residueCount": 3
+        },
+        "zero occupancy": {
+          "minObservedDistance": 3.668,
+          "nearestResidue": "A:192 GLN",
+          "residueCount": 45
+        }
+      },
+      "sequenceOutsideATOM": [
+        {
+          "after": 0,
+          "asym": "A",
+          "before": 0,
+          "chain": "A",
+          "entity": "1",
+          "internal": 0
+        }
+      ]
+    },
+    "flags": [
+      "connection",
+      "insertion",
+      "metal",
+      "number discontinuity",
+      "partial protein occupancy"
+    ],
+    "geometry": null,
+    "histidines": null,
+    "prepared": null,
+    "proteinHeavyByAuthorChain": {
+      "A": 1629
+    },
+    "reason": "Resolve alternate location , duplicate or occupancy 0 at A LYS 60 CG.",
+    "sites": null,
+    "stage": "import"
+  },
+  "3TCT": {
+    "combined": false,
+    "connections": {
+      "targetPartner": [],
+      "types": {}
+    },
+    "copies": 2,
+    "exploratory": {
+      "firstBackboneIssue": {
+        "missing": [],
+        "repeated": [
+          "CA"
+        ],
+        "residue": "A:13 MET"
+      },
+      "overlapping": {
+        "alternate positions": {
+          "minObservedDistance": 3.229,
+          "nearestResidue": "A:117 SER",
+          "residueCount": 23
+        },
+        "multiple backbone positions": {
+          "minObservedDistance": 3.229,
+          "nearestResidue": "A:117 SER",
+          "residueCount": 22
+        },
+        "no OXT on last observed ATOM residue": {
+          "minObservedDistance": 12.289,
+          "nearestResidue": "B:124 ASN",
+          "residueCount": 2
+        }
+      },
+      "sequenceOutsideATOM": [
+        {
+          "after": 2,
+          "asym": "A",
+          "before": 10,
+          "chain": "A",
+          "entity": "1",
+          "internal": 0
+        },
+        {
+          "after": 3,
+          "asym": "B",
+          "before": 10,
+          "chain": "B",
+          "entity": "1",
+          "internal": 0
+        }
+      ]
+    },
+    "flags": [
+      "OXT absent on last observed ATOM residue",
+      "alternate or duplicate",
+      "partial protein occupancy"
+    ],
+    "geometry": null,
+    "histidines": null,
+    "prepared": null,
+    "proteinHeavyByAuthorChain": {
+      "A": 972,
+      "B": 935
+    },
+    "reason": "Expected a protein model with complete N, CA, C and O backbones.",
+    "sites": null,
+    "stage": "import"
+  }
+}

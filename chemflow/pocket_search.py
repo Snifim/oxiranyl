@@ -84,7 +84,7 @@ def centers(model):
     return peaks,len(seen)
 
 
-def search(model, files):
+def search(model, files, *, inspect=False):
     """Rescan the original model, including all omitted chains, alternates and components."""
     from . import structure_review as sr
     from .study_plan import digest
@@ -96,6 +96,9 @@ def search(model, files):
     original,recipe=sr.unpack(text,fmt,index)
     check(not (recipe and recipe.get("fragmentEnds")), "Fragment models require their verified component.")
     st,_=sr.read(original,fmt,index)
+    from collections import Counter
+    from . import site_inspection as si
+    records, details = [], []
     atoms=[]
     for chain in st[index]:
         for r in chain:
@@ -103,8 +106,11 @@ def search(model, files):
             for a in r:
                 if not a.element.is_hydrogen:
                     check(sr.valid(a),"Invalid original occupancy or location. Review this site manually.")
+                    if inspect:
+                        records.append(si.source_atom(chain, r, a))
                     atoms.append((a.pos.tolist(),f"{sr.label(chain,r)} {a.name} {sr.alt(a)}".strip()))
     check(0<len(atoms)<=250_000,"Unsupported source atom count.")
+    counts = Counter(map(si.residue_id, records))
     tree=cKDTree([a[0] for a in atoms])
     peaks,total=centers(model)
     scope=model["receptorScope"]["selection"]
@@ -113,8 +119,9 @@ def search(model, files):
     for rank,p in enumerate(peaks):
         reasons=[]
         # Fixed equal-radius center exclusion, not element-specific van der Waals radii.
-        blocked=sorted({atoms[j][1] for j in tree.query_ball_point(p["center"],3.25)
-                        if math.dist(atoms[j][0],p["center"])<3.25})
+        hits = [(d, j) for j in tree.query_ball_point(p["center"], 3.25)
+                if (d := math.dist(atoms[j][0], p["center"])) < 3.25]
+        blocked = sorted({atoms[j][1] for _, j in hits})
         if blocked:
             reasons.append(f"{len(blocked)} source atom labels inside 3.25 Å · "+", ".join(blocked[:8]))
         if p["side"]>32:
@@ -122,7 +129,13 @@ def search(model, files):
         p.update(rank=rank,issues=reasons,sourceBlocked=bool(blocked),boxEligible=p["side"]<=32,
                  modeledTail=bool(recipe and recipe.get("tail")))
         p["identity"]=digest([binding,p])
-    return dict(binding=binding,candidates=peaks,clusters=total)
+        if inspect:
+            details.append(si.obstruction(p, hits, records, counts))
+    result = dict(binding=binding, candidates=peaks, clusters=total)
+    if inspect:
+        result["inspection"] = details
+        result["inspectionSHA256"] = si.seal(result)
+    return result
 
 
 def verify(model, files, job, center):

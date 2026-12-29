@@ -1083,6 +1083,14 @@ impl App {
         let selecting=self.system==4 && self.study.page==4 && self.study.edit_visible && (self.inspector || self.shell.right_open()) && !preview && !self.jobs.busy();
         self.v.pick_pose=selecting && self.v.style==2;
         self.v.pick_site=self.system==4 && self.study.page==2 && (self.inspector || self.shell.right_open()) && !self.jobs.busy();
+        #[cfg(target_os="macos")]
+        {
+            self.v.site_marker=if self.system==4 && (self.inspector || self.shell.right_open()) && self.tab==0 {
+                self.study.site_marker(&self.jobs.custom)
+            }else{None};
+            self.v.pick_site=study::SiteMarker::allow_site_edits(self.v.site_marker.as_ref(),self.v.pick_site);
+        }
+        self.v.box_resize=None;
         if self.v.pick_site { self.v.picked=None; }
         if selecting {
             if let Some(&point)=m.xyz.get(self.study.edit_atom){ m.marker=Some((point,point)); }

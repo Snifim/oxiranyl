@@ -3,6 +3,7 @@ use super::*;
 use crate::document::source_hash;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+pub(super) mod choices;
 const TAG: &str = "OXIRANYL_STATE_1 ";
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
@@ -17,6 +18,7 @@ pub(super) struct Inspection {
     pending: Option<(String, u64)>,
     report: J,
     states: J,
+    undo: Option<J>,
     tail: String,
     fragment: bool,
     draft: J,
@@ -27,7 +29,7 @@ pub(super) struct Inspection {
     site: J,
 }
 
-fn original(data: &str) -> &str {
+pub(super) fn original(data: &str) -> &str {
     data.rsplit_once("\n# OXIRANYL_STATE_1 ")
         .or_else(|| data.rsplit_once("\nREMARK 999 OXIRANYL_STATE_1 "))
         .map_or(data, |(s, _)| s)
@@ -47,6 +49,7 @@ impl Inspection {
             self.report = J::Null;
             self.site = J::Null;
             self.states = json!({});
+            self.undo = None;
             self.tail.clear();
             self.fragment = false;
         }
@@ -164,6 +167,8 @@ impl Inspection {
             "modelIndex":self.index,"residues":r["residues"],"issues":r["issues"],
             "notes":r["notes"],"boundComponents":r["sites"],"alternateSets":r["groups"],
             "isolatedFragment":self.fragment,"fragmentProposal":r["fragmentEnds"],"fragmentReason":r["fragmentReason"],
+            "linked":r["linked"],"linkHold":r["linkHold"],"partialSites":r["partialSites"],
+            "linkRule":"File neighbors or alternate heavy atoms within 4 Å. Shared letters are hypotheses. Ties sort alphabetically.",
             "proposedStates":self.states,"proposedTail":self.tail,"rememberedSite":self.site,
             "candidateSHA256":self.draft["model"]["fileSHA256"],
             "status":"Inspection only. No preparation, docking or scientific approval.",
@@ -214,6 +219,7 @@ impl Inspection {
             issues.len()
         ));
         ui.separator();
+        choices::partial(ui,list(&r["partialSites"]),false);
         ui.strong("Bound components");
         small(ui,"Measured heavy atoms within 5 Å, including alternate positions. Chain IDs refer to this file. Confirm chain roles and the final box after import.");
         ui.add(egui::TextEdit::singleline(&mut self.site_filter)
@@ -316,18 +322,7 @@ impl Inspection {
             }
             ui.strong("Alternate positions");
             small(ui,"Choose one complete set per residue. Percentages are mean deposited occupancies. The copy models selected sites as fully occupied. Check neighboring choices together.");
-            if ui.button("Suggest by occupancy").clicked() {
-                for row in groups {
-                    if let Some(x) = list(&row["options"])
-                        .iter()
-                        .filter(|x| x["usable"] == true)
-                        .min_by(|a, b| num(&b["occupancy"]).total_cmp(&num(&a["occupancy"])))
-                    {
-                        self.states[string(&row["residue"])] = x["state"].clone();
-                    }
-                }
-                changed = true;
-            }
+            changed |= choices::controls(ui,r,&mut self.states,&mut self.undo);
             for row in groups {
                 let k = string(&row["residue"]);
                 ui.strong(k);
@@ -346,6 +341,7 @@ impl Inspection {
                             )
                             .clicked()
                         {
+                            self.undo=Some(self.states.clone());
                             self.states[k] = opt["state"].clone();
                             changed = true;
                         }
@@ -382,13 +378,12 @@ impl Inspection {
             small(ui,&format!("Isolated fragments unavailable · {reason}"));
         }
         if changed {
+            self.confirming = None;
             self.draft = J::Null;
             self.error.clear();
         }
         ui.separator();
-        let complete = groups
-            .iter()
-            .all(|row| self.states[string(&row["residue"])].is_string());
+        let complete = choices::summary(ui,r,&self.states);
         if self.draft.is_null() {
             if ui
                 .add_enabled(complete, primary_button(ui, "Check candidate"))
@@ -403,6 +398,7 @@ impl Inspection {
             "{} chains  ·  {} heavy atoms",
             m["chains"], m["heavyAtoms"]
         ));
+        choices::partial(ui,list(&m["partialOccupancy"]),true);
         let t = &self.draft["modeled"];
         if t.is_object() {
             ui.label(format!("{} modeled  ·  χ2–χ4 {}°", self.tail, t["chi"]));

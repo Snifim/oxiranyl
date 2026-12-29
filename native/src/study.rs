@@ -11,6 +11,8 @@ mod inspection;
 #[cfg(target_os="macos")]
 mod cavities;
 #[cfg(target_os="macos")]
+pub(crate) use cavities::SiteMarker;
+#[cfg(target_os="macos")]
 mod starts;
 mod subunits;
 pub(crate) mod ensemble;
@@ -622,6 +624,8 @@ impl App {
                     && !active
                 {
                     self.leave_chain_preview();
+                    #[cfg(target_os="macos")]
+                    self.study.clear_site_marker();
                     self.study.page = i;
                     self.study.invalidate();
                     self.study.box_visible = i == 2;
@@ -755,10 +759,16 @@ impl App {
             ui,
             &format!("Excluded hetero records   {}", self.jobs.custom["excluded"]),
         );
-        if !self.chain_scope(ui) {return;}
+        if !self.chain_scope(ui) {
+            #[cfg(target_os="macos")]
+            self.study.clear_site_marker();
+            return;
+        }
         ui.separator();
         #[cfg(target_os="macos")]
         {
+            self.void_panel(ui);
+            if self.jobs.busy() || self.study.inspection.is_some(){return;}
             self.study.preparation_ui(ui, &mut self.jobs);
             if self.study.local.has_draft() || self.jobs.busy() {
                 return;
@@ -784,6 +794,8 @@ impl App {
             )
             .clicked()
         {
+            #[cfg(target_os="macos")]
+            self.study.clear_site_marker();
             self.study.page = 1;
         }
     }

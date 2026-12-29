@@ -4,6 +4,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Current state
 
+* **0.151.0 (81)** · [Scope and critique](../docs/roadmap-0151-spec.md), [guide and replay](../docs/evidence-0151.md). Linked choices, partial-site holds and a read-only preview before receptor preparation. Same 12 pairs. No water removal or eligibility changes. Keep independent review, scientific promotion and 0.24 primary holds. Check the local build record for the exact verified revision and installation status.
+
 * **0.150.0 alternate-state follow-up** · [Results and limits](../docs/unbound-state-results-0150.md). Same 12 pairs, four direct and four copy imports. Six searches completed. Only four had both a reference and regions. Three nearby regions, all water-blocked. Preserve the frozen comparison separately. Next prioritize explicit hydration evidence and unresolved occupancy. No water removal, docking, new preparation, MD, downloads or installation occurred in the follow-up.
 
 * **0.150.0 follow-up** · [Frozen unbound comparison](../docs/unbound-results-0150.md). Keep the two commits, 12 attempts, four assessable and three paired observations. No automatic preparations. Both nearby proposals were water-blocked. Source diagnostics changed, installed build 80 unchanged. Next investigate coherent alternate states and explicit water review under a fresh protocol. No replacement, new workloads, release or promotion authorized by this pilot.

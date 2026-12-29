@@ -275,7 +275,7 @@ fn jq1_report() -> &'static J {
 
 fn readiness() -> &'static J {
     static R: OnceLock<J> = OnceLock::new();
-    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0150.json")))
+    R.get_or_init(|| data::json(include_str!("../../../benchmarks/readiness-0151.json")))
 }
 
 fn roadmap_page(ui:&mut Ui) {

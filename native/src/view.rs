@@ -95,6 +95,8 @@ pub struct View {
     pub box_resize: Option<f32>,
     pub picked: Option<usize>,
     pub stereo: Vec<(Vec3, String)>,
+    #[cfg(target_os="macos")]
+    pub(crate) site_marker:Option<crate::study::SiteMarker>,
     pub search_box: Option<(Vec3, f32)>,
     field: Option<Draw>,
     field_key: Option<(usize, i32)>,
@@ -178,6 +180,8 @@ impl View {
             wire:Default::default(),
             wire_overlay:false,
             field: None,
+            #[cfg(target_os="macos")]
+            site_marker:None,
             search_box: None,
             contact_labels:0,
             pick_pose: false,
@@ -686,6 +690,8 @@ impl View {
             }
         }
         if system == 4 {
+            #[cfg(target_os="macos")]
+            if let Some(marker)=&self.site_marker {marker.paint(ui,rect,&self.camera,origin,radius);}
             if let Some((point, side)) = self.search_box {
                 self.box_resize = crate::study::paint_box(ui, rect, &self.camera, origin, radius, point, side, self.pick_site);
             }

@@ -49,6 +49,10 @@ def alt(a):
     return a.altloc.strip("\0 ")
 
 
+def duplicate_positions(r):
+    return sorted(k for k,n in Counter((a.name, alt(a)) for a in r).items() if n>1)
+
+
 def alternatives(r):
     groups = sorted({alt(a) for a in r} - {""})
     names = {a.name for a in r}
@@ -310,6 +314,12 @@ def inventory(st, index, raw, fmt, block=None):
             raise ValueError("Residue too large to inspect.")
         options = alternatives(r)
         if options:
+            duplicates = duplicate_positions(r)
+            if duplicates:
+                problem.append("duplicate atom positions · " +
+                               ", ".join(f"{name} {g}".strip() for name, g in duplicates))
+                for option in options:
+                    option["usable"] = False
             groups.append(dict(residue=k, options=options))
             problem.append("alternate positions" if any(o["usable"] for o in options) else
                            "unresolved alternates · check complete sets and occupancy totals")
@@ -359,7 +369,9 @@ def inventory(st, index, raw, fmt, block=None):
                 sites[idx]["localIssues"].append(k+" · "+issues[-1]["detail"])
             if options:
                 groups[-1]["location"] = loc
+    from .site_inspection import inventory as evidence
     return dict(issues=issues, groups=groups, tails=tails, notes=notes, sites=sites,
+                **evidence(rows, groups),
                 residues=len(rows), modelCount=len(st), modelIndex=index)
 
 
@@ -388,10 +400,16 @@ def process(job):
     ends = job.get("fragmentEnds", [])
     check(type(ends) is list, "Invalid fragment request.")
     if states or tail or ends:
+        for c, r in proteins(st[index]):
+            if label(c, r) in states:
+                check(not duplicate_positions(r), f"Duplicate atom positions at {label(c,r)}. Inspect the source.")
         rec = dict(source=source, format=fmt, model=index, states=states, tail=tail)
         if ends:
             rec["fragmentEnds"] = response["fragmentEnds"] = ends
         rec["view"], response["modeled"] = apply(st, rec, verify=False, block=block)
+        if states:
+            from .site_inspection import peptide_guard
+            peptide_guard(st[index], states)
         text = encode(raw, rec)
     model, _ = model_for(dict(action="study_structure", protein=fmt, coordinates=text, modelIndex=index))
     response.update(states=states, tail=tail, coordinates=text, model=dict(model, action="structure"))

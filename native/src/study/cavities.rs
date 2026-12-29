@@ -2,13 +2,17 @@
 use super::*;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+mod evidence;
+
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Default)]
 pub(super) struct Search {
-    pending: Option<u64>,
+    pending: Option<(u64, usize)>,
     result: J,
     notice: String,
+    filter: usize,
+    preview: Option<usize>,
 }
 
 fn matches(binding: &J, model: &J, selection: &J) -> bool {
@@ -52,27 +56,110 @@ fn details(ui: &mut Ui, p: &J) {
     });
 }
 
+impl Wizard {
+    pub(super) fn clear_site_marker(&mut self) {
+        self.voids.preview = None;
+    }
+    pub(crate) fn site_marker(&self, model: &J) -> Option<SiteMarker> {
+        let data = &self.voids.result;
+        if !matches!(self.page, 0 | 2)
+            || self.chain_preview().is_some()
+            || self.inspection.is_some()
+            || !matches(&data["binding"], model, &self.scope.applied)
+            || !list(&model["partialOccupancy"]).is_empty()
+        {
+            return None;
+        }
+        evidence::marker(data, self.voids.preview)
+    }
+}
+
+pub(crate) struct SiteMarker {
+    center: Vec3,
+    rank: usize,
+    points: Vec<(Vec3, bool)>,
+}
+
+impl SiteMarker {
+    pub(crate) fn allow_site_edits(marker: Option<&Self>, enabled: bool) -> bool {
+        enabled && marker.is_none()
+    }
+
+    pub(crate) fn paint(
+        &self,
+        ui: &Ui,
+        rect: egui::Rect,
+        camera: &render::Camera,
+        origin: Vec3,
+        extent: f32,
+    ) {
+        let painter = ui.painter().with_clip_rect(rect);
+        let project = |point: Vec3| {
+            let p = camera.rot * (point - origin);
+            rect.center()
+                + camera.pan
+                + egui::vec2(p.x, -p.y) * camera.zoom * rect.width().min(rect.height())
+                    / (2. * extent.max(0.01))
+        };
+        for &(p, water) in &self.points {
+            let at = project(p);
+            let fill = if water {
+                Color32::from_rgb(63, 202, 218)
+            } else {
+                Color32::from_rgb(237, 127, 114)
+            };
+            let border = egui::Stroke::new(1.5_f32, Color32::BLACK);
+            if water {
+                painter.circle(at, 5., fill, border);
+            } else {
+                painter.rect(
+                    egui::Rect::from_center_size(at, egui::Vec2::splat(9.)),
+                    1.,
+                    fill,
+                    border,
+                    egui::StrokeKind::Outside,
+                );
+            }
+        }
+        let at = project(self.center);
+        for (width, color) in [(4_f32, Color32::BLACK), (2_f32, Color32::WHITE)] {
+            for offset in [egui::vec2(9., 0.), egui::vec2(0., 9.)] {
+                painter.line_segment([at - offset, at + offset], egui::Stroke::new(width, color));
+            }
+        }
+        let text = format!("Void {} · preview", self.rank);
+        let font = egui::FontId::proportional(13.);
+        let where_ = at + egui::vec2(0., -15.);
+        let layout = painter.layout_no_wrap(text, font, Color32::WHITE);
+        let bounds = egui::Align2::CENTER_BOTTOM.anchor_size(where_, layout.size());
+        painter.rect_filled(bounds.expand(4.), 4., Color32::from_black_alpha(205));
+        painter.galley(bounds.min, layout, Color32::WHITE);
+    }
+}
+
 impl App {
     pub(super) fn void_reply(&mut self, data: J) {
         let w = &mut self.study;
         let result = &mut w.voids;
-        let Some(id) = result.pending.take() else {
+        let Some((id, page)) = result.pending.take() else {
             return;
         };
         result.result = J::Null;
         if self.system == 4
             && self.tab == 0
-            && w.page == 2
+            && w.page == page
+            && matches!(page, 0 | 2)
             && data["request"] == id
             && !self.jobs.cancel.load(Ordering::Relaxed)
             && matches(&data["binding"], &self.jobs.custom, &w.scope.applied)
+            && evidence::valid(&data, &w.coordinates)
         {
             result.result = data;
         } else {
             result.notice = if data.is_null() {
                 self.jobs.status.clone()
             } else {
-                "Discarded outdated search. Current box unchanged.".into()
+                "Search outdated or incomplete. Box unchanged. Find voids again.".into()
             };
         }
     }
@@ -85,41 +172,60 @@ impl App {
         let result = &mut w.voids;
         if !matches(&result.result["binding"], m, &w.scope.applied) {
             result.result = J::Null;
+            result.preview = None;
         }
         let mut selected = None;
         let mut inspect = false;
-        ui.collapsing("Explore voids without a bound ligand", |ui|{
-            small(ui,"Exploratory geometric search · 2 Å grid. Rotation, missing atoms and chain selection can change the ranking. Confirm the biological site separately.");
+        let partial = list(&m["partialOccupancy"]);
+        if !partial.is_empty() {
+            result.preview = None;
+            ui.strong("Void search on hold");
+            inspection::choices::partial(ui, partial, true);
+            if w.page == 2
+                && ui
+                    .add_enabled(!self.jobs.busy(), egui::Button::new("Inspect original…"))
+                    .clicked()
+            {
+                self.inspect_original(self.study.model_index);
+            }
+            return;
+        }
+        let response=ui.collapsing("Explore voids without a bound ligand", |ui|{
+            small(ui,"Exploratory geometry · 2 Å grid. Rotation, missing atoms and chain selection can affect rank. Confirm the biological site separately.");
             if ui.add_enabled(!self.jobs.busy() && w.scope.applied.is_object(),egui::Button::new("Find voids")).clicked() {
                 let id=NEXT.fetch_add(1,Ordering::Relaxed);
-                *result=Search{pending:Some(id),..Default::default()};
+                *result=Search{pending:Some((id,w.page)),..Default::default()};
                 self.jobs.submit(json!({"action":"study_cavities","request":id,"protein":w.protein,
                     "coordinates":w.coordinates,"modelIndex":w.model_index,"receptorSelection":w.scope.applied}));
             }
             if !result.notice.is_empty(){ ui.label(&result.notice); }
             if !result.result.is_object(){return;}
-            let candidates=list(&result.result["candidates"]);
-            ui.label(format!("{} clusters · {} displayed",result.result["clusters"],candidates.len()));
-            small(ui,"Clearance is distance to the nearest retained heavy atom center. A source atom within 3.25 Å blocks the proposal. Inspect excluded components and the entire box.");
-            if candidates.iter().any(|p|!list(&p["issues"]).is_empty()){
-                small(ui,"A blocked center may already contain a ligand or solvent. Inspect the original component before choosing a site.");
-                inspect=ui.button("Inspect source components…").clicked();
-            }
-            if candidates.is_empty(){ small(ui,"No qualifying voids. Select a residue or component instead."); }
-            for (i,p) in candidates.iter().enumerate(){
-                let radius=p["radiusMilli"].as_f64().unwrap_or_default()/1000.;
-                ui.push_id(i, |ui|{
-                    ui.collapsing(format!("Void {}  ·  {:.2} Å clearance",i+1,radius), |ui|{
-                        details(ui,p);
-                        if ui.add_enabled(p["issues"]==json!([]),egui::Button::new("Use this center and side")).clicked(){
-                            selected=Some((i,p.clone(),result.result["binding"].clone()));
-                        }
-                    });
-                });
+            let data=&result.result;
+            let candidates=list(&data["candidates"]);
+            ui.label(format!("{} clusters · {} displayed",data["clusters"],candidates.len()));
+            small(ui,"Clearance uses retained heavy atoms. Any original heavy atom closer than 3.25 Å blocks use, including excluded chains. Check the entire box.");
+            ui.horizontal_wrapped(|ui|{
+                inspect=ui.add_enabled(!self.jobs.busy(),egui::Button::new("Inspect source…")).clicked();
+                if ui.button("Save site review…").on_hover_text("Includes all displayed proposals, obstruction coordinates and source identifiers.").clicked(){
+                    if let Ok(bytes)=serde_json::to_vec_pretty(&evidence::note(data)){
+                        self.jobs.status=save("site-inspection.json",&bytes);
+                    }
+                }
+            });
+            if candidates.is_empty(){small(ui,"No qualifying voids. Select a residue or component instead.");return;}
+            if w.page==0 {small(ui,"Preview only. These results stay available on Site for the same chains. Apply a center there after choosing the receptor and ligand.");}
+            if let Some(i)=evidence::regions(ui,data,&mut result.filter,&mut result.preview,w.page==2){
+                selected=Some((i,candidates[i].clone(),data["binding"].clone()));
             }
         });
+        if response.body_returned.is_none() {
+            result.preview = None;
+        }
         if inspect {
             self.inspect_original(self.study.model_index);
+            return;
+        }
+        if self.study.page != 2 {
             return;
         }
         if let Some((i, p, binding)) = selected {
@@ -201,15 +307,23 @@ fn void_draft_requires_review_and_details_fit_the_inspector() {
     let job = restored.payload(&Jobs::default(), "study_dock");
     assert_eq!(job["cavityID"], "abc");
     assert_eq!(job["confirmed"], false);
-    let mut form=crate::ui_test::Panel::new(280.);
-    restored.protocol.portable=false;
-    form.show(|ui|restored.storage_controls(ui));
-    assert!(form.labels.iter().any(|(name,_,_)|name.contains("Review paused")));
-    form.click("Include exact inputs in study",|ui|restored.storage_controls(ui));
+    let mut form = crate::ui_test::Panel::new(280.);
+    restored.protocol.portable = false;
+    form.show(|ui| restored.storage_controls(ui));
+    assert!(form
+        .labels
+        .iter()
+        .any(|(name, _, _)| name.contains("Review paused")));
+    form.click("Include exact inputs in study", |ui| {
+        restored.storage_controls(ui)
+    });
     assert!(restored.protocol.portable);
-    restored.protocol.site="manual";
-    form.show(|ui|restored.storage_controls(ui));
-    assert!(form.labels.iter().any(|(name,_,_)|name.contains("Optional storage")));
+    restored.protocol.site = "manual";
+    form.show(|ui| restored.storage_controls(ui));
+    assert!(form
+        .labels
+        .iter()
+        .any(|(name, _, _)| name.contains("Optional storage")));
     for width in [280., 320., 410.] {
         let mut panel = crate::ui_test::Panel::new(width);
         panel.show(|ui| details(ui, &p));
@@ -220,4 +334,36 @@ fn void_draft_requires_review_and_details_fit_the_inspector() {
             );
         }
     }
+}
+
+#[test]
+fn preview_is_read_only_even_on_projected_handle() {
+    let mut panel = crate::ui_test::Panel::new(280.);
+    let mut camera = render::Camera::default();
+    camera.rot = glam::Quat::from_rotation_z(0.36);
+    camera.zoom = 1.5;
+    let center = Vec3::splat(1.);
+    let corner = center + Vec3::splat(8.);
+    let overlay = SiteMarker {
+        center: corner,
+        rank: 2,
+        points: vec![(corner, true)],
+    };
+    let rect = egui::Rect::from_min_size(egui::pos2(10., 10.), egui::vec2(250., 250.));
+    let p = camera.rot * corner;
+    let at = rect.center() + camera.pan + egui::vec2(p.x, -p.y) * camera.zoom * 250. / 60.;
+    let draw = |ui: &mut Ui| {
+        let enabled = SiteMarker::allow_site_edits(Some(&overlay), true);
+        assert!(!enabled);
+        overlay.paint(ui, rect, &camera, Vec3::ZERO, 30.);
+        assert!(
+            crate::study::paint_box(ui, rect, &camera, Vec3::ZERO, 30., center, 16., enabled)
+                .is_none()
+        );
+    };
+    panel.show(draw);
+    panel.click_at(at, draw);
+    assert!(panel.labels.iter().any(|(s, _, _)| s == "Void 2 · preview"));
+    assert!(SiteMarker::allow_site_edits(None, true));
+    assert!(!SiteMarker::allow_site_edits(None, false));
 }

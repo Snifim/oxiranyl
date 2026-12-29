@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-enum Source {
+pub(super) enum Source {
     Residue(usize),
     Atom(usize, usize),
     Component(usize),
@@ -16,7 +16,7 @@ impl Source {
             Self::Component(_) => None,
         }
     }
-    fn bounds(self, m: &J) -> Option<([f32; 3], f32)> {
+    pub(super) fn bounds(self, m: &J) -> Option<([f32; 3], f32)> {
         if let Self::Component(i) = self {
             let c = &m["components"][i];
             if c["heavy"].as_u64()? < 2 {
@@ -48,7 +48,7 @@ impl Source {
         }
         Some((center, span))
     }
-    fn label(self, m: &J) -> String {
+    pub(super) fn label(self, m: &J) -> String {
         match self {
             Self::Component(i) => protocol::site_name(m, "component", Some(i)),
             Self::Residue(i) => protocol::site_name(m, "residue", Some(i)),

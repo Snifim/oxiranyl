@@ -56,6 +56,7 @@ FEATURES = {
             "test_intake_093.Intake.test_block_transitive_prior_even_via_excluded_rows"),
     "diagnosticRecords": (
         "test_project_diagnostics.DiagnosticRecords.test_channel_grid_and_leg_integrity",
+        "test_project_diagnostics.DiagnosticRecords.test_boundary_is_shared_even_after_resealing",
         "test_project_diagnostics.DiagnosticRecords.test_corrupt_or_swapped_record",
         "test_project_diagnostics.DiagnosticRecords.test_incomplete_never_looks_clear",
         "test_project_diagnostics.DiagnosticRecords.test_legacy_and_new_summary_shapes",
@@ -141,6 +142,15 @@ ASSAY_FILES = (
     "chemflow/pocket_search.py", "native/src/study/cavities.rs", "native/src/study/box_tools.rs",
     "native/src/jobs.rs", "tests/check_lab_0150.py", "docs/evidence-0150.md", "docs/roadmap-0150-spec.md",
     "tests/check_lab_0120.py", "docs/evidence-0120.md", "docs/roadmap-0120-spec.md",
+    "native/src/pocket.rs", "tests/standard_suite.txt",
+    "chemflow/project_diagnostics.py", "chemflow/web/library.html", "chemflow/web/library.js",
+    "docs/evidence-0153.md", "docs/roadmap-0153-spec.md", "native/src/analysis_panel.rs",
+    "native/src/bbb.rs", "native/src/bbb_panel.rs", "native/src/document.rs",
+    "native/src/dynamics.rs", "native/src/dynamics/solvent.rs", "native/src/dynamics/solvent/evidence.rs",
+    "native/src/dynamics/solvent/handoff.rs", "native/src/guide.rs", "native/src/research_data/development.rs",
+    "native/src/smoke.rs", "native/src/study/eligibility.rs", "native/src/study/subunits.rs",
+    "native/src/table.rs", "native/src/validation.rs", "native/src/validation/site_pairs.rs",
+    "native/src/worksheet.rs", "tests/check_library_search.cjs", "tests/test_project_diagnostics.py",
 )
 
 
@@ -188,7 +198,7 @@ def check_assays(panels, retests, reference):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0152.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0153.json"))
     version = tomllib.loads((ROOT / "native/Cargo.toml").read_text(encoding="utf8"))["package"]["version"]
     require(claims.get("version") == version, "Outdated inventory")
     expected={"reproducibility","SAR","BBB","auxiliary","perfusion","assays","worksheet","poses","selection","sampling","release"}

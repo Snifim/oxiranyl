@@ -15,7 +15,7 @@ pub(super) fn matches(id: &str, annotation: &J, q: &str) -> bool {
     if q.is_empty() {
         return true;
     }
-    if let Some(name) = q.strip_prefix("chain:") {
+    if let Some(name) = q.strip_prefix("chain:").or_else(||q.strip_prefix("chain ")).or_else(||q.strip_prefix("Chain ")) {
         return id == name.trim();
     }
     let text = words(annotation["name"].as_str().unwrap_or_default());
@@ -90,6 +90,8 @@ fn candidates(m: &J, query: &str) -> BTreeMap<String, usize> {
     }
     for (index, r) in list(&m["rows"]).iter().enumerate() {
         let Some(id) = r[0].as_str() else { continue };
+        let roles=&m["receptorScope"]["selection"]["roles"];
+        if roles.is_object() && roles[id] != "retain" {continue}
         hits.entry(id.to_owned()).or_insert(index);
     }
     hits.retain(|id, _| matches(id, &m["chainAnnotations"][id.as_str()], query));
@@ -98,7 +100,9 @@ fn candidates(m: &J, query: &str) -> BTreeMap<String, usize> {
 impl App {
     pub(super) fn guided_sites(&mut self, ui: &mut Ui) {
         let m = &self.jobs.custom;
+        let previous=self.study.subunit_query.clone();
         let q = search(ui, &mut self.study.subunit_query, m);
+        if self.study.subunit_query!=previous {self.study.protocol.clear_proposal();}
         if q.is_empty() {
             return;
         }
@@ -128,7 +132,7 @@ impl App {
                             let names = list(&m["labels"][i]);
                             if names.first().is_some_and(|s| s == "THR") && !adduct {
                                 if let Some(j) = names.iter().skip(1).position(|a| a == "OG1") {
-                                    let title = format!("Center on Thr {} OG1", m["rows"][i][1]);
+                                    let title = format!("Review Thr {} OG1", m["rows"][i][1]);
                                     if ui.button(title).clicked() {
                                         pick = Some((i, j));
                                     }
@@ -141,15 +145,14 @@ impl App {
         if adduct {
             ui.label("X5C adduct present. Free receptor chemistry is unresolved. Use for inspection only.");
         }
-        small(ui,"A first observed threonine can be an anchor. Verify processing, covalent state and pocket size. The file may omit residues.");
+
         if let Some(id) = focus {
             let p = &mut self.study.protocol;
             p.focus_chain(m, id);
             self.leave_chain_preview();
-        }
-        if let Some((i, j)) = pick {
-            self.apply_center("atom", Some(i), self.jobs.center);
-            self.select_box_source("atom", Some(i), Some(j));
+        } else if let Some((i, j)) = pick {
+            self.study.protocol.review_thr(m,i,j);
+            self.leave_chain_preview();
         }
     }
 }
@@ -157,6 +160,13 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn excluded_copy_is_never_an_anchor(){
+        let m=json!({"rows":[["L",1],["Z",1]],"chainAnnotations":{"L":{"name":"beta 5"},"Z":{"name":"beta 5"}},
+          "receptorScope":{"selection":{"roles":{"L":"retain","Z":"exclude"}}}});
+        assert_eq!(candidates(&m,"β5").keys().cloned().collect::<Vec<_>>(),["L"]);
+        assert!(candidates(&m,"chain Z").is_empty());
+    }
     #[test]
     fn annotation_search_keeps_copies_separate_and_never_guesses_from_number() {
         let m = json!({"rows":[["L",2],["Z",2],["X",1],["A",1]],

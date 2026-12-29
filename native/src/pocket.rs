@@ -206,6 +206,26 @@ pub struct Pocket {
     notice: String,
 }
 
+impl Pocket {
+    // Limit overlay clutter only. The chemical inventory, measurements, pins and wire mesh are unchanged.
+    fn nearest_markers_only(&self,focused:bool)->bool {
+        self.mode==2 && self.measure==0 && !self.isolate && !focused
+    }
+}
+#[test]
+fn nearby_declutters_without_removing_measurement_targets(){
+    let mut p=Pocket::default();
+    assert!(p.nearest_markers_only(false));
+    assert!(!p.nearest_markers_only(true));
+    p.measure=2;
+    assert!(!p.nearest_markers_only(false));
+    p.measure=0;
+    p.isolate=true;
+    assert!(!p.nearest_markers_only(false));
+    p.isolate=false;
+    p.mode=5;
+    assert!(!p.nearest_markers_only(false));
+}
 impl Default for Pocket {
     fn default() -> Self {
         Self {
@@ -455,7 +475,7 @@ impl Pocket {
             if self.details {
                 small(ui,"Nearest pair only. Polar pairs are N/O within 3.5 Å. Carbon pairs within 4 Å suggest packing. Charges, H positions and angles are unverified. Distances alone cannot identify bonds.");
             }
-            ui.strong("Atom markers");
+            ui.strong(if self.nearest_markers_only(false) {"Nearest markers · pin for detail"}else{"Atom markers"});
             ui.horizontal_wrapped(|ui| {
                 let mut changed = ui.checkbox(&mut self.backbone, "Backbone").changed();
                 changed |= ui.checkbox(&mut self.side, "Side chains").changed();
@@ -738,7 +758,9 @@ impl Pocket {
             }
             let highlighted = self.highlight == Some(c.row);
             let mut anchor = None;
+            let nearest_only=self.nearest_markers_only(pinned || highlighted);
             for (i, a) in r.atoms.iter().enumerate() {
+                if nearest_only && i!=c.atom {continue;}
                 let main = matches!(a.name.as_str(), "N" | "C" | "CA" | "O" | "OXT");
                 if !r.extra && !(if main { self.backbone } else { self.side }) {
                     continue;
@@ -861,7 +883,7 @@ impl Pocket {
             let eligible = match self.mode {
                 0 => false,
                 1 => hover == Some(c.row),
-                2 => drawn < 8,
+                2 => pinned || highlighted || drawn < if rect.width()<500. || rect.height()<280. {3}else{8},
                 3 => c.distance <= 4.,
                 4 => pinned,
                 _ => true,

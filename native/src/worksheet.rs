@@ -153,7 +153,14 @@ fn value(s: &str) -> Option<f64> {
     s.trim()
         .parse::<f64>()
         .ok()
-        .filter(|x| *x == 0. || (1e-9..=1e9).contains(x))
+        .filter(|x| if *x == 0. {
+            !s.split(['e','E']).next().unwrap_or("").bytes().any(|c| matches!(c,b'1'..=b'9'))
+        } else { (1e-9..=1e9).contains(x) })
+}
+#[test]
+fn underflow_is_not_an_observed_zero(){
+    for s in ["1e-400","-1E-500","0.0001E-400"] {assert_eq!(value(s),None);}
+    for s in ["0","0.000","0e-400"] {assert_eq!(value(s),Some(0.));}
 }
 fn positive(s: &str) -> Option<f64> {
     value(s).filter(|x| *x > 0.)

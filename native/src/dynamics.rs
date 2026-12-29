@@ -39,7 +39,7 @@ pub struct Motion {
 impl Default for Motion {
     fn default() -> Self {
         Self {
-            page: 0,
+            page: if crate::jobs::extended_reader(){5}else{0},
             refine: Default::default(),
             solvent: Default::default(),
             movie: None,
@@ -348,7 +348,7 @@ impl Motion {
             if self.page<5 && (self.page==4 || self.movie.is_some()){
                 if ui.selectable_label(!layout.dynamics_hidden,"Inspector").on_hover_text("Show or hide dynamics controls").clicked(){layout.dynamics_hidden=!layout.dynamics_hidden;}
             }
-            if crate::jobs::extended_reader() && ui.add_enabled(!jobs.busy(),egui::Button::new("350 K replay"))
+            if self.page==3 && crate::jobs::extended_reader() && ui.add_enabled(!jobs.busy(),egui::Button::new("Water demo · 350 K"))
                 .on_hover_text("Open a saved synthetic trajectory without running a simulation. Replaces the displayed result.").clicked(){
                 self.replay_water(jobs);
             }
@@ -379,13 +379,6 @@ impl Motion {
                 let (r,_)=ui.allocate_exact_size(egui::vec2(30.,30.),egui::Sense::hover());
                 crate::shell::symbol(ui,symbol,r,appearance::colors(ui).secondary);
                 ui.heading(headline);small(ui,detail);
-                if matches!(self.page,0|2|3) && crate::jobs::extended_reader(){
-                    ui.add_space(16.);
-                    if ui.button("Open saved solvent study").on_hover_text("Review trajectories without starting a new simulation").clicked(){
-                        self.page=5;
-                        self.solvent.open_local();
-                    }
-                }
             });
         }
     }

@@ -3,6 +3,7 @@ use super::*;
 use glam::Vec3;
 use serde_json::json;
 mod protocol;
+mod eligibility;
 mod receptor;
 #[cfg(target_os="macos")]
 mod preparation;
@@ -288,6 +289,7 @@ impl Wizard {
         {self.starts=starts::Survey::default();}
     }
     fn invalidate(&mut self) {
+        self.protocol.clear_proposal();
         #[cfg(target_os="macos")]
         self.local.clear_draft();
         self.comparison.clear();
@@ -320,6 +322,35 @@ impl Wizard {
     }
 }
 
+fn accepts_protein(reader:bool, pending:bool, occupied:bool,system:usize,page:usize)->bool {
+    reader && !pending && !occupied && system==4 && page==0
+}
+#[test]
+fn protein_drop_only_in_an_empty_ready_wizard(){
+    assert!(accepts_protein(true,false,false,4,0));
+    for (reader,pending,occupied,system,page) in [(false,false,false,4,0),(true,true,false,4,0),
+        (true,false,true,4,0),(true,false,false,2,0),(true,false,false,4,1)] {
+        assert!(!accepts_protein(reader,pending,occupied,system,page));
+    }
+}
+fn dropped_protein(files:&[egui::DroppedFile])->Result<(String,String),String>{
+    let [one]=files else {return Err("Drop one local protein file at a time.".into())};
+    let path=one.path.as_deref().ok_or("Choose a local PDB or mmCIF file.")?;
+    if !path.extension().and_then(|e|e.to_str()).is_some_and(|ext| ["pdb","cif","mmcif"].iter().any(|e|ext.eq_ignore_ascii_case(e))) {
+        return Err("Drop a PDB or mmCIF. For study JSON use Open saved study.".into())
+    }
+    if !path.is_file(){return Err("Choose a regular protein file.".into())}
+    jobs::read_text_file(path,24_000_000)
+}
+
+#[test]
+fn protein_drop_rejects_pathless_multiple_and_archives(){
+    let mut d=egui::DroppedFile::default();
+    assert!(dropped_protein(std::slice::from_ref(&d)).is_err());
+    d.path=Some("study.json".into());
+    assert!(dropped_protein(std::slice::from_ref(&d)).unwrap_err().contains("saved study"));
+    assert!(dropped_protein(&[d.clone(),d]).unwrap_err().contains("one local"));
+}
 impl App {
     fn workspace_ready_for_docking(&self) -> bool {
         self.file_error.is_none() && !self.editor.active() && !self.jobs.busy()
@@ -378,6 +409,24 @@ impl App {
             self.study.catalog=None;
             self.jobs.custom=J::Null;
             self.jobs.submit(self.study.payload(&self.jobs,"study_structure"));
+        }
+    }
+
+    pub(crate) fn drop_protein(&mut self, files:&[egui::DroppedFile]) {
+        let pending=self.jobs.busy() || dialogs::pending();
+        #[cfg(target_os="macos")]
+        let pending=pending || self.study.inspection.is_some();
+        let occupied=self.custom.is_some() || !self.study.coordinates.is_empty() || !self.study.filename.is_empty();
+        let reader=jobs::extended_reader();
+        if !accepts_protein(reader,pending,occupied,self.system,self.study.page) {
+            self.jobs.status=if !reader {"Protein import requires the bundled study reader."}
+                else if pending {"Finish the current operation before dropping a protein."}
+                else {"Use an empty New study → Protein. Current study unchanged."}.into();
+            return;
+        }
+        match dropped_protein(files) {
+            Ok((name,text))=>{self.inspector=true; self.inspect_candidate(name,text,String::new());}
+            Err(msg)=>self.jobs.status=msg,
         }
     }
 
@@ -579,9 +628,8 @@ impl App {
         ui.add_space((ui.available_height() * 0.20).min(100.));
         ui.vertical_centered(|ui|{
             ui.set_max_width(width);
-            small(ui,"NEW STUDY");
             title(ui,"Choose a protein");
-            ui.label("Open a protein. Prepare supported chains here or import a reviewed receptor. Choose a bound component or a residue to place the box without typing coordinates.");
+            ui.label("Drop one PDB or mmCIF here · up to 24 MB");
             ui.add_space(10.);
             ui.add_enabled_ui(!self.jobs.busy(),|ui|{
                 if ui.add(primary_button(ui,"Open protein file…")).clicked(){self.load_protein();}
@@ -591,15 +639,13 @@ impl App {
                 }
                 if ui.button("Open saved study…").clicked(){self.reopen_study();}
                 if self.projects.supports_jump() && ui.button("Use a project pocket…").clicked(){self.jump(41);}
-                if ui.button("Choose from Structure Library").clicked(){
+                if ui.button("Browse local library files").clicked(){
                     self.inspector=true;
                     self.jobs.submit(json!({"action":"study_library"}));
                 }
             });
             ui.add_space(12.);
-            small(ui,"Reusing a site? Open a study saved with inputs, then choose Use this pocket again.");
-            small(ui,"Apple Silicon   ·   Vina 1.2.7   ·   Runs offline");
-            small(ui,"Public or synthetic examples only");
+            small(ui,"Local Vina · Public or synthetic inputs only");
         });
     }
 
@@ -683,7 +729,7 @@ impl App {
             inspection::provenance(ui,&self.study.coordinates);
             if ui.button("Inspect original…").clicked(){self.inspect_original(self.study.model_index);return}
         }
-        if ui.button("Choose PDB or mmCIF…").clicked() {
+        if !self.study.coordinates.is_empty() && ui.button("Replace protein…").clicked() {
             self.load_protein();
             return;
         }
@@ -743,11 +789,7 @@ impl App {
             }
         }
         if self.custom.is_none() {
-            small(ui,"Only local protein files appear here. Save a coordinate file in Structure Library first, then refresh.");
-            small(
-                ui,
-                "Prepare supported chains here or open a reviewed rigid PDBQT in the same coordinate frame.",
-            );
+            small(ui,"Save a protein in Structure Library, then refresh.");
             return;
         }
         ui.strong(&self.study.filename);
@@ -767,6 +809,7 @@ impl App {
         ui.separator();
         #[cfg(target_os="macos")]
         {
+            eligibility::show(ui,&self.jobs.custom,None);
             self.void_panel(ui);
             if self.jobs.busy() || self.study.inspection.is_some(){return;}
             self.study.preparation_ui(ui, &mut self.jobs);
@@ -869,7 +912,7 @@ impl App {
             #[cfg(target_os="macos")]
             w.start_controls(ui, &mut self.jobs);
         }
-        small(ui,"Selection captures this record. Later Workspace changes won’t change the study. Docking rebuilds the ligand from its graph.");
+        small(ui,"Docking uses a fresh conformer of this record.");
         if ui
             .add_enabled(
                 !w.ligand.trim().is_empty() && w.error.is_empty(),
@@ -888,9 +931,9 @@ impl App {
         self.remembered_site(ui);
         #[cfg(target_os="macos")]
         self.void_panel(ui);
-        self.suggest_sites(ui);
         self.guided_sites(ui);
         self.site_controls(ui);
+        ui.collapsing("Component suggestions",|ui|self.suggest_sites(ui));
         if self.study.chain_preview().is_some() {
             small(ui, "Select a residue or return to the full receptor to edit and review the box.");
             return;
@@ -965,6 +1008,7 @@ impl App {
             "{} matched heavy atoms\nCenter {} Å   ·   Side {} Å",
             r["retained"], r["center"], r["size"]
         ));
+        eligibility::show(ui,&self.jobs.custom,Some(r));
         protocol::review(ui,r,&self.jobs.custom,&mut self.jobs.status);
         #[cfg(target_os="macos")]
         inspection::provenance(ui,&w.coordinates);

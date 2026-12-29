@@ -224,15 +224,28 @@ function scope(q){
  return ["RCSB","EMDB","Zenodo","PubChem"];
 }
 async function search(p=1){
+ if($("lookup").open)return;
  const id=++epoch;
  query=$("query").value.trim();page=p;next=false;items=[];details();closeView();
  if(localTab()||!query){$("messages").textContent="";$("go").disabled=false;return render()}
  $("go").disabled=true;$("messages").textContent="Searching public records…";render();
  const notes=[];
- await Promise.all(scope(query).map(async source=>{
+ const destinations=scope(query), offline=$("offline").checked;
+ if(!offline){
+  const dialog=$("lookup");
+  dialog.returnValue="cancel";
+  $("lookupText").textContent="Send “"+query+"” to "+destinations.join(", ")+"?";
+  await new Promise(resolve=>{dialog.addEventListener("close",resolve,{once:true});dialog.showModal()});
+  if(id!==epoch)return;
+  if(dialog.returnValue!=="send"||$("offline").checked||$("query").value.trim()!==query||
+     localTab()||JSON.stringify(scope(query))!==JSON.stringify(destinations)){
+   $("messages").textContent="Search cancelled.";$("go").disabled=false;return;
+  }
+ }
+ await Promise.all(destinations.map(async source=>{
   try{
    if(source==="Import")throw Error("Open My Library for imported files.");
-   const r=await api("search",{source,q:query,page,offline:$("offline").checked});
+   const r=await api("search",{source,q:query,page,offline});
    if(id!==epoch)return;
    items.push(...r.rows);next ||= r.rows.length>=6;
    if(r.notice)notes.push(source+" · "+r.notice);
@@ -458,7 +471,7 @@ async function init(){
   $("examples").append(b)
  }
  for(const button of $("examples").children)button.title="Search public metadata";
- document.querySelector("form").onsubmit=e=>{e.preventDefault();search()};
+ document.querySelector("form[role=search]").onsubmit=e=>{e.preventDefault();search()};
  $("prev").onclick=()=>search(page-1);$("next").onclick=()=>search(page+1);
  $("query").oninput=()=>{if(localTab())render();else if(!$("query").value)search()};
  $("query").onfocus=()=>{if(innerWidth<=760)panels(false,false)};
@@ -486,7 +499,7 @@ async function init(){
   }
  };
  $("settings").onclick=()=>{
-  if($("preferences").open)return;
+  if($("preferences").open||$("lookup").open)return;
   $("storage").value=prefs.storage;$("settingsError").textContent="";$("apply").disabled=true;
   $("preferences").showModal()
  };
@@ -505,7 +518,7 @@ async function init(){
  }
  document.onpointerdown=e=>{if(!$("context").contains(e.target))$("context").hidden=true};
  document.onkeydown=e=>{
-  if($("preferences").open)return;
+  if($("preferences").open||$("lookup").open)return;
   if((e.ctrlKey||e.metaKey)&&e.key===","){e.preventDefault();$("settings").click();return}
   if(e.key==="Escape")$("context").hidden=true;
   if(e.key==="Escape"){if(!$("viewer").hidden)closeView();else if(innerWidth<=760)panels(false,false)}

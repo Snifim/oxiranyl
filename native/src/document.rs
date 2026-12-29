@@ -20,6 +20,24 @@ pub struct Document {
     failed: bool,
 }
 
+fn source_geometry(source:&str,index:usize,coords:&[glam::Vec3])->&'static str {
+    // Legacy MOL and the synthetic startup fixture have no extended inspection.
+    let header=source.split("$$$$").nth(index).and_then(|s| {
+        let rec=if index==0 {s} else {s.strip_prefix("\r\n").or_else(||s.strip_prefix('\n')).unwrap_or(s)};
+        rec.lines().nth(1)?.get(20..22)
+    });
+    if header == Some("3D") && coords.first().is_some_and(|p| coords.iter().any(|q|(p.z-q.z).abs()>1e-5)) {
+        "Supplied 3D · Geometry unverified"
+    }else{
+        "Source coordinates · Dimension unverified"
+    }
+}
+#[test]
+fn initial_sample_and_missing_metadata_are_never_labeled_flat(){
+    let m=read_mols(SAMPLE).unwrap();
+    assert!(source_geometry(SAMPLE,0,&m[0].xyz).starts_with("Supplied 3D"));
+    assert!(source_geometry("",0,&m[0].xyz).contains("unverified"));
+}
 impl Document {
     fn flat_with_drawing(&self, record: usize) -> bool {
         self.drawing.is_some() && self.info["records"][record]["spatial"] == false
@@ -404,8 +422,10 @@ impl App {
             "Generated 3D   ·   Drag to rotate"
         } else if doc.info["records"][self.record]["spatial"] == true {
             "Supplied 3D   ·   Drag to rotate"
+        } else if doc.info["records"][self.record]["spatial"] == false {
+            "Flat drawing · No generated conformer"
         } else {
-            "Flat source   ·   No 3D geometry"
+            source_geometry(&self.source, self.record, &m.xyz)
         };
         if let Some(i) = self.selected {
             m.guides.push((m.xyz[i], m.xyz[i]));

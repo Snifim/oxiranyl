@@ -70,6 +70,12 @@ impl Transfer {
             );
         });
     }
+    pub(super) fn source_summary(&self)->String{
+        let pose=self.pose();
+        format!("Docking · {} · run {} · pose {} · output {}",
+            raw(&self.archive["review"]["formula"]),pose["run"],pose["rank"],
+            raw(&self.archive["outputSHA256"]).chars().take(12).collect::<String>())
+    }
     fn pose(&self) -> &J {
         &self.archive["poses"][self.index]
     }

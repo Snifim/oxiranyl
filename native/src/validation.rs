@@ -1,5 +1,6 @@
 //! Display the pinned, reproducible audit. A geometric pass never unlocks chemistry.
 use super::*;
+mod site_pairs;
 use std::sync::OnceLock;
 pub(crate) const PROTOCOL: &str = include_str!("../../docs/scientific-validation.md");
 const AUDIT: &str = include_str!("../../benchmarks/pose-audit.json");
@@ -9,6 +10,7 @@ pub struct Dashboard {
     pub panel: bool,
     pub(crate) inventory: bool,
     pub(crate) evidence: research_data::Evidence,
+    sites: site_pairs::Trial,
     current: bool,
     external: External,
     cp: bool,
@@ -58,6 +60,7 @@ fn plot(ui: &mut Ui, errors: &[J]) {
 impl Dashboard {
     pub fn show(&mut self, ui: &mut Ui, status: &mut String) -> Option<(usize, usize)> {
         title(ui, "Scientific validation");
+        ui.collapsing("Compare site localization", |ui| self.sites.show(ui, status));
         ui.collapsing("Validation protocol  ·  Revision 2", |ui| {
             if ui.button("Save protocol…").clicked() {
                 *status = save("scientific-validation.md", PROTOCOL.as_bytes());
@@ -94,7 +97,7 @@ impl Dashboard {
             "Missed"
         };
         ui.heading(format!(
-            "{verdict}   ·   {hits} of {} top poses met the pilot criteria",
+            "{verdict}   ·   {hits}/{} top poses · 1 complex",
             trials.len()
         ));
         if cp {

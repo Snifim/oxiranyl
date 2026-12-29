@@ -83,10 +83,18 @@ impl Desk {
         }
         egui::Frame::group(ui.style()).corner_radius(12).inner_margin(12).show(ui,|ui|{
             ui.set_width(ui.available_width());
-            ui.strong("Saved with this state");
-            ui.label(format!("{} state measurements · {} compound records",observations.len()-proxy,proxy));
+            ui.strong("Measured");
+            ui.label(format!("{} specific to state · {} whole compound",observations.len()-proxy,proxy));
+            ui.strong("Modeled · saved revisions");
             ui.label(format!("{} BBB reports · {} docking studies · {} MD records",n("bbb"),n("study"),n("evidence")));
-            small(ui,"Counts include saved revisions. Open Studies to check pose links and incomplete runs.");
+            if n("evidence")>0 {
+                small(ui,"MD summaries only. Verify diagnostics in Studies and keep trajectories separately.");
+            }
+            if observations.is_empty() {
+                small(ui,"No observed endpoint here. Add an assay before comparing activity.");
+            }else if proxy>0{
+                small(ui,"Compound measurements use this state as a descriptor proxy.");
+            }
             ui.horizontal_wrapped(|ui|{
                 for (name,destination) in [("Structure",0),("Measurements",3),("Studies",2),("Open SAR",5),("BBB forms",7)] {
                     if ui.button(name).clicked(){*page=destination;}
@@ -286,7 +294,7 @@ fn comparisons_and_navigation_do_not_run_jobs_on_entry() {
         let mut draw =
             |ui: &mut Ui| desk.show(ui, &p, &p["states"][0], &mut page, &mut job, &mut status);
         panel.show(&mut draw);
-        panel.label("0 state measurements · 1 compound records");
+        panel.label("0 specific to state · 1 whole compound");
         panel.click("Studies", &mut draw);
         assert_eq!(page, 2);
         assert!(job.is_null());

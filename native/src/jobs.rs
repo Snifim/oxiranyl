@@ -414,7 +414,7 @@ impl Jobs {
         ui.heading(match action {
             "dock" => "Docking study",
             "bbb" => "BBB classification",
-            _ => "SAR regression",
+            _ => "Separate SAR model",
         });
         ui.label("Public or synthetic inputs only. Requires the isolated study tools.");
         if action == "dock" && !cfg!(windows) {

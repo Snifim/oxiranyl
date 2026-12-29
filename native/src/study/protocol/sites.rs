@@ -28,6 +28,12 @@ impl Entry {
             return false;
         }
         let token = token.trim();
+        if let Some((lo,hi))=token.trim_start_matches("residues ").trim_start_matches("Residues ").split_once(['-','–']) {
+            if !lo.trim().is_empty(){
+                return matches!((lo.trim().parse::<i32>(),hi.trim().parse::<i32>(),self.number.parse::<i32>()),
+                    (Ok(a),Ok(b),Ok(n)) if a<=n && n<=b)
+            }
+        }
         if token.is_empty() {
             return true;
         }
@@ -54,27 +60,15 @@ impl Entry {
 struct Preview {
     id: String,
     protein: Arc<Protein>,
-    // Atom indices in the preview refer to the original, unfiltered row numbers.
-    atom_rows: Vec<usize>,
 }
 impl Preview {
     fn build(m: &J, id: &str) -> Option<Self> {
-        let mut rows = Vec::new();
-        let mut atom_rows = Vec::new();
-        for (i, row) in list(&m["rows"]).iter().enumerate() {
-            if row[0] == id {
-                rows.push(row.clone());
-                atom_rows.extend(std::iter::repeat_n(i, list(&row[2]).len()));
-            }
-        }
-        if atom_rows.is_empty() {
-            return None;
-        }
+        let rows:Vec<_>=list(&m["rows"]).iter().filter(|row|row[0]==id).cloned().collect();
+        if !rows.iter().any(|r|!list(&r[2]).is_empty()){return None;}
         let protein = Arc::new(Protein::read(&J::Array(rows), &m["ranges"]));
         Some(Self {
             id: id.to_owned(),
             protein,
-            atom_rows,
         })
     }
 }
@@ -90,6 +84,7 @@ pub(super) struct Finder {
     hits: Vec<usize>,
     changed: bool,
     previous_query: String,
+    pending: Option<(Site,usize,Option<usize>)>,
     preview: Option<Preview>,
 }
 
@@ -106,6 +101,20 @@ fn site_xyz(m: &J, site: Site, i: usize) -> Option<[f32; 3]> {
     Some(std::array::from_fn(|k| (num(&v[k]) * scale) as f32))
 }
 
+impl Protocol {
+    pub(in crate::study) fn clear_proposal(&mut self){ self.finder.pending=None; }
+    pub(in crate::study) fn review_thr(&mut self, m:&J, row:usize, atom:usize) {
+        self.clear_proposal();
+        let Some(chain)=m["rows"][row][0].as_str() else {return;};
+        if m["labels"][row][0]!="THR" || m["labels"][row][atom+1]!="OG1"
+            || box_tools::Source::Atom(row,atom).bounds(m).is_none() {return;}
+        self.focus_chain(m,chain.into());
+        self.finder.refresh("");
+        if self.finder.hits.first().is_some_and(|&k|self.finder.residues[k].index==row) {
+            self.finder.pending=Some(("atom",row,Some(atom)));
+        }
+    }
+}
 impl Finder {
     pub(super) fn filter_residues(&mut self,id:String){
         self.chain=Some(id);
@@ -176,6 +185,7 @@ impl Finder {
         if !self.changed && self.previous_query == query {
             return;
         }
+        self.pending=None;
         self.previous_query = query.to_owned();
         self.changed = false;
         let entries = if self.use_components {
@@ -191,19 +201,6 @@ impl Finder {
                     .then_some(i)
             })
             .collect();
-    }
-    fn picked_row(&self, m: &J, mut atom: usize) -> Option<usize> {
-        if let Some(preview) = &self.preview {
-            return preview.atom_rows.get(atom).copied();
-        }
-        for (i, row) in list(&m["rows"]).iter().enumerate() {
-            let n = list(&row[2]).len();
-            if atom < n {
-                return Some(i);
-            }
-            atom -= n;
-        }
-        None
     }
     fn chain_summary(&self, center: [f32; 3], side: f32) -> String {
         let mut counts = BTreeMap::<&str, usize>::new();
@@ -240,7 +237,7 @@ impl Finder {
         query: &mut String,
         site: Site,
         anchor: Option<usize>,
-    ) -> Option<(Site, usize)> {
+    ) -> Option<(Site, usize, Option<usize>)> {
         self.index(m);
         let mut chosen = None;
         ui.horizontal_wrapped(|ui| {
@@ -334,7 +331,7 @@ impl Finder {
             if self.use_components {
                 "Ligand code or chain:number"
             } else {
-                "ASP381, 381 or A:381"
+                "MET 318, A:318 or A:310–325"
             },
             false,
         );
@@ -381,13 +378,34 @@ impl Finder {
                             .truncate();
                         if ui
                             .add_sized([ui.available_width(), 29.], btn)
-                            .on_hover_text(format!("Center on {}", e.label))
+                            .on_hover_text(format!("Review {}", e.label))
                             .clicked()
                         {
-                            chosen = Some((kind, e.index));
+                            self.pending = Some((kind, e.index, None));
                         }
                     }
                 });
+        }
+        if let Some((source,i,atom))=self.pending {
+            if source==kind || (source=="atom" && kind=="residue") {
+                let selected=atom.map(|j|box_tools::Source::Atom(i,j));
+                let proposal=match selected {
+                    Some(s)=>s.bounds(m).map(|(center,_)|center),
+                    None=>site_xyz(m,source,i)
+                };
+                if let Some([x,y,z])=proposal {
+                    if let Some(s)=selected {
+                        ui.strong(s.label(m));
+                        ui.colored_label(ui.visuals().warn_fg_color,"Provisional · First observed Thr may follow a gap. Verify the mature terminus.");
+                    }else{ui.strong(site_name(m,source,Some(i)));}
+                    ui.label(format!("Proposed · {x:.2}, {y:.2}, {z:.2} Å"));
+                    if source=="component" {small(ui,"Excluded component · verify its identity and retained neighbors.");}
+                    ui.horizontal_wrapped(|ui|{
+                        if ui.button("Apply center").clicked(){chosen=self.pending.take();}
+                        if ui.button("Cancel").clicked(){self.pending=None;}
+                    });
+                }
+            }
         }
         chosen
     }
@@ -418,23 +436,14 @@ impl App {
             self.v.full = false;
         }
     }
-    pub fn pick_study_site(&mut self, atom: usize) {
-        if let Some(i) = self
-            .study
-            .protocol
-            .finder
-            .picked_row(&self.jobs.custom, atom)
-        {
-            self.anchor_site("residue", i);
-        }
-    }
-    pub(in crate::study) fn anchor_site(&mut self, site: Site, i: usize) {
+    pub(crate) fn anchor_site(&mut self, site: Site, i: usize) {
         let Some(center) = site_xyz(&self.jobs.custom, site, i) else {
             return;
         };
         self.apply_center(site, Some(i), center);
     }
     pub(in crate::study) fn apply_center(&mut self, site: Site, index: Option<usize>, center: [f32; 3]) {
+        self.study.protocol.clear_proposal();
         self.leave_chain_preview();
         self.jobs.center = center;
         self.study.protocol.site = site;
@@ -452,7 +461,7 @@ impl App {
         let m = &self.jobs.custom;
         let p = &mut self.study.protocol;
         ui.label(site_name(m, p.site, p.anchor));
-        small(ui,"Select a site to center the box. Filtering or previewing a chain keeps the full receptor.");
+        small(ui,"Review a labeled anchor, then apply. Chain previews keep the full receptor.");
         let before = p.finder.preview.as_ref().map(|p| p.id.clone());
         let chosen = p.finder.show(ui, m, &mut p.query, p.site, p.anchor);
         if before.as_ref() != p.finder.preview.as_ref().map(|p| &p.id) {
@@ -464,8 +473,13 @@ impl App {
             self.v.camera.section = 0;
             ui.ctx().request_repaint();
         }
-        if let Some((kind, i)) = chosen {
-            self.anchor_site(kind, i);
+        if let Some((kind, i, atom)) = chosen {
+            if let Some(j)=atom {
+                if let Some((xyz,_))=box_tools::Source::Atom(i,j).bounds(m) {
+                    self.apply_center("atom",Some(i),xyz);
+                    self.select_box_source("atom",Some(i),Some(j));
+                }
+            }else{self.anchor_site(kind,i);}
         }
         let [x, y, z] = self.jobs.center;
         ui.label(format!("Center   {x:.2}   {y:.2}   {z:.2} Å"));
@@ -483,7 +497,7 @@ impl App {
                     self.apply_center("model", None, model.center.to_array());
                 }
             }
-            small(ui, "Or click the protein to use the nearest projected residue’s Cα. Verify the name above.");
+            small(ui, "Residues anchor at Cα. Drag a box corner to resize.");
         });
     }
 }
@@ -542,6 +556,33 @@ mod tests {
         assert_eq!(f.residues[0].index,1);
     }
     #[test]
+    fn thr_proposal_does_not_commit_an_inferred_atom(){
+        let mut m=model();
+        for i in 0..2 {
+            m["labels"][i][0]=json!("THR");
+            m["labels"][i][4]=json!("OG1");
+        }
+        let mut p=Protocol::default();
+        let mut ui=crate::ui_test::Panel::new(298.);
+        let mut selected=None;
+        for action in ["Cancel","Apply center"] {
+            p.review_thr(&m,1,3);
+            assert_eq!(p.finder.pending,Some(("atom",1,Some(3))));
+            assert_eq!(p.anchor,None);
+            ui.click(action,|ui|{
+                selected=p.finder.show(ui,&m,&mut p.query,p.site,p.anchor).or(selected);
+            });
+            assert!(p.finder.pending.is_none());
+            assert_eq!(selected,if action=="Cancel"{None}else{Some(("atom",1,Some(3)))});
+        }
+        p.review_thr(&m,1,3);
+        p.focus_chain(&m,"A".into());
+        p.finder.refresh("");
+        assert!(p.finder.pending.is_none());
+        p.review_thr(&m,1,2);
+        assert!(p.finder.pending.is_none());
+    }
+    #[test]
     fn subunit_preview_maps_hits_back_to_unfiltered_model() {
         let m = model();
         let original = m.clone();
@@ -556,7 +597,7 @@ mod tests {
         f.refresh("11");
         assert!(f.hits.is_empty());
         assert!(Preview::build(&m, "B").is_none());
-        assert_eq!(f.picked_row(&m, 0), Some(0));
+
         f.chain = Some("a".into());
         f.changed = true;
         f.refresh("1");
@@ -567,14 +608,20 @@ mod tests {
             f.show(ui, &m, &mut q, "model", None);
         });
         let n = f.preview.as_ref().unwrap().protein.atoms.len();
-        assert_eq!(f.picked_row(&m, 0), Some(1));
-        assert_eq!(f.picked_row(&m, n - 1), Some(1));
-        assert_eq!(f.picked_row(&m, n), None);
+        assert_eq!(n, list(&m["rows"][1][2]).len());
         let mut selected = None;
         p.click("a ASP 1", |ui| {
             selected = f.show(ui, &m, &mut q, "model", None).or(selected);
         });
-        assert_eq!(selected, Some(("residue", 1)));
+        assert_eq!(selected,None);
+        p.click("Apply center", |ui| {
+            selected = f.show(ui, &m, &mut q, "model", None).or(selected);
+        });
+        assert_eq!(selected, Some(("residue", 1, None)));
+        assert!(f.pending.is_none());
+        assert!(f.residues[1].matches("a:1–10"));
+        assert!(!f.residues[1].matches("A:1-10"));
+        assert!(!f.residues[1].matches("a:10-1"));
         p.click("Back to box", |ui| {
             f.show(ui, &m, &mut q, "model", None);
         });

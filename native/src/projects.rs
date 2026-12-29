@@ -9,6 +9,31 @@ mod evidence;
 mod overview;
 use std::sync::mpsc;
 
+fn same_destination(open:&str, now:&str, target:&J)->bool {
+    open==now && (target.is_null() || target.as_str()==Some(now))
+}
+#[test]
+fn delayed_attach_requires_the_original_destination(){
+    let a=json!("state-a");
+    assert!(same_destination("state-a","state-a",&a));
+    assert!(!same_destination("state-a","state-b",&a));
+    assert!(!same_destination("state-b","state-b",&a));
+    assert!(!same_destination("state-a","state-b",&J::Null));
+    assert!(same_destination("","",&J::Null));
+}
+fn can_keep(system:usize,page:usize,pose:usize,unready:bool,archive:&J)->bool {
+    system==4 && page==4 && !unready && archive["schema"]=="oxiranyl-mac-study/3"
+        && archive["inputs"].is_object() && pose<list(&archive["poses"]).len()
+}
+#[test]
+fn cached_archive_cannot_be_mistaken_for_an_example_or_preview(){
+    let a=json!({"schema":"oxiranyl-mac-study/3","inputs":{},"poses":[{}]});
+    assert!(can_keep(4,4,0,false,&a));
+    for (system,page,pose,unready) in [(2,4,0,false),(4,1,0,false),(4,4,1,false),(4,4,0,true)]{
+        assert!(!can_keep(system,page,pose,unready,&a));
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Projects {
     data: J,
@@ -173,6 +198,12 @@ impl Projects {
         if matches!(val(&job["op"]), "attach" | "evidence") && job["confirmed"] != true {
             job["project"] = self.data["current"]["id"].clone();
             job["rev"] = self.data["current"]["rev"].clone();
+            job["selectedAtOpen"] = self.selected.clone().into();
+            if job["op"]=="attach" && job.get("activePose").is_none(){
+                if let Some(text)=job["text"].as_str(){
+                    job["inputReceipt"]=document::source_hash(text)[..12].into();
+                }
+            }
             self.confirm = job;
             return;
         }
@@ -1244,12 +1275,29 @@ fn measurements(ui: &mut Ui, p: &J, s: &J, draft: &mut J, preview: &mut J, job: 
 }
 
 impl App {
+    fn active_project_study(&self) -> bool {
+        can_keep(self.system, self.study.page, self.pose,
+            self.jobs.busy() || self.study.preview.active(), &self.jobs.custom)
+    }
+
+    fn project_source_matches(&self, pending:&J) -> bool {
+        if !same_destination(val(&pending["selectedAtOpen"]), &self.projects.selected, &pending["target"]) { return false; }
+        if pending.get("activePose").is_none(){return true;}
+        self.active_project_study() && pending["activePose"] == self.pose
+            && pending["originAtOpen"] == self.study.origin
+            && match val(&pending["op"]) {
+                "attach" => pending["text"] == self.jobs.custom.to_string(),
+                "evidence" => pending["archiveAtOpen"] == self.jobs.custom
+                    && self.motion.solvent.project_evidence(&self.jobs.custom,self.pose)
+                        .is_ok_and(|index| index == pending["data"]),
+                _=>false,
+            }
+    }
+
     pub(crate) fn projects_ui(&mut self, ui: &mut Ui) {
         let workspace = (self.file_error.is_none() && !self.jobs.busy() && !self.editor.active())
             .then(|| format!("{} · Record {}", self.file, self.record + 1));
-        let docked = self.jobs.custom["schema"] == "oxiranyl-mac-study/3"
-            && self.jobs.custom["inputs"].is_object()
-            && !self.jobs.busy();
+        let docked = self.active_project_study();
         let mut job = ui
             .add_enabled_ui(self.projects.rx.is_none(), |ui| {
                 self.projects.draw(ui, workspace.as_deref(), docked)
@@ -1263,12 +1311,14 @@ impl App {
                 _ => (&["mol", "sdf", "cdxml", "smi"], 8 * 1024 * 1024),
             };
             let target = job["target"].clone();
+            let selected = self.projects.selected.clone();
             let project = self.projects.data["current"]["id"].clone();
             let rev = self.projects.data["current"]["rev"].clone();
             pick(ext, limit, move |app, result| match result {
                 Ok((name, text))
                     if app.projects.data["current"]["id"] == project
-                        && app.projects.data["current"]["rev"] == rev =>
+                        && app.projects.data["current"]["rev"] == rev
+                        && (op!="attach" || same_destination(&selected, &app.projects.selected, &target)) =>
                 {
                     app.projects
                         .send(json!({"op":op,"filename":name,"text":text,"target":target}))
@@ -1278,6 +1328,7 @@ impl App {
             });
             return;
         }
+        let active_request = docked && (job["keep"] == true || job["link"] == true);
         if job["keep"] == true && docked {
             job = json!({"op":"attach","text":self.jobs.custom.to_string(),"origin":self.study.origin});
         } else if job["link"] == true && docked {
@@ -1293,6 +1344,11 @@ impl App {
             }
         } else if job["capture"] == true && workspace.is_some() {
             job = json!({"op":"import","filename":self.file,"text":self.source,"record":self.record,"parent":job["parent"]});
+        }
+        if active_request && matches!(val(&job["op"]),"attach"|"evidence"){
+            job["activePose"]=self.pose.into();
+            job["originAtOpen"]=self.study.origin.clone();
+            if job["op"]=="evidence" {job["archiveAtOpen"]=self.jobs.custom.clone();}
         }
         if let Some(cancel) = &self.projects.cancel {
             if ui.button("Cancel project task").clicked() {
@@ -1343,9 +1399,9 @@ impl App {
         if self.projects.confirm.is_object() {
             let pending = &self.projects.confirm;
             let p = &self.projects.data["current"];
-            if pending["project"] != p["id"] || pending["rev"] != p["rev"] {
+            if pending["project"] != p["id"] || pending["rev"] != p["rev"] || !same_destination(val(&pending["selectedAtOpen"]), &self.projects.selected, &pending["target"]) {
                 self.projects.confirm = J::Null;
-                self.projects.status = "Project changed. Choose the source again.".into();
+                self.projects.status = "Project or study changed. Choose the source again.".into();
                 return;
             }
             let sid = if pending["target"].is_string() {
@@ -1361,6 +1417,12 @@ impl App {
                 ui.set_width(365f32.min(ctx.screen_rect().width()-40.));
                 ui.heading(if pending["op"]=="evidence" {"Link saved batch?"} else {"Keep docking archive?"});
                 ui.strong(format!("{}  ·  v{}", val(&p["name"]),p["rev"]));
+                if pending["activePose"].is_number(){
+                    ui.label(self.study.export_subject(&self.jobs.custom));
+                    ui.label(format!("Archive {} · selected pose {} of {}",short(&self.jobs.custom["outputSHA256"]),self.pose+1,list(&self.jobs.custom["poses"]).len()));
+                }else if let Some(hash)=pending["inputReceipt"].as_str(){
+                    ui.label(format!("File fingerprint {hash}"));
+                }
                 if let Some(state)=list(&p["states"]).iter().find(|s|s["id"]==*sid){
                     ui.label(format!("{}   ·   Record {}",val(&state["name"]),state["binding"]["record"].as_u64().unwrap_or(0)+1));
                     ui.weak(val(&state["canonical"]));
@@ -1378,7 +1440,15 @@ impl App {
             if cancel || dialog.should_close() {
                 self.projects.confirm = J::Null;
             } else if keep {
+                if !self.project_source_matches(pending) {
+                    self.projects.confirm=J::Null;
+                    self.projects.status="Source changed. Select the original study and pose again.".into();
+                    return;
+                }
                 let mut request = self.projects.confirm.take();
+                for key in ["inputReceipt","activePose","originAtOpen","archiveAtOpen","selectedAtOpen"] {
+                    request.as_object_mut().unwrap().remove(key);
+                }
                 request["confirmed"] = true.into();
                 self.projects.send(request);
             }

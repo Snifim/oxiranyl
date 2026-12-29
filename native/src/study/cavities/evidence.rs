@@ -240,12 +240,13 @@ fn explain(ui: &mut Ui, d: &J) {
     if atoms.is_empty() {
         return;
     }
-    ui.strong(format!("{} original atoms inside 3.25 Å", d["count"]));
+    let noun=if d["count"]==1 {"atom"}else{"atoms"};
+    ui.strong(format!("{} original {noun} within 3.25 Å",d["count"]));
     if d["complete"] != true {
         ui.label("Only the nearest 64 shown. Review the original externally.");
     }
     if d["waterReview"] == true {
-        small(ui,"Water oxygen only. Inspect its environment before choosing a site. Proximity cannot establish displacement or conservation.");
+        small(ui,"Water only · Check its environment before choosing a site.");
     } else if d["kind"] == "water" && d["complete"] == true && d["waterReview"] == false {
         small(
             ui,
@@ -336,7 +337,7 @@ pub(super) fn regions(
     }
     if let Some(i) = *preview {
         ui.strong(format!("Locating void {} · box unchanged", i + 1));
-        small(ui,"Projected through the structure. Cross = center, circles = water, squares = other atoms. Rotate to check depth. Clear the marker to pick atoms or drag the box.");
+        small(ui,"Projected marker · Clear to edit box handles.");
         if ui.button("Clear marker").clicked() {
             *preview = None;
         }

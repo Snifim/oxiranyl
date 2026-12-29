@@ -56,6 +56,10 @@ impl Layout {
         if !self.expanded {
             return;
         }
+        if id=="scores" && h<330. {
+            crate::small(ui,"Scores in inspector · Enlarge view for chart");
+            return;
+        }
         if h < 170. {
             crate::small(ui, "Expand the window for analysis.");
             return;

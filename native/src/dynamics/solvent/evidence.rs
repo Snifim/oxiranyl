@@ -111,6 +111,11 @@ pub(super) fn screen(batch: &J, leg: usize) -> &'static str {
     if tail.len() < 5 || late_fields.iter().any(|k| d[*k].is_null()) {
         return "Incomplete diagnostics";
     }
+    // Producer samples NPT end and frame zero from the very same State.
+    // Test the three channels preserved by both index formats.
+    if ["kelvin","bar","density"].into_iter().any(|k| {
+        run["traces"][k][0].as_f64().is_none_or(|v| (v-num(&tail[4][k])).abs()>1e-6)
+    }) { return "Inconsistent diagnostics"; }
     let late_mean = |k: &str| tail.iter().map(|r| num(&r[k])).sum::<f64>() / 5.;
     let first = num(&tail[0]["density"]);
     let change = 100. * (num(&tail[4]["density"]) - first) / first;
@@ -485,6 +490,18 @@ pub(super) mod tests {
           "viewRevision":"a".repeat(64),"runs":runs,"views":["excluded"],"build":"0.26.0"})
     }
     #[test]
+    fn boundary_swap_cannot_pass_even_with_unchanged_npt_mean(){
+        for key in ["bar","kelvin","density"] {
+            let mut batch=fixture();
+            batch["runs"][0]["traces"][key][0]=json!(3.5);
+            assert_eq!(screen(&batch,0),"Inconsistent diagnostics");
+        }
+        let mut batch=fixture();
+        batch["log"][4]["bar"]=json!(1.1);
+        batch["log"][3]["bar"]=json!(0.9);
+        assert_eq!(screen(&batch,0),"Inconsistent diagnostics");
+    }
+    #[test]
     fn project_index_round_trip() {
         // The packaged Python control optionally passes its synthetic archive
         // projection through this exact native exporter over a local pipe.
@@ -635,9 +652,13 @@ fn diagnostics_are_consistent_with_traces_and_thresholds() {
         r["diagnostics"]["offsetK"] = json!(sign*5.);
         r["diagnostics"]["densityChangePct"] = json!(sign*2.);
         d["log"][4]["density"] = json!(1. + sign*0.02);
+        d["runs"][0]["traces"]["density"][0]=d["log"][4]["density"].clone();
+        d["log"][4]["kelvin"]=json!(temp);
+        d["runs"][0]["diagnostics"]["tailMeanK"]=json!(298.+sign);
         assert_eq!(index(&d,&J::Null)["rows"][0]["status"],"Recorded");
         d["runs"][0]["diagnostics"]["densityChangePct"] = json!(sign*2.01);
         d["log"][4]["density"] = json!(1. + sign*0.0201);
+        d["runs"][0]["traces"]["density"][0]=d["log"][4]["density"].clone();
         assert_eq!(index(&d,&J::Null)["rows"][0]["status"],"Inconsistent diagnostics");
     }
     d = tests::fixture();
@@ -731,6 +752,8 @@ fn missing_or_null_summary_fields_and_warning_boundaries() {
     for delta in [-1e-7, 0., 1e-12, 1e-7] {
         let value = 303. + delta;
         d["runs"][1]["traces"]["kelvin"] = json!([value, value, value]);
+        d["log"][9]["kelvin"]=json!(value);
+        d["runs"][1]["diagnostics"]["tailMeanK"]=json!((298.*4.+value)/5.);
         d["runs"][1]["means"]["kelvin"] = json!(303);
         d["runs"][1]["diagnostics"]["offsetK"] = json!(5);
         assert_eq!(

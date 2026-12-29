@@ -234,9 +234,13 @@ fn summary(ui: &mut Ui, c: &J) {
         &rows,
         None,
     );
-    ui.label(
-        "The precision and false-positive targets were missed. The main call still uses 0.24.",
-    );
+    ui.label("0.24 retained · Candidate missed both targets.");
+    small(ui,"389 negatives · 478 positives. Candidate decisions covered 667 of 1,424 original entries (46.8%).");
+    ui.collapsing("Uncertainty and exclusions",|ui|{
+        ui.label("Paired scaffold 95% intervals for change in percentage points");
+        ui.label("Precision −1.3 to +2.9 · False-positive rate −5.9 to +3.4");
+        small(ui,"Both include zero. Previously examined cohort. Of 200 candidate deferrals, 16 lacked usable features. Excluded entries are outside the eligible denominator.");
+    });
     small(ui,"Both models predict historical BBB labels. The primary score is raw. The candidate uses sigmoid calibration.");
     small(
         ui,
@@ -345,6 +349,21 @@ fn card(ui: &mut Ui, r: &J, recent: bool) {
         });
 }
 
+fn decision_difference(a:Option<&str>,b:Option<&str>)->Option<&'static str>{
+    let (a,b)=(a?,b?);
+    match (a,b) {
+        ("Likely BBB+","Likely BBB−")|("Likely BBB−","Likely BBB+")=>Some("Opposing classifications · Review the domain and chemical state"),
+        ("Uncertain","Likely BBB+"|"Likely BBB−")=>Some("0.24 deferred · Only 0.25 made a call"),
+        ("Likely BBB+"|"Likely BBB−","Uncertain")=>Some("0.25 deferred · Only 0.24 made a call"),
+        _=>None,
+    }
+}
+#[test]
+fn deferral_is_not_an_opposing_prediction(){
+    assert!(decision_difference(Some("Likely BBB+"),Some("Uncertain")).unwrap().contains("deferred"));
+    assert!(decision_difference(Some("Likely BBB−"),Some("Likely BBB+")).unwrap().contains("Opposing"));
+    assert_eq!(decision_difference(Some("Uncertain"),None),None);
+}
 pub fn results(ui: &mut Ui, r: &J) {
     let p = &r["panel"];
     if ui.available_width() >= 610. {
@@ -369,8 +388,8 @@ pub fn results(ui: &mut Ui, r: &J) {
         };
         ui.strong(format!("{matched} training parent match · Charge state or stereochemistry may differ."));
     }
-    if p["label"].is_string() && p["label"]!=r["label"] {
-        ui.strong("Different calls · Check the score thresholds and similarity limits for each model.");
+    if let Some(note)=decision_difference(r["label"].as_str(),p["label"].as_str()) {
+        ui.strong(note);
     }
     small(ui,"0.25 missed its precision target. Open Research & logD for pH 7.4 and the 0.91 experiment.");
     if p["status"] == "Withheld" {

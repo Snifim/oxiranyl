@@ -152,14 +152,9 @@ pub(super) fn show(ui: &mut Ui, data: &J, index: usize) {
         let peak = &data["candidates"][index];
         let shift = num(&q["shiftSquared"]).sqrt();
         ui.strong(format!("Nearby point · {shift:.2} Å shift"));
-        small(
-            ui,
-            "Cross = original peak. Diamond = comparison. Rotate to separate overlapping markers.",
-        );
-        ui.label(format!(
-            "Center {} Å · side {} → {} Å",
-            q["center"], peak["side"], q["side"]
-        ));
+        ui.label(format!("Box side {} → {} Å",peak["side"], q["side"]));
+        ui.collapsing("Point and clearance",|ui|{
+        ui.label(format!("Center {} Å",q["center"]));
         let old = list(&data["inspection"][index]["atoms"])
             .iter()
             .filter_map(|a| number(&a["distance"]))
@@ -170,28 +165,30 @@ pub(super) fn show(ui: &mut Ui, data: &J, index: usize) {
             format!("{old:.3}")
         };
         ui.label(format!(
-            "Original atoms · {old} → {:.3} Å",
+            "Original · {old} → {:.3} Å",
             number(&q["sourceClearance"]).unwrap_or_default()
         ));
         ui.label(format!(
-            "Retained atoms · {:.3} → {:.3} Å",
+            "Retained · {:.3} → {:.3} Å",
             num(&peak["radiusMilli"]) / 1000.,
             num(&q["radiusMilli"]) / 1000.
         ));
-        small(ui,"Nearest heavy atom to each center. Identity may change. A clear point in the same grid region can miss the biological site.");
+        small(ui,"Nearest atoms may differ. A clear point can miss the site.");
+        });
     } else {
         ui.strong("No clear alternative within 4 Å");
     }
-    small(
-        ui,
-        &format!(
-            "{} of {} passed · {} obstructed · {} too large · {} insufficient lining",
-            c["passing"], row["considered"], c["obstructed"], c["size"], c["lining"]
-        ),
-    );
+    ui.label(format!("{} of {} points clear",c["passing"],row["considered"]));
+    if c["passing"]!=row["considered"]{
+        ui.collapsing("Rejected points",|ui|{
+            for (key,label) in [("obstructed","Obstructed"),("size","Too large"),("lining","Insufficient lining")]{
+                if c[key]!=0 {ui.label(format!("{label} · {}",c[key]));}
+            }
+        });
+    }
     ui.colored_label(
         ui.visuals().warn_fg_color,
-        "Comparison only. Original hold remains. Waters unchanged.",
+        "Comparison only · Original held · Water retained",
     );
 }
 

@@ -53,6 +53,10 @@ pub fn show(
     rows: &[Vec<String>],
     mut selected: Option<&mut usize>,
 ) {
+    if headers.is_empty() || rows.iter().any(|row|row.len()!=headers.len()) {
+        ui.colored_label(ui.visuals().error_fg_color, "Incomplete table · column count mismatch");
+        return;
+    }
     let key = ui.id().with(("table", id, headers));
     let mut state = ui.data(|d| d.get_temp::<State>(key)).unwrap_or_default();
     let normal = FontId::proportional(13.);
@@ -81,6 +85,41 @@ pub fn show(
     let total = widths.iter().sum::<f32>();
     let overflow = total > ui.available_width() + 1.;
     if overflow {
+        // Keep qualifier, value and units readable together. A horizontally
+        // clipped table may leave only a ">" in the last visible column.
+        if headers.len()>1 && rows.len()<=200 {
+            ui.push_id(key,|ui|{
+                let mut col=state.sort.map_or(0,|s|s.0.min(headers.len()-1));
+                ui.horizontal_wrapped(|ui|{
+                    ui.label("Sort");
+                    egui::ComboBox::from_id_salt("by").selected_text(headers[col]).show_ui(ui,|ui|{
+                        for (i,h) in headers.iter().enumerate(){
+                            if ui.selectable_value(&mut col,i,*h).clicked(){state.sort=Some((col,false));}
+                        }
+                    });
+                    let direction=match state.sort {None=>"Source order",Some((_,true))=>"Descending",_=>"Ascending"};
+                    if ui.button(direction).clicked(){
+                        state.sort=Some((col,state.sort==Some((col,false))));
+                    }
+                    if state.sort.is_some() && ui.button("Reset").clicked(){state.sort=None;}
+                });
+                for i in order(rows,state.sort) {
+                    let row=&rows[i];
+                    if let Some(current)=selected.as_deref_mut(){
+                        if ui.selectable_label(*current==i,&row[0]).clicked(){*current=i;}
+                    }else{ui.strong(&row[0]);}
+                    for (label,v) in headers.iter().zip(row).skip(1){
+                        ui.horizontal_wrapped(|ui|{
+                            ui.weak(*label);
+                            ui.monospace(v);
+                        });
+                    }
+                    ui.separator();
+                }
+            });
+            ui.data_mut(|d|d.insert_temp(key,state));
+            return;
+        }
         crate::small(ui, "Scroll sideways for more columns");
     }
     egui::ScrollArea::horizontal().id_salt((id,"columns")).auto_shrink([false,true]).show(ui,|ui|{

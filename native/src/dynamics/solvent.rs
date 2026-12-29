@@ -151,7 +151,7 @@ impl Plan {
     }
     fn form(&mut self, ui: &mut Ui, custom: bool) {
         if !custom {
-            heading(ui, "Starting structure");
+            heading(ui, "Bundled examples");
             ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut self.helix, false, "Imatinib · ABL");
                 ui.selectable_value(&mut self.helix, true, "Helix control");
@@ -470,6 +470,13 @@ impl Study {
         r.group(|ui|{
                 ui.set_width((ui.available_width()-2.).max(300.));
                 heading(ui,"Batch preview");
+                if let Some(t)=&self.transfer {
+                    ui.strong(t.source_summary());
+                }else if self.form.helix{
+                    ui.strong("Synthetic helix control");
+                }else{
+                    ui.strong(format!("Example · 1IEP imatinib · run {} · pose {}",self.form.run,self.form.rank));
+                }
                 if ui.checkbox(&mut self.form.full_trajectory,"Save all atoms and periodic box vectors").changed() {
                     self.approved=false;
                 }
@@ -500,7 +507,12 @@ impl Study {
                 resources::timer(ui, &mut self.pause_minutes, &mut self.approved);
                 let ready=self.transfer.as_ref().is_none_or(|t|t.can_start()) &&
                     resources::available(self.form.compute, &self.hardware);
-                if !ready { self.approved=false; }
+                if !ready {
+                    self.approved=false;
+                    if self.transfer.as_ref().is_some_and(|t| !t.can_start()){
+                        ui.label("Review chemistry and prepare this pose first.");
+                    }else{ui.label("Select an available compute device.");}
+                }
                 ui.add_enabled_ui(ready, |ui|{ui.checkbox(&mut self.approved,"Authorize this batch on this Mac");});
                 if ui.horizontal(|ui|ui.add_enabled(ready&&self.approved&&self.form.valid()&&!jobs.busy(),crate::primary_button(ui,"Start batch"))).inner.clicked(){
                     self.start_batch();

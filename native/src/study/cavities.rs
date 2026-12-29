@@ -324,7 +324,11 @@ impl App {
             return;
         }
         let response=ui.collapsing("Explore voids without a bound ligand", |ui|{
-            small(ui,"Exploratory geometry · 2 Å grid. Rotation, missing atoms and chain selection can affect rank. Confirm the biological site separately.");
+            small(ui,"Geometric suggestions · Biological site unconfirmed");
+            if ui.link("How are holds decided?").clicked(){
+                self.guide_query="Void search".into();
+                self.guide=true;
+            }
             if ui.add_enabled(!self.jobs.busy() && w.scope.applied.is_object(),egui::Button::new("Find voids")).clicked() {
                 search=true;
                 return;
@@ -335,23 +339,22 @@ impl App {
             let data=&result.result;
             let candidates=list(&data["candidates"]);
             ui.label(format!("{} clusters · {} displayed",data["clusters"],candidates.len()));
-            small(ui,"Clearance uses retained heavy atoms. Any original heavy atom closer than 3.25 Å blocks use, including excluded chains. Check the entire box.");
             ui.horizontal_wrapped(|ui|{
                 inspect=ui.add_enabled(!self.jobs.busy(),egui::Button::new("Inspect source…")).clicked();
+                ui.menu_button("Files",|ui|{
                 if ui.button("Save site review…").on_hover_text("Includes all displayed proposals, obstruction coordinates and source identifiers.").clicked(){
                     if let Ok(bytes)=serde_json::to_vec_pretty(&evidence::note(data)){
                         self.jobs.status=save("site-inspection.json",&bytes);
                     }
                 }
-            });
-            ui.horizontal_wrapped(|ui|{
                 if ui.button("Save comparison…").on_hover_text("Includes all proposals, original obstruction coordinates and nearby points. Keep locally.").clicked(){
                     self.jobs.status=nearby::export(data);
                 }
                 verify=ui.add_enabled(!self.jobs.busy(),egui::Button::new("Check comparison…")).on_hover_text("Choose a comparison saved by this version. Recompute from the current structure and check for an exact match.").clicked();
             });
+            });
             if candidates.is_empty(){small(ui,"No qualifying voids. Select a residue or component instead.");return;}
-            if w.page==0 {small(ui,"Preview only. These results stay available on Site for the same chains. Apply a center there after choosing the receptor and ligand.");}
+            if w.page==0 {small(ui,"Preview only · Apply on Site with the same chains.");}
             if let Some(i)=evidence::regions(ui,data,&mut result.filter,&mut result.preview,w.page==2){
                 selected=Some((i,candidates[i].clone(),data["binding"].clone()));
             }

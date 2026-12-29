@@ -1129,7 +1129,7 @@ impl App {
         let pocket_tools = viewer || std::env::args_os().any(|s|s=="--check-093");
         let extended = pocket_tools || std::env::args_os().any(|s|s=="--check-092");
         if pocket_tools && self.capture.as_ref().is_some_and(|t|t.step==8 && t.frames==1) {
-            self.pick_study_site(0);
+            self.anchor_site("residue",0);
             assert!(self.jobs.size>12. && self.jobs.size<=32.);
         }
         let t = self.capture.as_mut().unwrap();

@@ -12,6 +12,7 @@ mod bbb_reporting;
 mod strain;
 mod variant;
 mod document;
+mod guide;
 mod reference_observations;
 mod projects;
 mod dialogs;
@@ -169,6 +170,7 @@ struct App {
     appearance: appearance::Appearance,
     display_font: bool,
     guide: bool,
+    guide_query: String,
     draft: usize,
     compare_parent: bool,
     cp_check: bool,
@@ -249,6 +251,7 @@ impl App {
             d: Data::new(),
             display_font: install_fonts(&cc.egui_ctx),
             guide: false,
+            guide_query:String::new(),
             draft: 0,
             compare_parent: false,
             cp_check: false,
@@ -900,7 +903,7 @@ impl App {
                                     5 => self.bbb_inspector(ui),
                                     _ => {
                                         let kind = "sar";
-                                        self.jobs.form(ui, kind);
+                                        ui.collapsing("Optional regression", |ui| self.jobs.form(ui, kind));
                                         if self.jobs.predictions[kind]["action"] == kind {
                                             export(
                                                 ui,
@@ -1246,9 +1249,6 @@ impl App {
             if let Some(side)=self.v.box_resize.take() {
                 self.resize_box(side);
                 ui.ctx().request_repaint();
-            } else if let Some(i)=self.v.picked.take() {
-                self.pick_study_site(i);
-                ui.ctx().request_repaint();
             }
         }
         if self.v.pick_pose {
@@ -1404,7 +1404,7 @@ fn study_heading(ui: &mut Ui, selected: &mut usize, ready: bool, display_font: b
         ),
         2 => (
             "Imatinib in the ABL kinase pocket",
-            "1IEP   ·   Chain A   ·   Reference pose recovered in 6 of 6 runs",
+            "1IEP   ·   Chain A   ·   1 complex   ·   Pose recovered in 6/6 searches",
         ),
         3 => (
             "CP-17 in the Tv20S proteasome",
@@ -1519,6 +1519,10 @@ impl eframe::App for App {
                 _ => (),
             }
         }
+        if self.tab==0 && self.capture.is_none() {
+            let files=ctx.input(|i|i.raw.dropped_files.clone());
+            if !files.is_empty(){self.drop_protein(&files);}
+        }
         if matches!(self.tab, 1 | 2 | 3 | 5) && !dialogs::pending()
             && !self.jobs.busy() && self.capture.is_none()
         {
@@ -1583,87 +1587,7 @@ impl eframe::App for App {
         if !dialogs::pending() { self.shortcuts(ctx); }
         self.receive_picture(ctx);
         let canvas = ctx.style().visuals.panel_fill;
-        egui::Window::new("Oxiranyl guide").fade_in(false).fade_out(false).open(&mut self.guide).default_width(440.).vscroll(true).show(ctx,|ui|{
-            ui.heading(RELEASE);
-            provenance::show(ui);
-            ui.label("Hover at the left or right edge to reveal a hidden panel. Pin keeps it visible. Use ⌘1 and ⌘2 to toggle panels or ⌘K to find commands. Use − and + below Guide for text size. Drag the inspector edge to resize it.");
-            ui.heading("Save and recover");
-            ui.label("Saved Studies → Save copy keeps a local snapshot. Resume checks the molecule, record, selected atom and any study before replacing your view. Use Cancel to keep the current session. Export a separate archive for long-term storage.");
-            ui.label("Use the sidebar or ⌘K to export the current study, worksheet, properties or BBB record. Check the source and file type before choosing a location. In Dynamics, export inside the active study.");
-            ui.heading("Structure Library");
-            ui.label("Open Structure Library for public models, maps and datasets. Search 4HHB or EMD-1003, select a record, then Preview or Download. Save record stores metadata only. Use My Library for offline files.");
-            ui.heading("Create a study on Mac");
-            ui.label("Docking → New study. Open a model or choose Try synthetic peptide. Keep or exclude each chain, then apply the selection. For complete standard chains, choose each histidine state, prepare the receptor and check the assumptions before accepting. You can also import a reviewed rigid PDBQT. In Site, choose a chain to preview it. Select a residue or a verified entry in Ligands & extras to center the box. The full receptor stays loaded. Check the chain, box size and position. Review preparation, seeds and limits before running. Save the study before starting over. Open Validation → Current study for recurrence and reference ranks. Scores are exploratory.");
-            ui.label("Pick a residue, then choose a specific atom if needed. Fit side to selection adds padding on each face. Drag an amber corner for manual sizing. Save box keeps coordinates for the same file and model. Verify the site and authorize the search separately.");
-            ui.label("Generate 3D checks specified stereo and tries up to three embedding starts. Select Source XY to inspect flat input after a failure. The coordinate table follows the selected view. Inspection ZIP keeps the original source.");
-            ui.heading("Whole-complex refinement on Mac");
-            ui.label("Docking → Refine pose opens a copy of the selected noncovalent pose. For imatinib use 1IEP dynamics… → Open prepared complex. Authorize Release & relax, choose End and run Short MD. Select a residue to track a specific pair. Explore geometric contacts or match an independently reviewed AMBER pair. Use Dynamics → Refine → Helix + ligand for a fully synthetic demonstration. Choose the mobile region and drag the gold ligand. Minimize, play recorded iterations, then Release & relax. Only a converged, released result enables short MD. Use End before editing and save branches before switching.");
-            ui.label("Review → Add reviewed state to ensemble stages up to four separately reviewed receptors. Verify the common frame, then Dock ensemble. Save each study independently. No score is transferred to a moved pose.");
-            ui.label("Validation → CP-17 → Inspect the X5C discrepancy explains the chemistry hold. External panel compares top and lower ranks on the same returned poses.");
-            ui.heading("Dynamics on Mac");
-            ui.label("Solvent MD → New batch → Choose saved study… opens Saved Studies. Open a mapped Mac study JSON or use Return to open study. Select an original pose. Linked batches filters Local studies to that exact archive and pose.");
-            ui.label("Solvent MD → Evidence shows the docking source, planned temperature and seed pairs, partial runs and warnings. Keep the study files with the exported index. Validation includes the review protocol.");
-            ui.label("Docking → Send to Dynamics copies the selected pose. Use a complete single chain and one noncovalent ligand. Review the drawn protonation and each histidine, then Prepare complex. Check the atom types, charges and any warnings before authorizing a batch. The original pose stays unchanged.");
-            ui.label("Solvent MD → Mac compute compares the CPU and available GPU on a synthetic helix. Choose Use Automatic to select the fastest passing device for a new batch. Set Pause after to limit a session. Resuming keeps the original device.");
-            ui.label("Solvent MD → Atom analysis compares one residue across two runs. Pick a gain or loss to pin the preceding sample. Dihedrals follows four bonded atoms. Residue motion uses the local N–CA–C frame to follow side chains and polar hydrogens.");
-            ui.label("View vectors in 3D draws arrows from the pinned reference to the displayed frame. Toggle Polar H or select a hydrogen. Pick torsion accepts four bonded atoms in order. All views use the saved solute coordinates.");
-            ui.label("Solvent MD → Motion → Ligand motion separates heavy-atom centroid translation, net best-fit rotation and residual deformation. Pick two runs. Enter a sample and choose Pin current sample, then step forward. Each run uses its own reference.");
-            ui.label("Choose View sample in 3D. Original, Centered and Best fit move the violet reference only. The recorded pose stays in the protein frame. Follow ligand moves the camera. Use Fit both to judge displacement in context.");
-            ui.label("Docking → Ligand strain and torsions measures an isolated ligand. Pick an axis to scan, then drag across the plot. Compare contacts has Cation–π and Mixed filters. Solvent MD → Summary links back to a matching loaded archive.");
-            ui.label("Atom analysis → Pin sample, advance one frame, then Freeze partners. The two middle rows move one partner while holding the other at the reference. They are coordinate substitutions only.");
-            ui.label("My Projects → New SAR practice creates a separate fictional series. Choose Compare series, then pick a point. Use this state opens its registry entry. Open Switch project to create or select another project.");
-            ui.label("Measurements can describe one state or the whole compound. Include the material, assay, species, construct, conditions, time and source. SAR lists exclusions and compares exact compatible observations.");
-            ui.label("Validation → Data & evidence → BBB lab exercise uses invented scores. Select a count to inspect a decision, then copy a practice matrix or export just the exercise.");
-            ui.label("Find (⌘K) opens tasks by name. Try custom docking, saved poses, BBB comparison, or MD history. Back and Forward revisit pages without reopening files.");
-            ui.label("Choose a registered compound in My Projects and use Dock in saved pocket to review another ligand at the same receptor and box. For a new structure, search annotated chain names and pick a bound component or a residue in Site.");
-            ui.label("BBB → Research & logD separates distribution at pH 7.4 from the historical class. Validation → Data & evidence compares six development rules, logD controls and study limits. The 0.91 score cannot support a negative decision.");
-            ui.label("Solvent MD → Contacts shows the spread across complete runs for each residue. Compare matched seeds at two temperatures. Check diagnostics and pending runs first.");
-            ui.label("Docking → Validation → Current study separates recovery at the top rank from recovery in lower ranks when a reference is available. A recovery score cannot establish binding affinity.");
-            ui.label("Ionization shows a one-site scenario from your own inputs. BBB forms compares saved predictions and separates similarity from overlap. Export research report includes the entire project. Keep the portable snapshot for recovery.");
-            ui.label("My Projects → Create project keeps your molecular records, measured rows and portable docking archives together. Open a saved pose in Studies and use Linked batches to return to solvent results. Project & history exports a snapshot or restores a revision.");
-            ui.label("Solvent MD → Local studies reopens a saved batch. Select a Summary row for temperature and density checks. A short run cannot establish equilibrium. Motion → Fragments & RMSF shows fragment RMSD from the input pose and atomic fluctuations about each atom’s mean.");
-            ui.label("New batch uses 1 fs by default. Switching to 2 fs keeps preset durations and sample times. The experimental 4 fs option changes solute hydrogen masses and requires separate consent. Compare against 1 fs before interpreting changes.");
-            ui.label("Contacts outlines the highest occupancy in each run. Sort by temperature and seed, then click a residue name to inspect it across runs. Select a sample on the strip or plots. View sample in 3D opens that exact snapshot. Focus contact zooms into the nearest recorded pair.");
-            ui.label("In Compare in 3D, use Fit both for a shared scale or Follow ligand to center each ligand. Overlay A/B adds the other pose in teal. Input pose shows violet carbons. Centroid trail and Analysis → Migration track the ligand center after protein fitting. Periodic images can cause apparent jumps.");
-            ui.label("In Contacts, search for MET 318 by number. Select H geometry and use First switch or click a timeline. In Compare in 3D, choose Pairs to follow a specific hydrogen or pin the nearest pair. Cyan marks qualifying H geometry, rose marks a nearest contact, and violet marks a pin. Click Analysis to compare distances and angles, then click a trace to open a saved sample.");
-            ui.label("Save your current result, then choose Dynamics → 350 K replay. Step from frame 32 to 33 with the right arrow and jump to 48. Violet dashes mark the frames that meet the geometric criteria. Teal H1 and amber H2 stay on the same water. Use H bonds on other trajectories with qualifying contacts.");
-            ui.label("In Fragments, open CP-17 and choose Trp 1 or Trp 2. Turn on Reference. The mapped comparison covers 44 atoms. Select Use current as baseline and Overlay to keep a violet copy of a pose. Click the plot to change frames. Three independent search results have no time axis. Use Current study to inspect your own saved poses.");
-            ui.label("Flexibility shows a scaled spring motion. Trajectory reads ordered PDB models. In Simulate, review the water demo and run it locally. Prepared AMBER inputs require a matching topology and coordinates. Short vacuum checks cannot establish binding or equilibrium. Save JSON before switching results. Trace CSV includes selected atom IDs.");
-            ui.heading("Read the molecular viewer");
-            ui.label("Ribbons are the initial protein view. Layers can add pocket wires or a translucent surface. Contact atom labels follow the selected comparison. Ligand only hides receptor annotations until you return to a protein view.");
-            ui.label("In Molecular Workspace, select an atom for its available hybridization and charge. Two or three lanes show double or triple bonds. A solid and a dashed lane mark aromatic bonds. Thin links in older docking studies show connectivity only.");
-            ui.label("The imatinib example compares repeated searches with a crystal pose. MMFF94 stretch is an isolated bond term. A substitution preview shows a separate optimization. Neither is a binding energy.");
-            ui.heading("Compare poses");
-            ui.label("Choose Wireframe or Layers → Surface + wire. Pocket wires can also be combined with Ribbons or Both. Adjust each opacity separately. Select a contact to emphasize residue bonds.");
-            ui.label("Compare contacts uses rose bonds for A and cyan for B. Atom colors show elements. Each row starts with the closest pair per pose. Use the pair arrows or Draw all pairs. Several nearby atoms can describe the same contact. Conserved means the same atom pairs. Shifted means the same residue and class with changed pairs. Gained and Lost refer to B.");
-            ui.label("Choose an interaction filter, then By residue to inspect a single group. Clear Show lines to hide the guides. Counts can include correlated pairs and cannot measure affinity. Layers offers separate color choices and a Sticks option in Wire settings.");
-            ui.label("H geometry shows donor direction, hydrogen source, distances and angle. Modeled hydrogens are estimates. Meeting the limits does not establish a bond.");
-            ui.label("On the Box step, Include exact inputs keeps unencrypted source and prepared files with the study. Reopen a portable record to verify and review it again. Regroup saved poses changes families without starting a search.");
-            ui.heading("Edit a molecule");
-            ui.label("Click an atom in the Workspace coordinate view. Choose an element, then Preview. Replay shows the isolated molecule relaxing. Apply as copy uses the final frame. Relaxation steps have no elapsed physical time. New study results can be compared with Set reference pose.");
-            ui.heading("Reaction worksheet");
-            ui.label("Choose Stoichiometry → Try practice worksheet to load a synthetic example. Undo restores the previous sheet. You can also drop a worksheet JSON file directly onto Stoichiometry.");
-            ui.label("In Stoichiometry, open a structured reaction or paste Reaction SMILES. Review each group and append it. In Plan, choose a reference reactant, set its mmol and fill blank equivalents. Confirm the roles, coefficients, desired product and material details. Reconcile uses measured amounts and units instead.");
-            ui.label("For the practice worksheet in Reconcile, enter 1.5 mmol for #1 and 1200 µmol for #2. Review the equation. In #3, enter 85 in Isolated mg and 100 in Assay % to see 80.40% yield. This example assumes 100% assay. Leave unknown assay values blank in other worksheets.");
-            ui.label("Expand Source and annotations to review linked arrow text. Verify every suggestion. Save worksheet keeps inputs and history. Export CSV gives a report of every step.");
-            ui.heading("Blood–brain barrier");
-            ui.label("In BBB, open a public or synthetic molecule, select the record and click Predict BBB. Compare the archived call with the 0.25 candidate, then inspect transporter scores, exposure estimates and measured neighbors. Training overlap limits interpretation. Scores are exploratory. Withheld means no call.");
-            ui.label("Performance identifies your candidate score range. The tick is its mean and the bar shows how often those records carried a BBB+ label. Expand Calls, deferrals and denominators to compare all eligible cases with the cases that received calls.");
-            ui.heading("Inspect a binding pocket");
-            ui.label("Drag to rotate, right-drag to pan and pinch to zoom. Assembly shows the complete model. Reset view returns to the pocket and keeps both opacities.");
-            ui.label("Layers opens in the right inspector. Scroll over the model to zoom in Whole, move the front plane in Cutaway or change width in Slice. Shift-scroll moves the slice. Option-scroll zooms in any mode. A shaded cut face shows where the front plane meets the protein envelope.");
-            ui.label("Hide all residues clears markers, labels and measurements from view. Show residues restores them. Ligand only also hides the protein. Choose Pinned to see just the residues you pin.");
-            ui.label("Binding Analysis shows heavy-atom distances for the saved pose. Interacting is a 4 Å proximity filter only. Click a residue to center it. Pin markers and name the pocket to save a selection. For angles, pick the vertex second.");
-            ui.label("CP-17 edits load saved searches. Carfilzomib distance guides use the reacted positions in CP-17. Choose the experimental study to inspect its deposited bonds.");
-            ui.heading("Work with your own files");
-            ui.label("Use Open structure… in Molecular Workspace for V2000 or V3000 MOL/SDF and expanded CDXML on Mac. Verify the filename and record. Choose Generate 3D for a separate preview of a flat drawing. Use Properties for descriptors, or Stoichiometry to review a reaction and export CSV. New study accepts fitted atomic models and a reviewed rigid receptor for docking.");
-            ui.label("Use the layout icon beside the sidebar button to switch between Compact, Expanded and Hidden or restore the default layout. Drag panel edges to resize. Click a table heading to sort. Click a third time for source order. Analysis opens the lower plots in supported views.");
-            ui.label("On Mac, choose Oxiranyl → Settings… for System, Light or Dark appearance. In Stoichiometry, File → Open… accepts worksheet JSON. In Molecular Workspace it accepts MOL, SDF or CDXML. The installer includes offline file inspection and RDKit properties.");
-            ui.heading("Presentation and recovery");
-            ui.label("Use ⇧⌘P for presentation, Esc to return and ⇧⌘E to export a PNG of the viewer. Select Focus cloud to dim the protein temporarily. Selecting a residue centers it without resetting rotation.");
-            ui.label("Saved Studies (⌘J) contains up to six local recovery copies. Resume loads a copy and clears any earlier approvals. Autosave can be turned off there. Export JSON separately for a permanent record.");
-            ui.label("Use Switch study to change examples. In custom Results, open Run details and comparison to check a second Vina file. Save your results before closing. See Validation for the limits of each control.");
-        });
+        guide::show(ctx,&mut self.guide,&mut self.guide_query,if self.tab==0 && self.pocket.active {10}else{self.tab});
         if !self.shell.presenting && !self.jobs.status.is_empty() {
         egui::TopBottomPanel::bottom("status")
             .frame(egui::Frame::new().fill(canvas).inner_margin(10))
@@ -1759,7 +1683,11 @@ impl eframe::App for App {
                                         self.destination(14);
                                         self.projects.series();
                                     }
-                                    ui.weak("Compare your recorded observations. Published examples below stay separate.");
+                                    if self.projects.supports_jump() {
+                                        if ui.button("Measurements").clicked() { self.jump(43); }
+                                        if ui.button("Research overview").clicked() { self.jump(58); }
+                                    }
+                                    ui.weak("Published examples below");
                                 });
                                 lab::assays(ui, false, &self.d.sar)
                             },

@@ -626,18 +626,8 @@ impl View {
             } else {
                 None
             };
-        if system == 4 && self.pick_site && self.style != 2 && clicked && !self.loading {
-            self.picked = None;
-            if let (Some(protein), Some(cursor)) = (
-                model.as_ref(),
-                ui.ctx()
-                    .pointer_interact_pos()
-                    .filter(|p| rect.contains(*p)),
-            ) {
-                let points: Vec<_> = protein.atoms.iter().map(|(p, _)| *p).collect();
-                self.picked = pick_atom(&self.camera, rect, origin, radius, &points, cursor);
-            }
-        }
+        // The interpolated surface has no unique atom ID. Only labeled anchors
+        // may move the center. pick_site still enables the box handles.
         if system == 4 && self.pick_pose && clicked {
             self.picked = ui
                 .ctx()

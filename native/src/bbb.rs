@@ -13,24 +13,19 @@ impl App {
             }
         }
         ui.separator();
-        ui.strong("BBB models and logD");
-        ui.label("0.24 remains primary. Compare 0.25 with the legacy result. Research & logD shows the 0.91 experiments.");
+        ui.strong("BBB classification · 0.24");
+        ui.label("The score does not estimate brain concentration.");
         small(
             ui,
             "Runs on this Mac. Use public or synthetic molecules only.",
         );
-        small(
-            ui,
-            "Each endpoint has its own training set. Matching parents ignores stereochemistry.",
-        );
+        if !self.bbb.is_null() {
+            small(ui,"Parent matching ignores stereochemistry. Training sets vary by endpoint.");
+        }
         if ui.button("Compare false positives and recall…").clicked() {
             self.dashboard.open_evidence();
             self.dashboard.evidence.page=7;
             self.tab=6;
-        }
-        if ui.button("Review BBB development evidence…").clicked() {
-            self.dashboard.open_evidence();
-            self.tab = 6;
         }
         if !jobs::extended_reader() {
             self.bbb_legacy(ui);
@@ -39,14 +34,14 @@ impl App {
 
     pub fn bbb_page(&mut self, ui: &mut Ui) {
         title(ui, "Blood–brain barrier");
-        ui.label("Explore historical labels, transport and brain exposure. Use public or synthetic structures only.");
         ui.horizontal_wrapped(|ui| {
-            ui.weak("Research evidence");
+            ui.menu_button("Assays and research",|ui|{
             for (id, label) in [(57, "Model errors"), (55, "Compare assays"), (56, "Assay worksheet"), (54, "Endpoint guide"), (52, "ChEMBL exposure"), (53, "ZINC-22 learning")] {
                 if ui.button(label).clicked() {
                     self.jump(id);
                 }
             }
+        });
         });
         ui.add_space(8.);
         if jobs::extended_reader() {
@@ -165,9 +160,13 @@ impl App {
             ui.label("The offline predictor requires the packaged Apple Silicon app. Other builds can use the optional classification tools in the inspector.");
         }
         if self.bbb.is_null() {
-            static POLICY: std::sync::OnceLock<J> = std::sync::OnceLock::new();
-            bbb_panel::review(ui,&J::Null);
-            ui.collapsing("Earlier 0.24 decision policy", |ui| {
+            ui.label("Predict the historical BBB class for this molecular state.");
+            small(ui,"A positive call cannot establish unbound brain exposure. Review similarity and uncertainty before use.");
+        }
+        ui.collapsing("Model history and validation",|ui|{
+            ui.collapsing("Historical benchmark · B3DB",|ui| bbb_panel::review(ui,&J::Null));
+            ui.collapsing("0.24 decision policy", |ui| {
+                static POLICY: std::sync::OnceLock<J> = std::sync::OnceLock::new();
                 policy_panel(
                     ui,
                     POLICY.get_or_init(|| {
@@ -176,14 +175,8 @@ impl App {
                     }),
                 )
             });
-        }
-        ui.separator();
-        ui.collapsing(
-            "Earlier model comparison   ·   separate from this result",
-            |ui| {
-                lab::assays(ui, true, &self.d.bbb);
-            },
-        );
+            ui.collapsing("Earlier model comparison",|ui|lab::assays(ui,true,&self.d.bbb));
+        });
     }
     pub fn predict_bbb(&mut self) {
         self.bbb_section = 0;

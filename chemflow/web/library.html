@@ -13,7 +13,7 @@
 <strong>Structure Library</strong>
 </div>
 <div class="row">
-<label class="offline"><input type="checkbox" id="offline">Offline</label>
+<label class="offline"><input type="checkbox" id="offline" checked>Offline</label>
 <button id="settings">Settings…</button>
 <button id="import" class="primary">Import Files…</button>
 <button id="toggleDetail" class="icon" aria-label="Toggle inspector" aria-controls="detail" title="Toggle inspector"></button>
@@ -42,6 +42,10 @@
 <div id="searchbar"><span id="magnifier"></span><input id="query" aria-label="Search structures" type="search" maxlength="180" placeholder="Name, organism, keyword, DOI or accession…"><kbd id="keyhint">⌘ K</kbd></div>
 <button class="primary" id="go">Search</button>
 </form>
+<dialog id="lookup" aria-labelledby="lookupTitle">
+<h2 id="lookupTitle">Public lookup</h2><p id="lookupText"></p>
+<p>Use public search terms only.</p>
+<form method="dialog"><button value="cancel" autofocus>Cancel</button><button value="send" class="primary">Send search</button></form></dialog>
 <div id="suggestions">
 <h2>Try a public search</h2>
 <div id="examples"></div>

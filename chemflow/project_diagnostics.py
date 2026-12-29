@@ -90,6 +90,8 @@ def verify(doc, row, leg):
             # An inherited summary may survive missing phase readings. Never use
             # those late values or treat the reported count as observed evidence.
             if not missing:
+                check(all(near(late[-1][k], rec["traces"][k][0]) for k in ("kelvin","bar","density")),
+                      "NPT end and production sample zero differ.")
                 check(near(diag["densityChangePct"],change)
                       and near(diag["tailMeanK"],sum(r["kelvin"] for r in late)/5)
                       and near(diag["tailMeanBar"],sum(r["bar"] for r in late)/5),

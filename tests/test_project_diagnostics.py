@@ -25,9 +25,9 @@ def fixture():
     record = dict(temperature=298,seed=42,leg=0,key="20260101-123456-abcdef1234",
                   revision="b"*64,plan=plan,meanK=303,diagnostics=diag,
                   traces=dict(kelvin=[302,303,304],ps=[0,0.02,0.04],rmsd=[0,1,1],
-                              potential=[1,2,3],bar=[-1,0,1],density=[1,1,1],volume=[9,9,9]),
+                              potential=[1,2,3],bar=[1,0,-1],density=[1.02,1,1],volume=[9,9,9]),
                   npt=[dict(phase="NPT",step=25001+(j*25001+9)//10,leg=0,
-                            kelvin=298,bar=1,density=1.02 if j==10 else 1) for j in range(6,11)])
+                            kelvin=302 if j==10 else 297,bar=1,density=1.02 if j==10 else 1) for j in range(6,11)])
     row = dict(temperature=298,seed=42,status="Recorded",diagnostics=diag,
                observed=dict(temperature=298,seed=42,samples=3,late=5))
     doc = dict(key=record["key"],viewRevision=record["revision"],plan=plan,
@@ -37,6 +37,14 @@ def fixture():
 
 
 class DiagnosticRecords(unittest.TestCase):
+    def test_boundary_is_shared_even_after_resealing(self):
+        for field in ("bar", "density", "kelvin"):
+            with self.subTest(field=field):
+                doc, record = fixture()
+                record["npt"][-1][field] += 0.125
+                with self.assertRaisesRegex(ValueError, "sample zero"):
+                    verify(doc, seal(doc, record), 0)
+
     def test_corrupt_or_swapped_record(self):
         doc,record = fixture()
         row = doc["rows"][0]

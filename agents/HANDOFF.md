@@ -4,6 +4,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Current state
 
+* **0.153.0 (83)** · [Scope](../docs/roadmap-0153-spec.md) and [research guide](../docs/evidence-0153.md). The two advisory passes led to explicit site proposals, source and destination rechecks, bounded decimal validation and diagnostic continuity. Cases without eligible centers remain failures. No experimental model, new simulations, formal release or change to research holds. Preserve local trajectories separately.
+
 * **0.152.0 (82)** · [Plan](../docs/roadmap-0152-spec.md), [guide and negative result](../docs/evidence-0152.md). Frozen method at 70f0ba7. Three alternatives among 20 eligible holds, zero recoveries in four comparable pairs in both arms. Preserve selection and all holds. Next priority is independent site evidence. Controller checks and release approval remain outstanding.
 
 * **0.151.0 (81)** · [Scope and critique](../docs/roadmap-0151-spec.md), [guide and replay](../docs/evidence-0151.md). Linked choices, partial-site holds and a read-only preview before receptor preparation. Same 12 pairs. No water removal or eligibility changes. Keep independent review, scientific promotion and 0.24 primary holds. Check the local build record for the exact verified revision and installation status.

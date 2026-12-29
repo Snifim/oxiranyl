@@ -5,6 +5,7 @@ mod research;
 mod creation;
 type ProjectResult = (Result<J, String>, Option<creation::Receipt>);
 mod backups;
+mod catalog;
 mod study_report;
 mod campaign;
 mod evidence;
@@ -140,7 +141,7 @@ impl Projects {
     // App-only layout regression uses in-memory display fixtures and no project database.
     pub(crate) fn sample_page(&mut self, page: usize) {
         if page == 0 {
-            self.accept(json!({"op":"catalog","catalog":[{"id":"demo","name":"Layout control","count":2}],
+            self.accept(json!({"op":"catalog","catalog":[{"id":"demo","name":"Layout control","count":2,"rev":1}],
                 "current":{"id":"demo","name":"Layout control","rev":1,
                     "states":[{"id":"alpha","name":"Ethanol","filename":"practice.sdf","canonical":"CCO",
                         "binding":{"record":0},"properties":{"formula":"C2H6O"}},
@@ -216,7 +217,7 @@ impl Projects {
             self.status = "Wait for the current project operation.".into();
             return;
         }
-        if matches!(val(&job["op"]), "study_report" | "catalog") {
+        if job["op"] == "study_report" || (job["op"] == "catalog" && job["project"].is_string()) {
             self.study_reply = J::Null;
         }
         if backups::operation(&job) {
@@ -282,6 +283,9 @@ impl Projects {
             } else {
                 self.status = "Project task cancelled.".into();
             }
+            return;
+        }
+        if self.accept_index(&mut r) {
             return;
         }
         let changed = r["current"]["id"] != self.data["current"]["id"];
@@ -410,115 +414,25 @@ impl Projects {
 
     fn draw(&mut self, ui: &mut Ui, workspace: Option<&str>, docked: bool) -> J {
         let mut job = J::Null;
+        self.catalog_ui(ui, &mut job);
         let p = &self.data["current"];
-        let current = p["id"].is_string();
-        ui.horizontal_wrapped(|ui| {
-            ui.heading("My Projects");
-            if current && ui.selectable_label(self.manage, "Switch project").clicked() {
-                self.manage = !self.manage;
-            }
-            if ui.button("Refresh").clicked() {
-                job = json!({"op":"catalog"});
-            }
-            if ui
-                .button("New SAR practice")
-                .on_hover_text("Create a separate project with fictional observations")
-                .clicked()
-            {
-                job = json!({"op":"practice","name":"SAR practice · fictional data"});
-            }
-            if ui.button("Import snapshot…").clicked() {
-                job = json!({"pick":"unpack"});
-            }
-            if self.rx.is_some() {
-                ui.spinner();
-            }
-        });
-        ui.weak("Local to this Mac   ·   Public or synthetic inputs only   ·   Saved changes create revisions");
-        if !self.status.is_empty() {
-            ui.label(&self.status);
-        }
-        if !current || self.page == 4 || self.manage {
-            self.backups.show(ui, &mut job);
-        }
-        if !current || self.manage {
-            ui.add_space(6.);
-            ui.horizontal_wrapped(|ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.new_name)
-                        .hint_text("New project name")
-                        .desired_width(200.),
-                );
-                if ui
-                    .add_enabled(
-                        !self.new_name.trim().is_empty(),
-                        egui::Button::new("Create project"),
-                    )
-                    .clicked()
-                {
-                    job = json!({"op":"create","name":self.new_name});
-                }
-                ui.checkbox(&mut self.archived, "Include archived");
-            });
-            if list(&self.data["catalog"]).len() > 4 {
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.project_search)
-                        .hint_text("Find project or tag"),
-                );
-            }
-            ui.horizontal_wrapped(|ui| {
-                let q = self.project_search.trim().to_lowercase();
-                for row in list(&self.data["catalog"]) {
-                    if row["unavailable"] == true {
-                        ui.label("Project index incomplete · check backup")
-                            .on_hover_text("Keep the original registry. Open a verified snapshot as a separate project.");
-                        continue;
-                    }
-                    if (row["archived"] == true && !self.archived) || !matches_state(row, &q) {
-                        continue;
-                    }
-                    let title = format!(
-                        "{}  ·  {}  {}",
-                        val(&row["name"]),
-                        row["count"],
-                        if row["archived"] == true {
-                            "Archived"
-                        } else {
-                            ""
-                        }
-                    );
-                    if ui
-                        .selectable_label(row["id"] == p["id"], title)
-                        .on_hover_text(val(&row["id"]))
-                        .clicked()
-                    {
-                        job = json!({"op":"catalog","project":row["id"]});
-                    }
-                }
-            });
-        }
-        if !current {
-            ui.add_space(15.);
-            ui.strong("Create or select a project to begin");
-            ui.label("Register molecules, compare properties, keep measured data separate and revisit a saved pose.");
+        if !p["id"].is_string() {
             return job;
         }
         ui.add_space(6.);
         ui.separator();
         ui.add_space(6.);
-        ui.horizontal_wrapped(|ui| {
-            ui.label(egui::RichText::new(val(&p["name"])).size(21.).strong());
-            ui.weak(format!(
-                "Revision {}   ·   {} states   ·   {} observations   ·   {} results",
-                p["rev"],
-                list(&p["states"]).len(),
-                list(&p["assays"]).len(),
-                list(&p["results"]).len()
-            ));
-            if p["archived"] == true {
-                ui.strong("Archived · Restore in Project & history to add records");
-            }
-        });
+        ui.label(egui::RichText::new(val(&p["name"])).size(21.).strong());
+        ui.weak(format!(
+            "Revision {}   ·   {} states   ·   {} observations   ·   {} results",
+            p["rev"],
+            list(&p["states"]).len(),
+            list(&p["assays"]).len(),
+            list(&p["results"]).len()
+        ));
+        if p["archived"] == true {
+            ui.strong("Archived · Restore in Project & history to add records");
+        }
         appearance::sections(ui, "project_section", "Project view", &mut self.page, &[
             "Compounds","Compare","Studies","Measurements","Project & history",
             "SAR","Ionization","BBB forms","Series study","Research overview",

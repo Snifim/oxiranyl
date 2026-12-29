@@ -1,4 +1,4 @@
-//! Page history holds destination IDs only. Never reopen a file or repeat an action.
+//! Page history holds views only. Never reopen a file or repeat an action.
 use super::*;
 pub(crate) const QUICK: &[(usize, &str)] = &[
     (40, "BBB comparison  ·  False positives and recall"),
@@ -62,13 +62,56 @@ pub(crate) fn matches(id: usize, name: &str, query: &str) -> bool {
     query.split_whitespace().all(|word| words.contains(word))
 }
 
+/// A tab number, menu command and subsection index live in different namespaces.
+/// In particular, Projects is tab 9 and Binding Analysis is command 9.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Visit {
+    Docking, Binding, Molecules, Properties, Sheet, Sar, Bbb, Validation,
+    Evidence(usize), Compute, Dynamics, Project(usize),
+}
+
+impl Visit {
+    fn from_tab(tab: usize, binding: bool, section: usize, evidence: Option<usize>) -> Option<Self> {
+        Some(match tab {
+            0 if binding => Self::Binding,
+            0 => Self::Docking,
+            1 => Self::Molecules,
+            2 => Self::Properties,
+            3 => Self::Sheet,
+            4 => Self::Sar,
+            5 => Self::Bbb,
+            6 => evidence.map(Self::Evidence).unwrap_or(Self::Validation),
+            7 => Self::Compute,
+            8 => Self::Dynamics,
+            9 => Self::Project(section),
+            _ => return None,
+        })
+    }
+
+    pub(super) fn command(self) -> usize {
+        match self {
+            Self::Docking => DOCKING,
+            Self::Binding => BINDING,
+            Self::Molecules => MOLECULES,
+            Self::Properties => PROPERTIES,
+            Self::Sheet => SHEET,
+            Self::Sar => SAR,
+            Self::Bbb => BBB,
+            Self::Validation | Self::Evidence(_) => VALIDATION,
+            Self::Compute => COMPUTE,
+            Self::Dynamics => DYNAMICS,
+            Self::Project(_) => PROJECTS,
+        }.id
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct History {
-    visits: Vec<usize>,
+    visits: Vec<Visit>,
     cursor: usize,
 }
 impl History {
-    pub(crate) fn visit(&mut self, page: usize) {
+    fn visit(&mut self, page: Visit) {
         if self.visits.get(self.cursor) == Some(&page) {
             return;
         }
@@ -79,7 +122,7 @@ impl History {
         }
         self.cursor = self.visits.len() - 1;
     }
-    pub(crate) fn peek(&self, forward: bool) -> Option<usize> {
+    pub(crate) fn peek(&self, forward: bool) -> Option<Visit> {
         self.visits
             .get(if forward {
                 self.cursor + 1
@@ -88,7 +131,7 @@ impl History {
             })
             .copied()
     }
-    pub(crate) fn go(&mut self, forward: bool) -> Option<usize> {
+    pub(crate) fn go(&mut self, forward: bool) -> Option<Visit> {
         let target = self.peek(forward)?;
         if forward {
             self.cursor += 1
@@ -99,35 +142,32 @@ impl History {
     }
 }
 impl App {
+    pub(super) fn current_visit(&self) -> Option<Visit> {
+        Visit::from_tab(self.tab, self.binding_page(), self.projects.current_page(),
+            (self.tab == 6 && self.dashboard.inventory).then(|| self.dashboard.evidence.location()))
+    }
+
     pub(crate) fn record_view(&mut self) {
-        let page = match self.tab {
-            0 if self.binding_page() => 9,
-            8 => 13,
-            9 => 200 + self.projects.current_page(),
-            6 if self.dashboard.inventory => 100 + self.dashboard.evidence.location(),
-            other => other,
-        };
-        self.shell.history.visit(page);
+        if let Some(view) = self.current_visit() {
+            self.shell.history.visit(view);
+        }
     }
 
     pub(crate) fn navigate_history(&mut self, forward: bool) {
-        if let Some(id) = self.shell.history.go(forward) {
-            if (100..200).contains(&id) {
+        let Some(view) = self.shell.history.go(forward) else { return };
+        match view {
+            Visit::Evidence(location) => {
                 self.dashboard.open_evidence();
-                self.dashboard.evidence.restore_location(id-100);
-                self.destination(6);
-            } else if id >= 200 {
-                self.projects.jump(id-200);
-                self.destination(14);
-            } else if id==6 {
-                self.dashboard.inventory=false;
-                self.destination(6);
-            } else if id == 9 && self.disabled_reason(id).is_some() {
-                self.destination(0);
-            } else {
-                self.destination(id);
+                self.dashboard.evidence.restore_location(location);
             }
+            Visit::Project(section) => self.projects.jump(section),
+            Visit::Validation => self.dashboard.inventory = false,
+            Visit::Binding if self.disabled_reason(view.command()).is_some() => {
+                return self.destination(DOCKING.id);
+            }
+            _ => {}
         }
+        self.destination(view.command());
     }
 
     pub(crate) fn can_jump(&self, id: usize) -> bool {
@@ -214,23 +254,44 @@ impl App {
 fn history_is_bounded_and_never_replays_actions() {
     let mut h = History::default();
     for _ in 0..5 {
-        h.visit(0);
+        h.visit(Visit::Docking);
     }
     assert_eq!(h.go(false), None);
-    h.visit(13);
-    h.visit(14);
-    assert_eq!(h.go(false), Some(13));
-    h.visit(13);
-    assert_eq!(h.go(true), Some(14));
-    assert_eq!(h.go(false), Some(13));
-    h.visit(5);
+    h.visit(Visit::Dynamics);
+    h.visit(Visit::Project(7));
+    assert_eq!(h.go(false), Some(Visit::Dynamics));
+    h.visit(Visit::Dynamics);
+    assert_eq!(h.go(true), Some(Visit::Project(7)));
+    assert_eq!(h.go(false), Some(Visit::Dynamics));
+    h.visit(Visit::Bbb);
     assert_eq!(h.go(true), None);
     for i in 0..100 {
-        h.visit(i % 8);
+        h.visit(Visit::Project(i % 8));
     }
     assert_eq!(h.visits.len(), 32);
-    assert_eq!(h.go(false), Some(2));
+    assert_eq!(h.go(false), Some(Visit::Project(2)));
 }
+
+#[test]
+fn history_separates_sections_from_commands_and_ignores_actions() {
+    let mut h = History::default();
+    for (tab, command) in [0, 1, 2, 3, 4, 5, 6, 7, 13, 14].into_iter().enumerate() {
+        let page = Visit::from_tab(tab, false, 7, None).unwrap();
+        assert_eq!(page.command(), command);
+        h.visit(page);
+    }
+    assert_eq!(Visit::from_tab(0, true, 0, None).unwrap().command(), 9);
+    assert_eq!(Visit::from_tab(9, false, 7, None), Some(Visit::Project(7)));
+    for id in [10, 11, 12, 47] {
+        assert_eq!(Visit::from_tab(id, false, 0, None), None);
+    }
+    let evidence = Visit::from_tab(6, false, 0, Some(101)).unwrap();
+    assert_eq!(evidence.command(), 6);
+    h.visit(evidence);
+    assert_eq!(h.go(false), Some(Visit::Project(7)));
+    assert_eq!(h.go(true), Some(Visit::Evidence(101)));
+}
+
 #[test]
 fn task_search_handles_aliases_and_word_order() {
     for (id, q) in [

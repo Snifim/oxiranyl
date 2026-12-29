@@ -20,7 +20,7 @@ const TOPICS: &[(&str,&[&str])] = &[
     ("Research overview",&[
         "Choose My Projects and a state. Review measured observations separately from saved predictions and simulation evidence. A saved MD record contains diagnostic traces. Keep the local trajectory for playback.",
         "Plan a series using matched assays, exact chemical states and reviewed receptor settings. Record exclusions before interpreting results.",
-        "My Projects → New SAR practice creates a separate fictional series. Choose Compare series, then pick a point. Use this state opens its registry entry. Open Switch project to create or select another project.",
+        "In My Projects, choose Open next to an existing project. If a project is active, choose Switch project first. New SAR practice creates a separate fictional series. Choose Compare series, then pick a point. Use this state opens its registry entry.",
         "Measurements can describe one state or the whole compound. Include the material, assay, species, construct, conditions, time and source. SAR lists exclusions and compares exact compatible observations.",
         "Choose a registered compound in My Projects and use Dock in saved pocket to review another ligand at the same receptor and box. For a new structure, search annotated chain names and pick a bound component or a residue in Site.",
         "Ionization shows a one-site scenario from your own inputs. BBB forms compares saved predictions and separates similarity from overlap. Export research report includes the entire project. Keep the portable snapshot for recovery.",

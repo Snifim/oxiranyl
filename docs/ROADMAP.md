@@ -1,0 +1,202 @@
+# Oxiranyl development roadmap
+
+**Use this page to plan and resume development.** It owns the priorities, tradeoffs, current scope, success criteria and next action for every build. Use the newest researcher instruction when it changes direction, then reconcile this page before proceeding. Old conversations, version plans and handoffs are historical context. If a claim conflicts with the source or evidence, record the discrepancy here and verify before relying on it.
+
+## Resume here
+
+| Item | Current position |
+| --- | --- |
+| Goal | Follow one molecule from a drawing through a defensible experimental comparison. Make the common path usable without coordinate entry, scripting or repeated file imports. |
+| Installed baseline | [0.160.0 build 84](https://github.com/Snifim/oxiranyl/commit/22427d422b96855233b1212bba6226f3145cf4e0) · [guide](evidence-0160.md). Verify the actual device before installation. |
+| Working target | 0.200.0 · Research Workspace Consolidation. Development in small reversible changes, one combined lab delivery. No version bump or installation at this checkpoint. |
+| Current work | P01, P02 and P07 partially implemented in source. See [checkpoint 1](#checkpoint-1). Next focus is P03 and P04, preserving result identity. |
+| Next action | Map the Workspace and My Projects result paths. Add a failing test if a delayed reply can overwrite a newer one after switching A → B → A. Require the displayed and exported result to identify the same input and state. Keep existing destinations until this holds. |
+| Blocking limits | Use public or invented records only. The primary BBB predictor is 0.24. CP-17 chemistry, independent release and scientific promotion remain on hold. No authorization carries over from this document. |
+
+**Working agreement.** Discuss as scientific peers. Challenge proposals with evidence, retain failures and distinguish measured outcomes from hypotheses. Main owns implementation and troubleshooting. Use short scientific walkthroughs after meaningful changes. Prefer fewer visible controls, a restrained charcoal Mac interface, discoverable actions, legible units and an accessible alternative to hover. Avoid repeated confirmations for routine navigation. Keep decisions that require researcher input explicit.
+
+**Read selectively.** Start here, then use the [build cycle](build-cycle.md), [operating contract](../AGENTS.md), [repository map](../agents/MAP.md), [handoff](../agents/HANDOFF.md) and [validation gates](validation.md). Verify Git HEAD, the worktree and live coordination status before resuming. The board manages assignments, Git records changes, and evidence records establish what happened. They serve different purposes. This page cannot grant access, lift a hold or substitute for primary evidence.
+
+[Acceptance checklist](#definition-of-success) · [Integration order](#integration-order) · [Research priorities](#beyond-consolidation) · [Updating this plan](#updating-this-plan)
+
+## Decisions and evidence
+
+| Observation | Development consequence |
+| --- | --- |
+| A saved five-state project looked like static text. The creation button was more discoverable than the saved example. | Make existing work the first choice. Opening and creating are separate actions. Test without hover or a guided tour. |
+| The [source audit](roadmap-0160-spec.md) found inconsistent eligibility, recovery and export risks. Some were hypothetical failure paths. | Preserve the new checks. Compare the complete decision across the screen, export and restored archive before retiring code. |
+| In the [unbound replay](evidence-0152.md), six of twelve pairs had eligible references. Four were comparable. Two lacked a usable center and two missed geometrically. Both methods recovered zero of four. | Prioritize site evidence, retain refusals and test on new families. Do not infer a population hit rate. |
+| In [JQ1 redocking](evidence-0113.md), charged start 1705 recovered the pose within 2 Å in all three searches but never at rank one. Start 1709 recovered it first in all three. | Track sampling and ranking separately. These dependent searches on one known complex cannot establish general performance. |
+| During a walkthrough the researcher reported one of five late NPT readings per run. This is an example of an incomplete record, with no independent check of that batch here. | Preserve descriptive access and withhold unsupported contrasts. Verify recording and restart before interpreting temperature effects. |
+| In the [BBB comparison](evidence-0110.md), averaging two probes reduced false positives from five to three but corrected none of the original five. True positives fell from 72 to 53. [Learned representations](evidence-0103.md) also missed the development criteria. | Count corrections, losses and deferrals separately. Seek independent protocol-compatible negatives before increasing model complexity. Neither comparison measured the installed primary model. |
+| Aggregate SAR coverage can hide an entire unpredicted series. | Keep per-series denominators and measured observations visible even when predictive comparisons are withheld. |
+
+## 0.200.0 implementation record
+
+**Base** · `22427d422b96855233b1212bba6226f3145cf4e0`. This section is the versioned specification. New build scopes belong in this file. Link to study protocols, evidence and code where details must stay frozen.
+
+**First checkpoint** · Preserve every existing route, shortcut and menu name. Separate discovery from sidebar layout. In My Projects, list saved records above creation and backups, with a visible open action, archived status, status for inaccessible entries and explicit handling of empty and filtered lists. Keep drafts and confirmation guards. Test with in-memory fixtures, including more than four projects and a narrow window. Preserve direct entry to Properties and Binding Analysis. No computation, inference, schema migration, new tools, UI automation on private data or application replacement. Rollback is a source revert of this checkpoint. No stored project rewrites.
+
+**Acceptance** · Removing a shortcut from a trial sidebar cannot remove a palette command. Commands, tabs and history must not share ambiguous identifiers. Opening an existing synthetic record must request its exact ID without a create, duplicate, import or backup job. First launch, archive filtering, selection, recovery, palette search, previous labels and local exports must stay reachable. Test the software gate, native UI actions and planning links. Record skipped checks and remaining work before moving on.
+
+**Review decisions before implementation** · The interface review identified a filter that could persist after its search box vanished and refresh replies that could discard drafts. Keep filters reachable, bind Open to an ID and preserve the active draft on refresh. Science requested separate counts for unassessable cases and misses. Keep authorized lab installation separate from independent release PASS. Scientific promotion also needs researcher approval, primary evidence, controls and uncertainty analysis. INCOMPLETE or BLOCK keeps the affected gate closed.
+
+### Checkpoint 1
+
+**Implemented in source.** [Command discovery](../native/src/navigation.rs) no longer depends on the sidebar. [History](../native/src/navigation_routes.rs) stores views separately from action identifiers. [My Projects](../native/src/projects/catalog.rs) displays existing records first and opens the chosen ID. Project details appear below the title. Refresh requests the index alone and retains the open draft. A conflicting revision offers explicit reload. No schema change.
+
+**Limits.** The remaining P01, P02 and P07 work includes the full consumer inventory, menu unification, startup recovery order, provenance labels and any available edit times. Other than repositioning project actions, no destination or tool has been removed. The checks exercise in-memory UI controls, without a packaged app or private study. No change in scientific validity, model performance or release status is claimed.
+
+**Software verification.** Darwin arm64, Python 3.14.10 and Rust 1.100.1. Run from the repository root. Source tests are linked here so future sessions can repeat them.
+
+| Check | Result |
+| --- | --- |
+| `python tests/verify_phase1.py` including the [planning checks](../tests/test_roadmap.py) | 239 passed, 17 optional skipped. Synthetic archives and reports reproduced. |
+| `python -B -S tests/check_coordination.py` | 12 passed. |
+| `MACOSX_DEPLOYMENT_TARGET=14.0 cargo test --offline --locked --manifest-path native/Cargo.toml --target-dir build/macos-target --target aarch64-apple-darwin --jobs 3 --bin oxiranyl` | 304 passed, seven ignored. Includes keyboard, duplicate names, archived and unreadable entries, a filtered list shrinking below five projects, draft retention and four window widths. |
+| Same target using `cargo clippy` with `--no-deps -- -D clippy::suspicious_assignment_formatting` | Passed the specified lint. 34 warnings and a future compatibility warning for `block` remain. |
+| `node --test tests/stoichiometry.test.mjs` and the [three browser checks](../.github/workflows/validation.yml) | Six worksheet tests passed. Library export, search and delayed-response checks passed. |
+
+The first root check encountered sandbox restrictions on local sockets and two inventory errors. Retrying with local loopback confirmed both inventory errors. Registered the three required planning tests and pinned the changed source files in a [development inventory](../benchmarks/readiness-development.json). The [installed baseline inventory](../benchmarks/readiness-0160.json), scientific claims and optional test classifications are unchanged. No training, molecular calculations, live app replacement or independent approval was part of this checkpoint.
+
+## Definition of success
+
+A researcher opens an existing study, follows the selected molecule and pose through several analyses, understands the limits of each result and exports a record that another person can interpret without the application. They can also open a single molecule without registering a project. The redesign fails if a faster path silently changes the question, chemical form, experimental unit, coordinate frame or denominator.
+
+Ship one integrated lab update after the work below is checked in small independently reversible changes. Keep approval for scientific workloads distinct from permission to change presentation. All test material must be within the approved scope. Confidential projects remain outside the development workspace.
+
+## 1 · Fix the boundaries first
+
+The source references in this document are relative to the repository root.
+
+- [ ] P01 · **Inventory commands and consumers.** Trace sidebar items, keyboard shortcuts, menus, project links, history, saved preferences, guide links, exports, test modes and packaged browser dependencies. Record the old label, destination, preconditions, effects, new owner, fallback and test ID for each. Search traces for consumers before deleting code. A static audit cannot determine how frequently scientists use a capability.
+- [ ] P02 · **Name routes and actions.** In `native/src/navigation.rs`, `native/src/navigation_routes.rs` and `native/src/main.rs`, replace ambiguous numeric destinations at the boundary with named Rust types. Projects command 14 and tab 9 are distinct from Binding Analysis command 9. Preserve old identifiers wherever persisted. Map one route to a sidebar parent and section. Supply a name, keywords, enabled state and explanation for each action. Generate sidebar, palette and menus from this registry. History stores visits. Back must never repeat a file write, computation, project creation or download.
+- [ ] P03 · **Separate navigation from evidence.** Keep the current selection in the UI. Keep the saved source of a calculation immutable. Start with the existing project, archive and trajectory identifiers. A result carries its type, input digest, record, state, relevant receptor and assembly, preparation, run and pose, method version and units. Include project revision when applicable. A view-only example or unregistered document has its own source type. Missing identifiers narrow what a result permits.
+- [ ] P04 · **Prevent cross-assignment.** Each background work request snapshots its source and request generation. Match the reply to both before displaying it. Preserve completed work with its source. If the user switches A → B → A, the old response must not overwrite a newer A. Verify exports from the result's recorded source instead of the active screen. Changing the angle of the camera has no chemistry effect. Changing a chemical state or atom mapping invalidates derived preparation and any prior confirmation.
+- [ ] P05 · **Separate three questions.** Can the record be viewed? Can it be reused as input? Is the proposed comparison supported? Store reasons and missing fields. A historical docking result may pass only the first. Make scientific rules explicit in the worker. Preserve independent file and provenance checks in Rust. Have both read the same accepted and rejected fixtures.
+- [ ] P06 · **Freeze the baseline.** Record cold launch, resizing, project opening, pose switching, recovery and report generation with approved local fixtures and a fixed hardware profile. Record exact build, wall time, high-percentile frame time, peak memory and failure counts. Keep the original outputs. No overall performance claim follows from the earlier isolated allocation tests.
+
+**Exit test.** Launch with an empty catalog. Open record 2, view properties and return using Back. Open another file also containing record 2. Deliver the first reply late and attempt export. The new result must carry its own source or remain unavailable. Repeat with two poses and a failed load.
+
+## 2 · Replace the shell without losing the tools
+
+| Destination | What moves here | What leaves the sidebar |
+| --- | --- | --- |
+| Projects | Existing project list, research overview, saved studies, snapshots and recovery | Standalone Saved Studies |
+| Molecules | 2D/3D, identity, forms, properties and ligand edits | Properties |
+| Structures | Library entry, chain and assembly review, experimental maps and elastic modes | A separate route for each structural tool |
+| Docking | Setup, pose results, binding analysis, contact and fragment comparisons, strain | Binding Analysis |
+| Dynamics | Preparation, runs, local studies, imported trajectories and analysis | Six unrelated peer tabs |
+| SAR | Active series, observations, matched comparisons, prediction evaluation | Duplicate static SAR workflow |
+| ADME | BBB, ionization, permeability, transport and exposure, limited to supported endpoints | Standalone BBB destination |
+| Stoichiometry | Planning, reconciliation and exports | Duplicate unqualified yield terminology |
+| Validation | Benchmarks, historical model comparisons, limits and reproducibility checks | Historical experiments in routine results |
+| Settings | Compute resources, runtime status, offline settings and appearance | Separate Compute destination |
+| Guide | Context links, examples and methods | Dedicated demonstration buttons in research views |
+
+- [ ] P07 · **Projects first.** Offer crash recovery before ordinary launch. Otherwise show existing projects first, then creation and import, with backups accessible even when the catalog is empty. Give each row a visible Open action, name, counts and last modification if known. Put revision details on a second line. Label archived and synthetic records in text. Keep the search, archived filter and a clear-filters action visible when filtering is active. Distinguish an empty catalog, no matches and an unreadable index.
+- [ ] P08 · **Make examples explicit.** Move New SAR practice, the saved 350 K water replay, the synthetic helix and fixed molecular examples to Guide → Examples. Opening an example initially reads it in an isolated view. Copying it into a project requires an explicit action and carries the synthetic or public-source label. The dedicated startup example must not silently fill an empty research project.
+- [ ] P09 · **Use the existing visual language.** Keep system typography, charcoal surfaces and restrained separators. Use a clear keyboard focus ring, visible row affordances, text in addition to color for scientific status, and disclosure buttons for lengthy methods. Retain units, uncertainty, method, exclusions and destructive consequences at the decision. Keep the existing compact section picker in `native/src/appearance/section.rs` and test the actual rendered widths including padding and zoom.
+- [ ] P10 · **Make export local to the result.** Replace Export Results in the sidebar with Export in the current tool and a keyboard command. Label the target, format and scope. If multiple results are visible, choose explicitly. Preview the record, pose, selected comparison and exclusions before saving. Add no implicit calculation or file opening. Keep original files separate.
+- [ ] P11 · **Keep compatibility.** Find by previous terms including Properties, Binding Analysis, BBB, Solvent MD and Compute. Disable actions with a reason if a prerequisite is missing. Structure Library currently has a separate local surface. Preserve its file paths, offline controls and return behavior before considering a native rewrite.
+
+**Exit test.** Starting from an empty app, create, import and find recovery copies. Starting with the existing five-state synthetic project, reach Parent and Anion without creating another project. Exercise sidebar, keyboard and Back at compact and wide widths, in light and dark mode and at 100% and 130% zoom. Confirm long names, subscripts, units, statuses, selected item and actions remain visible. Test keyboard-only use and actual Mac accessibility exposure, not screenshots alone.
+
+## 3 · Consolidate study workflows
+
+### Docking and visualization
+
+- [ ] P12 · Reuse the viewer shared by Docking and Binding Analysis. Make Setup, Results, Contacts and Compare views of the same study. Keep the active archive, pose, camera, styles, clipping, residues, pins and overlays through view changes. If a view requires temporarily hiding a layer, restore the user's settings on exit.
+- [ ] P13 · Put fragment comparisons beside pose comparisons. Preserve receptor-frame distances separately from fragment-aligned differences. Keep picking and rendering on the same clipping rules.
+- [ ] P14 · Rename Thermal cloud to **Docking pose cloud**. Show contributing pose count, study, selection scope and a fixed within-study score scale. State that color encodes local mean Vina score and opacity depends on overlap and display settings. Keep experimental maps separate in controls and figure legends. No conversion to probability, temperature or binding energy.
+- [ ] P15 · Expose known components, annotated regions and explicit residues before geometry-only proposals. Preserve chain, assembly, copy, box and source information. Do not silently remove waters or promote a shifted point. Keep the CP-17 hold and its explanation reachable in Validation.
+- [ ] P16 · Keep Ligand-only relaxation explicit, with a fixed receptor and an iteration axis. A change creates a new ligand state. Recompute chemistry-dependent outputs before reuse. Preserve the untouched parent, state mapping and rollback. Editing a legacy view still requires the verified portable source.
+
+**Exit test.** Change from all poses to leaders, overlay a second ligand, clip, select a residue and switch to Contacts and back. Selection, camera, visibility and scope survive. A hidden atom cannot receive a click. An old archive may display its original poses but cannot borrow an unrelated ligand from Workspace.
+
+### Dynamics
+
+Replace the six peer tabs with **Prepare**, **Runs** and **Analyze**. Inside a new explicit-solvent run, expose preparation, minimization, equilibration, production and review. Do not require a user importing a trajectory to pass through simulated steps. Retain these distinct data types.
+
+| Existing tool | Destination | Keep explicit |
+| --- | --- | --- |
+| Fragments | Docking → Compare or trajectory analysis for measured frame changes | Pose ensemble versus time series, alignment basis and reference |
+| Flexibility | Structures → Elastic modes | Mode number, arbitrary amplitude and no time axis |
+| Trajectory | Dynamics → Analyze → Import | Atom order, frame, units and whether timing or periodic information is known |
+| Simulate | Dynamics → Prepare → Advanced AMBER input | Current nonperiodic vacuum restrictions and parameter checks. Move the water preset only to Examples |
+| Refine | Docking → Edit for geometry, Dynamics → Prepare for parameterized refinement | Geometry edits, minimization steps and physical time remain separate |
+| Solvent MD | Dynamics → Prepare, Runs and Analyze | Protocol, system, seed schedule, restart, diagnostic coverage and result source |
+
+- [ ] P17 · Keep existing exact archive and pose matching in `native/src/dynamics/solvent/links.rs` and preparation invalidation in `native/src/dynamics/solvent/handoff.rs`. A shared viewer is not authority to transfer coordinates. A failed transfer must not leave an older batch presented as the new result.
+- [ ] P18 · Give run health priority over plots. Show observed, missing and flagged seeds. Before long production, verify required diagnostics have actually been recorded and kept through restart. Passing the completeness check cannot establish equilibration. Preserve one-of-five older records as incomplete. Do not infer the remaining values from production.
+- [ ] P19 · Move Coulomb and Lennard-Jones components to advanced pair diagnostics. Carry atom or residue selection, units, method, exclusions and reference frame. Keep these terms separate from whole-system potential and binding free energy.
+
+**Exit test.** Reopen a legacy trajectory, imported coordinates and an incomplete synthetic batch. Ensure each has only the analyses its metadata supports. Change a histidine assignment and reject stale preparation. Restart around a diagnostic boundary and verify that duplicated samples do not satisfy the count.
+
+## 4 · Consolidate molecular and experimental evidence
+
+### Molecules and properties
+
+- [ ] P20 · Use one molecule document for the 2D drawing, 3D coordinates, property table and editing tools. Keep the source record separate from a generated conformer and a docked copy. Label the displayed coordinate source. If embedding fails, retain the drawing and mark 3D-dependent actions unavailable.
+- [ ] P21 · Preserve direct file opening, record navigation and property export without requiring a project. Project handoff supplies the selected record and requested section. A change in formal charge, stereochemistry or atom identity creates a derivative with a visible parent. It cannot inherit the parent's measured material assignment, pose or prediction by default.
+
+### SAR and worksheets
+
+- [ ] P22 · Use one SAR view for local series and reference material. Start with `native/src/projects/research.rs`, `chemflow/project_assays.py` and `chemflow/research.py`. Adapt published aggregate tables only where fields map faithfully. Keep remaining tables as read-only references with citations. Never invent individual replicates, assay conditions or uncertainty to satisfy the schema.
+- [ ] P23 · Show material, compound or form scope, assay target, protocol, units, relation, replicate identity and uncertainty. Keep observations distinct from predictions. Withhold exact potency differences for incompatible protocols and censored values. A displayed bound is not a measurement at the bound.
+- [ ] P24 · Show each series' denominator, deferrals and errors alongside pooled results. Retain the development rule of at least 80% coverage in each of at least three scheduled series, plus other existing gates. Label results from fewer series as descriptive. Do not use development thresholds to hide legitimate measured comparisons.
+- [ ] P25 · Keep Plan and Reconcile distinct in Stoichiometry. The browser already reports percentage of planned theoretical mass. Keep the distinction in export and preserve identity warnings. Test a 1 mmol plan with 0.5 mmol limiting material, 1:1 stoichiometry and 0.5 mmol pure product. The two outputs must say 50% of plan and 100% yield on measured limiting material.
+
+### BBB and ADME
+
+- [ ] P26 · Separate the front page into Primary prediction, Molecular properties, Transport and exposure, and Reliability. Keep the 0.24 predictor, policy, overlap checks, reason and unsupported status unchanged. Report a raw score as such. Preserve the distinction between an uncertain call, a withheld calculation and a model never requested.
+- [ ] P27 · Separate execution in `chemflow/local_bbb.py`. Route the primary predictor, measured neighbors, endpoint panels and candidate research calculations independently. Do not discard measured neighbors or transport endpoints that currently arrive through a candidate panel. Compute only explicitly requested optional work. Separate results by model version, endpoint, source and chemical form.
+- [ ] P28 · Before switching the default, version the worker response and update `native/src/bbb_panel.rs`, `native/src/bbb_reporting.rs`, `chemflow/projects.py` and research report readers together. Keep a strict legacy reader for `oxiranyl-bbb/4`. Do not make arbitrary missing evidence valid in old files. Historical reports remain readable without inference. New optional sections use explicit statuses.
+- [ ] P29 · Restrict historical model-performance panels, ZINC experiments and alternative decision thresholds to Validation. Keep passive permeability, transporter assays, total distribution and unbound exposure distinct. Retain GI PAMPA's actual membrane identity. Never average alternate-form scores into a pH prediction. The ADME name must show actual coverage rather than imply an all-endpoint suite.
+- [ ] P30 · Require predeclared comparisons before any new model can displace the primary. Report paired corrections, new errors and deferrals at comparable coverage, with source and chemistry grouping. The previously inspected 132-parent cohort is a development set. No reserved cohort access or new model work is part of this redesign.
+
+**Exit test.** Use synthetic responses to exercise all reader and export paths without evaluating a model. Count mocked worker calls. A routine BBB request must make zero candidate calls. A record with a withheld prediction and numeric zero must be rejected. A missing component must never become a negative. Reopen a historical report without rerunning it. Compare Parent and Anion without overwriting either state. In SAR, a 16/2/2 roster with predictions only for the largest series must fail the coverage test.
+
+## 5 · Remove implementation debt only after replacement
+
+| Candidate | Action | Proof required before removal |
+| --- | --- | --- |
+| Old route switches and numeric command maps | Retire duplicated dispatch | Sidebar, command search, keyboard, history, recovery and export run the same cases |
+| Static SAR viewer | Remove the second analysis implementation | Each source table retains citation, qualifier, units and scope in either unified SAR or reference view |
+| Superseded browser actions | Retire individual paths only | Check Mac Library, browser, CLI and packaging dependencies, offline operation and saved formats. No deletion of the shared web directory |
+| Old guide lists, help paragraphs and duplicate test setup | Consolidate by stable topic and fixture | All guide links resolve, critical warnings remain visible, every distinct assertion still runs |
+| Older BBB research runtime components | Stop loading by default before considering unbundling | Archived outputs and advertised endpoint tools remain usable. Packaging and model rights checks pass |
+| Old file writers | Stop emitting superseded schemas after a documented transition | New readers pass round trips and old files remain inspection-safe. Preserve original bytes and recovery paths |
+
+Retain separate checks where independent readers guard trust boundaries. Keep failures, uncertainty, source metadata, old studies and verification evidence. Preserve export of original records even when new comparisons are withheld. Do not turn an application backup into an implied backup of scientific data.
+
+## Integration order
+
+1. **Baseline and migration fixtures.** Main freezes source and records approval boundaries. QA critiques lost state, damaged files and rollback. Science challenges endpoints and invalid transitions. Graphics checks the same workflows for interpretation, accessibility and hidden controls.
+2. **Routes and selection.** Implement and test named actions, compatibility links, selection and export before removing any old entry. Add internal switches for reversibility only, with deletion conditions.
+3. **First complete workflow.** Existing project → chemical state → properties → BBB forms → SAR → export → reopen. This exposes the project discovery, duplicate-state and optional-calculation problems early. Test with invented responses and approved existing examples only.
+4. **Second complete workflow.** Saved study → compare poses → inspect contacts → verify MD source → view local batch → export. Test negative paths as thoroughly as successful ones. Keep numerical methods fixed during UI comparisons.
+5. **Prune, measure and package.** Remove superseded adapters one at a time, preserving compatibility readers. Compare study identity, scientific values, warnings and units across old and new outputs. Where a correction intentionally changes the result, retain the original and explain the difference. Measure performance before claiming a speedup.
+6. **Delivery.** Use targeted checks during integration, then the repository software gate from the root, clean repeats, native Mac tests, browser controls, packaging inventory and isolated installed-app checks at the frozen revision. Check light and dark mode, keyboard, compact widths and recovery. Record failures, skipped tests, advisory findings and independent gate status. Back up the installed app and verify rollback separately from compatible project snapshots. Preserve the open session. Install only after authorization and successful checks. Keep scientific promotion separate.
+
+Block the affected change for a changed source attribution, stale export, missing critical warning, lost feature without an alternative, broken legacy reader, unrecoverable project edit or unapproved computation. Keep a new pathway behind its development switch if its replacement is incomplete. Never restore or rewrite a user's study automatically to recover a UI regression.
+
+## Beyond consolidation
+
+Use the stable interfaces for independent scientific comparisons. Prioritize a known-site or annotated-residue workflow with explicit transfer uncertainty, then a fixed-budget comparison of multistart sampling and reranking. Count site, preparation, sampling and ranking failures separately. For dynamics, evaluate data completeness and agreement across independent replicates for named observables. For SAR, use predictions recorded before assay results. For BBB, require protocol-compatible evidence and sufficient independent negatives. Premature scientific changes would confound the redesign comparison.
+
+### Evidence behind the plan
+
+- [0.160 audit decisions](roadmap-0160-spec.md) and [result interpretation](evidence-0160.md)
+- [Project and structure review](evidence-0153.md), [site localization](evidence-0152.md) and [JQ1 diagnostics](evidence-0113.md)
+- [BBB paired outcomes](evidence-0110.md) and [predeclared development criteria](bbb-0110-plan.md)
+- [Scientific controls and isolation](validation.md)
+
+
+## Updating this plan
+
+1. At the beginning of each substantial change, update **Resume here** with one active objective, its checklist IDs, the base revision, limits and next action. Replace stale priorities here. Keep a short dated reason for reversals. Keep live routing IDs, private information and permission receipts out of Git.
+2. Record objections and decisions here before product edits. Make new work answer a distinct question, enable a reproducible operation, prevent a consequential error or measurably improve a workflow. Identify the equivalent capability and rollback before deletion.
+3. Use stable P identifiers. Check a box only after its full scope passes. For partial work, leave it open and record the portion verified, evidence, limitations and next action in this section. Never infer progress from a version number or a green software test alone.
+4. At a checkpoint, update the same change with the scope and test evidence. Use a product revision or a stable link to the test, then freeze the published revision separately. Record delivery and independent decisions against the exact revision. Keep the release and scientific gates separate. Use Git history for superseded text.
+5. Keep the project guide for usage, the handoff for recorded outcomes, the live board for assignments and the [evidence contract](workflow.md) for verification. Link back here wherever future work is mentioned. Do not create parallel active backlogs or rely on an ignored local file. Before closing, make sure a new session can identify the next change and its stopping condition from this page.

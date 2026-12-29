@@ -1,8 +1,10 @@
 # Active handoff · 29 December 2026
 
+**Resume from [the development roadmap](../docs/ROADMAP.md#resume-here).** It owns the plan, decision history and next action. This handoff records build history and verification limits. Earlier proposals and priorities below are historical.
+
 Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state and the [coordination board](COORDINATION.md) on resume. Keep this file short. The [archived record](HISTORY-through-0103.md) preserves prior builds, approvals' scope, failed checks and scientific caveats. Use its section for the work at hand.
 
-## Current state
+## Delivery record
 
 * **0.160.0 (84)** · [Specification](../docs/roadmap-0160-spec.md) and [guide](../docs/evidence-0160.md). Check the 0.160.0 evidence packet and application inventory against the exact revision. Retain 0.153.0 as rollback. No new scientific jobs or model promotion. Independent release and scientific review remain outstanding.
 

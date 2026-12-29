@@ -1,5 +1,7 @@
 # Oxiranyl
 
+**[Development roadmap and current context](docs/ROADMAP.md)** · Start here to resume work, understand decisions or check what remains before 1.0. Earlier version notes and plans below describe the history of the project.
+
 Oxiranyl opens as a native Rust desktop application. The Windows build renders in Vulkan and uses the NVIDIA CUDA driver for molecular surface density and synthetic numerical controls. The [Apple Silicon installer](docs/native.md#apple-silicon) uses Metal for rendering and compute. The original ChemFlow command line and browser edition remain available separately.
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
@@ -66,7 +68,7 @@ The [BBB endpoint audit](docs/bbb-atlas.md) separates gastrointestinal permeabil
 
 **0.93.0 Mac development candidate · build 58** adds [paired docking recovery, sampling diagnostics, assay limits and BBB source screening](docs/evidence-093.md). The source audit admits zero new external cases. No primary prediction changes.
 
-**0.92.0 Mac development candidate · build 57** adds [evidence checks for BBB, SAR, docking and dynamics](docs/evidence-092.md). All six BBB development rules missed the false-positive target. The 0.24 primary decision stays unchanged. See the [roadmap and remaining conditions for 1.0](docs/roadmap-100.md).
+**0.92.0 Mac development candidate · build 57** adds [evidence checks for BBB, SAR, docking and dynamics](docs/evidence-092.md). All six BBB development rules missed the false-positive target. The 0.24 primary decision stays unchanged. See the [historical 0.92 plan](docs/roadmap-100.md).
 
 **0.91.0 Mac development candidate · build 56** adds [Research & logD and the evidence dashboard](docs/data-091.md), replicate comparisons in SAR and solvent MD, reference recovery by rank and inward aromatic dashes. The retrained BBB candidate cannot make negative calls. Keep 0.24 primary. Model files for the new academic experiments stay local. Independent review remains pending.
 
@@ -244,7 +246,7 @@ Keep environments separate across platforms. For the optional console command in
 
 ## Development checks
 
-The [three-chat workflow](agents/COORDINATION.md) routes short requests from Main to Science and Graphics as needed. One writer coordinates at most three concurrent read-only advisers across chats and native tasks. See the [0.25 assessment and proposed 0.26–0.30 roadmap](docs/roadmap-025.md) for the next decisions. The [0.26.0 status](agents/HANDOFF.md) records implementation and outstanding verification.
+The [development roadmap](docs/ROADMAP.md) is the sole active plan. The [three-chat workflow](agents/COORDINATION.md) routes short requests from Main to Science and Graphics as needed. One writer coordinates at most three concurrent read-only advisers across chats and native tasks. The [handoff](agents/HANDOFF.md) records delivered builds and outstanding verification.
 
 Run `python tests/verify_phase1.py` from a trusted Git checkout using base Python 3.11 or newer. This runs the offline software suite and checks both synthetic fixtures twice in unused directories. Add `--native` for existing, cached Rust tools. See [workflow and approval boundaries](docs/workflow.md), [repository map](agents/MAP.md) and [current handoff](agents/HANDOFF.md). Independent review remains mandatory.
 

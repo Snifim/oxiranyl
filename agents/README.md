@@ -1,5 +1,7 @@
 # Native Codex team
 
+Main takes the current scope and acceptance criteria from [the development roadmap](../docs/ROADMAP.md). Advisers receive scoped assignments. Main records the disposition in that same plan.
+
 Main is the only parent authorized to integrate or write. Follow [coordination](COORDINATION.md) for routing, delivery, recovery and the shared three-adviser limit. A coordinator applies an assigned profile directly. Only Main dispatches other native specialists. A simple local fix can need none. No adviser delegates or approves a release.
 
 All ten profiles inherit the parent model. The lead leaves reasoning effort unspecified. The other rows give the requested effort. The [project setting](../.codex/config.toml) limits concurrent children to three. It does not grant access or authorize workloads.

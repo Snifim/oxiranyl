@@ -1,5 +1,7 @@
 # Oxiranyl operating contract
 
+- Start and resume from [the development roadmap](docs/ROADMAP.md). It is the sole active plan and shared project context across sessions. Read “Resume here”, check HEAD and the relevant evidence, and use the current scope and checklist IDs. Record changes of direction, acceptance results, remaining work and the next action there. Keep the operating contract, scientific gates and frozen evidence intact.
+
 - Use the [three-chat workflow](agents/COORDINATION.md) and [build cycle](docs/build-cycle.md) by default. A short build request to Main is enough. Main alone writes, manages the local board, coordinates native work, verifies and reports. A separate chat, including Science or Graphics, never becomes a second writer. Advisers return findings only. No recursive delegation.
 - Read the [README](README.md), [map](agents/MAP.md), [active handoff](agents/HANDOFF.md), applicable nested instructions and relevant source. Verify revision and preserve unrelated edits. Follow [team rules](agents/README.md) and [validation gates](docs/validation.md).
 - Main routes only the smallest necessary team. Count outstanding chats and native specialists together, at most three in one wave. Wait for completion or verified stoppage before another. Use the [assignment fields](agents/handoff.json), apply role profiles and record gaps. Prefer scoped native messages to the authorized bound project chats. Fall back to Main's direct read-only specialists. Never dispatch the reviewer manually or approve your own implementation.

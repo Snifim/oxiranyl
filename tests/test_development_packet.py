@@ -92,7 +92,7 @@ class Inventory(unittest.TestCase):
         for altered in ({}, dict(pins, extra="x"), {**pins, "benchmarks/perfusion.py": "0"*64}):
             original = packet.review_gate.read
             def altered_read(path):
-                if path == aggregate / "readiness-0160.json":
+                if path == aggregate / "readiness-development.json":
                     return json.dumps(dict(data, perfusionEvidence=altered)).encode()
                 return original(path)
             with patch.object(packet.review_gate, "read", side_effect=altered_read):

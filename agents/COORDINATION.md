@@ -1,5 +1,7 @@
 # Oxiranyl coordination
 
+Use [the development roadmap](../docs/ROADMAP.md) for shared planning context. The local board records task delivery and advisory outcomes only.
+
 A short build request in **Main** starts the [build cycle](../docs/build-cycle.md). Main interprets the goal, writes a versioned scope, routes focused questions, resolves conflicts, implements, tests and delivers one report. This project uses three persistent Codex chats in one local checkout. A short request can be as simple as “Improve the docking viewer’s residue labels and verify the result.” They do not share conversational context automatically. Role instructions here also govern direct native tasks.
 
 | Destination | When to use | Responsibility |

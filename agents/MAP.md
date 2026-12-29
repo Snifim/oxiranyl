@@ -1,5 +1,7 @@
 # Repository map and architecture
 
+**[Development roadmap](../docs/ROADMAP.md)** · The single source for development priorities and decisions. Use this map to locate implementations and records.
+
 | Area | Start here | Boundary |
 |---|---|---|
 | Research workflow | [Guide](../docs/evidence-0153.md), [site comparisons](../native/src/validation/site_pairs.rs), [MD screen](../native/src/study/eligibility.rs), [contextual help](../native/src/guide.rs) | Descriptive paired measurements and preliminary eligibility. Neither confers approval. |
@@ -49,7 +51,7 @@
 | Pose and batch links | [Navigation](../native/src/dynamics/solvent/links.rs), [index](../native/src/dynamics/solvent/evidence.rs), [catalog](../chemflow/dynamics/solvent_runs.py), [guide](../docs/study-evidence-027.md) | Catalog identifies candidates. The open archive and saved preparation establish correspondence. |
 | Scientific evidence | [Protocol](../docs/scientific-validation.md), [Gates](../docs/validation.md), [review history](../docs/review.md), [benchmarks](../benchmarks/README.md), [sources](../references.md) | Distinguish measured endpoints, hypotheses and predictions |
 | BBB | [Reporting](../docs/integrity-026.md), [ledger](../benchmarks/bbb_reporting.py), [protocol](../docs/bbb-026-protocol.md), [Guide](../docs/bbb-025.md), [source inventory](../benchmarks/bbb-sources.json), [report](../benchmarks/mac-bbb-025.json), [panel](../native/src/bbb_panel.rs) | Primary 0.24 decision and exploratory 0.25 candidate remain separate |
-| Development | [Profiles](../.codex/agents/), [team](README.md), [decision register](../docs/adr/README.md), [current handoff](HANDOFF.md), [0.26–0.30 plan](../docs/roadmap-025.md) | One parent writer. Eight advisory profiles, up to three concurrently. An independent controller assigns review |
+| Development | [Profiles](../.codex/agents/), [team](README.md), [decision register](../docs/adr/README.md), [current handoff](HANDOFF.md), [roadmap](../docs/ROADMAP.md) | One parent writer. Eight advisory profiles, up to three concurrently. An independent controller assigns review |
 | Assignments | [Routing and waves](README.md#recommended-assignments), [handoff fields](handoff.json), [config](../.codex/config.toml), [negative tests](../tests/test_workflow.py) | Distinguish file validation, actual dispatch and independent authorization |
 | Automation | [Software checks](../tests/verify_phase1.py), [review verifier](../tests/review_gate.py), [CI](../.github/workflows/), [migration](../docs/workflow.md) | Testing, approval and promotion are separate operations |
 

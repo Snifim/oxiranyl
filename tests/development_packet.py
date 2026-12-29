@@ -153,6 +153,7 @@ ASSAY_FILES = (
     "native/src/dynamics.rs", "native/src/dynamics/solvent.rs", "native/src/dynamics/solvent/evidence.rs",
     "native/src/dynamics/solvent/handoff.rs", "native/src/guide.rs", "native/src/research_data/development.rs",
     "native/src/smoke.rs", "native/src/study/eligibility.rs", "native/src/study/subunits.rs",
+    "native/src/navigation.rs", "native/src/projects/catalog.rs", "tests/test_roadmap.py",
     "native/src/table.rs", "native/src/validation.rs", "native/src/validation/site_pairs.rs",
     "native/src/worksheet.rs", "tests/check_library_search.cjs", "tests/test_project_diagnostics.py",
 )
@@ -202,7 +203,7 @@ def check_assays(panels, retests, reference):
 
 
 def readiness():
-    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-0160.json"))
+    claims=review_gate.record(review_gate.read(ROOT/"benchmarks/readiness-development.json"))
     version = tomllib.loads((ROOT / "native/Cargo.toml").read_text(encoding="utf8"))["package"]["version"]
     require(claims.get("version") == version, "Outdated inventory")
     expected={"reproducibility","SAR","BBB","auxiliary","perfusion","assays","worksheet","poses","selection","sampling","release"}

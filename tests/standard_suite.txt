@@ -159,6 +159,9 @@ required test_research.Research.test_identifiers_are_lossless_but_unambiguous
 required test_research.Research.test_ph
 required test_research.Research.test_replicate_ranges_are_scoped_and_excluded
 required test_research.Research.test_ties
+required test_roadmap.RoadmapTests.test_local_references
+required test_roadmap.RoadmapTests.test_planning_entry_points
+required test_roadmap.RoadmapTests.test_resume_and_checklist
 optional test_sar.IdentityTests.test_import_bounds
 required test_sar.InventoryTests.test_bound_bridges
 required test_sar.InventoryTests.test_threshold_and_range

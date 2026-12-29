@@ -10,46 +10,54 @@ pub fn initial_scale() -> f32 {
         .unwrap_or(1.)
 }
 
-const GROUPS: &[(&str, &[(usize, &str)])] = &[
-    (
-        "Workspace",
-        &[
-            (8, "Structure Library"),
-            (1, "Molecular Workspace"),
-            (2, "Properties"),
-            (3, "Stoichiometry"),
-        ],
-    ),
-    (
-        "Research",
-        &[
-            (0, "Docking"),
-            (9, "Binding Analysis"),
-            (13, "Dynamics"),
-            (4, "SAR"),
-            (5, "BBB"),
-        ],
-    ),
-    ("Projects", &[(14, "My Projects"), (10, "Saved Studies"), (11, "Export Results")]),
-    ("Tools", &[(7, "Compute"), (6, "Validation"), (12, "Guide")]),
+// Command metadata is independent of sidebar placement. Keep the existing public
+// IDs for menus and shortcuts. Only actual page visits enter the history.
+use routes::Visit;
+
+#[derive(Clone, Copy)]
+struct Entry {
+    id: usize,
+    name: &'static str,
+    icon: &'static str,
+}
+
+const fn entry(id: usize, name: &'static str, icon: &'static str) -> Entry {
+    Entry { id, name, icon }
+}
+
+const LIBRARY: Entry = entry(8, "Structure Library", "books.vertical");
+const MOLECULES: Entry = entry(1, "Molecular Workspace", "point.3.connected.trianglepath.dotted");
+const PROPERTIES: Entry = entry(2, "Properties", "list.bullet.rectangle");
+const SHEET: Entry = entry(3, "Stoichiometry", "scalemass");
+const DOCKING: Entry = entry(0, "Docking", "cube");
+const BINDING: Entry = entry(9, "Binding Analysis", "scope");
+const DYNAMICS: Entry = entry(13, "Dynamics", "waveform.path.ecg");
+const SAR: Entry = entry(4, "SAR", "chart.bar");
+const BBB: Entry = entry(5, "BBB", "brain.head.profile");
+const PROJECTS: Entry = entry(14, "My Projects", "folder.fill");
+const SAVED: Entry = entry(10, "Saved Studies", "folder");
+const EXPORT: Entry = entry(11, "Export Results", "square.and.arrow.up");
+const COMPUTE: Entry = entry(7, "Compute", "cpu");
+const VALIDATION: Entry = entry(6, "Validation", "checkmark.seal");
+const GUIDE: Entry = entry(12, "Guide", "book");
+
+const COMMANDS: &[Entry] = &[
+    LIBRARY, MOLECULES, PROPERTIES, SHEET, DOCKING, BINDING, DYNAMICS, SAR, BBB,
+    PROJECTS, SAVED, EXPORT, COMPUTE, VALIDATION, GUIDE,
 ];
-const ICONS: [&str; 15] = [
-    "cube",
-    "point.3.connected.trianglepath.dotted",
-    "list.bullet.rectangle",
-    "scalemass",
-    "chart.bar",
-    "brain.head.profile",
-    "checkmark.seal",
-    "cpu",
-    "books.vertical",
-    "scope",
-    "folder",
-    "square.and.arrow.up",
-    "book",
-    "waveform.path.ecg",
-    "folder.fill",
+const SIDEBAR: &[(&str, &[Entry])] = &[
+    ("Workspace", &[LIBRARY, MOLECULES, PROPERTIES, SHEET]),
+    ("Research", &[DOCKING, BINDING, DYNAMICS, SAR, BBB]),
+    ("Projects", &[PROJECTS, SAVED, EXPORT]),
+    ("Tools", &[COMPUTE, VALIDATION, GUIDE]),
 ];
+
+fn palette_commands() -> impl Iterator<Item = (usize, &'static str)> {
+    COMMANDS.iter().map(|item| (item.id, item.name))
+        .chain(routes::QUICK.iter().copied())
+        .chain(ACTIONS.iter().copied())
+}
+
 const ACTIONS: &[(usize, &str)] = &[
     (27, "Toggle sidebar"),
     (28, "Toggle inspector"),
@@ -260,7 +268,8 @@ impl App {
         let compact = width < 96.;
         let short = ui.ctx().screen_rect().height() < 750.;
         ui.spacing_mut().item_spacing.y = if short { 2. } else { 4. };
-        for (index, (group, items)) in GROUPS.iter().enumerate() {
+        let current = self.current_visit().map(Visit::command);
+        for (index, (group, items)) in SIDEBAR.iter().enumerate() {
             let gap = if short { 8. } else { 16. };
             if index == 0 {
                 ui.add_space(4.);
@@ -270,7 +279,7 @@ impl App {
             if !compact {
                 small(ui, group);
             }
-            for &(tab, name) in *items {
+            for &Entry { id: tab, name, icon } in *items {
                 let name = if tab == 11 {
                     export_name(self.tab)
                 } else {
@@ -283,14 +292,7 @@ impl App {
                 } else {
                     ui.visuals().weak_text_color()
                 };
-                let active = if self.tab == 9 { tab == 14 } else if self.tab == 8 {
-                    tab == 13
-                } else if self.binding_page()
-                {
-                    tab == 9
-                } else {
-                    self.tab == tab
-                };
+                let active = current == Some(tab);
                 let (rect, response) = ui.allocate_exact_size(
                     egui::vec2(width, if short { 26. } else { 30. }),
                     if enabled {
@@ -321,7 +323,7 @@ impl App {
                 });
                 shell::symbol(
                     ui,
-                    ICONS[tab],
+                    icon,
                     egui::Rect::from_center_size(
                         if compact {
                             rect.center()
@@ -524,11 +526,7 @@ impl App {
                 self.shell.row = 0;
             }
             let query = self.shell.query.trim().to_lowercase();
-            let rows: Vec<_> = GROUPS
-                .iter()
-                .flat_map(|(_, g)| g.iter())
-                .chain(routes::QUICK)
-                .chain(ACTIONS)
+            let rows: Vec<_> = palette_commands()
                 .filter(|(id, name)| {
                     self.can_jump(*id)
                         && (routes::matches(*id,name,&query)
@@ -564,7 +562,7 @@ impl App {
                 .max_height(272.)
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 3.;
-                    for (i, &&(id, name)) in rows.iter().enumerate() {
+                    for (i, &(id, name)) in rows.iter().enumerate() {
                         let reason=self.disabled_reason(id);
                         let r = ui.add_enabled_ui(reason.is_none(),|ui|ui.add_sized(
                             [ui.available_width(), 30.],
@@ -620,4 +618,20 @@ fn active_context_never_falls_back_to_a_different_study() {
     }
     assert!(route(5, true, false, true, true, true).is_err());
     assert!(route(0, false, true, true, true, true).is_err());
+}
+
+#[test]
+fn palette_preserves_shortcuts_independently_of_sidebar_layout() {
+    let entries: Vec<_> = palette_commands().collect();
+    let ids: std::collections::HashSet<_> = entries.iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids.len(), entries.len());
+    for (_, items) in SIDEBAR {
+        for item in *items {
+            assert!(entries.contains(&(item.id, item.name)));
+        }
+    }
+    for (id, query) in [(2, "properties"), (9, "binding analysis"), (14, "my projects"),
+                         (11, "export results"), (47, "bbb forms")] {
+        assert!(entries.iter().any(|&(key, name)| key == id && routes::matches(key, name, query)));
+    }
 }

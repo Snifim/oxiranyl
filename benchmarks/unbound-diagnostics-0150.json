@@ -1,0 +1,384 @@
+{
+  "resultsSHA256": "d77c95821b536ed34bbc2282e130474aa0e0697174a155a4728696c5018bb0e2",
+  "rows": [
+    {
+      "alternateGroups": 5,
+      "apo": "9C54",
+      "apoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 5,
+        "multipleCA": 5,
+        "zeroOccupancy": 0
+      },
+      "holoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 12,
+        "multipleCA": 12,
+        "zeroOccupancy": 0
+      },
+      "issues": 23,
+      "missingOXT": true,
+      "sequenceContinues": true,
+      "withoutUsableState": 0
+    },
+    {
+      "alternateGroups": 16,
+      "apo": "5H1J",
+      "apoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 16,
+        "multipleCA": 16,
+        "zeroOccupancy": 0
+      },
+      "holoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 2,
+        "multipleCA": 2,
+        "zeroOccupancy": 0
+      },
+      "issues": 23,
+      "missingOXT": true,
+      "sequenceContinues": true,
+      "withoutUsableState": 0
+    },
+    {
+      "alternateGroups": 1,
+      "apo": "2VFY",
+      "apoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 1,
+        "multipleCA": 1,
+        "zeroOccupancy": 0
+      },
+      "holoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 1,
+        "multipleCA": 1,
+        "zeroOccupancy": 0
+      },
+      "issues": 6,
+      "missingOXT": true,
+      "sequenceContinues": true,
+      "withoutUsableState": 0
+    },
+    {
+      "alternateGroups": 0,
+      "apo": "4IZE",
+      "apoInventory": {
+        "missingBackbone": 0,
+        "modified": {
+          "CME": 1
+        },
+        "multipleBackbone": 0,
+        "multipleCA": 0,
+        "zeroOccupancy": 0
+      },
+      "holoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 0,
+        "multipleCA": 0,
+        "zeroOccupancy": 0
+      },
+      "issues": 6,
+      "missingOXT": true,
+      "sequenceContinues": false,
+      "withoutUsableState": 0
+    },
+    {
+      "alternateGroups": 13,
+      "apo": "3HNY",
+      "apoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 13,
+        "multipleCA": 13,
+        "zeroOccupancy": 0
+      },
+      "holoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 20,
+        "multipleCA": 20,
+        "zeroOccupancy": 0
+      },
+      "issues": 16,
+      "missingOXT": true,
+      "sequenceContinues": false,
+      "withoutUsableState": 0
+    },
+    {
+      "alternateGroups": 25,
+      "apo": "4IPC",
+      "apoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 21,
+        "multipleCA": 21,
+        "zeroOccupancy": 0
+      },
+      "holoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 9,
+        "multipleCA": 9,
+        "zeroOccupancy": 12
+      },
+      "issues": 123,
+      "missingOXT": false,
+      "sequenceContinues": false,
+      "withoutUsableState": 3
+    },
+    {
+      "alternateGroups": 109,
+      "apo": "4YUM",
+      "apoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 72,
+        "multipleCA": 72,
+        "zeroOccupancy": 0
+      },
+      "holoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 2,
+        "multipleCA": 2,
+        "zeroOccupancy": 0
+      },
+      "issues": 163,
+      "missingOXT": true,
+      "sequenceContinues": true,
+      "withoutUsableState": 20
+    },
+    {
+      "alternateGroups": 16,
+      "apo": "1SMB",
+      "apoInventory": {
+        "missingBackbone": 0,
+        "modified": {
+          "OCS": 2
+        },
+        "multipleBackbone": 16,
+        "multipleCA": 16,
+        "zeroOccupancy": 0
+      },
+      "holoInventory": {
+        "missingBackbone": 0,
+        "modified": {
+          "OCS": 1
+        },
+        "multipleBackbone": 8,
+        "multipleCA": 8,
+        "zeroOccupancy": 0
+      },
+      "issues": 20,
+      "missingOXT": true,
+      "sequenceContinues": true,
+      "withoutUsableState": 1
+    },
+    {
+      "alternateGroups": 0,
+      "apo": "1UCH",
+      "apoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 0,
+        "multipleCA": 0,
+        "zeroOccupancy": 15
+      },
+      "holoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 0,
+        "multipleCA": 0,
+        "zeroOccupancy": 0
+      },
+      "issues": 5,
+      "maxAbsDifference": 8.149037000748649e-14,
+      "missingOXT": false,
+      "sequenceContinues": false,
+      "sites": [],
+      "withoutUsableState": 0
+    },
+    {
+      "alternateGroups": 0,
+      "apo": "8Z3H",
+      "apoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 0,
+        "multipleCA": 0,
+        "zeroOccupancy": 0
+      },
+      "holoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 0,
+        "multipleCA": 0,
+        "zeroOccupancy": 0
+      },
+      "issues": 1,
+      "maxAbsDifference": 1.7541523789077473e-13,
+      "missingOXT": true,
+      "sequenceContinues": false,
+      "sites": [
+        {
+          "contains": true,
+          "distance": 2.1660278171428806,
+          "other": 0,
+          "rank": 1,
+          "waters": 1
+        }
+      ],
+      "withoutUsableState": 0
+    },
+    {
+      "alternateGroups": 0,
+      "apo": "1NM8",
+      "apoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 0,
+        "multipleCA": 0,
+        "zeroOccupancy": 0
+      },
+      "holoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 0,
+        "multipleCA": 0,
+        "zeroOccupancy": 0
+      },
+      "issues": 2,
+      "maxAbsDifference": 4.045097590221758e-13,
+      "missingOXT": true,
+      "sequenceContinues": true,
+      "sites": [
+        {
+          "contains": false,
+          "distance": 16.78683549280865,
+          "other": 0,
+          "rank": 1,
+          "waters": 1
+        },
+        {
+          "contains": false,
+          "distance": 34.34124378089167,
+          "other": 0,
+          "rank": 2,
+          "waters": 2
+        },
+        {
+          "contains": true,
+          "distance": 3.1044525003631773,
+          "other": 0,
+          "rank": 3,
+          "waters": 2
+        },
+        {
+          "contains": true,
+          "distance": 9.10522861993911,
+          "other": 0,
+          "rank": 4,
+          "waters": 5
+        },
+        {
+          "contains": false,
+          "distance": 13.305141557162944,
+          "other": 0,
+          "rank": 5,
+          "waters": 3
+        },
+        {
+          "contains": false,
+          "distance": 19.89812937998514,
+          "other": 0,
+          "rank": 6,
+          "waters": 0
+        },
+        {
+          "contains": false,
+          "distance": 21.908800252786868,
+          "other": 0,
+          "rank": 7,
+          "waters": 1
+        },
+        {
+          "contains": false,
+          "distance": 21.40354239384485,
+          "other": 0,
+          "rank": 8,
+          "waters": 2
+        },
+        {
+          "contains": false,
+          "distance": 35.70941505592975,
+          "other": 0,
+          "rank": 9,
+          "waters": 1
+        },
+        {
+          "contains": false,
+          "distance": 22.171195674677506,
+          "other": 0,
+          "rank": 10,
+          "waters": 1
+        },
+        {
+          "contains": false,
+          "distance": 8.407460193180553,
+          "other": 0,
+          "rank": 11,
+          "waters": 3
+        },
+        {
+          "contains": false,
+          "distance": 20.588189661667506,
+          "other": 0,
+          "rank": 12,
+          "waters": 0
+        }
+      ],
+      "withoutUsableState": 0
+    },
+    {
+      "alternateGroups": 0,
+      "apo": "1QMT",
+      "apoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 0,
+        "multipleCA": 0,
+        "zeroOccupancy": 0
+      },
+      "holoInventory": {
+        "missingBackbone": 0,
+        "modified": {},
+        "multipleBackbone": 0,
+        "multipleCA": 0,
+        "zeroOccupancy": 0
+      },
+      "issues": 0,
+      "maxAbsDifference": 2.3292479056635784e-13,
+      "missingOXT": false,
+      "sequenceContinues": false,
+      "sites": [
+        {
+          "contains": false,
+          "distance": 21.27845907340679,
+          "other": 0,
+          "rank": 1,
+          "waters": 1
+        }
+      ],
+      "withoutUsableState": 0
+    }
+  ]
+}

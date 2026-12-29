@@ -2,6 +2,7 @@
 
 | Area | Start here | Boundary |
 |---|---|---|
+| Unbound comparison | [Frozen protocol](../docs/unbound-0150.md), [all outcomes](../docs/unbound-results-0150.md), [source tests](../tests/check_unbound_import.py) | Preserve both locks. Distinguish withheld references, missing proposals, water obstruction and preparation. No panel reuse for confirmation. |
 | Geometric proposals and retry histories | [Guide](../docs/evidence-0150.md), [worker](../chemflow/pocket_search.py), [inspector](../native/src/study/cavities.rs), [controls](../tests/check_lab_0150.py) | Explicit proposals only. Bind exact inputs, geometry, version and scope. Reconcile verified seed outputs before attributing evidence. |
 | Chemical series | [Guide](../docs/evidence-0120.md), [planner](../chemflow/campaign.py), [geometry and diagnostics](../chemflow/series_evidence.py), [HTML](../chemflow/series_print.py), [native inspector](../native/src/projects/evidence.rs) | Drafts are separate from confirmation. Verified same-state links and matched protocols only. Reference agreement and reproducibility remain separate. |
 | Starting geometry and terminal hypotheses | [Guide](../docs/evidence-0113.md), [ends](../chemflow/fragment_ends.py), [selection](../chemflow/ligand_starts.py), [controls](../tests/check_receptor_0113.py) | Explicit fragment choice. Require matching original labels and replay. Keep conformer and search seeds separate. |

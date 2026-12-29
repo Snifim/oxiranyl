@@ -54,6 +54,33 @@ def execute(raw):
         LOCK.release()
 
 
+def _residue_problem(chain, residue, atoms):
+    """Explain a strict import refusal without choosing, deleting or moving atoms."""
+    names = set()
+    identities = Counter()
+    alternates, invalid = set(), set()
+    for atom in atoms:
+        names.add(atom.name)
+        alt = atom.altloc.strip("\0 ")
+        identities[atom.name, alt] += 1
+        if alt:
+            alternates.add(alt)
+        if not atom.occ > 0:
+            invalid.add(f"{atom.name} {alt}".strip() + f" ({atom.occ:g})")
+    reasons = []
+    missing = [k for k in ("N", "CA", "C", "O") if k not in names]
+    if missing:
+        reasons.append("missing backbone " + ", ".join(missing))
+    if alternates:
+        reasons.append("alternate positions " + "/".join(sorted(alternates)))
+    duplicates = [f"{name} {alt}".strip() for (name, alt), n in identities.items() if n > 1]
+    for label, values in (("duplicate", duplicates), ("invalid occupancy", sorted(invalid))):
+        if values:
+            reasons.append(label + " " + ", ".join(values[:3]) + (f" and {len(values)-3} more" if len(values)>3 else ""))
+    detail = " · ".join(reasons) or "ambiguous atom identity"
+    return f"{chain or '–'}:{residue.seqid} {residue.name} · {detail}. Review the original structure."
+
+
 def coordinates(job):
     import gemmi
     key=job["protein"]
@@ -113,14 +140,14 @@ def coordinates(job):
             names.add((chain.name,num))
             atoms=[a for a in res if not a.element.is_hydrogen]
             atoms.sort(key=lambda a:{"N":0,"CA":1,"C":2,"O":3}.get(a.name,4))
-            check([a.name for a in atoms[:4]]==["N","CA","C","O"],
-                  "Expected a protein model with complete N, CA, C and O backbones.")
+            if [a.name for a in atoms[:4]] != ["N","CA","C","O"]:
+                raise ValueError(_residue_problem(chain.name, res, atoms))
             points=[]
             symbols=[]
             for a in atoms:
                 k=(chain.name,num,res.name,a.name)
-                check(not a.altloc.strip("\0 ") and a.occ>0 and k not in lookup,
-                      f"Resolve alternate location {a.altloc.strip(chr(0))}, duplicate or occupancy {a.occ:g} at {chain.name} {res.name} {num} {a.name}.")
+                if a.altloc.strip("\0 ") or not a.occ > 0 or k in lookup:
+                    raise ValueError(_residue_problem(chain.name, res, atoms))
                 if abs(a.occ-1)>1e-4:
                     partial.append([*k,round(a.occ,4)])
                 xyz=a.pos.tolist()

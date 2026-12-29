@@ -1,0 +1,332 @@
+{
+  "automatic": 0,
+  "counts": {
+    "anyHit": {
+      "assessable": 4,
+      "attempted": 12,
+      "conditional95": [
+        0.06758598648854298,
+        0.932414013511457
+      ],
+      "success": 2
+    },
+    "applicableHit": {
+      "assessable": 4,
+      "attempted": 12,
+      "conditional95": [
+        0.0,
+        0.6023646356164746
+      ],
+      "success": 0
+    },
+    "boxHit": {
+      "assessable": 4,
+      "attempted": 12,
+      "conditional95": [
+        0.0,
+        0.6023646356164746
+      ],
+      "success": 0
+    },
+    "centroidHit": {
+      "assessable": 4,
+      "attempted": 12,
+      "conditional95": [
+        0.006309463209709872,
+        0.8058795503167566
+      ],
+      "success": 1
+    },
+    "complete": {
+      "assessable": 4,
+      "attempted": 12,
+      "conditional95": [
+        0.0,
+        0.6023646356164746
+      ],
+      "success": 0
+    },
+    "firstHit": {
+      "assessable": 4,
+      "attempted": 12,
+      "conditional95": [
+        0.006309463209709872,
+        0.8058795503167566
+      ],
+      "success": 1
+    }
+  },
+  "paired": {
+    "both": 0,
+    "centroidOnly": 1,
+    "firstOnly": 1,
+    "missing": 1,
+    "neither": 1,
+    "unassessable": 8
+  },
+  "predictionsSHA256": "7e1c4f8458cb0970c06de4c8505e4c3d6983e08bde8673ff1ae94efdad2fedf9",
+  "rows": [
+    {
+      "apo": "9C54",
+      "apoSHA256": "ddd041b2fa2277b7c830694a34f1bfe4d1962452c6132b46b5c331b4ef937bbd",
+      "assessable": false,
+      "ccd": "FRJ",
+      "ccdSHA256": "1ca17394c55d53f831a0f8c789307ad195a8f8cba0cffd95884c635759400879",
+      "hold": "ambiguous CA mapping",
+      "holo": "9C56",
+      "holoSHA256": "2201e5aece2c5366753dc74db5833e3d525b6ee9dfb2db4f431d1fe43245e712"
+    },
+    {
+      "apo": "5H1J",
+      "apoSHA256": "f36c81a06ec891bb06d94ed9dd32c4c504d3cec6e98aa0ec11b475edde0541dc",
+      "assessable": false,
+      "ccd": "M7G",
+      "ccdSHA256": "3c34b6fd588b7bfaa84150f6aa4ce318859aa69ea21c763f6d46cc6e3037b7ed",
+      "hold": "ambiguous CA mapping",
+      "holo": "5H1M",
+      "holoSHA256": "b250d363610d7587be282d2c6f71ae071a685281a3bad3ad4fa2c6697549b805"
+    },
+    {
+      "apo": "2VFY",
+      "apoSHA256": "c8d25d80fdf0c0aa4db1a2c23f35e661d3519247e3153357658aac05500b2a99",
+      "assessable": false,
+      "ccd": "AMP",
+      "ccdSHA256": "50778509f49ff4f4086f3904e7b7fe7a22592e06720a429d6b6f5a65db0cc3db",
+      "hold": "ambiguous CA mapping",
+      "holo": "2VFK",
+      "holoSHA256": "4ab9e5661a997b214ba372ed0b18873442ebc5f397a707ee321c338fcdf5eae1"
+    },
+    {
+      "apo": "4IZE",
+      "apoSHA256": "9974abe206867771215461b249a03771f693189696a37303fc0f51312ecfe6ea",
+      "assessable": false,
+      "ccd": "O6D",
+      "ccdSHA256": "ef0c23371a639e128617104911307f353da9cbd76830fc1e4f553c93d3779928",
+      "hold": "residue mismatch",
+      "holo": "6P9E",
+      "holoSHA256": "54f9778e17f71491b61278112689cb8389eddb5eae076f848f147ac0e3f378a8"
+    },
+    {
+      "apo": "3HNY",
+      "apoSHA256": "2748c83e8aae338a2376e813c1abe46465d8f37b88d0c86112cd0d9534dd97e6",
+      "assessable": false,
+      "ccd": "768",
+      "ccdSHA256": "1257d6d9d657a78fcdee7b087b51f18f5f3fa71b8b1cee68b5d20b24521b230b",
+      "hold": "ambiguous CA mapping",
+      "holo": "3HNB",
+      "holoSHA256": "edc378b3aa9e3cf3413d18b6482f40727fe83d41ce7df3230a1fa30ba48ffd6f"
+    },
+    {
+      "apo": "4IPC",
+      "apoSHA256": "5d1ee4f43e1750f182e62cb18976f110bd34ca14e10da8b64d441d8e15efc563",
+      "assessable": false,
+      "ccd": "1XU",
+      "ccdSHA256": "561cd21c26b51442129eef573c126a4d23159b19f639e1e7b9488b1b5f12a1d9",
+      "hold": "ambiguous CA mapping",
+      "holo": "4LWC",
+      "holoSHA256": "7e6ad3e3a7adba04fc8d21f364f5ce44304adbbb6da83fd2e6e17f4d5b9dd855"
+    },
+    {
+      "apo": "4YUM",
+      "apoSHA256": "8cabb4c72dd1f00bad36a112a24f5700d66ffdaeb2a4b4e92751138e22063453",
+      "assessable": false,
+      "ccd": "WM3",
+      "ccdSHA256": "9af6874ec0174495e516e8431d15a5f9d6dbda440e7679a73d19b3b6c6ce9ddb",
+      "hold": "ambiguous CA mapping",
+      "holo": "4N1R",
+      "holoSHA256": "10961eca11d17d519d66800d8163f3550167ef23158cb06291afd0fd16980a2f"
+    },
+    {
+      "apo": "1SMB",
+      "apoSHA256": "51037664ef85ffd613a938bd0939f5ce859b71132107fd5cb3664ba24531a86b",
+      "assessable": false,
+      "ccd": "IHP",
+      "ccdSHA256": "8827198c0221da3c0e7f03cee5b3f93aef118766b0282fccb43066322f36529d",
+      "hold": "residue mismatch",
+      "holo": "4AIW",
+      "holoSHA256": "b80ac33c8b21d8b02212ae198abdd04a8d1a339ef3966f8c3c8a579734823253"
+    },
+    {
+      "anyHit": false,
+      "apo": "1UCH",
+      "apoNeighbors": [
+        0,
+        5
+      ],
+      "apoSHA256": "1cb554af7225225ebc9ca3c588d05f23c1d7185b04bbd53d263c07d7b30e84da",
+      "applicable": null,
+      "applicableHit": false,
+      "assessable": true,
+      "baseline": 13.555271635167689,
+      "boxHit": false,
+      "ccd": "JXY",
+      "ccdSHA256": "3ef90e2f49f9b0cb414f34400c73b34645a9e8d59b6d732a65e942234180262c",
+      "centroidHit": false,
+      "complete": false,
+      "correspondences": 202,
+      "first": null,
+      "firstHit": false,
+      "fitRMSD": 0.672965678237594,
+      "holo": "7YV4",
+      "holoNeighbors": [
+        0,
+        6
+      ],
+      "holoSHA256": "00675032bfb2d36e488531a2a7f87ea4d0f8578cce9a19bdfe64719551c4f8f7",
+      "largeFit": false,
+      "mappingSHA256": "0b815549e44fbbe9902332a58793c105c892a4ff6a32b909ee52f594d5eae3b5",
+      "nearest": null,
+      "observed": [
+        202,
+        206
+      ]
+    },
+    {
+      "anyHit": true,
+      "apo": "8Z3H",
+      "apoNeighbors": [
+        0,
+        8
+      ],
+      "apoSHA256": "00f861f5b9dfaa5e94d0400930cd904f434414f9e349639f2c379615ddd596df",
+      "applicable": null,
+      "applicableHit": false,
+      "assessable": true,
+      "baseline": 10.574872838119248,
+      "boxHit": false,
+      "ccd": "R75",
+      "ccdSHA256": "2dcdbb69bcf42e91d42e10347500b17093a0fac4d824aff9657dbd75b7ae2bfc",
+      "centroidHit": false,
+      "complete": false,
+      "correspondences": 132,
+      "first": {
+        "blocked": true,
+        "contains": true,
+        "distance": 2.166027817142705,
+        "oversized": false,
+        "rank": 1
+      },
+      "firstHit": true,
+      "fitRMSD": 0.21241161431527047,
+      "holo": "8Z3J",
+      "holoNeighbors": [
+        0,
+        0
+      ],
+      "holoSHA256": "25067c5360955cce0f2a92873720e26334bd3487f30004eb3c35197a0ddd71c6",
+      "largeFit": false,
+      "mappingSHA256": "17d2919beb6e7689234a7af8fc98e6265763f200fc24fbf542bb6a2622e44840",
+      "nearest": {
+        "blocked": true,
+        "contains": true,
+        "distance": 2.166027817142705,
+        "oversized": false,
+        "rank": 1
+      },
+      "observed": [
+        132,
+        132
+      ]
+    },
+    {
+      "anyHit": true,
+      "apo": "1NM8",
+      "apoNeighbors": [
+        0,
+        8
+      ],
+      "apoSHA256": "cdb73bb5efe60cb9a0f6a01c73f7a7129f0aa7b8680e6adc9be7762f5d577a0b",
+      "applicable": {
+        "blocked": false,
+        "contains": false,
+        "distance": 19.89812937998514,
+        "oversized": false,
+        "rank": 6
+      },
+      "applicableHit": false,
+      "assessable": true,
+      "baseline": 5.776176737687783,
+      "boxHit": false,
+      "ccd": "152",
+      "ccdSHA256": "33a559f9e14672709e924a92adc1bdd45207ad7f868e0b082473847387170ac2",
+      "centroidHit": true,
+      "complete": false,
+      "correspondences": 591,
+      "first": {
+        "blocked": true,
+        "contains": false,
+        "distance": 16.78683549280865,
+        "oversized": false,
+        "rank": 1
+      },
+      "firstHit": false,
+      "fitRMSD": 0.414399216596797,
+      "holo": "1S5O",
+      "holoNeighbors": [
+        0,
+        7
+      ],
+      "holoSHA256": "4859a3b433cf4f8cf6ef51d16d83ee23c546886d8de11127ecf505e087656b84",
+      "largeFit": false,
+      "mappingSHA256": "5c9f79c5e09a2c1950865354ebd8d5bb736d1810faf2e1b32ba8f3d32e323393",
+      "nearest": {
+        "blocked": true,
+        "contains": true,
+        "distance": 3.1044525003631747,
+        "oversized": false,
+        "rank": 3
+      },
+      "observed": [
+        591,
+        591
+      ]
+    },
+    {
+      "anyHit": false,
+      "apo": "1QMT",
+      "apoNeighbors": [
+        0,
+        2
+      ],
+      "apoSHA256": "2b0841561770f7f44c121eb99b2f8b9ced6133f82efe0e682df229bc525992fd",
+      "applicable": null,
+      "applicableHit": false,
+      "assessable": true,
+      "baseline": 9.441075190419744,
+      "boxHit": false,
+      "ccd": "A2P",
+      "ccdSHA256": "e1232c0093465a4041fc0446a8c343b5a8b84412903621ab642424ec50a4d681",
+      "centroidHit": false,
+      "complete": false,
+      "correspondences": 134,
+      "first": {
+        "blocked": true,
+        "contains": false,
+        "distance": 21.27845907340679,
+        "oversized": false,
+        "rank": 1
+      },
+      "firstHit": false,
+      "fitRMSD": 0.3134596875632996,
+      "holo": "1H1H",
+      "holoNeighbors": [
+        0,
+        6
+      ],
+      "holoSHA256": "adb661e026601b6cf4c5e751a4c35dde5badb6852a5af0829f463567419bd681",
+      "largeFit": false,
+      "mappingSHA256": "bba240e2e8d558418fe5f0b2019a21105c56b6529281b487499528528ff8b228",
+      "nearest": {
+        "blocked": true,
+        "contains": false,
+        "distance": 21.27845907340679,
+        "oversized": false,
+        "rank": 1
+      },
+      "observed": [
+        134,
+        134
+      ]
+    }
+  ]
+}

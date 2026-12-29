@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**Unbound site comparison** · [All 12 attempted pairs and limitations](docs/unbound-results-0150.md). Four unedited imports, four assessable references and only three overlapping cases. Both nearby proposals were blocked by the water rule. Automatic preparation remains unresolved. The source now distinguishes alternate backbone positions from missing atoms.
+
 **0.150.0 Mac lab build · build 80** adds [site inspection, exploratory voids and recovery by seed](docs/evidence-0150.md). Check original chain and component obstructions before applying a center. Compare each leader with the nearest returned pose and see which prior results count after retrying a campaign. Includes the 12-case retrospective check and all 18 saved JQ1 searches. Scientific promotion remains on hold.
 
 **0.120.0 Mac lab build · build 79** connects [series planning, pose agreement and evidence review](docs/evidence-0120.md). Start in **My Projects → Research overview**. Inspect one state or compare A and B, survey three starting shapes for each eligible ligand and open the exact saved poses. The stored JQ1 example shows how repeatable poses can miss a reference. Lab development only.

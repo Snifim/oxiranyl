@@ -224,7 +224,7 @@
     "examples/tutorial/08-complete-peptide.pdb": "23111db825817bc7024e18ea5e8eefc7339c56a3750e90a58f40fc581a642ab0",
     "tests/fixtures/rigid-0111.pdbqt": "f1640ceda6bce74229650736ffcc9e2452bd73114444d3bc5f4523eb0a93ec37",
     "chemflow/structure_review.py": "d532724c1d085d75ac9cf79653510be09c3d96858b57b82c894fed287b02c2d7",
-    "chemflow/custom.py": "178b04239cf102dd4acf22fd307b2a9fec156c70c905267c4ba22944e30d75f6",
+    "chemflow/custom.py": "74e9599245300da38072ad67d73214455571551c6fbc7d4c3a41ed9a4b4f07e8",
     "chemflow/study_record.py": "6badb9a5a65d7bac3092f01931030043dc2d930cdd2861e1b5b34b8eff4deb2a",
     "chemflow/study_plan.py": "1fc4338f5be71c3e5563a984b1af464ce9d7833a7e153f612ea5c6cbc3a2bd62",
     "native/src/study/inspection.rs": "aa54a7bb9d9fc7e637711d21cc59961e0d71c0023de8c3279f1c2b222025f67a",

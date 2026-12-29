@@ -4,6 +4,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Current state
 
+* **0.150.0 follow-up** · [Frozen unbound comparison](../docs/unbound-results-0150.md). Keep the two commits, 12 attempts, four assessable and three paired observations. No automatic preparations. Both nearby proposals were water-blocked. Source diagnostics changed, installed build 80 unchanged. Next investigate coherent alternate states and explicit water review under a fresh protocol. No replacement, new workloads, release or promotion authorized by this pilot.
+
 * **0.150.0 (80)** · [Guide and denominators](../docs/evidence-0150.md), [specification](../docs/roadmap-0150-spec.md). Retrospective geometry 3/12 first and 6/12 anywhere among displayed regions. All ten nearby regions blocked on original coordinates. Keep the 18 JQ1 outcomes, including every miss. Review exact input and completed output digests before crediting continuations. Next priorities are independently selected unbound controls and preparation coverage. Public structure retrieval, further workloads and installation need fresh approval. No formal release.
 
 * **0.120.0 (79)** · [Guide and saved JQ1 comparison](../docs/evidence-0120.md), [scope](../docs/roadmap-0120-spec.md). Project series now support reviewed ring starts, exact pose links, measured context and linked trajectory flags. Preserve both shared misses and lower-ranked recoveries. No new public searches or model changes. Next priority is a prospectively frozen, independent comparison with explicit coverage and negative results. Retain 0.113.0 for rollback.

@@ -128,6 +128,11 @@ def comparison(project, job, get):
             item = pr.by_id(project["results"], a["id"])
             raw = archive_data(project,item,get)
             review, ana = raw["review"], raw["analysis"]
+            a.update(series_evidence.recorded(a["id"],raw))
+            if compatible and a["poses"] and raw["model"].get("labels"):
+                checks=series_evidence.proximity(raw)
+                for pose in a["poses"]:
+                    pose["proximity"]=checks[pose["id"]]
             if not compatible:
                 a["comparisonHold"]="Over 24 saved archives. Geometric comparisons withheld as a group."
             starts.append(series_evidence.collect(a,raw) if compatible else None)
@@ -223,7 +228,8 @@ def prepare(project, job, get, tasks):
             d = archive_data(project,item,get)
             if all(a["status"]=="complete" for a in d["attempts"]):
                 completed.add(d["review"]["searchSHA256"])
-                saved.setdefault((item["state"],d["review"]["searchSHA256"]),[]).append(item["id"])
+            saved.setdefault((item["state"],d["review"]["searchSHA256"]),[]).append(
+                series_evidence.recorded(item["id"], d))
     seen = set()
     size = 0
     for item in templates:
@@ -235,6 +241,8 @@ def prepare(project, job, get, tasks):
         common = {k:p[k] for k in ("modelIndex","originalSHA256","center","size","site","anchor")}
         common.update({k:files[k] for k in ("protein","coordinates","receptor")})
         common.update(portable=True,settings=opts,reference="",sameFrame=False)
+        if p["site"]=="cavity":
+            common["cavityID"]=p["cavityID"]
         if p["site"]=="atom":
             common["atomIndex"]=p["atomIndex"]
         scope = d["model"].get("receptorScope")
@@ -243,7 +251,7 @@ def prepare(project, job, get, tasks):
         report["templates"].append(dict(id=item["id"], archive=d["archiveSHA256"], box=p["center"],
             side=p["size"], receptor=p["receptorSHA256"], scope=scope, excluded=p["excluded"],
             site=p["site"],anchor=p["anchor"],atomIndex=p.get("atomIndex"),
-            coordinateReview=p.get("coordinateReview"),
+            coordinateReview=p.get("coordinateReview"), cavity=p.get("cavity"),
             component=d["model"]["components"][p["anchor"]] if p["site"]=="component" else None))
         size += sum(len(files[k].encode()) for k in ("coordinates","receptor"))
         for state in states:
@@ -275,9 +283,30 @@ def prepare(project, job, get, tasks):
                             schedule=pr.digest(pr.encode(review["runs"])))
                 prior=saved.get((state["id"],fingerprint),[])
                 if prior:
-                    cell.update(status="Saved",results=prior)
-                    if len(prior)==1:
-                        cell["result"]=prior[0]
+                    cell["history"]=series_evidence.history(prior)
+                    # Registration converts SMILES to MOL for the drawing. Replay the
+                    # exact original for a prior SMILES review, never relax its digest.
+                    if all(a["suffix"]==".smi" for a in prior) and b["suffix"]==".mol":
+                        original=get(state["original"])
+                        check(pr.digest(original)==state["original"] and pr.smiles_mol(original)==text,
+                              "Registered drawing differs from the original SMILES.")
+                        draft=dict(draft,ligand=original,suffix=".smi")
+                        try:
+                            review=process(draft)
+                        except ValueError as exc:
+                            cell.update(status="Blocked",reason=str(exc)[:200])
+                            continue
+                        check(review["searchSHA256"]==fingerprint and review["modelSHA256"]==p["modelSHA256"],
+                              "Original SMILES changes the engine inputs. Review the study separately.")
+                        cell.update(review=review["review"],mapped=review["sourceMap"]["unique"])
+                if prior and any(a["reviewDigest"]!=review["review"] for a in prior):
+                    reason="Withheld · reviews or seed schedules differ or are unavailable."
+                    cell.update(status="Blocked",reason=reason)
+                    cell["history"].update(representative=None,reason=reason,blocked=True,counted=0,finished=0)
+                elif prior and cell["history"]["blocked"]:
+                    cell.update(status="Blocked",reason=cell["history"]["reason"])
+                elif prior and cell["history"]["finished"]==opts["runs"]:
+                    cell.update(status="Saved",results=cell["history"]["ids"],result=cell["history"]["representative"])
                 elif fingerprint in completed:
                     cell.update(status="Duplicate",reason="Same engine input already saved for a different selected state. No evidence transferred.")
                 elif fingerprint in planned:
@@ -286,7 +315,7 @@ def prepare(project, job, get, tasks):
                     planned[fingerprint]=cell["slot"]
                     cell.update(status="Ready")
                     if tasks is not None:
-                        tasks.append((cell, draft))
+                        tasks.append((cell, draft,prior))
     report["searches"] = opts["runs"]*sum(c["status"]=="Ready" for c in report["cells"])
     report["review"] = pr.digest(pr.encode(report))
     return report
@@ -320,7 +349,7 @@ def run(job, root):
         stopped = True
     previous = signal.signal(signal.SIGTERM,cancel)
     try:
-        for (cell, draft), row in zip(tasks,pending,strict=True):
+        for (cell, draft, prior), row in zip(tasks,pending,strict=True):
             if stopped:
                 break
             result = process(dict(draft,action="study_dock",confirmed=True,
@@ -330,6 +359,10 @@ def run(job, root):
             saved = pr.dispatch(dict(op="attach",project=pid,rev=rev,target=cell["state"],
                                      text=checked_output(cell,result)),root)
             rev = saved["current"]["rev"]
+            latest=series_evidence.recorded(saved["current"]["results"][-1]["id"],result)
+            row["history"]=series_evidence.history([*prior,latest])
+            if row["history"]["representative"] is None:
+                row["reason"]=row["history"]["reason"]
             row.update(status=result["status"], archive=result["archiveSHA256"],
                        attempts=[{k:a[k] for k in ("status","count","run","seed","error")}
                                  for a in result["attempts"]])

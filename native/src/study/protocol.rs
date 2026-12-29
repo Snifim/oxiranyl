@@ -11,6 +11,7 @@ fn read_site<'de, D: serde::Deserializer<'de>>(d: D) -> Result<&'static str, D::
         "component" => Ok("component"),
         "residue" => Ok("residue"),
         "atom" => Ok("atom"),
+        "cavity" => Ok("cavity"),
         _ => Err(serde::de::Error::custom("Unknown site")),
     }
 }
@@ -155,6 +156,8 @@ pub(super) fn site_name(m: &J, site: &str, index: Option<usize>) -> String {
         ),
         ("atom", Some(i)) => format!("{} · selected atom", residue_label(m,i)),
         ("residue", Some(i)) => format!("{} · Cα", residue_label(m, i)),
+        ("cavity", Some(i)) => format!("Exploratory void {} · verify biological site",i.saturating_add(1)),
+        ("cavity", None) => "Invalid void · select again".into(),
         ("model", _) => "Whole-model center · verify pocket".into(),
         _ => "Manual coordinates".into(),
     }
@@ -306,6 +309,10 @@ pub(super) fn review(ui: &mut Ui, r: &J, model: &J, status: &mut String) {
         r["site"].as_str().unwrap_or(""),
         r["anchor"].as_u64().map(|x| x as usize),
     ));
+    if r["site"]=="cavity" {
+        small(ui,"Geometric void from a 2 Å grid. Confirm the biological target, chain context and ligand coverage.");
+        ui.label(format!("Source model {} · retained lining chains {}",r["cavity"]["binding"]["index"],r["cavity"]["candidate"]["chains"]));
+    }
     if r["site"]=="atom" {
         if let (Some(i), Some(j))=(r["anchor"].as_u64(), r["atomIndex"].as_u64()) {
             ui.label(format!("Anchor atom · {}", model["labels"][i as usize][j as usize + 1].as_str().unwrap_or("?")));

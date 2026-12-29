@@ -126,9 +126,11 @@ def check_site_atom(model, center, row_id, atom_id):
 
 def check_site(model,center,job):
     site = job.get("site","manual")
-    check(site in ("model","manual","residue","component","atom"), "Unknown box source.")
+    check(site in ("model","manual","residue","component","atom","cavity"), "Unknown box source.")
     anchor = job.get("anchor")
-    if site == "atom":
+    if site=="cavity":
+        check(type(anchor) is int and 0<=anchor<12, "Choose a void again.")
+    elif site == "atom":
         check_site_atom(model, center, anchor, job.get("atomIndex"))
     elif site in ("residue","component"):
         entries = model["rows" if site=="residue" else "components"]
@@ -194,6 +196,10 @@ def resolve(job, model, lookup, mol, source):
     if seed != 1700:
         plan["embeddingSeed"] = seed
     plan["portable"] = job.get("portable",False)
+    if site=="cavity":
+        from .pocket_search import verify
+        plan["cavityID"]=job["cavityID"]
+        plan["cavity"]=verify(model, job, job, center)
     plan["sourceMap"] = study_record.source_mapping(source, mol, mapping)
     plan["ligandRoles"] = study_record.ligand_roles(mol, mapping, topo)
     plan["ligandDisplay"] = study_record.ligand_display(mol, mapping, plan["bonds"])
@@ -380,7 +386,7 @@ def restore(data):
         check(p["modelIndex"]==model["modelIndex"] and p["fileSHA256"]==model["fileSHA256"]
               and p["record"] in range(1_000_001) and type(p["record"]) is int
               and p["suffix"] in (".mol",".sdf",".smi",".cdxml")
-              and p["site"] in ("manual","model","component","residue","atom"),BAD)
+              and p["site"] in ("manual","model","component","residue","atom","cavity"),BAD)
         if "embeddingSeed" in p:
             seed = p["embeddingSeed"]
             check(type(seed) is int and 1701 <= seed <= 1715 and
@@ -391,6 +397,12 @@ def restore(data):
         study_record.check_inputs(p,data.get("inputs"))
         from .receptor_scope import prepared
         prepared(model,p,data.get("inputs"))
+        if p["site"]=="cavity":
+            from .pocket_search import verify
+            check("cavity" in p,BAD)
+            verify(model,data.get("inputs"),p,p["center"])
+        else:
+            check("cavityID" not in p and "cavity" not in p,BAD)
     opts = settings(p["settings"])
     check(opts==p["settings"] and p["runs"]==schedule(opts,p["center"],p["size"]),BAD)
     graph = p["topology"]["graphToPose"]

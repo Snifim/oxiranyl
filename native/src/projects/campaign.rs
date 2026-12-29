@@ -513,6 +513,12 @@ fn cell(ui: &mut Ui, p: &J, c: &J) {
             number(&pick["fromDefault"])
         ));
     }
+    if list(&c["history"]["ids"]).len()>1 {
+        ui.label(val(&c["history"]["reason"]));
+        if c["history"]["representative"].is_string() {
+            ui.weak(format!("Counting study {} once",short(&c["history"]["representative"])));
+        }
+    }
     if !list(&c["results"]).is_empty() {
         ui.label(format!(
             "Matching studies   {}",
@@ -638,6 +644,7 @@ pub(super) fn series(ui: &mut Ui, r: &J, job: &mut J, status: &mut String) {
             for a in list(&s["archives"]) {
                 ui.push_id(val(&a["archive"]),|ui|{
                     ui.collapsing(format!("Archive {}   ·   Receptor {}   ·   Embed {}",short(&a["archive"]),short(&a["receptor"]),a["embeddingSeed"]),|ui|{
+                        ui.label(format!("History use · {} · original counts below",val(&a["historyUse"])));
                         if let Some(reason)=a["comparisonHold"].as_str() { ui.label(reason); }
                         if a["topHits"].is_number(){
                             ui.label(format!("Reference RMSD hits   ·   First {}   ·   Any rank {}   ·   {} planned searches",a["topHits"],a["anyHits"],list(&a["attempts"]).len()));
@@ -677,7 +684,7 @@ mod tests {
     fn packaged_series() {
         use std::{env, fs, time::Duration};
         let root = env::current_dir().unwrap();
-        let home = root.join("build/lab0120/series-test-home");
+        let home = root.join("build/lab0150/series-test-home");
         assert_eq!(env::var_os("HOME").unwrap(), home.as_os_str());
         assert!(home.is_dir() && home.read_dir().unwrap().next().is_none());
         fn send(view: &mut Projects, job: J) {
@@ -724,7 +731,12 @@ mod tests {
         assert!(!view.campaign.confirm);
         let inspect = view.campaign.inspect();
         send(&mut view, inspect);
-        let pair = &view.campaign.series["states"][0]["evidence"]["agreement"]["pairs"][0];
+        let state_evidence=&view.campaign.series["states"][0]["evidence"];
+        assert_eq!(state_evidence["agreement"]["planned"],6);
+        assert_eq!(state_evidence["agreement"]["held"],0);
+        assert_eq!(list(&state_evidence["recovery"]).len(),2);
+        assert!(list(&state_evidence["recovery"]).iter().all(|r|r["misses"]==3));
+        let pair = &state_evidence["agreement"]["pairs"][0];
         assert_eq!(pair["sharedMiss"], 3, "{}", view.status);
         assert_eq!(pair["closestMiss"], 3);
         let request =

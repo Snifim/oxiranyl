@@ -119,6 +119,8 @@ def review_again(result):
     draft = {k:p[k] for k in ("modelIndex","originalSHA256","record","suffix","center",
                                "size","site","anchor","settings","portable")}
     draft.update({k:files[k] for k in ("protein","coordinates","receptor","ligand","reference")})
+    if p["site"]=="cavity":
+        draft["cavityID"]=p["cavityID"]
     if p["site"] == "atom":
         draft["atomIndex"] = p["atomIndex"]
     if "receptorScope" in result["model"]:

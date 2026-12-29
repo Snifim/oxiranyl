@@ -315,10 +315,11 @@ impl App {
         if edited {
             self.study.invalidate();
         }
+        if self.study.protocol.site=="cavity" {small(ui,"Save this proposal with the portable study. A box preset cannot store void provenance.");}
         small(ui,"Drag an amber corner to resize. Check ligand coverage and adjacent chains. A fitted box is a geometric starting point.");
         ui.horizontal_wrapped(|ui| {
             if ui
-                .add_enabled(valid, egui::Button::new("Save box…"))
+                .add_enabled(valid && self.study.protocol.site!="cavity", egui::Button::new("Save box…"))
                 .clicked()
             {
                 match Preset::create(&self.jobs, self.study.box_tools) {

@@ -223,10 +223,13 @@ def process(job):
             check(type(job.get("request")) is int and job["request"] > 0 and
                   job.get("identity") == binding, "Structure changed. Reopen the selected record.")
         return dict(conformer(molecule, recover=True), identity=binding, request=job.get("request"))
-    check(action in ("study_structure", "study_review", "study_dock"), "Unsupported study operation.")
+    check(action in ("study_structure", "study_review", "study_dock", "study_cavities"), "Unsupported study operation.")
     model, lookup = model_for(job)
     if action == "study_structure":
         return dict(model, action="structure")
+    if action=="study_cavities":
+        from .pocket_search import search
+        return dict(search(model,job),request=job["request"])
     source = graph(job)
     mol = custom.checked_ligand(source)
     plan, prepared, exe = study_plan.resolve(job, model, lookup, mol, source)

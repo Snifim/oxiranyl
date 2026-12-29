@@ -76,7 +76,14 @@ pub(super) fn show(ui: &mut Ui, s: &J, job: &mut J) {
             ui.label(format!("•  {}", val(a)));
         }
     }
+    let d=&e["decisions"];
+    if s["bbb"].is_object(){
+        ui.strong("Saved BBB support");
+        ui.label(format!("{} · {}",val(&d["fit"]),val(&d["domain"])));
+        ui.weak("Similarity alone cannot establish independence or brain exposure.");
+    }
     if e["primary"].is_number() {
+        ui.label(format!("{} · {} paired · {} excluded",val(&d["activity"]),d["paired"],d["excluded"]));
         ui.weak(format!(
             "{} primary observations for this state in the selected assay context",
             e["primary"]
@@ -84,6 +91,30 @@ pub(super) fn show(ui: &mut Ui, s: &J, job: &mut J) {
     }
     if !list(&s["archives"]).is_empty() {
         ui.add_space(6.);
+        if !list(&e["recovery"]).is_empty() {
+            ui.strong("Reference recovery by search");
+            ui.weak("2 Å cutoff · compare the leader with the nearest returned pose. A miss does not isolate a cause. Check reference provenance separately.");
+            for r in list(&e["recovery"]) {
+                ui.push_id(val(&r["archive"]), |ui| {
+                    ui.collapsing(format!("Start {} · {} of {} first · {} lower only",r["start"],r["top"],r["planned"],r["lower"]),|ui|{
+                        ui.weak(format!("Study {} · reference {} · {} misses · {} missing",short(&r["archive"]),short(&r["reference"]),r["misses"],r["missing"]));
+                        for row in list(&r["rows"]) {
+                            ui.push_id(row["run"].as_u64(), |ui| {
+                                ui.label(format!("Seed {} · {}",row["seed"],val(&row["outcome"])));
+                                if let Some(d)=row["leaderRmsd"].as_f64(){
+                                    pose(ui,job,s,&r["archive"],&row["leader"],&format!("First {} · {d:.3} Å",val(&row["leader"])));
+                                    if row["best"]!=row["leader"]{
+                                        if let Some(b)=row["bestRmsd"].as_f64(){
+                                            pose(ui,job,s,&r["archive"],&row["best"],&format!("Nearest {} · {b:.3} Å",val(&row["best"])));
+                                        }
+                                    }
+                                } else {ui.weak(val(&row["status"]));}
+                            });
+                        }
+                    });
+                });
+            }
+        }
         ui.strong("Agreement across starting conformations");
         ui.label(format!(
             "{} distinct search inputs    ·    {} protocol groups    ·    {} comparisons",
@@ -97,16 +128,34 @@ pub(super) fn show(ui: &mut Ui, s: &J, job: &mut J) {
                 ui.push_id(i, |ui| pair(ui, s, p, job));
             }
         }
-        for repeat in list(&g["repeated"]) {
-            ui.label(format!(
-                "Repeated input excluded    ·    {}",
-                list(repeat)
-                    .iter()
-                    .map(short)
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ));
+        ui.label(format!("{} raw schedule entries · {} unique planned · {} completed once · {} withheld for history",
+                         g["raw"],g["planned"],g["finished"],g["held"]));
+        for h in list(&g["histories"]) {
+            if list(&h["ids"]).len()>1 {
+                ui.label(format!("Studies {} · {}",list(&h["ids"]).iter().map(short).collect::<Vec<_>>().join(", "),val(&h["reason"])));
+                if h["representative"].is_string() {
+                    ui.weak(format!("Counted once from {}",short(&h["representative"])));
+                }
+            }
         }
+        ui.collapsing("Inspect pose proximity", |ui| {
+            ui.weak("Closest modeled heavy atoms and residues within 4 Å. Pose atom numbering. Proximity alone cannot establish bonds or clashes.");
+            for a in list(&s["archives"]) {
+                ui.push_id(val(&a["id"]), |ui|{
+                    ui.strong(format!("Start {} · study {}",a["embeddingSeed"],short(&a["id"])));
+                    if list(&a["poses"]).is_empty() { ui.weak("No returned poses"); }
+                    for p in list(&a["poses"]) {
+                        let v=&p["proximity"];
+                        ui.horizontal_wrapped(|ui|{
+                            pose(ui,job,s,&a["id"],&p["id"],&format!("Pose {}",val(&p["id"])));
+                            if let Some(d)=v["nearest"].as_f64(){
+                                ui.label(format!("{} ↔ {}  ·  {d:.3} Å  ·  {} residues",val(&v["protein"]),val(&v["ligand"]),v["residues"]));
+                            }else{ui.weak("Unavailable");}
+                        });
+                    }
+                });
+            }
+        });
         for w in list(&g["withheld"]) {
             ui.label(format!(
                 "Starts {} and {} withheld    ·    {}",
@@ -137,6 +186,9 @@ pub(super) fn show(ui: &mut Ui, s: &J, job: &mut J) {
                     val(&b["status"])
                 ));
             });
+            let coverage=list(&b["coverage"]).iter().map(|c|format!("{} K × {}",c["temperature"],c["seeds"])).collect::<Vec<_>>().join(" · ");
+            ui.weak(format!("Distinct unflagged seeds · first saved view · {coverage}"));
+            if b["repeatCoverage"]!=true { ui.label("Repeat coverage unresolved"); }
             if let Some(issues) = b["issues"].as_object() {
                 for issue in issues.keys() {
                     ui.label(issue);
@@ -167,6 +219,23 @@ fn closest_pair_buttons_retain_study_and_rank() {
             job,
             json!({"op":"pose","state":"test","id":"beta","pose":"1.2"})
         );
+    }
+}
+
+#[test]
+fn reference_recovery_opens_exact_lower_rank() {
+    let state=json!({"state":"s","archives":[{"id":"a","poses":[{"id":"2.1"},{"id":"2.2"}]}],
+      "evidence":{"recovery":[{"archive":"a","reference":"ref","start":1700,"planned":1,"top":0,"lower":1,
+         "misses":0,"missing":0,"rows":[{"seed":7,"run":2,"outcome":"Lower rank only","leader":"2.1",
+         "best":"2.2","leaderRmsd":3.05,"bestRmsd":1.7}]}],"agreement":{"inputs":1,"groups":1,"pairs":[],
+         "raw":1,"planned":1,"finished":1,"held":0}}});
+    for width in [280.,415.] {
+        let mut panel=crate::ui_test::Panel::new(width);
+        let mut job=J::Null;
+        let mut draw=|ui:&mut Ui|show(ui,&state,&mut job);
+        panel.click("Start 1700 · 0 of 1 first · 1 lower only",&mut draw);
+        panel.click("Nearest 2.2 · 1.700 Å",&mut draw);
+        assert_eq!(job,json!({"op":"pose","state":"s","id":"a","pose":"2.2"}));
     }
 }
 

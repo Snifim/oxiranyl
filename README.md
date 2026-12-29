@@ -4,6 +4,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.150.0 Mac lab build · build 80** adds [site inspection, exploratory voids and recovery by seed](docs/evidence-0150.md). Check original chain and component obstructions before applying a center. Compare each leader with the nearest returned pose and see which prior results count after retrying a campaign. Includes the 12-case retrospective check and all 18 saved JQ1 searches. Scientific promotion remains on hold.
+
 **0.120.0 Mac lab build · build 79** connects [series planning, pose agreement and evidence review](docs/evidence-0120.md). Start in **My Projects → Research overview**. Inspect one state or compare A and B, survey three starting shapes for each eligible ligand and open the exact saved poses. The stored JQ1 example shows how repeatable poses can miss a reference. Lab development only.
 
 **0.113.0 Mac lab build · build 78** adds [reviewable charged fragments and ligand starting conformers](docs/evidence-0113.md). Choose **Compare ring starts** in Docking → Ligand. Inspect [all 18 JQ1 searches](benchmarks/jq1-results-0113.json) and the [12-structure preparation retest](benchmarks/fragment-results-0113.json). The known pocket shows both sampling and ranking failures.

@@ -215,7 +215,7 @@ def read(text, fmt, index):
     return st, block
 
 
-def inventory(st, index, raw, fmt):
+def inventory(st, index, raw, fmt, block=None):
     from meeko import ResidueChemTemplates
     from scipy.spatial import cKDTree
     templates = ResidueChemTemplates.create_from_defaults().residue_templates
@@ -234,10 +234,20 @@ def inventory(st, index, raw, fmt):
     atoms = [(i, a) for i, (_, r) in enumerate(rows) for a in r
              if valid(a) and not a.element.is_hydrogen]
     tree = cKDTree([a.pos.tolist() for _, a in atoms]) if atoms else None
-    components = []
+    from .receptor_scope import chain_annotations
+    segments = {}
+    for c,r in rows:
+        segments.setdefault(c.name,set()).add(r.subchain)
+    annotations=chain_annotations({name:(None,next(iter(parts))) for name,parts in segments.items()
+                                   if len(parts)==1},block,raw)
+    environment, components, memberships = [], [], {}
     for c in model:
         for r in c:
-            if r.het_flag == "A" or r.is_water():
+            if r.het_flag == "A":
+                continue
+            kind = "Water" if r.is_water() else ("Metal-containing" if any(a.element.is_metal for a in r) else "Component")
+            environment.extend((label(c,r),kind,a) for a in r if valid(a) and not a.element.is_hydrogen)
+            if r.is_water():
                 continue
             heavy = [a for a in r if not a.element.is_hydrogen]
             if any(a.element.is_metal for a in heavy):
@@ -245,7 +255,11 @@ def inventory(st, index, raw, fmt):
             if len(heavy) >= 6:
                 components.append((c,r,heavy))
     check(len(components) <= 2048, "Too many components for a bounded review.")
-    nearest = {}
+    env = cKDTree([a.pos.tolist() for _,_,a in environment]) if environment else None
+    discarded = sum(1 for c in model for r in c for a in r if not a.element.is_hydrogen and not valid(a))
+    if discarded:
+        notes.append(f"{discarded} heavy atom records omitted from distance checks · invalid position or occupancy")
+    nearest, budget = {}, 2_000_000
     for c, r, heavy in components:
         key = label(c,r)
         if (r.name == "X5C" or len({a.name for a in heavy}) != len(heavy)
@@ -255,19 +269,38 @@ def inventory(st, index, raw, fmt):
         if tree is None:
             continue
         points = [a.pos.tolist() for a in heavy]
-        hits = {}
+        hits, nitrogens, nearby = {}, {}, {}
         for xyz in points:
-            for j in tree.query_ball_point(xyz, 5.):
+            close = tree.query_ball_point(xyz, 5.)
+            others = env.query_ball_point(xyz,5.) if env else []
+            budget -= len(close)+len(others)
+            check(budget>=0,"Too many local contacts. Inspect a smaller structure.")
+            for j in others:
+                name,kind,a=environment[j]
+                if name!=key:
+                    nearby[kind,name]=min(nearby.get((kind,name),math.inf),math.dist(a.pos.tolist(),xyz))
+            for j in close:
                 i, a = atoms[j]
-                hits[i] = min(hits.get(i, math.inf), math.dist(a.pos.tolist(), xyz))
+                dist=math.dist(a.pos.tolist(), xyz)
+                hits[i] = min(hits.get(i, math.inf), dist)
+                if rows[i][1].name=="HIS" and a.name in ("ND1","NE2"):
+                    atom=f"{label(*rows[i])} {a.name} {alt(a)}".strip()
+                    nitrogens[atom]=min(nitrogens.get(atom,math.inf),dist)
         if not hits:
             notes.append(key + " · no measured protein neighbor within 5 Å")
             continue
+        check(len(hits)+len(nearby)<=5000 and sum(len(s["residues"])+len(s["environment"]) for s in sites)
+              +len(hits)+len(nearby)<=50000,"Too many neighbors for inspection.")
         for i, dist in hits.items():
+            memberships.setdefault(i,[]).append(len(sites))
             nearest[i] = min(nearest.get(i, (math.inf,"")), (dist,key))
         sites.append(dict(component=key, identity=[c.name,r.seqid.num,r.seqid.icode.strip(),r.name,len(heavy)], chains=sorted({rows[i][0].name for i in hits}),
                           residues=[f"{label(*rows[i])} {hits[i]:.2f} Å" for i in sorted(hits,key=hits.get)],
-                          heavy=len(heavy)))
+                          heavy=len(heavy), localIssues=[],
+                          subunits=[f"{ch} · {annotations[ch]['name']}" for ch in sorted({rows[i][0].name for i in hits}) if ch in annotations],
+                          histidines=[f"{atom} · {dist:.2f} Å" for atom,dist in sorted(nitrogens.items())],
+                          environment=[f"{kind} · {name} · {nearby[kind,name]:.2f} Å"
+                              for kind,name in sorted(nearby,key=nearby.get)]))
     for i,(c,r) in enumerate(rows):
         k = label(c,r)
         problem = []
@@ -322,6 +355,8 @@ def inventory(st, index, raw, fmt):
         if problem:
             loc = f"{nearest[i][1]} · {nearest[i][0]:.2f} Å" if i in nearest else "No measured site contact ≤5 Å"
             issues.append(dict(residue=k, detail=" · ".join(problem), location=loc))
+            for idx in memberships.get(i,[]):
+                sites[idx]["localIssues"].append(k+" · "+issues[-1]["detail"])
             if options:
                 groups[-1]["location"] = loc
     return dict(issues=issues, groups=groups, tails=tails, notes=notes, sites=sites,
@@ -338,7 +373,7 @@ def process(job):
     st, block = read(raw, fmt, index)
     response = dict(request=job["request"], source=source, modelIndex=index)
     if job["action"] == "study_inspect":
-        response.update(inventory(st, index, raw, fmt))
+        response.update(inventory(st, index, raw, fmt, block))
         if block is not None and any("unobserved N-terminal" in i["detail"] for i in response["issues"]):
             from .fragment_ends import propose
             try:

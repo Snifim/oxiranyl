@@ -2,6 +2,7 @@
 
 | Area | Start here | Boundary |
 |---|---|---|
+| Geometric proposals and retry histories | [Guide](../docs/evidence-0150.md), [worker](../chemflow/pocket_search.py), [inspector](../native/src/study/cavities.rs), [controls](../tests/check_lab_0150.py) | Explicit proposals only. Bind exact inputs, geometry, version and scope. Reconcile verified seed outputs before attributing evidence. |
 | Chemical series | [Guide](../docs/evidence-0120.md), [planner](../chemflow/campaign.py), [geometry and diagnostics](../chemflow/series_evidence.py), [HTML](../chemflow/series_print.py), [native inspector](../native/src/projects/evidence.rs) | Drafts are separate from confirmation. Verified same-state links and matched protocols only. Reference agreement and reproducibility remain separate. |
 | Starting geometry and terminal hypotheses | [Guide](../docs/evidence-0113.md), [ends](../chemflow/fragment_ends.py), [selection](../chemflow/ligand_starts.py), [controls](../tests/check_receptor_0113.py) | Explicit fragment choice. Require matching original labels and replay. Keep conformer and search seeds separate. |
 | Structure review | [Guide](../docs/evidence-0112.md), [worker](../chemflow/structure_review.py), [inspector](../native/src/study/inspection.rs), [reference](../native/src/study/reference_delta.rs), [panel](../benchmarks/receptor_panel_0112.py) | Retain original bytes. Recompute before applying. Report inferred atoms and secondary results separately. |

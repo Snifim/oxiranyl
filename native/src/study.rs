@@ -9,6 +9,8 @@ mod preparation;
 #[cfg(target_os="macos")]
 mod inspection;
 #[cfg(target_os="macos")]
+mod cavities;
+#[cfg(target_os="macos")]
 mod starts;
 mod subunits;
 pub(crate) mod ensemble;
@@ -83,6 +85,11 @@ pub struct Wizard {
     inspected_site:J,
     #[serde(skip)]
     suggestions: Option<pocket_review::Suggestions>,
+    #[cfg(target_os="macos")]
+    #[serde(skip)]
+    voids: cavities::Search,
+    #[serde(default)]
+    void_site:J,
     #[serde(skip)]
     edit_trace:J,
     #[serde(skip)]
@@ -183,7 +190,8 @@ impl Wizard {
         t.same_frame=!t.reference.is_empty();
         if t.same_frame{t.name="Included reference".into();}
         t.atom=p["atomIndex"].as_u64().map(|v|v as usize);
-        t.site=match p["site"].as_str(){Some("atom")=>"atom",Some("residue")=>"residue",Some("component")=>"component",Some("model")=>"model",_=>"manual"};
+        self.void_site=p["cavity"].clone();
+        t.site=match p["site"].as_str(){Some("cavity")=>"cavity",Some("atom")=>"atom",Some("residue")=>"residue",Some("component")=>"component",Some("model")=>"model",_=>"manual"};
         t.anchor=p["anchor"].as_u64().map(|v|v as usize);
         t.seed=s["seed"].as_u64().unwrap_or(1701) as u32;
         t.runs=s["runs"].as_u64().unwrap_or(1) as u32;
@@ -234,6 +242,7 @@ impl Wizard {
         p.same_frame=false;
         let valid=match (p.site,p.anchor){
             ("model"|"manual",None)=>true,
+            ("cavity",_)=>true, // Never silently demote a stale or malformed proposal to manual.
             ("component",Some(i))=>i<list(&model["components"]).len(),
             ("residue",Some(i))=>i<list(&model["rows"]).len(),
             ("atom",Some(i))=>i<list(&model["rows"]).len() && p.atom.is_some_and(|j|j<list(&model["rows"][i][2]).len()),
@@ -258,6 +267,7 @@ impl Wizard {
             &self.prepared,&self.filename,&self.protocol.reference,&self.protocol.name] {s.hash(state);}
         self.start_seed.hash(state);
         self.scope.applied.to_string().hash(state);
+        if self.protocol.site=="cavity" { self.void_site.to_string().hash(state); }
         (self.protocol.settings().to_string(),self.page,self.record,self.model_index,self.protocol.site,
              self.protocol.anchor,self.protocol.atom,self.box_visible,self.protocol.portable).hash(state);
     }
@@ -285,12 +295,24 @@ impl Wizard {
         self.error.clear();
     }
 
+    fn storage_controls(&mut self, ui:&mut Ui) {
+        if ui.checkbox(&mut self.protocol.portable,"Include exact inputs in study").changed() {self.invalidate();}
+        let note=match (self.protocol.site,self.protocol.portable) {
+            ("cavity",false)=>"Review paused · exact inputs required for void reconstruction.",
+            ("cavity",true)=>"Exact inputs included for void reconstruction.",
+            _=>"Optional storage."
+        };
+        ui.label(note);
+        small(ui,"Stores source files, receptor and prepared ligand unencrypted in saved results and local recovery. Use public or synthetic inputs only.");
+    }
+
     fn payload(&self, jobs: &Jobs, action: &str) -> J {
         json!({"action":action,"protein":self.protein,"coordinates":self.coordinates,
            "modelIndex":self.model_index,"originalSHA256":self.original_sha,"receptor":self.receptor,"receptorSelection":self.scope.applied,
            "ligand":self.ligand,"suffix":suffix(&self.ligand_file),"record":self.record,
            "embeddingSeed":self.review["embeddingSeed"].as_u64().or(self.start_seed).unwrap_or(1700),
            "center":jobs.center,"size":jobs.size,"confirmed":action=="study_dock" && self.approved && self.site_confirmed && self.review["review"].is_string(),
+           "cavityID":if self.protocol.site=="cavity" {self.void_site["candidate"]["identity"].clone()}else{J::Null},
            "site":self.protocol.site,"anchor":self.protocol.anchor,"atomIndex":self.protocol.atom,"settings":self.protocol.settings(),"portable":self.protocol.portable,
            "reference":self.protocol.reference,"sameFrame":self.protocol.same_frame,"review":self.review["review"]})
     }
@@ -365,6 +387,8 @@ impl App {
     }
 
     pub fn study_reply(&mut self, action: &str, data: J) {
+        #[cfg(target_os="macos")]
+        if action=="study_cavities" {self.void_reply(data);return;}
         #[cfg(target_os="macos")]
         if action=="study_starts" {
             self.study.receive_starts(data, &self.jobs);
@@ -615,6 +639,7 @@ impl App {
                 ui.label(format!(
                     "{}   ·   {elapsed} s",
                     match self.jobs.action.as_str() {
+                        "study_cavities" => "Searching protein geometry",
                         "study_starts" => "Comparing ligand starts",
                         "study_prepare_receptor" => "Preparing rigid receptor",
                         "study_dock" => "Running Vina",
@@ -623,7 +648,7 @@ impl App {
                     }
                 ));
             });
-            if matches!(self.jobs.action.as_str(),"study_prepare_receptor"|"study_starts") && ui.button("Cancel preparation").clicked(){
+            if matches!(self.jobs.action.as_str(),"study_prepare_receptor"|"study_starts"|"study_cavities") && ui.button("Cancel preparation").clicked(){
                 self.jobs.cancel.store(true,std::sync::atomic::Ordering::Relaxed);
             }
             if self.jobs.action == "study_dock" && ui.button("Cancel run").clicked() {
@@ -849,6 +874,8 @@ impl App {
         ui.strong("Search region");
         #[cfg(target_os="macos")]
         self.remembered_site(ui);
+        #[cfg(target_os="macos")]
+        self.void_panel(ui);
         self.suggest_sites(ui);
         self.guided_sites(ui);
         self.site_controls(ui);
@@ -893,10 +920,11 @@ impl App {
             }
         });
         self.search_controls(ui);
-        if ui.checkbox(&mut self.study.protocol.portable,"Include exact inputs in study").changed() {self.study.invalidate();}
-        small(ui,"Optional · stores source files, receptor and prepared ligand unencrypted in saved results and local recovery. Use public or synthetic inputs only.");
+        self.study.storage_controls(ui);
         let adduct=list(&self.jobs.custom["components"]).iter().any(|c|c["name"]=="X5C");
         if adduct {ui.label("X5C adduct present · Inspect the deposited structure. A verified free receptor is required.");}
+        #[cfg(target_os="macos")]
+        let valid_box=self.applied_void(ui) && valid_box;
         let allowed=!adduct && (self.study.protocol.reference.is_empty()||self.study.protocol.same_frame);
         if ui
             .add_enabled(allowed && valid_box && !changed && !resized,primary_button(ui, "Check inputs and review"))

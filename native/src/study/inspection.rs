@@ -23,6 +23,7 @@ pub(super) struct Inspection {
     confirming: Option<J>,
     error: String,
     filter: String,
+    site_filter: String,
     site: J,
 }
 
@@ -215,7 +216,12 @@ impl Inspection {
         ui.separator();
         ui.strong("Bound components");
         small(ui,"Measured heavy atoms within 5 Å, including alternate positions. Chain IDs refer to this file. Confirm chain roles and the final box after import.");
+        ui.add(egui::TextEdit::singleline(&mut self.site_filter)
+            .hint_text("Component, chain or residue").desired_width(f32::INFINITY));
+        let mut found=0;
         for s in list(&r["sites"]) {
+            if !site_matches(s,&self.site_filter) { continue; }
+            found+=1;
             let chains = list(&s["chains"])
                 .iter()
                 .map(string)
@@ -230,6 +236,17 @@ impl Inspection {
                     {
                         self.site = if self.site == *s { J::Null } else { s.clone() };
                     }
+                    for v in list(&s["subunits"]) { ui.label(string(v)); }
+                    for (key,title) in [("localIssues","Nearby preparation flags"),("histidines","Histidine nitrogens"),("environment","Nearby nonprotein records")] {
+                        let rows=list(&s[key]);
+                        if !rows.is_empty(){
+                            ui.collapsing(format!("{title} · {}",rows.len()),|ui|{
+                                for row in rows { ui.label(string(row)); }
+                            });
+                        }
+                    }
+                    small(ui,"File annotations and minimum distances only. Check alternate positions, excluded species and global flags. Histidine protonation is unresolved by proximity.");
+                    ui.strong("Protein neighbors");
                     for v in list(&s["residues"]) {
                         ui.label(string(v));
                     }
@@ -239,6 +256,7 @@ impl Inspection {
         if self.site.is_object() {
             ui.label(format!("For Site · {}", string(&self.site["component"])));
         }
+        if found==0 && !list(&r["sites"]).is_empty(){ small(ui,"No matching site. Try a residue number or chain."); }
         if list(&r["sites"]).is_empty() {
             small(ui,"No unambiguous component with six heavy atoms and a neighbor. You can still select a residue after import.");
         }
@@ -401,6 +419,15 @@ impl Inspection {
     }
 }
 
+fn site_matches(s:&J,query:&str)->bool {
+    if query.trim().is_empty() {return true;}
+    let normalize=|v:&str|v.to_lowercase().replace('β',"beta").replace("beta type","beta").replace("beta subunit","beta")
+        .chars().filter(|c|c.is_alphanumeric()).collect::<String>();
+    let needle=normalize(query);
+    std::iter::once(&s["component"]).chain(["subunits","residues","chains"].iter()
+        .flat_map(|k|list(&s[*k]))).any(|v|normalize(string(v)).contains(&needle))
+}
+
 fn remembered(site: &J, model: &J) -> Option<(usize, f32)> {
     let roles = &model["receptorScope"]["selection"]["roles"];
     if list(&site["chains"]).is_empty()
@@ -468,7 +495,7 @@ impl App {
             return;
         }
         let m = &self.jobs.custom;
-        let label = format!("From inspection · {}", string(&site["component"]));
+        let label = format!("Remembered component · {}", string(&site["component"]));
         ui.strong(label);
         match remembered(site,m){
             Some((index,size))=>{
@@ -664,6 +691,14 @@ mod tests {
         let duplicate = model["components"][0].clone();
         model["components"].as_array_mut().unwrap().push(duplicate);
         assert!(remembered(&site, &model).is_none());
+    }
+
+    #[test]
+    fn site_search_accepts_annotated_subunits_and_exact_residue_labels() {
+        let s=json!({"subunits":["L · proteasome beta type 5"],"chains":["L"],"residues":["L:43 TYR 3.45 Å"]});
+        assert!(site_matches(&s,"β5"));
+        assert!(site_matches(&s,"L:43 TYR"));
+        assert!(!site_matches(&s,"L:44"));
     }
 
     #[test]

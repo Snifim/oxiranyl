@@ -72,6 +72,10 @@ thead,aside{background:#8881}aside{border-left:3px solid #888;padding:10px 16px}
             add(f'<strong>{text(note)}</strong>')
         if e["actions"]:
             add("<aside><strong>Review next</strong><ul>"+"".join(f'<li>{text(note)}</li>' for note in e["actions"])+"</ul></aside>")
+        d=e["decisions"]
+        add(f'<p>{text(d["activity"])} · {d["paired"]} paired · {d["excluded"]} excluded in selected context</p>')
+        if b:
+            add(f'<p>BBB support · {text(d["fit"])} · {text(d["domain"])}. Similarity cannot establish independence or exposure.</p>')
         add(table("Experimental records",["Target","Endpoint","Reading","Material / scope","Assay / conditions","Source","Use"],
                   ((a["row"]["target"],a["row"]["endpoint"],a["label"],
                     f'{a["row"]["material"]} · {a["row"]["scope"] or "state"}',
@@ -86,6 +90,7 @@ thead,aside{background:#8881}aside{border-left:3px solid #888;padding:10px 16px}
             add(f'<h3>Study {i} · start {a["embeddingSeed"]} · {text(a["id"])}</h3>')
             add(f'<small>Archive {text(a["archive"])}<br>Receptor {text(a["receptor"])}<br>Search {text(a["search"])}</small>')
             add(f'<p>Center {text(a["center"])} Å · side {text(a["side"])} Å</p>')
+            add(f'<p>History use · {text(a["historyUse"])}. Archive-specific results below retain original counts.</p>')
             if a["coordinateReview"]:
                 add("<aside>Modeled or alternate coordinates. Inspect the study recipe before interpretation.</aside>")
             if a.get("comparisonHold"):
@@ -94,6 +99,11 @@ thead,aside{background:#8881}aside{border-left:3px solid #888;padding:10px 16px}
                 add(f'<p>Reference {text(a["referenceSHA256"])} · first hits {text(a["topHits"])} · any hits {text(a["anyHits"])}</p>')
             add(table("Search accounting",["Run","Seed","Status","Returned"],
                       ((t["run"],t["seed"],t["status"],t["count"]) for t in a["attempts"])))
+            if any("proximity" in pose for pose in a["poses"]):
+                add(table("Model heavy atoms · geometric screen only · no bond or clash assigned",
+                          ["Run.rank","Nearest receptor","Ligand pose atom","Distance Å","Residues ≤4 Å"],
+                          ((pose["id"],v["protein"],v["ligand"],round(v["nearest"],3),v["residues"])
+                           for pose in a["poses"] if (v:=pose.get("proximity")))))
             for pose in a["poses"]:
                 for batch in pose["batches"]:
                     for view in batch["snapshots"]:
@@ -102,14 +112,23 @@ thead,aside{background:#8881}aside{border-left:3px solid #888;padding:10px 16px}
                                   ((r["temperature"],r["seed"],r["status"],r.get("samples"),
                                     "Historical, readings unavailable" if view["historical"] else " · ".join(r.get("flags",[])))
                                    for r in view["runs"])))
+        for r in e["recovery"]:
+            add(table(f'Study {lookup[r["archive"]]} · reference recovery ≤2 Å · {r["top"]} of {r["planned"]} first · {r["lower"]} lower only',
+                      ["Seed","Outcome","Status","First","RMSD Å","Nearest","RMSD Å"],
+                      ((t["seed"],t["outcome"],t["status"],t.get("leader"),t.get("leaderRmsd"),t.get("best"),t.get("bestRmsd")) for t in r["rows"])))
         for m in e["md"]["batches"]:
+            add(table(f'Batch {m["id"]} · distinct unflagged seeds in first saved view · repeat coverage {"recorded" if m["repeatCoverage"] else "unresolved"}',
+                      ["Temperature K","Seeds"], ((c["temperature"],c["seeds"]) for c in m["coverage"])))
             if m["issues"]:
                 add(f'<aside>Batch {text(m["id"])} · {text(" · ".join(m["issues"]))}</aside>')
         g=e["agreement"]
         if lookup:
             add(f'<h3>Start agreement · {g["inputs"]} distinct search inputs · {g["groups"]} compatible groups</h3>')
-            for keys in g["repeated"]:
-                add("<p>Duplicate search input in studies "+", ".join(str(lookup[k]) for k in keys)+".</p>")
+            add(f'<p>{g["raw"]} raw schedule entries · {g["planned"]} unique planned searches · {g["finished"]} completed once · {g["held"]} withheld for history</p>')
+            for h in g["histories"]:
+                if len(h["ids"])>1:
+                    add("<p>Duplicate search input in studies "+", ".join(str(lookup[k]) for k in h["ids"])+
+                        " · representative "+str(lookup.get(h["representative"],"none"))+" · "+text(h["reason"])+"</p>")
         for pair in g["pairs"]+g["withheld"]:
             title=f'Studies {lookup[pair["a"]]} and {lookup[pair["b"]]} · starts {pair["startA"]} and {pair["startB"]}'
             if "reason" in pair:

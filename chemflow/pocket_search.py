@@ -10,7 +10,7 @@ MAX_CANDIDATES = 12
 DIRECTIONS = tuple(v for v in product((-1,0,1), repeat=3) if v > (0,0,0))
 
 
-def centers(model):
+def centers(model, *, neighborhoods=None):
     """Sample a 2 Å Cartesian grid. Return geometric ranks before source obstruction checks."""
     import numpy as np
     from scipy.spatial import cKDTree
@@ -78,13 +78,69 @@ def centers(model):
             rows.append(f'{r[0]}:{r[1]} {model["labels"][i][0]} · {lining[i]/1000:.2f} Å')
         # Do not silently crop connected channels. A smaller region requires a manual site.
         side=max(16,2*int(max(span))//1000+10)
+        if neighborhoods is not None:
+            neighborhoods.append(local_points(point, members, score.ravel(), radius, lo, shape, tree, keys))
         peaks.append(dict(center=(point//1000).tolist(),side=side,extent=(span//1000).tolist(),
                          sites=int(sizes[key]),pairs=int(score.ravel()[pos]),radiusMilli=int(radius[pos]),
                          chains=sorted({model["rows"][i][0] for i in lining}),lining=rows))
     return peaks,len(seen)
 
 
-def search(model, files, *, inspect=False):
+NEARBY = "same-component/1"
+
+
+def local_points(point, members, score, radius, lo, shape, tree, keys):
+    """At most 32 other samples of this connected component within 4 Å."""
+    import numpy as np
+    low, high = members.min(axis=0), members.max(axis=0)
+    distances2 = ((members-point)**2).sum(axis=1)
+    rows = []
+    for q in members[(distances2 > 0) & (distances2 <= 4000**2)]:
+        pos = np.ravel_multi_index(tuple(q//2000-lo), shape)
+        span = np.maximum(q-low, high-q)
+        side = max(16, 2*int(max(span))//1000+10)
+        # Stop at the third distinct residue. Only coverage, never identity, determines passage.
+        residues = set()
+        if side <= 32:
+            for j in tree.query_ball_point(q, 8000):
+                residues.add(keys[j])
+                if len(residues) >= 3:
+                    break
+        rows.append(dict(center=(q//1000).tolist(), side=side, pairs=int(score[pos]),
+                         radiusMilli=int(radius[pos]), liningOK=len(residues) >= 3))
+    return rows
+
+
+def compare_points(peak, detail, neighbors, original, atoms):
+    """Descriptive only. Keep the held peak and all of its application restrictions."""
+    counts = dict(size=0, lining=0, obstructed=0, passing=0)
+    row = dict(identity=peak["identity"], rank=peak["rank"], status="excluded",
+               considered=0, counts=counts, point=None)
+    if not detail["waterReview"]:
+        return row
+    eligible = []
+    for q in neighbors:
+        row["considered"] += 1
+        if q["side"] > 32:
+            counts["size"] += 1
+        elif not q["liningOK"]:
+            counts["lining"] += 1
+        elif any(math.dist(atoms[j][0], q["center"]) < 3.25
+                 for j in original.query_ball_point(q["center"], 3.25)):
+            counts["obstructed"] += 1
+        else:
+            counts["passing"] += 1
+            delta2 = sum((x-y)**2 for x, y in zip(q["center"], peak["center"], strict=True))
+            eligible.append(dict(q, shiftSquared=delta2))
+    row["status"] = "comparison" if eligible else "no-clear-point"
+    if eligible:
+        best = min(eligible, key=lambda p: (p["shiftSquared"], -p["pairs"], -p["radiusMilli"], p["center"]))
+        nearest = original.query(best["center"])[1]
+        row["point"] = dict(best, sourceClearance=repr(math.dist(atoms[nearest][0], best["center"])))
+    return row
+
+
+def search(model, files, *, inspect=False, compare=False):
     """Rescan the original model, including all omitted chains, alternates and components."""
     from . import structure_review as sr
     from .study_plan import digest
@@ -112,7 +168,12 @@ def search(model, files, *, inspect=False):
     check(0<len(atoms)<=250_000,"Unsupported source atom count.")
     counts = Counter(map(si.residue_id, records))
     tree=cKDTree([a[0] for a in atoms])
-    peaks,total=centers(model)
+    neighborhoods = []
+    check(not compare or inspect, "Comparison requires a complete inspection.")
+    if compare:
+        peaks,total=centers(model, neighborhoods=neighborhoods)
+    else:
+        peaks,total=centers(model)
     scope=model["receptorScope"]["selection"]
     binding=dict(method=METHOD,file=model["fileSHA256"],model=model["sha256"],index=index,
                  selection=scope,source=sr.digest(original))
@@ -135,6 +196,11 @@ def search(model, files, *, inspect=False):
     if inspect:
         result["inspection"] = details
         result["inspectionSHA256"] = si.seal(result)
+        if compare:
+            extension = dict(method=NEARBY, inspectionSHA256=result["inspectionSHA256"],
+                             rows=[compare_points(p, d, n, tree, atoms)
+                                   for p, d, n in zip(peaks, details, neighborhoods, strict=True)])
+            result.update(comparison=extension, comparisonSHA256=si.seal(extension))
     return result
 
 

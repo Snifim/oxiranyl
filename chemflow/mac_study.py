@@ -229,7 +229,8 @@ def process(job):
         return dict(model, action="structure")
     if action=="study_cavities":
         from .pocket_search import search
-        return dict(search(model,job,inspect=True),request=job["request"])
+        return dict(search(model, job, inspect=True, compare=job.get("compareNearby") is True),
+                    request=job["request"])
     source = graph(job)
     mol = custom.checked_ligand(source)
     plan, prepared, exe = study_plan.resolve(job, model, lookup, mol, source)

@@ -1,0 +1,28 @@
+{
+  "schema": "oxiranyl-nearby-lock/1",
+  "base": "e82dc2b37c2a0332301043835b5f965b93bf3c14",
+  "versions": [
+    "0.7.5",
+    "2.5.5",
+    "1.18.1",
+    "0.8.0",
+    "2026.09.3"
+  ],
+  "files": {
+    "docs/roadmap-0152-spec.md": "4c2352f063770836b422425b124f4434f991dc4acdfd126459ded7bf28b2f3db",
+    "benchmarks/nearby_0152.py": "485404f8643d70ca978d3cc87afd74cc6aecca27f48071d42424afe57821dbea",
+    "tests/check_lab_0152.py": "9a2e76248566768b3ea61d526fccd0ef0ad2a9bf47eec0798c84ff6b683b8059",
+    "benchmarks/unbound-0150.json": "f6cbb039605c4c91dc38fa26460a77e0cd55e5d1332a4fe835144a39ab388dc3",
+    "benchmarks/unbound-results-0150.json": "d77c95821b536ed34bbc2282e130474aa0e0697174a155a4728696c5018bb0e2",
+    "benchmarks/unbound-states-0150.json": "cc95b24fbfa7b159476c126e29e3b04d2e751c51557e9b77264f75df8822292a",
+    "benchmarks/unbound_0150.py": "6db177c998dfa9e081d3a891b386fb65dde085d3098102cdd1cc9ba1425fd510",
+    "benchmarks/unbound_score_0150.py": "a30a305257503f4ca04b2c03f1c5244597495df3cba121e6e3902df0de0d4783",
+    "benchmarks/unbound_states_score_0150.py": "a209ce5189068e47cdc8ad23d6ee8b5139e15d46f5616aca83fe73baa8da3aa0",
+    "chemflow/pocket_search.py": "88ebdc0c6f355ba752368aa84fe3f18f10c9d5fa000018918598ed5355ab6f0a",
+    "chemflow/site_inspection.py": "2e723a6ce297df0939a59f4a4f869ce5494bfdb129fd977002247d3f21ad5883",
+    "chemflow/structure_review.py": "81026ac4e6d7515cbd759523877d339252446bc0a546065c303ffa1c3905baa4",
+    "chemflow/mac_study.py": "9932f85967dce79e84fc7d8256fa0f6812fedf795e3350c4e19e0971078aa49c",
+    "chemflow/custom.py": "74e9599245300da38072ad67d73214455571551c6fbc7d4c3a41ed9a4b4f07e8",
+    "chemflow/receptor_scope.py": "db407905cf727595ccb6483ea7e9d970dc82dd6ccfd1fa07709904d23a2cb1b6"
+  }
+}

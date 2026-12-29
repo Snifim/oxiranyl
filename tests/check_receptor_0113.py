@@ -4,12 +4,12 @@ import json
 import hashlib
 import sys
 import unittest
-import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.append(str(Path(sys.executable).resolve().parents[3]/"properties"))
 if not sys.flags.isolated:
     raise RuntimeError("Use isolated interpreter")
+import numpy as np
 from chemflow import custom, structure_review, ligand_starts
 from chemflow.mac_study import process
 

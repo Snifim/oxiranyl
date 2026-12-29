@@ -4,6 +4,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Current state
 
+* **0.150.0 alternate-state follow-up** · [Results and limits](../docs/unbound-state-results-0150.md). Same 12 pairs, four direct and four copy imports. Six searches completed. Only four had both a reference and regions. Three nearby regions, all water-blocked. Preserve the frozen comparison separately. Next prioritize explicit hydration evidence and unresolved occupancy. No water removal, docking, new preparation, MD, downloads or installation occurred in the follow-up.
+
 * **0.150.0 follow-up** · [Frozen unbound comparison](../docs/unbound-results-0150.md). Keep the two commits, 12 attempts, four assessable and three paired observations. No automatic preparations. Both nearby proposals were water-blocked. Source diagnostics changed, installed build 80 unchanged. Next investigate coherent alternate states and explicit water review under a fresh protocol. No replacement, new workloads, release or promotion authorized by this pilot.
 
 * **0.150.0 (80)** · [Guide and denominators](../docs/evidence-0150.md), [specification](../docs/roadmap-0150-spec.md). Retrospective geometry 3/12 first and 6/12 anywhere among displayed regions. All ten nearby regions blocked on original coordinates. Keep the 18 JQ1 outcomes, including every miss. Review exact input and completed output digests before crediting continuations. Next priorities are independently selected unbound controls and preparation coverage. Public structure retrieval, further workloads and installation need fresh approval. No formal release.

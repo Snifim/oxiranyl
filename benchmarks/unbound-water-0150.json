@@ -1,0 +1,228 @@
+{
+  "counts": {
+    "anyRankHit": 3,
+    "applicableHit": 0,
+    "firstApplicableBox": 0,
+    "firstHit": 1,
+    "firstWaterReviewBox": 1,
+    "imported": 8,
+    "paired": 4,
+    "pairs": 12,
+    "reference": 6,
+    "searched": 6,
+    "waterReviewHit": 3,
+    "withApplicable": 2,
+    "withCopy": 4,
+    "withRegions": 5
+  },
+  "original": {
+    "anyRankHit": 2,
+    "firstHit": 1,
+    "imported": 4,
+    "paired": 3,
+    "reference": 4,
+    "searched": 4,
+    "withApplicable": 1,
+    "withRegions": 3
+  },
+  "rows": [
+    {
+      "apo": "9C54",
+      "comparison": "unevaluated",
+      "fractionalResidues": [],
+      "reference": "CA coverage",
+      "search": "regions",
+      "unlabeledFractionalAtoms": 0
+    },
+    {
+      "apo": "5H1J",
+      "comparison": "unevaluated",
+      "fractionalResidues": [
+        "A:260 ARG"
+      ],
+      "reference": "supported",
+      "search": "held",
+      "unlabeledFractionalAtoms": 5
+    },
+    {
+      "apo": "2VFY",
+      "comparison": "nearby",
+      "fractionalResidues": [],
+      "hits": [
+        {
+          "applicable": false,
+          "centerError": 5.246685685877615,
+          "contains": false,
+          "distances": [
+            {
+              "ligandAtom": "N7",
+              "nearestBoundWater": "A:2125",
+              "toBoundWater": 2.370522774422592,
+              "toCenter": 1.9542336093722281,
+              "toLigand": 5.7301313609217575,
+              "water": "A:2059"
+            }
+          ],
+          "rank": 6,
+          "side": 16,
+          "variant": "highest",
+          "waterReview": true
+        },
+        {
+          "applicable": false,
+          "centerError": 5.246685685877615,
+          "contains": false,
+          "distances": [
+            {
+              "ligandAtom": "N7",
+              "nearestBoundWater": "A:2125",
+              "toBoundWater": 2.370522774422592,
+              "toCenter": 1.9542336093722281,
+              "toLigand": 5.7301313609217575,
+              "water": "A:2059"
+            }
+          ],
+          "rank": 6,
+          "side": 16,
+          "variant": "runner-up",
+          "waterReview": true
+        }
+      ],
+      "reference": "supported",
+      "search": "regions",
+      "unlabeledFractionalAtoms": 0
+    },
+    {
+      "apo": "4IZE",
+      "comparison": "unevaluated",
+      "fractionalResidues": [],
+      "reference": "residue mismatch",
+      "search": "empty",
+      "unlabeledFractionalAtoms": 0
+    },
+    {
+      "apo": "3HNY",
+      "comparison": "unevaluated",
+      "fractionalResidues": [
+        "M:2272 THR"
+      ],
+      "reference": "CA coverage",
+      "search": "held",
+      "unlabeledFractionalAtoms": 7
+    },
+    {
+      "apo": "4IPC",
+      "comparison": "unevaluated",
+      "fractionalResidues": [
+        "A:-1 SER",
+        "A:-2 GLY",
+        "A:0 HIS",
+        "A:120 GLU",
+        "A:67 GLU"
+      ],
+      "reference": "CA coverage",
+      "search": "no import",
+      "unlabeledFractionalAtoms": 31
+    },
+    {
+      "apo": "4YUM",
+      "comparison": "unevaluated",
+      "fractionalResidues": [],
+      "reference": "CA coverage",
+      "search": "no import",
+      "unlabeledFractionalAtoms": 0
+    },
+    {
+      "apo": "1SMB",
+      "comparison": "unevaluated",
+      "fractionalResidues": [],
+      "reference": "residue mismatch",
+      "search": "no import",
+      "unlabeledFractionalAtoms": 0
+    },
+    {
+      "apo": "1UCH",
+      "comparison": "unevaluated",
+      "fractionalResidues": [],
+      "reference": "supported",
+      "search": "no import",
+      "unlabeledFractionalAtoms": 0
+    },
+    {
+      "apo": "8Z3H",
+      "comparison": "nearby",
+      "fractionalResidues": [],
+      "hits": [
+        {
+          "applicable": false,
+          "centerError": 2.1660278171428806,
+          "contains": true,
+          "distances": [
+            {
+              "ligandAtom": "CAR",
+              "nearestBoundWater": "A:523",
+              "toBoundWater": 7.301996943470448,
+              "toCenter": 1.3786435362340779,
+              "toLigand": 1.0636616082366281,
+              "water": "A:467"
+            }
+          ],
+          "rank": 1,
+          "side": 18,
+          "variant": "original",
+          "waterReview": true
+        }
+      ],
+      "reference": "supported",
+      "search": "regions",
+      "unlabeledFractionalAtoms": 0
+    },
+    {
+      "apo": "1NM8",
+      "comparison": "nearby",
+      "fractionalResidues": [],
+      "hits": [
+        {
+          "applicable": false,
+          "centerError": 3.1044525003631773,
+          "contains": true,
+          "distances": [
+            {
+              "ligandAtom": "O3",
+              "nearestBoundWater": "A:696",
+              "toBoundWater": 0.6418731638721022,
+              "toCenter": 2.684514667495783,
+              "toLigand": 3.409079572850626,
+              "water": "A:781"
+            },
+            {
+              "ligandAtom": "O3",
+              "nearestBoundWater": "A:696",
+              "toBoundWater": 2.6542504012593175,
+              "toCenter": 0.6431065230581932,
+              "toLigand": 0.9603961160786124,
+              "water": "A:837"
+            }
+          ],
+          "rank": 3,
+          "side": 30,
+          "variant": "original",
+          "waterReview": true
+        }
+      ],
+      "reference": "supported",
+      "search": "regions",
+      "unlabeledFractionalAtoms": 0
+    },
+    {
+      "apo": "1QMT",
+      "comparison": "miss",
+      "fractionalResidues": [],
+      "hits": [],
+      "reference": "supported",
+      "search": "regions",
+      "unlabeledFractionalAtoms": 0
+    }
+  ],
+  "sourceSHA256": "cc95b24fbfa7b159476c126e29e3b04d2e751c51557e9b77264f75df8822292a"
+}

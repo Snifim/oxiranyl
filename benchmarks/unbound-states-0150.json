@@ -1,0 +1,2696 @@
+{
+  "base": "f8cc971a0506822376c05392fbb0e45c0806a04c",
+  "baselineSHA256": "d77c95821b536ed34bbc2282e130474aa0e0697174a155a4728696c5018bb0e2",
+  "beforeScoring": "2e4f7302bd7f299fc3be4fd990710bab07a9aa7a6d5d5ca7d868db2dc8070cf6",
+  "protocol": {
+    "benchmarks/test_unbound_states_0150.py": "4d39265d6ead222ec1da9f22df9788f05a446822586c4cc3a496e40051cd84af",
+    "benchmarks/unbound_states_0150.py": "2a8a7c10561465009928f63c75ab19be2bc549ab05301e1a005fdb290b7fa981",
+    "benchmarks/unbound_states_score_0150.py": "a209ce5189068e47cdc8ad23d6ee8b5139e15d46f5616aca83fe73baa8da3aa0",
+    "docs/unbound-states-0150.md": "b22fd66cead1d59bb0a50719a0922f46927051576f1e126d369d73ddf26393e3"
+  },
+  "rows": [
+    {
+      "apo": "9C54",
+      "groups": [
+        {
+          "means": {
+            "A": 0.499,
+            "B": 0.501
+          },
+          "members": [
+            "A:114 ARG"
+          ],
+          "options": [
+            "B",
+            "A"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.498,
+            "B": 0.502
+          },
+          "members": [
+            "A:160 GLN"
+          ],
+          "options": [
+            "B",
+            "A"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.651,
+            "B": 0.349
+          },
+          "members": [
+            "A:17 ARG"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.534,
+            "B": 0.466
+          },
+          "members": [
+            "A:49 ARG"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.535,
+            "B": 0.465
+          },
+          "members": [
+            "A:8 GLU"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        }
+      ],
+      "reference": {
+        "correspondences": 258,
+        "hold": "CA coverage",
+        "mappingSHA256": "0d8e13dafe6bda521091570087708ef1a5a5a19749a2b3d45f92140c10be803f",
+        "observed": [
+          276,
+          287
+        ],
+        "originallyAssessable": false
+      },
+      "source": "ddd041b2fa2277b7c830694a34f1bfe4d1962452c6132b46b5c331b4ef937bbd",
+      "variants": [
+        {
+          "clusters": 4,
+          "copySHA256": "7de7dde215f359f8a4e34f975f39b60c0918c907f655af35e3a867b2e866e4f0",
+          "imported": true,
+          "model": "7de7dde215f359f8a4e34f975f39b60c0918c907f655af35e3a867b2e866e4f0",
+          "proposals": [
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.6596779808143518,
+                  "id": "2526",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "566",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                32,
+                20,
+                8
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:566 HOH O"
+              ],
+              "kind": "water",
+              "rank": 1,
+              "side": 18,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.468892464243834,
+                  "id": "2407",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "447",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                16,
+                46,
+                -18
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:447 HOH O"
+              ],
+              "kind": "water",
+              "rank": 2,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.1815532150521206,
+                  "id": "2454",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "494",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 3.234908654042647,
+                  "id": "2471",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "511",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 3.228174096916088,
+                  "id": "2501",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "541",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                24,
+                54,
+                -4
+              ],
+              "issues": [
+                "3 source atom labels inside 3.25 \u00c5 \u00b7 A:494 HOH O, A:511 HOH O, A:541 HOH O"
+              ],
+              "kind": "water",
+              "rank": 3,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.556922759881496,
+                  "id": "2476",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "516",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.70817244650336,
+                  "id": "2539",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "579",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.0033075301222443,
+                  "id": "2551",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "591",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                32,
+                26,
+                -18
+              ],
+              "issues": [
+                "3 source atom labels inside 3.25 \u00c5 \u00b7 A:516 HOH O, A:579 HOH O, A:591 HOH O"
+              ],
+              "kind": "water",
+              "rank": 4,
+              "side": 16,
+              "waterReview": true
+            }
+          ],
+          "states": {
+            "A:114 ARG": "B",
+            "A:160 GLN": "B",
+            "A:17 ARG": "A",
+            "A:49 ARG": "A",
+            "A:8 GLU": "A"
+          },
+          "variant": "highest",
+          "view": "c315c22d5c99dc536c7db4be92902255035019dc3fe3ab953d533eec945907f2"
+        },
+        {
+          "clusters": 3,
+          "copySHA256": "099422a5261cab804b385497ab5dbe35cfe6f0da113da52da788f09cc5e1e3a8",
+          "imported": true,
+          "model": "099422a5261cab804b385497ab5dbe35cfe6f0da113da52da788f09cc5e1e3a8",
+          "proposals": [
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.6596779808143518,
+                  "id": "2526",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "566",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                32,
+                20,
+                8
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:566 HOH O"
+              ],
+              "kind": "water",
+              "rank": 1,
+              "side": 18,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.1815532150521206,
+                  "id": "2454",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "494",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 3.234908654042647,
+                  "id": "2471",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "511",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 3.228174096916088,
+                  "id": "2501",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "541",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                24,
+                54,
+                -4
+              ],
+              "issues": [
+                "3 source atom labels inside 3.25 \u00c5 \u00b7 A:494 HOH O, A:511 HOH O, A:541 HOH O"
+              ],
+              "kind": "water",
+              "rank": 2,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.468892464243834,
+                  "id": "2407",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "447",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                16,
+                46,
+                -18
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:447 HOH O"
+              ],
+              "kind": "water",
+              "rank": 3,
+              "side": 16,
+              "waterReview": true
+            }
+          ],
+          "states": {
+            "A:114 ARG": "A",
+            "A:160 GLN": "A",
+            "A:17 ARG": "B",
+            "A:49 ARG": "B",
+            "A:8 GLU": "B"
+          },
+          "variant": "runner-up",
+          "view": "4ba501215bd79ea0653adfca388d07253eba5e024fe18d0ca14b426584e979f9"
+        }
+      ]
+    },
+    {
+      "apo": "5H1J",
+      "groups": [
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:100 THR"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:130 GLU"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:192 ARG"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:323 LEU"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.6,
+            "B": 0.4
+          },
+          "members": [
+            "A:341 CYS"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:35 SER",
+            "A:682 ARG"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:350 GLN"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:384 SER"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:389 SER"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:40 ARG"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:439 GLU"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:447 ASP"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:466 SER"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:608 VAL"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:690 TRP"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        }
+      ],
+      "reference": {
+        "apoNeighbors": [
+          0,
+          14
+        ],
+        "boundNeighbors": [
+          0,
+          0
+        ],
+        "contactResidues": 11,
+        "correspondences": 657,
+        "fitRMSD": 0.5233968440943932,
+        "largeFit": false,
+        "localMax": 0.34387385284319266,
+        "localRMS": 0.2056698674701459,
+        "mappingSHA256": "31f21c0f351e1894d928f2b2bf32972f80261803e61a74f216ce481356eb9bd9",
+        "matchedContacts": 11,
+        "observed": [
+          674,
+          693
+        ],
+        "originallyAssessable": false,
+        "uncertainContactOnly": 0
+      },
+      "source": "f36c81a06ec891bb06d94ed9dd32c4c504d3cec6e98aa0ec11b475edde0541dc",
+      "variants": [
+        {
+          "copySHA256": "edff58253c8e563f50e38f0045986104d5c9e6e0ac6f4dbfd729fe70f49b6fd9",
+          "hold": "Review all chain roles and resolve partial protein occupancy first.",
+          "imported": true,
+          "model": "edff58253c8e563f50e38f0045986104d5c9e6e0ac6f4dbfd729fe70f49b6fd9",
+          "proposals": [],
+          "states": {
+            "A:100 THR": "A",
+            "A:130 GLU": "A",
+            "A:192 ARG": "A",
+            "A:323 LEU": "A",
+            "A:341 CYS": "A",
+            "A:35 SER": "A",
+            "A:350 GLN": "A",
+            "A:384 SER": "A",
+            "A:389 SER": "A",
+            "A:40 ARG": "A",
+            "A:439 GLU": "A",
+            "A:447 ASP": "A",
+            "A:466 SER": "A",
+            "A:608 VAL": "A",
+            "A:682 ARG": "A",
+            "A:690 TRP": "A"
+          },
+          "variant": "highest",
+          "view": "b90baf296a7c3d43347e6d3670252494f73b9ac5d7d797d7be594309002015fa"
+        },
+        {
+          "copySHA256": "54807cc80b76e5350a0c29d39ef33430d5fb49c6e4a7f9e0140f1c2814c1beb6",
+          "hold": "Review all chain roles and resolve partial protein occupancy first.",
+          "imported": true,
+          "model": "54807cc80b76e5350a0c29d39ef33430d5fb49c6e4a7f9e0140f1c2814c1beb6",
+          "proposals": [],
+          "states": {
+            "A:100 THR": "B",
+            "A:130 GLU": "B",
+            "A:192 ARG": "B",
+            "A:323 LEU": "B",
+            "A:341 CYS": "B",
+            "A:35 SER": "B",
+            "A:350 GLN": "B",
+            "A:384 SER": "B",
+            "A:389 SER": "B",
+            "A:40 ARG": "B",
+            "A:439 GLU": "B",
+            "A:447 ASP": "B",
+            "A:466 SER": "B",
+            "A:608 VAL": "B",
+            "A:682 ARG": "B",
+            "A:690 TRP": "B"
+          },
+          "variant": "runner-up",
+          "view": "e0609763a343439be32d088203c0f8d01c813e0095f6f2383028bb9cb6d00d0f"
+        }
+      ]
+    },
+    {
+      "apo": "2VFY",
+      "groups": [
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "A:282 CYS"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        }
+      ],
+      "reference": {
+        "apoNeighbors": [
+          0,
+          3
+        ],
+        "boundNeighbors": [
+          0,
+          15
+        ],
+        "contactResidues": 8,
+        "correspondences": 202,
+        "fitRMSD": 0.5246997017195788,
+        "largeFit": false,
+        "localMax": 0.8179766244077693,
+        "localRMS": 0.476683587025524,
+        "mappingSHA256": "5c0c09a5db015354d55798b699eaecd714d8bd3fbe95b07f28f458cb2dd1e01a",
+        "matchedContacts": 8,
+        "observed": [
+          205,
+          203
+        ],
+        "originallyAssessable": false,
+        "uncertainContactOnly": 0
+      },
+      "source": "c8d25d80fdf0c0aa4db1a2c23f35e661d3519247e3153357658aac05500b2a99",
+      "variants": [
+        {
+          "clusters": 6,
+          "copySHA256": "58a3efdefcf8733c4c37fc03bf1f1e8c985466488942abd35513db830691f349",
+          "evaluation": {
+            "first": {
+              "contains": false,
+              "distance": 11.698754106271211,
+              "hit": false,
+              "rank": 1
+            },
+            "firstApplicable": {
+              "contains": false,
+              "distance": 9.396367994765226,
+              "hit": false,
+              "rank": 3
+            },
+            "firstWaterReview": {
+              "contains": false,
+              "distance": 11.698754106271211,
+              "hit": false,
+              "rank": 1
+            },
+            "nearest": {
+              "contains": false,
+              "distance": 5.246685685880331,
+              "hit": true,
+              "rank": 6
+            },
+            "withinSix": [
+              6
+            ]
+          },
+          "imported": true,
+          "model": "58a3efdefcf8733c4c37fc03bf1f1e8c985466488942abd35513db830691f349",
+          "proposals": [
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.6224934699632705,
+                  "id": "1628",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2025",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.7890162100998408,
+                  "id": "1656",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2053",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.4160916787241327,
+                  "id": "1661",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2058",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                14,
+                -26,
+                -8
+              ],
+              "issues": [
+                "3 source atom labels inside 3.25 \u00c5 \u00b7 A:2025 HOH O, A:2053 HOH O, A:2058 HOH O"
+              ],
+              "kind": "water",
+              "rank": 1,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.6154553537625231,
+                  "id": "1649",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2046",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.4993535273577079,
+                  "id": "1671",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2068",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                14,
+                -4,
+                14
+              ],
+              "issues": [
+                "2 source atom labels inside 3.25 \u00c5 \u00b7 A:2046 HOH O, A:2068 HOH O"
+              ],
+              "kind": "water",
+              "rank": 2,
+              "side": 18,
+              "waterReview": true
+            },
+            {
+              "applicable": true,
+              "blockers": [],
+              "center": [
+                20,
+                -14,
+                0
+              ],
+              "issues": [],
+              "kind": "clear",
+              "rank": 3,
+              "side": 22,
+              "waterReview": false
+            },
+            {
+              "applicable": true,
+              "blockers": [],
+              "center": [
+                16,
+                -16,
+                -26
+              ],
+              "issues": [],
+              "kind": "clear",
+              "rank": 4,
+              "side": 16,
+              "waterReview": false
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.132551757871307,
+                  "id": "1645",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2042",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                10,
+                -20,
+                -24
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:2042 HOH O"
+              ],
+              "kind": "water",
+              "rank": 5,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.9542336093722281,
+                  "id": "1662",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2059",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                14,
+                -20,
+                -4
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:2059 HOH O"
+              ],
+              "kind": "water",
+              "rank": 6,
+              "side": 16,
+              "waterReview": true
+            }
+          ],
+          "states": {
+            "A:282 CYS": "A"
+          },
+          "variant": "highest",
+          "view": "bf35cadec8602137a4af55815d10c91fbb1dfe5caff642385eeae8da04e7898e"
+        },
+        {
+          "clusters": 6,
+          "copySHA256": "84eb6edb762d883a314fe031d754fa8a198d69f88bba31bac222543ad5b99d9c",
+          "evaluation": {
+            "first": {
+              "contains": false,
+              "distance": 11.698754106271211,
+              "hit": false,
+              "rank": 1
+            },
+            "firstApplicable": {
+              "contains": false,
+              "distance": 9.396367994765226,
+              "hit": false,
+              "rank": 3
+            },
+            "firstWaterReview": {
+              "contains": false,
+              "distance": 11.698754106271211,
+              "hit": false,
+              "rank": 1
+            },
+            "nearest": {
+              "contains": false,
+              "distance": 5.246685685880331,
+              "hit": true,
+              "rank": 6
+            },
+            "withinSix": [
+              6
+            ]
+          },
+          "imported": true,
+          "model": "84eb6edb762d883a314fe031d754fa8a198d69f88bba31bac222543ad5b99d9c",
+          "proposals": [
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.6224934699632705,
+                  "id": "1628",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2025",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.7890162100998408,
+                  "id": "1656",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2053",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.4160916787241327,
+                  "id": "1661",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2058",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                14,
+                -26,
+                -8
+              ],
+              "issues": [
+                "3 source atom labels inside 3.25 \u00c5 \u00b7 A:2025 HOH O, A:2053 HOH O, A:2058 HOH O"
+              ],
+              "kind": "water",
+              "rank": 1,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.6154553537625231,
+                  "id": "1649",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2046",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.4993535273577079,
+                  "id": "1671",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2068",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                14,
+                -4,
+                14
+              ],
+              "issues": [
+                "2 source atom labels inside 3.25 \u00c5 \u00b7 A:2046 HOH O, A:2068 HOH O"
+              ],
+              "kind": "water",
+              "rank": 2,
+              "side": 18,
+              "waterReview": true
+            },
+            {
+              "applicable": true,
+              "blockers": [],
+              "center": [
+                20,
+                -14,
+                0
+              ],
+              "issues": [],
+              "kind": "clear",
+              "rank": 3,
+              "side": 22,
+              "waterReview": false
+            },
+            {
+              "applicable": true,
+              "blockers": [],
+              "center": [
+                16,
+                -16,
+                -26
+              ],
+              "issues": [],
+              "kind": "clear",
+              "rank": 4,
+              "side": 16,
+              "waterReview": false
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.132551757871307,
+                  "id": "1645",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2042",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                10,
+                -20,
+                -24
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:2042 HOH O"
+              ],
+              "kind": "water",
+              "rank": 5,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.9542336093722281,
+                  "id": "1662",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2059",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                14,
+                -20,
+                -4
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:2059 HOH O"
+              ],
+              "kind": "water",
+              "rank": 6,
+              "side": 16,
+              "waterReview": true
+            }
+          ],
+          "states": {
+            "A:282 CYS": "B"
+          },
+          "variant": "runner-up",
+          "view": "c9ca373dd4c6acd3f27ea0208f13bfcd9350830d30c469fb0fab7300d355f742"
+        }
+      ]
+    },
+    {
+      "apo": "4IZE",
+      "groups": [],
+      "reference": {
+        "hold": "residue mismatch",
+        "originallyAssessable": false
+      },
+      "source": "9974abe206867771215461b249a03771f693189696a37303fc0f51312ecfe6ea",
+      "variants": [
+        {
+          "clusters": 0,
+          "imported": true,
+          "model": "9974abe206867771215461b249a03771f693189696a37303fc0f51312ecfe6ea",
+          "proposals": [],
+          "states": {},
+          "variant": "original"
+        }
+      ]
+    },
+    {
+      "apo": "3HNY",
+      "groups": [
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "M:2186 SER"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "M:2204 SER"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "M:2236 LYS"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.4375,
+            "B": 0.4375
+          },
+          "members": [
+            "M:2243 VAL",
+            "M:2262 ILE",
+            "M:2297 LEU",
+            "M:2306 LEU"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "M:2249 LYS"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "M:2255 MET"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "M:2266 GLN"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "M:2315 HIS"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "M:2319 LEU"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.5,
+            "B": 0.5
+          },
+          "members": [
+            "M:2321 MET"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": true,
+          "unresolved": []
+        }
+      ],
+      "reference": {
+        "correspondences": 130,
+        "hold": "CA coverage",
+        "mappingSHA256": "112b87a56fcacec54255a3ac5b92fb60b54ff0411c9a2b20ca829a9d891bb489",
+        "observed": [
+          156,
+          156
+        ],
+        "originallyAssessable": false
+      },
+      "source": "2748c83e8aae338a2376e813c1abe46465d8f37b88d0c86112cd0d9534dd97e6",
+      "variants": [
+        {
+          "copySHA256": "da82d0971f25aa7ed5df245b9c249712aa537e2f5bab333cf1df5a3e6c829522",
+          "hold": "Review all chain roles and resolve partial protein occupancy first.",
+          "imported": true,
+          "model": "da82d0971f25aa7ed5df245b9c249712aa537e2f5bab333cf1df5a3e6c829522",
+          "proposals": [],
+          "states": {
+            "M:2186 SER": "A",
+            "M:2204 SER": "A",
+            "M:2236 LYS": "A",
+            "M:2243 VAL": "A",
+            "M:2249 LYS": "A",
+            "M:2255 MET": "A",
+            "M:2262 ILE": "A",
+            "M:2266 GLN": "A",
+            "M:2297 LEU": "A",
+            "M:2306 LEU": "A",
+            "M:2315 HIS": "A",
+            "M:2319 LEU": "A",
+            "M:2321 MET": "A"
+          },
+          "variant": "highest",
+          "view": "733ec8d181c083c1e57c3313ea9f3aaf02def78577a52ef2ea9232c07ab66b10"
+        },
+        {
+          "copySHA256": "93ae9db8a29d2be52194f6a8f6b53115de2ae9b758d7887e16e0df50451f5598",
+          "hold": "Review all chain roles and resolve partial protein occupancy first.",
+          "imported": true,
+          "model": "93ae9db8a29d2be52194f6a8f6b53115de2ae9b758d7887e16e0df50451f5598",
+          "proposals": [],
+          "states": {
+            "M:2186 SER": "B",
+            "M:2204 SER": "B",
+            "M:2236 LYS": "B",
+            "M:2243 VAL": "B",
+            "M:2249 LYS": "B",
+            "M:2255 MET": "B",
+            "M:2262 ILE": "B",
+            "M:2266 GLN": "B",
+            "M:2297 LEU": "B",
+            "M:2306 LEU": "B",
+            "M:2315 HIS": "B",
+            "M:2319 LEU": "B",
+            "M:2321 MET": "B"
+          },
+          "variant": "runner-up",
+          "view": "e253f2078952f1b8e4cffd64c64dc60bbfdcdebeb9b05ac17075fbc9fb41388a"
+        }
+      ]
+    },
+    {
+      "apo": "4IPC",
+      "groups": [
+        {
+          "means": {
+            "A": 0.58,
+            "B": 0.42
+          },
+          "members": [
+            "A:1 MET"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.62,
+            "B": 0.38
+          },
+          "members": [
+            "A:14 MET",
+            "A:15 GLN"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {},
+          "members": [
+            "A:46 MET",
+            "A:57 MET",
+            "A:58 LEU",
+            "A:65 LEU",
+            "A:68 GLU",
+            "A:69 GLU",
+            "A:70 GLN",
+            "A:71 LEU",
+            "A:72 SER",
+            "A:73 SER",
+            "A:75 CYS",
+            "A:76 VAL",
+            "A:77 CYS",
+            "A:78 GLN",
+            "A:85 ASN",
+            "A:93 VAL",
+            "A:99 LEU"
+          ],
+          "options": [],
+          "tied": false,
+          "unresolved": [
+            "A:71 LEU",
+            "A:72 SER"
+          ]
+        },
+        {
+          "means": {
+            "A": 0.31,
+            "B": 0.69
+          },
+          "members": [
+            "A:55 SER"
+          ],
+          "options": [
+            "B",
+            "A"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.8,
+            "B": 0.2
+          },
+          "members": [
+            "A:60 THR"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.52,
+            "B": 0.48
+          },
+          "members": [
+            "A:81 ARG",
+            "A:97 MET"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {},
+          "members": [
+            "A:88 LYS"
+          ],
+          "options": [],
+          "tied": false,
+          "unresolved": [
+            "A:88 LYS"
+          ]
+        }
+      ],
+      "hold": "incomplete or incompatible alternate groups",
+      "reference": {
+        "correspondences": 96,
+        "hold": "CA coverage",
+        "mappingSHA256": "3e395d356add9d18694eb6b6003c8964bb9ee19404c434cefb570b659a44dfae",
+        "observed": [
+          123,
+          123
+        ],
+        "originallyAssessable": false
+      },
+      "source": "5d1ee4f43e1750f182e62cb18976f110bd34ca14e10da8b64d441d8e15efc563",
+      "variants": []
+    },
+    {
+      "apo": "4YUM",
+      "groups": [
+        {
+          "means": {},
+          "members": [
+            "A:100 MET",
+            "A:103 ALA",
+            "A:104 GLY",
+            "A:105 PRO",
+            "A:106 ASN",
+            "A:107 THR",
+            "A:108 ASN",
+            "A:109 GLY",
+            "A:111 GLN",
+            "A:113 PHE",
+            "A:114 ILE",
+            "A:115 CYS",
+            "A:116 THR",
+            "A:118 LYS",
+            "A:119 THR",
+            "A:12 VAL",
+            "A:120 GLU",
+            "A:122 LEU",
+            "A:123 ASP",
+            "A:125 LYS",
+            "A:126 HIS",
+            "A:127 VAL",
+            "A:128 VAL",
+            "A:129 PHE",
+            "A:13 ASP",
+            "A:131 LYS",
+            "A:132 VAL",
+            "A:138 ILE",
+            "A:139 VAL",
+            "A:14 GLY",
+            "A:140 GLU",
+            "A:142 MET",
+            "A:143 GLU",
+            "A:144 ARG",
+            "A:145 PHE",
+            "A:146 GLY",
+            "A:147 SER",
+            "A:148 ARG",
+            "A:149 ASN",
+            "A:15 GLU",
+            "A:150 GLY",
+            "A:151 LYS",
+            "A:157 THR",
+            "A:158 ILE",
+            "A:159 ALA",
+            "A:16 PRO",
+            "A:160 ASP",
+            "A:161 CYS",
+            "A:162 GLY",
+            "A:17 LEU",
+            "A:20 VAL",
+            "A:21 SER",
+            "A:22 PHE",
+            "A:23 GLU",
+            "A:28 LYS",
+            "A:29 VAL",
+            "A:32 THR",
+            "A:33 ALA",
+            "A:35 ASN",
+            "A:36 PHE",
+            "A:37 ARG",
+            "A:38 ALA",
+            "A:40 SER",
+            "A:41 THR",
+            "A:43 GLU",
+            "A:44 LYS",
+            "A:46 PHE",
+            "A:47 GLY",
+            "A:48 TYR",
+            "A:49 LYS",
+            "A:5 THR",
+            "A:50 GLY",
+            "A:51 SER",
+            "A:52 CYS",
+            "A:53 PHE",
+            "A:54 HIS",
+            "A:55 ARG",
+            "A:56 ILE",
+            "A:57 ILE",
+            "A:58 PRO",
+            "A:59 GLY",
+            "A:6 VAL",
+            "A:60 PHE",
+            "A:61 MET",
+            "A:62 CYS",
+            "A:63 GLN",
+            "A:66 ASP",
+            "A:67 PHE",
+            "A:68 THR",
+            "A:7 PHE",
+            "A:76 LYS",
+            "A:79 TYR",
+            "A:8 PHE",
+            "A:80 GLY",
+            "A:81 GLU",
+            "A:82 LYS",
+            "A:86 GLU",
+            "A:87 ASN",
+            "A:88 PHE",
+            "A:89 ILE",
+            "A:90 LEU",
+            "A:91 LYS",
+            "A:92 HIS",
+            "A:93 THR",
+            "A:95 PRO",
+            "A:96 GLY",
+            "A:97 ILE",
+            "A:98 LEU",
+            "A:99 SER"
+          ],
+          "options": [],
+          "tied": false,
+          "unresolved": [
+            "A:100 MET",
+            "A:111 GLN",
+            "A:116 THR",
+            "A:132 VAL",
+            "A:140 GLU",
+            "A:158 ILE",
+            "A:159 ALA",
+            "A:160 ASP",
+            "A:161 CYS",
+            "A:162 GLY",
+            "A:20 VAL",
+            "A:21 SER",
+            "A:22 PHE",
+            "A:23 GLU",
+            "A:28 LYS",
+            "A:44 LYS",
+            "A:67 PHE",
+            "A:68 THR",
+            "A:93 THR",
+            "A:98 LEU"
+          ]
+        }
+      ],
+      "hold": "incomplete or incompatible alternate groups",
+      "reference": {
+        "correspondences": 91,
+        "hold": "CA coverage",
+        "mappingSHA256": "906efe00499c8c240c8c7f17962f8bd177672996c3ce47573bd467458aad4a53",
+        "observed": [
+          165,
+          163
+        ],
+        "originallyAssessable": false
+      },
+      "source": "8cabb4c72dd1f00bad36a112a24f5700d66ffdaeb2a4b4e92751138e22063453",
+      "variants": []
+    },
+    {
+      "apo": "1SMB",
+      "groups": [
+        {
+          "means": {
+            "A": 0.625,
+            "B": 0.375
+          },
+          "members": [
+            "A:103 HIS",
+            "A:107 MET"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {},
+          "members": [
+            "A:111 ASN",
+            "A:113 LYS",
+            "A:115 MET",
+            "A:134 PHE",
+            "A:30 LYS"
+          ],
+          "options": [],
+          "tied": false,
+          "unresolved": [
+            "A:30 LYS"
+          ]
+        },
+        {
+          "means": {
+            "A": 0.64,
+            "B": 0.36
+          },
+          "members": [
+            "A:121 SER"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.41,
+            "B": 0.59
+          },
+          "members": [
+            "A:123 SER"
+          ],
+          "options": [
+            "B",
+            "A"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.57,
+            "B": 0.43
+          },
+          "members": [
+            "A:142 GLU"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.45999999999999996,
+            "B": 0.54
+          },
+          "members": [
+            "A:37 ARG",
+            "A:41 GLN"
+          ],
+          "options": [
+            "B",
+            "A"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.36,
+            "B": 0.29,
+            "C": 0.35
+          },
+          "members": [
+            "A:48 SER"
+          ],
+          "options": [
+            "A",
+            "C",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.515,
+            "B": 0.485
+          },
+          "members": [
+            "A:54 HIS",
+            "A:59 SER"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        },
+        {
+          "means": {
+            "A": 0.57,
+            "B": 0.43
+          },
+          "members": [
+            "A:78 GLU"
+          ],
+          "options": [
+            "A",
+            "B"
+          ],
+          "tied": false,
+          "unresolved": []
+        }
+      ],
+      "hold": "incomplete or incompatible alternate groups",
+      "reference": {
+        "hold": "residue mismatch",
+        "originallyAssessable": false
+      },
+      "source": "51037664ef85ffd613a938bd0939f5ce859b71132107fd5cb3664ba24531a86b",
+      "variants": []
+    },
+    {
+      "apo": "1UCH",
+      "groups": [],
+      "reference": {
+        "apoNeighbors": [
+          0,
+          5
+        ],
+        "boundNeighbors": [
+          0,
+          6
+        ],
+        "contactResidues": 14,
+        "correspondences": 202,
+        "fitRMSD": 0.672965678237594,
+        "largeFit": false,
+        "localMax": 3.7370330465441546,
+        "localRMS": 1.6217890814036484,
+        "mappingSHA256": "0b815549e44fbbe9902332a58793c105c892a4ff6a32b909ee52f594d5eae3b5",
+        "matchedContacts": 14,
+        "observed": [
+          202,
+          206
+        ],
+        "originallyAssessable": true,
+        "uncertainContactOnly": 0
+      },
+      "source": "1cb554af7225225ebc9ca3c588d05f23c1d7185b04bbd53d263c07d7b30e84da",
+      "variants": [
+        {
+          "hold": "Resolve alternate location , duplicate or occupancy 0 at A ARG 136 CD.",
+          "imported": false,
+          "proposals": [],
+          "states": {},
+          "variant": "original"
+        }
+      ]
+    },
+    {
+      "apo": "8Z3H",
+      "groups": [],
+      "reference": {
+        "apoNeighbors": [
+          0,
+          8
+        ],
+        "boundNeighbors": [
+          0,
+          0
+        ],
+        "contactResidues": 10,
+        "correspondences": 132,
+        "fitRMSD": 0.21241161431527047,
+        "largeFit": false,
+        "localMax": 1.1362977867907567,
+        "localRMS": 0.43801482487617693,
+        "mappingSHA256": "17d2919beb6e7689234a7af8fc98e6265763f200fc24fbf542bb6a2622e44840",
+        "matchedContacts": 10,
+        "observed": [
+          132,
+          132
+        ],
+        "originallyAssessable": true,
+        "uncertainContactOnly": 0
+      },
+      "source": "00f861f5b9dfaa5e94d0400930cd904f434414f9e349639f2c379615ddd596df",
+      "variants": [
+        {
+          "clusters": 1,
+          "evaluation": {
+            "first": {
+              "contains": true,
+              "distance": 2.166027817142705,
+              "hit": true,
+              "rank": 1
+            },
+            "firstApplicable": null,
+            "firstWaterReview": {
+              "contains": true,
+              "distance": 2.166027817142705,
+              "hit": true,
+              "rank": 1
+            },
+            "nearest": {
+              "contains": true,
+              "distance": 2.166027817142705,
+              "hit": true,
+              "rank": 1
+            },
+            "withinSix": [
+              1
+            ]
+          },
+          "imported": true,
+          "model": "00f861f5b9dfaa5e94d0400930cd904f434414f9e349639f2c379615ddd596df",
+          "proposals": [
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.3786435362340779,
+                  "id": "1137",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "467",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                -14,
+                -28,
+                -6
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:467 HOH O"
+              ],
+              "kind": "water",
+              "rank": 1,
+              "side": 18,
+              "waterReview": true
+            }
+          ],
+          "states": {},
+          "variant": "original"
+        }
+      ]
+    },
+    {
+      "apo": "1NM8",
+      "groups": [],
+      "reference": {
+        "apoNeighbors": [
+          0,
+          8
+        ],
+        "boundNeighbors": [
+          0,
+          7
+        ],
+        "contactResidues": 12,
+        "correspondences": 591,
+        "fitRMSD": 0.414399216596797,
+        "largeFit": false,
+        "localMax": 0.732759243990032,
+        "localRMS": 0.3661613650991272,
+        "mappingSHA256": "5c9f79c5e09a2c1950865354ebd8d5bb736d1810faf2e1b32ba8f3d32e323393",
+        "matchedContacts": 12,
+        "observed": [
+          591,
+          591
+        ],
+        "originallyAssessable": true,
+        "uncertainContactOnly": 0
+      },
+      "source": "cdb73bb5efe60cb9a0f6a01c73f7a7129f0aa7b8680e6adc9be7762f5d577a0b",
+      "variants": [
+        {
+          "clusters": 15,
+          "evaluation": {
+            "first": {
+              "contains": false,
+              "distance": 16.78683549280865,
+              "hit": false,
+              "rank": 1
+            },
+            "firstApplicable": {
+              "contains": false,
+              "distance": 19.89812937998514,
+              "hit": false,
+              "rank": 6
+            },
+            "firstWaterReview": {
+              "contains": false,
+              "distance": 16.78683549280865,
+              "hit": false,
+              "rank": 1
+            },
+            "nearest": {
+              "contains": true,
+              "distance": 3.1044525003631747,
+              "hit": true,
+              "rank": 3
+            },
+            "withinSix": [
+              3
+            ]
+          },
+          "imported": true,
+          "model": "cdb73bb5efe60cb9a0f6a01c73f7a7129f0aa7b8680e6adc9be7762f5d577a0b",
+          "proposals": [
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.747218593414074,
+                  "id": "4789",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "691",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                32,
+                16,
+                8
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:691 HOH O"
+              ],
+              "kind": "water",
+              "rank": 1,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.882519904527983,
+                  "id": "4771",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "673",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.751265526989354,
+                  "id": "4835",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "737",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                66,
+                54,
+                10
+              ],
+              "issues": [
+                "2 source atom labels inside 3.25 \u00c5 \u00b7 A:673 HOH O, A:737 HOH O"
+              ],
+              "kind": "water",
+              "rank": 2,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.684514667495783,
+                  "id": "4879",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "781",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 0.6431065230581932,
+                  "id": "4935",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "837",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                46,
+                28,
+                12
+              ],
+              "issues": [
+                "2 source atom labels inside 3.25 \u00c5 \u00b7 A:781 HOH O, A:837 HOH O"
+              ],
+              "kind": "water",
+              "rank": 3,
+              "side": 30,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 3.084730458241045,
+                  "id": "4748",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "650",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.9291312705305637,
+                  "id": "4783",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "685",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.1386738881839857,
+                  "id": "4961",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "863",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.0143033535195225,
+                  "id": "5102",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "1004",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 3.071868161233487,
+                  "id": "5129",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "1031",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                46,
+                20,
+                14
+              ],
+              "issues": [
+                "5 source atom labels inside 3.25 \u00c5 \u00b7 A:1004 HOH O, A:1031 HOH O, A:650 HOH O, A:685 HOH O, A:863 HOH O"
+              ],
+              "kind": "water",
+              "rank": 4,
+              "side": 26,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.9623193615813954,
+                  "id": "4792",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "694",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.5453061185409198,
+                  "id": "4944",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "846",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.7200584292401229,
+                  "id": "4966",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "868",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                52,
+                24,
+                0
+              ],
+              "issues": [
+                "3 source atom labels inside 3.25 \u00c5 \u00b7 A:694 HOH O, A:846 HOH O, A:868 HOH O"
+              ],
+              "kind": "water",
+              "rank": 5,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": true,
+              "blockers": [],
+              "center": [
+                46,
+                8,
+                10
+              ],
+              "issues": [],
+              "kind": "clear",
+              "rank": 6,
+              "side": 16,
+              "waterReview": false
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.322232331184804,
+                  "id": "4750",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "652",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                52,
+                30,
+                30
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:652 HOH O"
+              ],
+              "kind": "water",
+              "rank": 7,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.142056488517518,
+                  "id": "4986",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "888",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 0.9392454418308346,
+                  "id": "5106",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "1008",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                62,
+                20,
+                18
+              ],
+              "issues": [
+                "2 source atom labels inside 3.25 \u00c5 \u00b7 A:1008 HOH O, A:888 HOH O"
+              ],
+              "kind": "water",
+              "rank": 8,
+              "side": 18,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.2545716400429292,
+                  "id": "4990",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "892",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                78,
+                26,
+                20
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:892 HOH O"
+              ],
+              "kind": "water",
+              "rank": 9,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 1.4496696175335944,
+                  "id": "4729",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "631",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                52,
+                8,
+                4
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:631 HOH O"
+              ],
+              "kind": "water",
+              "rank": 10,
+              "side": 22,
+              "waterReview": true
+            },
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 3.077512307042817,
+                  "id": "4740",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "642",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.48403260848162,
+                  "id": "4856",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "758",
+                  "occupancy": 1.0,
+                  "water": true
+                },
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.3877148070906618,
+                  "id": "4873",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "775",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                38,
+                26,
+                4
+              ],
+              "issues": [
+                "3 source atom labels inside 3.25 \u00c5 \u00b7 A:642 HOH O, A:758 HOH O, A:775 HOH O"
+              ],
+              "kind": "water",
+              "rank": 11,
+              "side": 16,
+              "waterReview": true
+            },
+            {
+              "applicable": true,
+              "blockers": [],
+              "center": [
+                26,
+                36,
+                16
+              ],
+              "issues": [],
+              "kind": "clear",
+              "rank": 12,
+              "side": 16,
+              "waterReview": false
+            }
+          ],
+          "states": {},
+          "variant": "original"
+        }
+      ]
+    },
+    {
+      "apo": "1QMT",
+      "groups": [],
+      "reference": {
+        "apoNeighbors": [
+          0,
+          2
+        ],
+        "boundNeighbors": [
+          0,
+          6
+        ],
+        "contactResidues": 6,
+        "correspondences": 134,
+        "fitRMSD": 0.3134596875632996,
+        "largeFit": false,
+        "localMax": 0.43082423794440355,
+        "localRMS": 0.2206775846041001,
+        "mappingSHA256": "bba240e2e8d558418fe5f0b2019a21105c56b6529281b487499528528ff8b228",
+        "matchedContacts": 6,
+        "observed": [
+          134,
+          134
+        ],
+        "originallyAssessable": true,
+        "uncertainContactOnly": 0
+      },
+      "source": "2b0841561770f7f44c121eb99b2f8b9ced6133f82efe0e682df229bc525992fd",
+      "variants": [
+        {
+          "clusters": 1,
+          "evaluation": {
+            "first": {
+              "contains": false,
+              "distance": 21.27845907340679,
+              "hit": false,
+              "rank": 1
+            },
+            "firstApplicable": null,
+            "firstWaterReview": {
+              "contains": false,
+              "distance": 21.27845907340679,
+              "hit": false,
+              "rank": 1
+            },
+            "nearest": {
+              "contains": false,
+              "distance": 21.27845907340679,
+              "hit": false,
+              "rank": 1
+            },
+            "withinSix": []
+          },
+          "imported": true,
+          "model": "2b0841561770f7f44c121eb99b2f8b9ced6133f82efe0e682df229bc525992fd",
+          "proposals": [
+            {
+              "applicable": false,
+              "blockers": [
+                {
+                  "alt": "",
+                  "atom": "O",
+                  "chain": "A",
+                  "component": "HOH",
+                  "distance": 2.982015090505081,
+                  "id": "1118",
+                  "insertion": "",
+                  "label": "B",
+                  "number": "2016",
+                  "occupancy": 1.0,
+                  "water": true
+                }
+              ],
+              "center": [
+                66,
+                20,
+                2
+              ],
+              "issues": [
+                "1 source atom labels inside 3.25 \u00c5 \u00b7 A:2016 HOH O"
+              ],
+              "kind": "water",
+              "rank": 1,
+              "side": 18,
+              "waterReview": true
+            }
+          ],
+          "states": {},
+          "variant": "original"
+        }
+      ]
+    }
+  ],
+  "versions": [
+    "0.7.5",
+    "2.5.5",
+    "1.18.1",
+    "0.8.0",
+    "2026.09.3"
+  ]
+}

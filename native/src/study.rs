@@ -638,45 +638,38 @@ impl App {
                 if ui.add(primary_button(ui,"Open protein file…")).clicked(){self.load_protein();}
                 if ui.button("Open saved study…").clicked(){self.reopen_study();}
                 if self.projects.supports_jump() && ui.button("Use a project pocket…").clicked(){self.jump(41);}
-                if ui.button("Browse local library files").clicked(){
+                if ui.button("Use local library…").clicked(){
                     self.inspector=true;
                     self.jobs.submit(json!({"action":"study_library"}));
                 }
             });
-            ui.add_space(12.);
-            small(ui,"Local Vina · Public or synthetic inputs only");
+
         });
     }
 
     pub fn study_panel(&mut self, ui: &mut Ui) {
         #[cfg(target_os="macos")]
         if self.study.inspection.is_some(){self.inspection_panel(ui);return}
-        ui.heading("Docking study");
         let page = self.study.page;
         let steps = ["Protein", "Ligand", "Site", "Review", "Results"];
-        ui.horizontal_wrapped(|ui| {
-            for (i, s) in steps.iter().enumerate() {
-                let active = i == page;
-                if ui
-                    .add_enabled(
-                        active || (i < page && page < 4 && !self.jobs.busy()),
-                        egui::Button::new(format!("{}  {s}", i + 1))
-                            .selected(active)
-                            .stroke(egui::Stroke::NONE)
-                            .corner_radius(appearance::CONTROL_RADIUS),
-                    )
-                    .clicked()
-                    && !active
-                {
-                    self.leave_chain_preview();
-                    #[cfg(target_os="macos")]
-                    self.study.clear_site_marker();
-                    self.study.page = i;
-                    self.study.invalidate();
-                    self.study.box_visible = i == 2;
-                }
+        let busy = self.jobs.busy();
+        let panes = steps.iter().enumerate().map(|(i, name)| {
+            let blocked = if i == page {None} else if busy {Some("Wait for the active task")}
+                else if page == 4 {Some("Start a new study to change inputs")}
+                else if i > page {Some("Complete the current step first")} else {None};
+            appearance::Pane::new(i,name,"Return to this step and clear previous review").unavailable(blocked)
+        }).collect::<Vec<_>>();
+        let caption = format!("Step {} of 5",page+1);
+        if let Some(i) = appearance::views(ui, "setup-step", &caption, page, &panes) {
+            if i < page && page < 4 && !busy {
+                self.leave_chain_preview();
+                #[cfg(target_os="macos")]
+                self.study.clear_site_marker();
+                self.study.page = i;
+                self.study.invalidate();
+                self.study.box_visible = i == 2;
             }
-        });
+        }
         if self.jobs.busy() {
             ui.horizontal_wrapped(|ui| {
                 ui.spinner();
@@ -722,6 +715,14 @@ impl App {
     }
 
     fn protein_page(&mut self, ui: &mut Ui) {
+        if self.study.coordinates.is_empty() && self.study.entries.is_null() {
+            ui.strong("Start with a protein");
+            ui.label("Use a local file or choose a structure from your library.");
+            if ui.button("Open Structure Library…").clicked() {
+                self.jobs.status = self.library.open(&self.jobs);
+            }
+            return;
+        }
         ui.strong("Protein model");
         #[cfg(target_os="macos")]
         if !self.study.coordinates.is_empty(){
@@ -788,7 +789,7 @@ impl App {
             }
         }
         if self.custom.is_none() {
-            small(ui,"Save a protein in Structure Library, then refresh.");
+            if list(&self.study.entries["entries"]).is_empty() { small(ui,"No local models. Save a protein in Structure Library, then refresh."); }
             return;
         }
         ui.strong(&self.study.filename);
@@ -828,7 +829,11 @@ impl App {
                 Err(e) => app.study.error = e,
             });
         }
-        ui.label(&self.study.prepared);
+        if self.study.receptor.is_empty() {
+            ui.label("Prepare a rigid receptor or open a reviewed PDBQT to continue.");
+        } else {
+            ui.label(&self.study.prepared);
+        }
         if ui
             .add_enabled(
                 !self.study.receptor.is_empty() && self.study.error.is_empty(),
@@ -911,7 +916,8 @@ impl App {
             #[cfg(target_os="macos")]
             w.start_controls(ui, &mut self.jobs);
         }
-        small(ui,"Docking uses a fresh conformer of this record.");
+        if w.ligand.trim().is_empty() { ui.label("Select a ligand record to continue."); }
+        else { small(ui,"Docking uses a fresh conformer of this record."); }
         if ui
             .add_enabled(
                 !w.ligand.trim().is_empty() && w.error.is_empty(),
@@ -925,12 +931,18 @@ impl App {
     }
 
     fn box_page(&mut self, ui: &mut Ui) {
-        ui.strong("Search region");
+        ui.horizontal_wrapped(|ui| {
+            ui.strong("Find region");
+            let help=ui.button("Site guide");
+            if help.clicked() {self.task_help(Some(help.id));}
+        });
         #[cfg(target_os="macos")]
         self.remembered_site(ui);
         #[cfg(target_os="macos")]
         self.void_panel(ui);
-        self.guided_sites(ui);
+        // Searches narrow the preview only. A chain choice never changes the receptor.
+        egui::CollapsingHeader::new("Subunit or chain")
+            .default_open(!self.study.subunit_query.is_empty()).show(ui,|ui|self.guided_sites(ui));
         self.site_controls(ui);
         ui.collapsing("Component suggestions",|ui|self.suggest_sites(ui));
         if self.study.chain_preview().is_some() {
@@ -980,6 +992,11 @@ impl App {
         #[cfg(target_os="macos")]
         let valid_box=self.applied_void(ui) && valid_box;
         let allowed = !adduct && (self.study.protocol.reference.is_empty()||self.study.protocol.same_frame);
+        if !self.study.protocol.reference.is_empty() && !self.study.protocol.same_frame {
+            ui.label("Verify the reference uses the receptor coordinate frame.");
+        } else if !valid_box {
+            ui.label("Resolve the box or site hold before review.");
+        }
         if ui
             .add_enabled(allowed && valid_box && !changed && !resized,primary_button(ui, "Check inputs and review"))
             .clicked()
@@ -1022,6 +1039,9 @@ impl App {
                 .err().unwrap_or_else(||"Use Protein to load another state with its own reviewed PDBQT.".to_string());
             w.approved=false;w.site_confirmed=false;
         }
+        if !r["review"].is_string() { ui.label("Review inputs again before running."); }
+        else if !w.site_confirmed { ui.label("Verify the site and box to continue."); }
+        else if !w.approved { ui.label("Authorize the listed searches to enable docking."); }
         if ui
             .add_enabled(
                 w.approved && w.site_confirmed && r["review"].is_string(),

@@ -493,11 +493,11 @@ impl Step {
                     "Scale",
                     false,
                 );
-                let ready = self
+                let reference_valid = self
                     .row(self.reference)
                     .and_then(|r| positive(&r.ratio))
-                    .is_some()
-                    && self.rows.iter().any(|r| {
+                    .is_some();
+                let ready = reference_valid && self.rows.iter().any(|r| {
                         r.role == Role::Reactant && r.eq.is_empty() && positive(&r.ratio).is_some()
                     });
                 if ui
@@ -507,6 +507,12 @@ impl Step {
                     .clicked()
                 {
                     self.fill();
+                }
+                if !ready && self.rows.len()>1 {
+                    if !reference_valid { small(ui, "Choose a reference with a coefficient."); }
+                    else if self.rows.iter().any(|r|r.role==Role::Reactant && r.eq.is_empty()) {
+                        small(ui, "Enter coefficients for blank reactant equivalents.");
+                    }
                 }
             }
             if ui

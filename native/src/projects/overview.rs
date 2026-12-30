@@ -9,6 +9,8 @@ pub(super) struct Desk {
 }
 
 impl Desk {
+    pub(super) fn reference(&self) -> &str { &self.reference }
+
     fn selection(&self, p: &J, id: &str) -> J {
         json!({"project":p["id"],"rev":p["rev"],"states":[id,self.partner],"reference":self.reference})
     }

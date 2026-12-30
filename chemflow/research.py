@@ -475,6 +475,28 @@ def result_inventory(results):
              type(row[k]) is (bool if k == "imported" else str)} for row in results]
 
 
+def assay_reference(assays, job):
+    """An explicit empty choice omits SAR. Older requests can infer one unique observation."""
+    ref = job.get("reference")
+    if "reference" not in job:
+        matches = [a["id"] for a in assays if a["row"]["state"] == job["state"]]
+        ref = matches[0] if len(matches) == 1 else ""
+    if ref:
+        check(sum(a["id"] == ref for a in assays) == 1, "Choose one valid reference observation.")
+    return ref
+
+
+def export_context(report):
+    """Derive the export identity from the report that was actually rendered."""
+    context = {key: report[key] for key in ("id", "revision", "selected")}
+    if "scenario" in report:
+        context["scenario"] = report["scenario"]
+    if "sar" in report:
+        context["sar"] = {key: report["sar"][key] for key in
+                          ("reference", "descriptor", "counter", "counterConstruct")}
+    return context
+
+
 def analyze(p, job, verify_bbb=None):
     from .projects import by_id
     from rdkit import Chem, rdBase
@@ -500,8 +522,9 @@ def analyze(p, job, verify_bbb=None):
                   "canonical","properties","binding","warnings")} for s in p["states"]], results=result_inventory(p["results"]))
     if job.get("scenario"):
         report["scenario"] = scenario(job["scenario"])
-    if p["assays"]:
-        sar = series(p, job.get("reference") or p["assays"][0]["id"], job.get("descriptor","clogp"), job.get("counter",""), graphs, job.get("counterConstruct",""),parents)
+    ref = assay_reference(p["assays"], job)
+    if ref:
+        sar = series(p, ref, job.get("descriptor","clogp"), job.get("counter",""), graphs, job.get("counterConstruct",""),parents)
         structures(sar, mols)
         report["sar"] = sar
     hints = relationships(mols, selected["id"])
@@ -575,6 +598,8 @@ def html(report):
                  "figure,tr{break-inside:avoid}p{line-height:1.5}h2{margin-top:1.6em}</style>")
     parts.append("<p>Registry revision "+display(report["revision"])+" · Focus "+display(report["name"])+
                  " · RDKit "+display(report["rdkit"])+"</p>")
+    if report.get("observations") and "sar" not in report:
+        parts.append("<p>SAR omitted. Choose a reference observation to compare activity.</p>")
     if "sar" in report:
         sar=report["sar"]
         rows=sar["rows"]

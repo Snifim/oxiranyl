@@ -350,6 +350,7 @@ function closeView(){
 }
 function showTone(){
  $("customTone").hidden=$("color").selectedIndex!==3;
+ $("resetTone").hidden=$("color").selectedIndex===0;
  $("toneLabel").textContent=["Cartoon","Carbon","Surface"][$("style").selectedIndex];
  $("colorCode").value=$("customColor").value.toUpperCase();
  $("colorCode").removeAttribute("aria-invalid");
@@ -523,6 +524,7 @@ async function init(){
  $("shot").onclick=()=>download(viewer.pngURI(),"oxiranyl.png");
  $("level").onchange=draw;
  $("style").onchange=$("color").onchange=$("customColor").onchange=()=>{showTone();draw()};
+ $("resetTone").onclick=()=>{$("color").selectedIndex=0;showTone();draw()};
  $("colorCode").onchange=applyTone;
  $("colorCode").onkeydown=e=>{
   if(e.key==="Escape"){e.preventDefault();e.stopPropagation();showTone()}

@@ -167,12 +167,46 @@ fn tool(ui: &mut Ui, name: &str, tip: &str) -> bool {
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .clicked()
 }
+fn task_shortcut(ctx: &Context, blocked: bool) -> Option<Key> {
+    if blocked || ctx.memory(|m| m.any_popup_open()) { return None; }
+    let typing = ctx.wants_keyboard_input();
+    ctx.input_mut(|i| {
+        if i.consume_key(egui::Modifiers::NONE, Key::F1) {
+            Some(Key::F1)
+        } else if !typing && !i.modifiers.shift && i.consume_key(egui::Modifiers::COMMAND, Key::E) {
+            Some(Key::E)
+        } else {
+            None
+        }
+    })
+}
+
+#[test]
+fn modals_keep_their_focus_and_shift_export_stays_distinct() {
+    use egui::{Event, Modifiers, RawInput};
+    for (key, modifiers) in [(Key::E, Modifiers::COMMAND), (Key::F1, Modifiers::NONE),
+        (Key::E, Modifiers::COMMAND | Modifiers::SHIFT)] {
+        for blocked in [true, false] {
+            let raw = RawInput {
+                modifiers,
+                events: vec![Event::Key {key, physical_key:None, pressed:true, repeat:false, modifiers}],
+                ..Default::default()
+            };
+            let mut pressed = None;
+            let _ = Context::default().run(raw, |ctx| {
+                pressed = task_shortcut(ctx, blocked);
+            });
+            assert_eq!(pressed, (!blocked && !modifiers.shift).then_some(key));
+        }
+    }
+}
+
 impl App {
     pub(crate) fn binding_page(&self) -> bool {
         self.tab == 0 && if self.system == 4 { self.study.labels } else { self.pocket.active }
     }
-    fn inspector_page(&self) -> bool {
-        matches!(self.tab, 0 | 1 | 4 | 5)
+    pub(crate) fn inspector_page(&self) -> bool {
+        matches!(self.tab, 0 | 1 | 5)
     }
     fn sidebar_visible(&self, ctx: &Context) -> bool {
         self.sidebar
@@ -205,6 +239,9 @@ impl App {
                 self.inspector = !self.inspector;
                 self.shell.right.dismiss();
             }
+            10 if self.export_preview.is_some() && !self.shell.presenting => {
+                self.jobs.status = "Finish the export preview before presenting.".into();
+            }
             10 if self.has_model() || self.shell.presenting => {
                 if !self.shell.presenting {
                     self.shell.was_full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
@@ -234,15 +271,14 @@ impl App {
         ctx.request_repaint();
     }
     pub fn shortcuts(&mut self, ctx: &Context) {
-        if !ctx.wants_keyboard_input()
-            && !self.shell.palette
-            && !self.guide
-            && !self.studies_open
-            && self.export_preview.is_none()
-            && !dialogs::pending()
-            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::E))
-        {
-            self.destination(navigation::EXPORT.id);
+        let blocked = self.shell.presenting || self.shell.palette || self.studies_open
+            || self.guide || self.shell.info || self.export_preview.is_some() || dialogs::pending();
+        if let Some(key) = task_shortcut(ctx, blocked) {
+            match key {
+                Key::F1 => self.task_help(ctx.memory(|m| m.focused())),
+                Key::E => self.destination(navigation::EXPORT.id),
+                _ => unreachable!(),
+            }
         }
         #[cfg(not(target_os = "macos"))]
         for (i, k) in [Key::K, Key::Num1, Key::Num2, Key::P, Key::E, Key::J]
@@ -259,6 +295,11 @@ impl App {
             && !ctx.memory(|m| m.any_popup_open())
             && ctx.input(|i| i.key_pressed(Key::Escape))
         {
+            if self.guide {
+                self.guide = false;
+                self.guide_query.clear();
+                return;
+            }
             if self.shell.presenting {
                 self.command(ctx, 10);
             }
@@ -376,7 +417,7 @@ impl App {
                     }
                     let compact = ui.available_width()<510.;
                     let page = if self.binding_page() {
-                        "Binding Analysis"
+                        "Docking · Contacts"
                     } else {
                         TABS[self.tab]
                     };
@@ -400,6 +441,10 @@ impl App {
                             )
                         {
                             self.command(ctx, 9);
+                        }
+                        if ui.available_width() > 160. {
+                            let help = ui.button("Help").on_hover_text("Guide for this task · F1");
+                            if help.clicked() { self.task_help(Some(help.id)); }
                         }
                         if tool(ui, "info.circle", "View controls and renderer details") {
                             self.command(ctx, 14);

@@ -70,7 +70,7 @@ const save = () => panel.children.find(x=>x.text==="Save changes").click();
   const fields = {
     style:{selectedIndex:1}, color:{selectedIndex:3}, customColor:{value:"#398a82"},
     colorCode:{value:"#gg1100",setAttribute(){},removeAttribute(){}}, codeError:{}, toneLabel:{},
-    customTone:{}, chains:{querySelectorAll:()=>[{value:"B"}],querySelector:()=>true},
+    customTone:{}, resetTone:{}, chains:{querySelectorAll:()=>[{value:"B"}],querySelector:()=>true},
   };
   const calls=[];
   const page = {
@@ -86,6 +86,7 @@ const save = () => panel.children.find(x=>x.text==="Save changes").click();
   fields.colorCode.value="000000";page.applyTone();
   assert.equal(fields.codeError.hidden,true);
   assert.equal(fields.toneLabel.textContent,"Carbon");
+  assert.equal(fields.resetTone.hidden,false);
   assert.equal(calls.at(-2)[1].stick.colorscheme,"Jmol");
   assert.equal(calls.at(-1)[0].chain.join(""),"B");
   assert.equal(calls.at(-1)[0].elem,"C");
@@ -99,6 +100,7 @@ const save = () => panel.children.find(x=>x.text==="Save changes").click();
   assert.equal(calls.at(-1)[1].opacity,.87);
   fields.color.selectedIndex=0;page.showTone();page.draw();
   assert.equal(fields.customTone.hidden,true);
+  assert.equal(fields.resetTone.hidden,true);
   assert.equal(calls.at(-1)[1].colorscheme,"chain");
   assert.equal(calls.at(-1)[1].color,undefined);
   console.log("Structure Library swatch, hex validation, layer scope and reset passed.");

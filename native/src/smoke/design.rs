@@ -61,12 +61,16 @@ impl App {
                 name,
                 "compare" | "binding" | "geometry" | "regions" | "conditions" | "focus" | "overlay" | "motion-original" | "motion-centered" | "motion-fit" | "atom-vectors" | "atom-axis" | "docking"
             );
+            if name == "binding" && flag("--analysis-off") {
+                self.shell.layout.expanded = false;
+            }
             self.shell.layout.compact = flag("--small-window") && name != "docking";
             self.system = if name == "new-study" { 4 } else { 2 };
             self.pocket.active = name == "binding";
             self.studies_open = name == "studies";
             self.guide = name == "guide";
             self.motion.page = c.step.saturating_sub(10).min(5);
+            if name == "simulate" { self.motion.amber = true; }
             if name == "docking" {
                 self.v.style = 3;
                 if flag("--custom-colors") {
@@ -83,7 +87,7 @@ impl App {
                     egui::Theme::Dark
                 });
                 let compact = flag("--small-window");
-                ctx.set_zoom_factor(if compact { 1.15 } else { 1. });
+                ctx.set_zoom_factor(if compact ^ flag("--alternate-scale") { 1.15 } else { 1. });
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(if compact {
                     egui::vec2(980., 660.)
                 } else {
@@ -189,10 +193,19 @@ impl App {
                 image.size,
                 ctx.pixels_per_point()
             );
+            if name == "binding" {
+                let rect = self.v.rect.expect("Contacts viewer was not drawn");
+                let fraction = rect.height() / ctx.screen_rect().height();
+                println!("Contacts viewport {:.1} × {:.1} pt, {:.2}% of height, analysis {}",
+                    rect.width(), rect.height(), fraction * 100., self.shell.layout.expanded);
+                if flag("--small-window") && flag("--custom-colors") {
+                    assert!(fraction >= 0.5, "Compact Contacts needs half the window height");
+                }
+            }
             c.step += 1;
             c.pending = false;
             c.frames = 0;
-            if c.step == if saved { PAGES.len() } else { 19 } {
+            if c.step == if flag("--viewer-only") { 2 } else if saved { PAGES.len() } else { 19 } {
                 self.capture = None;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }

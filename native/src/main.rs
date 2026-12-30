@@ -173,6 +173,8 @@ struct App {
     guide: bool,
     preserved_motion: Option<Box<dynamics::Motion>>,
     guide_query: String,
+    guide_return: Option<egui::Id>,
+    guide_fresh: bool,
     guide_examples: bool,
     draft: usize,
     compare_parent: bool,
@@ -261,6 +263,8 @@ impl App {
             guide: false,
             preserved_motion: None,
             guide_query:String::new(),
+            guide_return:None,
+            guide_fresh:false,
             guide_examples:false,
             draft: 0,
             compare_parent: false,
@@ -998,37 +1002,38 @@ impl App {
                                     0 => self.dock_controls(ui),
                                     1 => self.workspace(ui),
                                     5 => self.bbb_inspector(ui),
-                                    _ => {
-                                        let kind = "sar";
-                                        ui.collapsing("Optional regression", |ui| self.jobs.form(ui, kind));
-                                        if self.jobs.predictions[kind]["action"] == kind {
-                                            export(
-                                                ui,
-                                                &self.jobs.predictions[kind],
-                                                "result.json",
-                                                &mut self.jobs.status,
-                                            );
-                                            let r=&self.jobs.predictions[kind];
-                                            for split in ["development","holdout"]{
-                                                if let Some(groups)=r[split]["bySeries"].as_object(){
-                                                    ui.strong(format!("{split} · {} series",groups.len()));
-                                                    if groups.len()<3 || r[split]["coveragePass"]!=true{
-                                                        ui.label("Descriptive only · Require ≥80% in each of at least three scheduled series.");
-                                                    }
-                                                    for (name,g) in groups{
-                                                        let mae=g["mae"].as_f64().map_or_else(||"—".into(),|v|format!("{v:.3}"));
-                                                        ui.label(format!("{name} · {} of {} called · {} deferred · MAE {mae} on calls",g["called"],g["n"],g["abstained"]));
-                                                    }
-                                                }
-                                            }
-                                            report(ui, r);
-                                        }
-
-                                    }
+                                    _ => {},
                                 }
                             });
                         });
     }
+    fn sar_regression(&mut self, ui: &mut Ui) {
+        let kind = "sar";
+        ui.collapsing("Optional regression", |ui| self.jobs.form(ui, kind));
+        if self.jobs.predictions[kind]["action"] == kind {
+            export(
+                ui,
+                &self.jobs.predictions[kind],
+                "result.json",
+                &mut self.jobs.status,
+            );
+            let r=&self.jobs.predictions[kind];
+            for split in ["development","holdout"]{
+                if let Some(groups)=r[split]["bySeries"].as_object(){
+                    ui.strong(format!("{split} · {} series",groups.len()));
+                    if groups.len()<3 || r[split]["coveragePass"]!=true{
+                        ui.label("Descriptive only · Require ≥80% in each of at least three scheduled series.");
+                    }
+                    for (name,g) in groups{
+                        let mae=g["mae"].as_f64().map_or_else(||"—".into(),|v|format!("{v:.3}"));
+                        ui.label(format!("{name} · {} of {} called · {} deferred · MAE {mae} on calls",g["called"],g["n"],g["abstained"]));
+                    }
+                }
+            }
+            report(ui, r);
+        }
+    }
+
     fn probe_slice(&mut self,ui:&mut Ui) {
         if self.jobs.grid.len() != 55 * 55 * 55 {
             ui.label("Select a probe to load its verified local map.");
@@ -1212,8 +1217,10 @@ impl App {
         self.v.stack.activate(overlays::Frame::key(self.system,self.site,&self.jobs.custom));
         if m.xyz.is_empty() || self.shell.presenting {self.v.stack.comparison.clear();}
         if !self.shell.presenting && !m.xyz.is_empty(){
+            let compact = ui.available_width() < 760. || ui.available_height() < 450.;
             ui.horizontal_wrapped(|ui|{
-                if self.system!=4 && self.pocket.active && !self.pocket.residues_hidden() {
+                if compact { ui.spacing_mut().item_spacing.x = 5.; }
+                if self.binding_page() && !self.pocket.residues_hidden() && !self.inspector {
                     self.pocket.measure_picker(ui);
                 }
                 if matches!(self.system,0|1|2) || self.system==4&&self.study.page==4&&!preview {
@@ -1231,6 +1238,7 @@ impl App {
                     _ => format!("{} · pose {}",self.jobs.custom["formula"].as_str().unwrap_or("Study"),self.pose+1),
                 };
                 if !preview && matches!(self.system,2|4) && jobs::extended_reader() {
+                    let mut actions=|ui: &mut Ui| {
                     if self.system==2 || self.jobs.custom["poses"][self.pose]["rank"].is_number() {
                         let ready = !self.jobs.busy() && self.motion.solvent.available() && !self.motion.refine.in_progress();
                         self.motion.solvent.dock_buttons(ui,ready,self.system,self.trial,self.pose,&self.jobs.custom);
@@ -1256,6 +1264,12 @@ impl App {
                                 Err(e)=>self.jobs.status=e,
                             }
                         }
+                    }
+                    };
+                    if compact {
+                        ui.menu_button("Actions", |ui| { ui.set_max_width(265.); actions(ui); });
+                    } else {
+                        actions(ui);
                     }
                 }
                 if !m.stretch.is_empty() {
@@ -1425,7 +1439,7 @@ impl App {
                 ui.spinner();
                 ui.label("Calculating offline…");
             } else {
-                small(ui,"Choose Calculate properties for RDKit descriptors and offline reference matches.");
+                small(ui,"RDKit descriptors and offline reference matches");
             }
             return;
         }
@@ -1539,7 +1553,7 @@ fn study_heading(ui: &mut Ui, selected: &mut usize, ready: bool, display_font: b
         ),
         _ => (
             "New study",
-            "Public or synthetic inputs   ·   Results stay separate from benchmarks",
+            "Public or synthetic inputs only   ·   Separate from benchmarks",
         ),
     };
     let title = |ui: &mut Ui| {
@@ -1561,7 +1575,7 @@ fn study_heading(ui: &mut Ui, selected: &mut usize, ready: bool, display_font: b
         }
     };
     let width = ui.available_width();
-    if width < 835. {
+    if width < 745. {
         ui.vertical(title);
         ui.horizontal_wrapped(&mut controls);
     } else {
@@ -1709,18 +1723,22 @@ impl eframe::App for App {
         if !dialogs::pending() { self.shortcuts(ctx); }
         self.receive_picture(ctx);
         let canvas = ctx.style().visuals.panel_fill;
+        let guide_context = if self.binding_page() {10}
+            else if self.tab == 0 && self.system == 4 && self.study.page < 4 && self.study.page != 2 {11}
+            else if self.tab == 0 && self.docking_ready() {10}
+            else {self.tab};
         if let Some(example) = guide::show(
             ctx,
             &mut self.guide,
             &mut self.guide_query,
             std::mem::take(&mut self.guide_examples),
-            if self.tab == 0 && self.pocket.active {
-                10
-            } else {
-                self.tab
-            },
+            guide_context,
+            std::mem::take(&mut self.guide_fresh),
         ) {
             self.open_example(example);
+        }
+        if !self.guide {
+            if let Some(id) = self.guide_return.take() { ctx.memory_mut(|m| m.request_focus(id)); }
         }
         if !self.shell.presenting && !self.jobs.status.is_empty() {
         egui::TopBottomPanel::bottom("status")
@@ -1729,12 +1747,16 @@ impl eframe::App for App {
                 ui.horizontal_wrapped(|ui| {
                     if self.jobs.busy(){ui.spinner();}
                     ui.label(&self.jobs.status);
+                    if self.tab != 7 && self.jobs.status.contains("Settings → Local tools")
+                        && ui.button("Open Settings").clicked() {
+                        self.destination(navigation::COMPUTE.id);
+                    }
                     if !self.jobs.busy() && ui.small_button("Dismiss").clicked(){self.jobs.status.clear();}
                 });
             });
         }
         if !self.shell.presenting {self.header(ctx);}
-        if !self.shell.presenting && self.inspector && matches!(self.tab, 0 | 1 | 4 | 5) {
+        if !self.shell.presenting && self.inspector && self.inspector_page() {
             let limit = (ctx.screen_rect().width() * 0.43).clamp(285., 540.);
             egui::SidePanel::right("inspector")
                 .resizable(false)
@@ -1795,25 +1817,16 @@ impl eframe::App for App {
                                 4 if self.study.page==4=>list(&self.jobs.custom["poses"]),
                                 _=>&[]
                             };
-                            if !poses.is_empty(){
-                                self.shell.layout.show(ui,"scores",|ui|{
-                                    ui.strong("Vina score · kcal/mol");
-                                    if let Some(values)=poses.iter().map(|p|p["score"].as_f64()).collect::<Option<Vec<_>>>(){
-                                        let mut t=chart::Trace::new("Vina · kcal/mol",&values);
-                                        let labels=poses.iter().enumerate().map(|(i,item)|{
-                                            let rank=item["rank"].as_u64().unwrap_or((i+1) as u64);
-                                            match self.system {
-                                                0=>format!("Seed {}",item["seed"]),
-                                                2=>format!("Run {} · Pose {rank}",self.trial+1),
-                                                _ if item["run"].is_number()=>format!("Run {} · Pose {rank}",item["run"]),
-                                                _=>format!("Pose {rank}"),
-                                            }
-                                        }).collect::<Vec<_>>();
-                                        t.labels=Some(&labels);
-                                        t.dots=true;t.focus=Some(self.pose);t.interactive=true;t.height=(ui.available_height()-4.).max(66.);
-                                        if let Some(idx)=t.show(ui){self.pose=idx;}
-                                    }else{small(ui,"Scores unavailable for this view.");}
-                                });
+                            if !poses.is_empty() {
+                                if analysis_panel::compact_scores(ui.available_height(), ui.available_width()) {
+                                    analysis_panel::score_picker(ui, poses, self.system, self.trial, &mut self.pose);
+                                } else {
+                                    self.shell.layout.show(ui,"scores",|ui|{
+                                        ui.strong("Vina score · kcal/mol");
+                                        let height = (ui.available_height()-4.).max(66.);
+                                        analysis_panel::score_plot(ui, poses, self.system, self.trial, &mut self.pose, height);
+                                    });
+                                }
                             }
                         }
                         self.scene(ui);
@@ -1836,8 +1849,9 @@ impl eframe::App for App {
                                         if ui.button("Measurements").clicked() { self.jump(43); }
                                         if ui.button("Research overview").clicked() { self.jump(58); }
                                     }
-                                    ui.weak("Published examples below");
                                 });
+                                self.sar_regression(ui);
+                                ui.separator();
                                 lab::assays(ui, false, &self.d.sar)
                             },
                             5 => self.bbb_page(ui),

@@ -19,6 +19,7 @@ const DESCRIPTORS: [(&str, &str); 7] = [
 #[derive(Default)]
 pub(super) struct Analysis {
     reference: String,
+    require_choice: bool,
     descriptor: usize,
     counter: String,
     counter_construct: String,
@@ -214,11 +215,78 @@ fn chart(
 }
 
 impl Analysis {
-    pub(super) fn reference_id(&self) -> String {
-        self.reference.clone()
+    fn observation<'a>(assays: &'a [J], id: &str) -> Option<&'a J> {
+        let mut rows = assays.iter().filter(|a| !id.is_empty() && a["id"] == id);
+        let row = rows.next()?;
+        rows.next().is_none().then_some(row)
     }
-    pub(super) fn restore_reference(&mut self, id: String) {
-        self.reference = id;
+
+    pub(super) fn focus_reference(&mut self, assays: &[J], state: &str, explicit: &str) {
+        let next = if explicit.is_empty() {
+            let mut rows = assays.iter().filter(|a| a["row"]["state"] == state);
+            let sole = rows.next().filter(|_| rows.next().is_none());
+            sole.map_or("", |a| val(&a["id"]))
+        } else {
+            explicit
+        };
+        let id = if Self::observation(assays, next).is_some() { next } else { "" };
+        self.require_choice = id.is_empty();
+        if self.reference != id || self.require_choice {
+            self.accept(J::Null);
+            self.counter.clear();
+            self.counter_construct.clear();
+            self.reference = id.to_owned();
+        }
+    }
+
+    pub(super) fn matches_reply(&self, p: &J, state: &str, r: &J) -> bool {
+        let req = &r["submittedDraft"];
+        let a = &r["analysis"];
+        let sar = &a["sar"];
+        let scenario = &a["scenario"];
+        let reference = &self.reference;
+        if r["op"] == "report" {
+            // Only export a comparison that still agrees with the one on screen.
+            if r["current"]["id"] != p["id"] || r["current"]["rev"] != p["rev"]
+                || r["download"].as_str().is_none_or(str::is_empty)
+                || ["id","revision","selected","scenario"].iter().any(|k| a[*k] != self.report[*k])
+                || ["reference","descriptor","counter","counterConstruct"].iter()
+                    .any(|k| sar[*k] != self.report["sar"][*k])
+            {
+                return false;
+            }
+        }
+        let scenario_matches = if req["scenario"].is_null() {
+            scenario.is_null()
+        } else {
+            self.confirmed && req["scenario"] == self.scenario && scenario.is_object()
+                && ["mode", "source"].iter().all(|k| scenario[*k] == self.scenario[*k])
+                && ["ph","pka","logp","span"].iter().all(|k| {
+                    let output = if *k == "ph" { &scenario["point"]["ph"] } else { &scenario[*k] };
+                    let input = val(&self.scenario[*k]).trim().parse::<f64>();
+                    input.is_ok_and(|v| v.is_finite() && output.as_f64().is_some_and(|x|
+                        (v-x).abs() <= f64::EPSILON * v.abs().max(1.) * 2.))
+                })
+        };
+        req["op"] == r["op"] && req["project"].is_string() && req["rev"].is_number()
+            && req["project"] == p["id"] && req["rev"] == p["rev"]
+            && req["state"] == state && req["reference"] == *reference
+            && req["descriptor"] == DESCRIPTORS[self.descriptor].0
+            && req["counter"] == self.counter && req["counterConstruct"] == self.counter_construct
+            && scenario_matches && a["id"] == p["id"] && a["revision"] == p["rev"]
+            && a["selected"] == state
+            && if reference.is_empty() {
+                sar.is_null()
+            } else {
+                Self::observation(list(&p["assays"]), reference).is_some()
+                    && ["reference","descriptor","counter","counterConstruct"]
+                        .iter().all(|k| sar[*k] == req[*k])
+            }
+    }
+
+    #[cfg(test)]
+    pub(super) fn reference_id(&self) -> &str {
+        &self.reference
     }
     #[cfg(test)]
     pub(super) fn empty(&self) -> bool {
@@ -262,8 +330,9 @@ impl Analysis {
             5 => {
                 ui.strong("Structure–activity series");
                 if assays.is_empty() { return; }
-                if !assays.iter().any(|a| a["id"] == self.reference) {
-                    self.reference = val(&assays[0]["id"]).to_string();
+                if !self.require_choice && Self::observation(assays, &self.reference).is_none() {
+                    // Missing or stale explicit IDs require a deliberate choice.
+                    self.focus_reference(assays, val(&s["id"]), &self.reference.clone());
                 }
                 let desc = |a: &J| {
                     let r = &a["row"];
@@ -271,10 +340,9 @@ impl Analysis {
                         .map_or("State",|s|val(&s["name"]));
                     format!("{} · {} · {}",name,val(&r["target"]),val(&r["endpoint"]))
                 };
-                let a = assays
-                    .iter()
-                    .find(|a| a["id"] == self.reference)
-                    .unwrap_or(&assays[0]);
+                let selected_text = Self::observation(assays, &self.reference)
+                    .map(|a| format!("{} · {}", desc(a), short(&a["id"])))
+                    .unwrap_or_else(|| "Choose a reference…".into());
                 let before = (
                     self.reference.clone(),
                     self.descriptor,
@@ -284,7 +352,7 @@ impl Analysis {
                 ui.label("Reference observation");
                 egui::ComboBox::from_id_salt("assay")
                     .width(ui.available_width().min(510.))
-                    .selected_text(format!("#{} · {}",assays.iter().position(|entry|entry["id"]==a["id"]).unwrap_or_default()+1,desc(a)))
+                    .selected_text(selected_text)
                     .show_ui(ui, |ui| {
                         for (i, b) in assays.iter().enumerate() {
                             ui.selectable_value(
@@ -292,17 +360,28 @@ impl Analysis {
                                 val(&b["id"]).to_string(),
                                 format!("#{} · {}", i + 1, desc(b)),
                             );
-                            ui.weak(format!("{} · {}",val(&b["row"]["construct"]),val(&b["row"]["source"])));
+                            ui.weak(format!("{} · {} · {} · {}",val(&b["row"]["construct"]),val(&b["row"]["conditions"]),val(&b["row"]["source"]),short(&b["id"])));
                         }
                     });
                 if before.0 != self.reference {
+                    self.require_choice = false;
                     self.counter.clear();
                     self.counter_construct.clear();
                 }
-                let a = assays
-                    .iter()
-                    .find(|a| a["id"] == self.reference)
-                    .unwrap_or(a);
+                let Some(a) = Self::observation(assays, &self.reference) else {
+                    self.accept(J::Null);
+                    if assays.iter().any(|a| a["row"]["state"] == s["id"]) {
+                        ui.label("Choose one observation to fix the assay conditions.");
+                    } else {
+                        ui.label("No observations for this state. Choose another reference or add a measurement.");
+                        if ui.button("Open measurements").clicked() { *job = json!({"measurements":true}); }
+                    }
+                    return;
+                };
+                if a["row"]["state"] != s["id"] {
+                    ui.strong("Reference belongs to another state");
+                    ui.label(desc(a));
+                }
                 ui.collapsing("Record identifiers", |ui| {
                     ui.label(format!("Observation {}   ·   State {}",val(&a["id"]),val(&a["row"]["state"])));
                 });
@@ -428,6 +507,16 @@ impl Analysis {
                     .clicked()
                 {
                     *job = json!({"op":"bbb","state":s["id"]});
+                }
+            }
+        }
+        if page != 5 {
+            if let Some(anchor) = Self::observation(assays, &self.reference) {
+                if anchor["row"]["state"] != s["id"] {
+                    let state = list(&p["states"]).iter().find(|row|row["id"] == anchor["row"]["state"]);
+                    ui.label(format!("SAR reference from another state · {} · {} · {}",
+                        state.map_or("Unknown", |row| val(&row["name"])),
+                        val(&anchor["row"]["target"]), short(&anchor["id"])));
                 }
             }
         }

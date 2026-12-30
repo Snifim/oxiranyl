@@ -34,7 +34,7 @@ fn aliases(id: usize) -> &'static str {
         4 => "structure activity potency",
         5 => "adme blood brain barrier predict permeability logd transport exposure",
         6 => "science confidence validation data",
-        9 => "binding interactions contacts residues",
+        9 => "binding analysis interactions contacts residues",
         10 => "reopen docking archive saved studies",
         7 => "settings appearance resources",
         8 => "structures receptor library",

@@ -72,15 +72,23 @@ pub(super) fn editor(
     }
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 6.;
-        let button = ui.color_edit_button_srgb(&mut rgb);
-        button.clone().on_hover_text(format!(
-            "Choose a custom color for {}",
-            label.to_lowercase()
-        ));
-        if button.changed() {
-            *custom = Some(rgb);
-            draft = None;
+        let mut picked = egui::Color32::from_rgb(rgb[0],rgb[1],rgb[2]);
+        if custom.is_some() {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(14.,14.), egui::Sense::hover());
+            ui.painter().rect_filled(rect, 3., picked);
+            ui.painter().rect_stroke(rect, 3., egui::Stroke::new(1f32, ui.visuals().text_color()),
+                egui::StrokeKind::Inside);
         }
+        ui.menu_button("Pick", |ui| {
+            ui.set_min_width(230.);
+            ui.strong(label);
+            if egui::color_picker::color_picker_color32(ui, &mut picked, egui::color_picker::Alpha::Opaque) {
+                rgb = [picked.r(), picked.g(), picked.b()];
+                *custom = Some(rgb);
+                draft = None;
+            }
+            if ui.button("Done").clicked() { ui.close_menu(); }
+        }).response.on_hover_text(format!("Choose a custom color for {}",label.to_lowercase()));
         let value = custom
             .map(hex)
             .unwrap_or_else(|| names[tone as usize].to_owned());
@@ -89,8 +97,13 @@ pub(super) fn editor(
         } else {
             format!("{label} · {value}")
         };
-        let width = (width - 101.).max(98.);
+        let width = (width - if custom.is_some() { 138. } else { 118. }).max(92.);
         appearance::dropdown(ui, "color-preset", width, title, |ui| {
+            if (custom.is_some() || tone != 0) && ui.button("Reset this layer").clicked() {
+                tone = 0;
+                reset = true;
+                ui.memory_mut(|m| m.close_popup());
+            }
             for (i, &name) in names.iter().enumerate() {
                 if ui
                     .selectable_label(custom.is_none() && tone as usize == i, name)

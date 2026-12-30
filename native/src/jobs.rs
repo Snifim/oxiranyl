@@ -38,7 +38,7 @@ pub(crate) fn worker(project: Option<PathBuf>) -> Result<(PathBuf, PathBuf), Str
     #[cfg(target_os="macos")]
     let root = project.or_else(|| std::env::var_os("OXIRANYL_PROJECT").map(PathBuf::from))
         .filter(|p|p.is_absolute() && p.join("chemflow/custom.py").is_file() && p.join("native/Cargo.toml").is_file())
-        .ok_or("Choose a trusted Oxiranyl checkout in Compute to use optional tools.")?;
+        .ok_or("Choose a trusted Oxiranyl checkout in Settings → Local tools to use optional tools.")?;
     #[cfg(not(target_os = "macos"))]
     let root = std::env::current_exe()
         .ok()
@@ -71,7 +71,7 @@ pub(crate) fn worker(project: Option<PathBuf>) -> Result<(PathBuf, PathBuf), Str
         }
     };
     if !python.is_file() {
-        return Err("Missing project Python interpreter. See Compute for worker requirements.".into());
+        return Err("Missing project Python interpreter. See Settings → Local tools for worker requirements.".into());
     }
     Ok((root, python))
 }

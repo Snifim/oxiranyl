@@ -5,6 +5,29 @@ from chemflow import research as r, project_assays as assay
 
 
 class Research(unittest.TestCase):
+    def test_reference_is_not_file_order(self):
+        from chemflow.research import assay_reference
+        rows = [{"id": "first", "row": {"state": "a"}}, {"id": "second", "row": {"state": "b"}}]
+        self.assertEqual(assay_reference(rows, {"state": "b"}), "second")
+        self.assertFalse(assay_reference(rows, {"state": "b", "reference": ""}))
+        self.assertFalse(assay_reference(rows, {"state": "c"}))
+        rows.append({"id": "third", "row": {"state": "b"}})
+        self.assertFalse(assay_reference(rows, {"state": "b"}))
+        self.assertEqual(assay_reference(rows, {"state": "b", "reference": "first"}), "first")
+        with self.assertRaises(ValueError):
+            assay_reference(rows + [rows[0]], {"state": "a", "reference": "first"})
+
+    def test_export_context_follows_rendered_selection(self):
+        base = dict(id="p", revision=7, selected="b")
+        self.assertEqual(r.export_context(dict(base, observations=[])), base)
+        anchor = dict(reference="x", descriptor="hbd", counter="Mock", counterConstruct="a")
+        scenario = dict(source="Mock", point=dict(ph=4))
+        report = dict(base, sar=dict(anchor, rows=[1, 2]), scenario=scenario)
+        self.assertEqual(r.export_context(report), dict(base, sar=anchor, scenario=scenario))
+        del report["sar"]["reference"]
+        with self.assertRaises(KeyError):
+            r.export_context(report)
+
     def test_ph(self):
         for mode in ("acid","base"):
             args = dict(mode=mode,ph=5,pka=5,logp=2,span=1,source="Mock")

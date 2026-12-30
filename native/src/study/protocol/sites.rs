@@ -240,22 +240,19 @@ impl Finder {
     ) -> Option<(Site, usize, Option<usize>)> {
         self.index(m);
         let mut chosen = None;
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .selectable_label(self.use_components, "Ligands & extras")
-                .clicked()
-            {
-                self.use_components = true;
-                self.changed = true;
+        use crate::appearance::Pane;
+        if let Some(mode)=appearance::views(ui,"anchor-source","Anchor",usize::from(self.use_components),&[
+            Pane::new(0,"Residues","Search by residue, chain or range"),
+            Pane::new(1,"Ligands & extras","Search excluded components by code")
+        ]) {
+            if self.use_components != (mode==1) {
+                self.pending=None;
+                query.clear();
+                self.use_components=mode==1;
+                self.changed=true;
             }
-            if ui
-                .selectable_label(!self.use_components, "Residues")
-                .clicked()
-            {
-                self.use_components = false;
-                self.changed = true;
-            }
-        });
+        }
+        if !self.use_components {
         if ui.button("Find Thr numbered 1").on_hover_text("Search all chains for THR numbered 1. Confirm mature β1, β2 or β5 from annotation.").clicked() {
             *query = "THR1".into();
             self.chain = None;
@@ -263,6 +260,7 @@ impl Finder {
             self.changed = true;
         }
         if query.eq_ignore_ascii_case("THR1") { small(ui,"Numbering alone cannot identify a catalytic subunit. Verify the mature chain and assembly."); }
+        }
         let title = self
             .chain
             .as_deref()

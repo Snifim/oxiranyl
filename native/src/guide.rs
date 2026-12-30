@@ -4,14 +4,14 @@ const TOPICS: &[(&str,&[&str])] = &[
     ("Research workspace",&[
         "Projects opens saved work. Switch project preserves the open record until you choose Open. Saved Studies and recovery copies are separate from project snapshots.",
         "Drop a molecule or choose Open structure… (⌘O on Mac, Ctrl+O elsewhere). Use UTF-8 up to 8 MiB. The basic reader supports V2000 MOL and SDF. The extended reader adds V3000 and CDXML.",
-        "Molecules shares one record between Structure and Properties. Use ⌘E to preview the named result export. ADME covers BBB and selected transport endpoints. Request optional calculations explicitly.",
+        "Molecules shares one record between Structure and Properties. Use ⌘E to preview the named result export. ADME uses the current Workspace record. Use project selection loads the selected state only after confirmation. Open SAR uses a chosen measurement or the only observation for that state. Choose a reference explicitly for multiple observations or another state. Request optional calculations explicitly.",
         "Docking → Contacts keeps the same pose. Docking pose cloud shows pose overlap, colored by local mean Vina score. It has no time axis. Experimental density uses separate controls.",
         "Dynamics → Prepare sets up a system. Runs lists local batches. Analyze inspects results or imported coordinates. Use ⌘K → Elastic modes for a structural model without elapsed time.",
         "Projects → Studies → Check study links rechecks a saved summary. Resume requires the original checkpoint. Descriptive replicate comparisons need complete diagnostics and distinct seeds for each temperature. Equilibration still needs scientific review.",
         "A current run must retain its scheduled NVT and NPT readings. An incomplete older result stays readable. Production readings cannot replace missing preparation evidence.",
     ]),
     ("Navigation",&[
-        "A rounded group switches views. Use Tab to focus a view, then the left and right arrows to select its neighbors. If space is limited, the same views appear in a menu.",
+        "Use Help or F1 for the current task. Escape closes the guide. A rounded group switches views. Use Tab to focus a view, then the left and right arrows to select its neighbors. If space is limited, the same views appear in a menu.",
         "Hover at the left or right edge to reveal a hidden panel. Pin keeps it visible. Use ⌘1 and ⌘2 to toggle panels or ⌘K to find commands. Use − and + below Guide for text size. Drag the inspector edge to resize it.",
     ]),
     ("Void search",&[
@@ -26,6 +26,10 @@ const TOPICS: &[(&str,&[&str])] = &[
         "Search a subunit name, β5 or chain A. Check the author chain and assembly. Browse residues and filter by MET 318, A:318 or A:310–325. In Ligands & extras use the component code. A match is a proposal. Review the named center and choose Apply center.",
         "Review Thr OG1 shows a proposed oxygen position. Verify the mature N-terminus, gaps and biological assembly. Choose Apply center only after checking the chain and coordinates.",
         "The center of a residue uses Cα. The surface is an interpolated envelope with no unique atom identity. Use a labeled anchor to place the box. Verify the box size.",
+    ]),
+    ("Published references",&[
+        "SAR shows reported assays and their conditions. Open project SAR switches to your own registered states and observations. Check target, construct, endpoint, units and qualifiers before comparing.",
+        "Optional regression opens a separate tool. Its estimates are distinct from the published measurements. Check the called fraction and the error on called records together.",
     ]),
     ("Assay readiness",&[
         "Projects → SAR. Choose a reference observation to match the target and assay conditions. A countertarget adds a second IC₅₀ for each compatible pair. Open Review observations to check exclusions.",
@@ -95,8 +99,8 @@ const TOPICS: &[(&str,&[&str])] = &[
         "Performance identifies your candidate score range. The tick is its mean and the bar shows how often those records carried a BBB+ label. Expand Calls, deferrals and denominators to compare all eligible cases with the cases that received calls.",
     ]),
     ("Layer colors",&[
-        "Docking → Layers. Choose a color swatch or enter six hexadecimal digits such as #398A82. Apply commits a typed value. Original restores the default. Opacity remains independent.",
-        "Molecules → 3D colors changes ligand carbon. In Structure Library choose Custom and use the swatch or hex field. Choose By chain, Secondary structure or By element to exit custom color.",
+        "Docking → Layers. Pick opens the color picker. Hex accepts six digits such as #398A82. Apply commits a typed value. Choose Reset this layer from the color menu to clear a custom value or preset. Opacity remains independent.",
+        "Molecules → 3D colors changes ligand carbon. In Structure Library choose Custom and use the swatch or hex field. Reset color restores By chain.",
         "Ribbons and tubes share one backbone color. Choose Original for segment colors. Reset colors keeps opacity. Lighting and shading affect the displayed color. Cut faces remain gray.",
         "Carbon can change color. Other elements, comparison poses, contact marks and quantitative bond colors keep their own colors. Choose a carbon shade distinct from the elements and the background.",
     ]),
@@ -123,11 +127,15 @@ const TOPICS: &[(&str,&[&str])] = &[
         "Expand Source and annotations to review linked arrow text. Verify every suggestion. Save worksheet keeps inputs and history. Export CSV gives a report of every step.",
     ]),
     ("Inspect a binding pocket",&[
+        "Analysis shows the Vina plot. On smaller screens open Scores for the plot and pose list. Each row identifies a pose even when scores tie. Scores cannot establish affinity.",
+        "The row count includes hidden entries inside the radius and enabled layers. Nearest labels shows up to three ordinary labels in small views or eight in larger views. Pins, occlusion and available space can change the number drawn.",
+        "Repeated searches on one complex do not measure performance across proteins.",
+        "Use Actions for pose refinement or Dynamics on compact displays. Pinning, changing layers and camera controls do not change a stored pose.",
         "Drag to rotate, right-drag to pan and pinch to zoom. Assembly shows the complete model. Reset view returns to the pocket and keeps both opacities.",
         "Layers opens in the right inspector. Scroll over the model to zoom in Whole, move the front plane in Cutaway or change width in Slice. Shift-scroll moves the slice. Option-scroll zooms in any mode. A shaded cut face shows where the front plane meets the protein envelope.",
         "Hide all residues clears markers, labels and measurements from view. Show residues restores them. Ligand only also hides the protein. Choose Pinned to see just the residues you pin.",
-        "Nearby initially marks the closest atom of each visible residue. Pin one residue for detail or switch to All, Distance or Angle for the full set of enabled markers. Labels are limited in small views. The contact list is unaffected.",
-        "Binding Analysis shows heavy-atom distances for the saved pose. Interacting is a 4 Å proximity filter only. Click a residue to center it. Pin markers and name the pocket to save a selection. For angles, pick the vertex second.",
+        "Pin a residue for more markers. Measure offers Pin, Distance and Angle. Changing modes clears picked atoms. Choosing the active mode keeps them.",
+        "Contacts uses nearest heavy atoms. The distance filter uses the smaller of 4 Å and the display radius. Nearest labels limits clutter while pins retain individual residues. Proximity alone cannot establish a bond. Click a residue to center it. Pin markers and name the pocket to save a selection. For angles, pick the vertex second.",
         "CP-17 edits load saved searches. Carfilzomib distance guides use the reacted positions in CP-17. Choose the experimental study to inspect its deposited bonds.",
     ]),
     ("Work with your own files",&[
@@ -141,11 +149,22 @@ const TOPICS: &[(&str,&[&str])] = &[
         "Use Switch study to change examples. In custom Results, open Run details and comparison to check a second Vina file. Save your results before closing. See Validation for the limits of each control.",
     ]),
 ];
+impl App {
+    pub(crate) fn task_help(&mut self, focus: Option<egui::Id>) {
+        if self.guide { return; }
+        self.guide_return = focus;
+        self.guide_query.clear();
+        self.guide_examples = false;
+        self.guide_fresh = true;
+        self.guide = true;
+    }
+}
+
 fn relevant(tab:usize)->&'static str {
     match tab {
         0=>"Select a region",1|2=>"Edit a molecule",3=>"Reaction worksheet",
-        4|9=>"Research overview",5=>"Blood–brain barrier",6=>"What counts as evidence?",
-        8=>"Dynamics on Mac", 10=>"Inspect a binding pocket",_=>"Navigation"
+        4=>"Published references",9=>"Research overview",5=>"Blood–brain barrier",6=>"What counts as evidence?",
+        8=>"Dynamics on Mac", 10=>"Inspect a binding pocket",11=>"Create a study on Mac",_=>"Navigation"
     }
 }
 fn matches(title:&str,body:&[&str],query:&str)->bool {
@@ -168,6 +187,7 @@ pub(super) fn show(
     query: &mut String,
     reveal_examples: bool,
     tab: usize,
+    fresh: bool,
 ) -> Option<Example> {
     if !*open {
         query.clear();
@@ -178,11 +198,12 @@ pub(super) fn show(
         .open(open).default_width(460.).show(ctx,|ui|{
             ui.horizontal(|ui|{
                 let w=(ui.available_width()-62.).max(100.);
-                appearance::entry(ui,w,egui::TextEdit::singleline(query).char_limit(80),"Find a topic or term",false);
+                let search=appearance::entry(ui,w,egui::TextEdit::singleline(query).char_limit(80),"Find a topic or term",false);
+                if fresh { search.request_focus(); }
                 if ui.button("Clear").clicked(){query.clear();}
             });
             egui::CollapsingHeader::new("Examples · public and synthetic")
-                .open(reveal_examples.then_some(true)).show(ui,|ui|{
+                .open(if fresh {Some(false)} else {reveal_examples.then_some(true)}).show(ui,|ui|{
                 ui.label("Preview here. Copying a molecule replaces the Workspace document. Practice creates a separate project.");
                 for (label,info,action) in [
                     ("SAR practice","Fictional IC₅₀ in nM · Mock A / B. Parent 120 / 240, methyl 40 / 600, ethyl 12 / 120, propyl 240 / 320. Anion has no observations.",Example::Practice),
@@ -212,7 +233,8 @@ pub(super) fn show(
                         if (title==context)!=first || !matches(title,body,query){continue}
                         count+=1;
                         egui::CollapsingHeader::new(title).id_salt((title,tab,query.as_str()))
-                            .default_open(first||!query.trim().is_empty()).show(ui,|ui|{
+                            .open(fresh.then_some(first)).default_open(first||!query.trim().is_empty()).show(ui,|ui|{
+                                if fresh && first {ui.scroll_to_cursor(Some(egui::Align::TOP));}
                                 for line in body{
                                     if query.trim().is_empty() || matches(title,&[*line],query) || !body.iter().any(|v|matches(title,&[*v],query)) {
                                         ui.label(*line);ui.add_space(5.);
@@ -234,4 +256,7 @@ pub(super) fn show(
 fn find_scientific_conditions(){
     assert!(TOPICS.iter().any(|(t,b)|matches(t,b,"water 3.25")));
     assert!(TOPICS.iter().any(|(t,b)|matches(t,b,"β5")));
+    for tab in 0..=11 {
+        assert_eq!(TOPICS.iter().filter(|(title,_)| *title == relevant(tab)).count(), 1);
+    }
 }

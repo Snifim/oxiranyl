@@ -25,7 +25,7 @@ pub struct Motion {
     amplitude: f32,
     mode: usize,
     model: Option<String>,
-    amber: bool,
+    pub(crate) amber: bool,
     topology: Option<String>,
     positions: Option<String>,
     confirmed: bool,

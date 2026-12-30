@@ -46,7 +46,7 @@ impl App {
         ui.add_space(8.);
         if jobs::extended_reader() {
             ui.horizontal_wrapped(|ui| {
-                ui.strong(&self.file);
+                ui.strong(format!("Workspace · {}", self.file));
                 ui.label(format!(
                     "Record {} of {}",
                     self.record + 1,
@@ -56,6 +56,7 @@ impl App {
                     self.inspector = true;
                 }
             });
+            self.projects.bbb_source(ui, self.jobs.busy() || self.editor.active() || self.study.preview.active());
             if self.file_error.is_some() {
                 ui.label("Import failed. Choose another structure or return to the previous file.");
                 if ui.button("Use previous file").clicked() {
@@ -84,6 +85,16 @@ impl App {
                 small(ui,"The primary 0.24 call is unchanged. Optional tools use separate endpoints and support rules.");
             });
             ui.horizontal_wrapped(|ui| {
+                let Some(record) = self.records.get(self.record) else {
+                    ui.label("Select a Workspace molecule before predicting.");
+                    return;
+                };
+                let labels = &record.topology.labels;
+                let charge = if !labels.is_empty() && labels.len()==record.symbols.len() {
+                    labels.iter().try_fold(0i64, |q, a| q.checked_add(a["charge"].as_i64()?))
+                } else { None };
+                let form = charge.map_or_else(||"charge unverified".to_owned(), |q|format!("charge {q:+}"));
+                ui.label(format!("{} #{} · {form} · model 0.24", self.file, self.record+1));
                 if ui
                     .add_enabled(!self.jobs.busy(), primary_button(ui, "Predict BBB"))
                     .on_hover_text("Classify the selected molecular state using historical BBB labels")

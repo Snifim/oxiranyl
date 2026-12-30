@@ -7,10 +7,10 @@
 | Item | Current position |
 | --- | --- |
 | Goal | Follow one molecule from a drawing through a defensible experimental comparison. Make the common path usable without coordinate entry, scripting or repeated file imports. |
-| Rollback baseline | [0.200.0 build 85](https://github.com/Snifim/oxiranyl/commit/c248e879fe1edc58a34b79628cd508b81a15a040) for this UI build. Earlier baseline [0.160.0 build 84](https://github.com/Snifim/oxiranyl/commit/22427d422b96855233b1212bba6226f3145cf4e0) · [guide](evidence-0160.md). Verify the actual device before installation. |
-| Working target | [0.201.0 · Navigation and viewer colors](#02010--navigation-and-viewer-colors) · build 86. Roll back this interface change to [0.200.0 build 85](evidence-0200.md). |
-| Current work | Build 86 implements grouped navigation, contextual help, and layer colors. Preserve [build 85 checks](#build-85-verification) and [verify build 86](#build-86-verification) before replacement. |
-| Next action | Repeat the two end-to-end paths below with keyboard and assistive technology in the signed development app. Check focus, selected record, exclusions and exported evidence at both zoom levels. Keep unverified paths open until these match. |
+| Rollback baseline | [0.201.0 build 86](evidence-0201.md). Preserve the running session and verify the backup before installing. |
+| Working target | 0.202.0 · build 87 · scientific context and viewer usability |
+| Current work | Verify the integrated [0.202.0 changes](evidence-0202.md) against the frozen revision and record the development installation separately from release approval. |
+| Next action | After local delivery, compare selection errors and completion times for matched tasks with researchers. Include VoiceOver and keyboard-only navigation. Preserve the release holds. |
 | Blocking limits | Use public or invented records only. The primary BBB predictor is 0.24. CP-17 chemistry, independent release and scientific promotion remain on hold. No authorization carries over from this document. |
 
 **Working agreement.** Discuss as scientific peers. Challenge proposals with evidence, retain failures and distinguish measured outcomes from hypotheses. Main owns implementation and troubleshooting. Use short scientific walkthroughs after meaningful changes. Prefer fewer visible controls, a restrained charcoal Mac interface, discoverable actions, legible units and an accessible alternative to hover. Avoid repeated confirmations for routine navigation. Keep decisions that require researcher input explicit.
@@ -18,6 +18,25 @@
 **Read selectively.** Start here, then use the [build cycle](build-cycle.md), [operating contract](../AGENTS.md), [repository map](../agents/MAP.md), [handoff](../agents/HANDOFF.md) and [validation gates](validation.md). Verify Git HEAD, the worktree and live coordination status before resuming. The board manages assignments, Git records changes, and evidence records establish what happened. They serve different purposes. This page cannot grant access, lift a hold or substitute for primary evidence.
 
 [Acceptance checklist](#definition-of-success) · [Integration order](#integration-order) · [Research priorities](#beyond-consolidation) · [Updating this plan](#updating-this-plan)
+
+## 0.202.0 · Scientific context and viewer usability
+
+Base `6ac2b18c0289dbd823044c4fd09a1b7f22a3c039`. One development build. Use existing local tools, invented UI records and bundled display fixtures only. No new scientific workloads, private files, scientific thresholds, project migrations or model changes. Preserve older preferences, holds and export checks. Installation and push authorized for this build. Stop replacement on failed verification. Retain a checked 0.201.0 copy and keep the running window.
+
+1. **Identity first.** From project B open SAR with A first in file order. Select the single eligible B reference or require an explicit choice. Support intentional cross-state comparison. Clearly distinguish project and Workspace on ADME entry, offer explicit transfer, and show the current input beside each action. Keep pose or example identity through Dynamics preparation.
+2. **Consistent controls.** Use adaptive navigation, separate actions from sibling views, group recovery and examples, identify settings consistently and give presets, custom colors and resets distinct meanings. Preserve existing keyboard routes and camera state.
+3. **Molecular workspace.** Prioritize picking and inspection. Target half the compact central column height with the plot unpinned at 980 × 660 and 115%. Avoid stranded controls. Expose region and site selection without guessing biological identity. Preserve element colors, picking, view and measurement semantics.
+4. **Scientific help.** Replace repetitive instructions with precise labels, contextual Guide links and accessible explanations. Keep thresholds, evidence scope, missing diagnostics, units and blockers at the decision. Exercise empty, invalid and changed-input states.
+5. **Accessibility and verification.** Check keyboard navigation, modal conflicts with presentation, focus, labels, compact and wide layout, both themes, export guards and compatibility. Exercise software fixtures and Mac window checks, inventory the signed build, run the root suite and keep unresolved human or assistive technology checks explicit. User testing and independent release approval remain separate.
+
+**Critique before implementation.** Accepted the three native advisory findings. QA identified the lost overview reference and an unbound analysis response. Carry explicit observation identity and reject stale responses. Visualization found the chart cap precedes control wrapping. Offer selectable scores even when the inspector is hidden and measure the remaining viewport. UX found that hiding unavailable commands could conceal setup prerequisites. Keep blockers at the action and make task help keyboard reachable. Test direct and back navigation, changing widths, prior Guide filters, and overlapping modals. Main alone integrates.
+
+### Integration and verification
+
+* **Identity** · Choose the only observation on the selected state or require an explicit reference. Show cross-state context. Bind the project, revision, selection, assay settings and ionization inputs to the response. The second QA pass found a path restoring an old anchor after a state change. Removed that restoration and made the worker derive the export context from the rendered analysis. The frozen software roster gains two required identity tests. No previous test was removed or downgraded.
+* **Layout** · Move optional published SAR regression inline. Keep docking setup, site search, recovery, examples, and Dynamics inputs separate. On short windows open the score plot from the picker to preserve the 3D area. At 980 × 660 and 115% the instrumented trial measured 299.2 of 573.9 logical points with Analysis enabled and 335.2 without. This is one layout and display example. No time or accuracy improvement can be inferred.
+* **Interaction** · Accepted the second UX and graphics findings. Preserve the original Help focus target on repeated F1. Keep Pick legible against matching swatches. Changing tools clears picks while reselecting the same tool preserves them. Protect the plot height at compact boundaries. The prior search phrase Binding Analysis remains an alias.
+* **Verification** · Preliminary Apple Silicon checks exercised 325 release-mode tests with seven optional skips. The initial alias and pin interactions failed and were repaired. The isolated WebKit harness used the local page and a mocked renderer at 620, 840 and 1280 px. Signed bundle validation, the clean software repeat and backup comparison belong to the exact revision's delivery record. No human study, VoiceOver certification, model run, docking or simulation. An independent controller is required before release.
 
 ## 0.201.0 · Navigation and viewer colors
 

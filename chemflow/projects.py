@@ -788,7 +788,8 @@ def store(db, job, before_upgrade=None, tasks=None):
             if op == "analysis":
                 reply.update(analysis=report)
             else:
-                reply.update(download=research.html(report), filename="research-v"+str(p["rev"])+".html")
+                reply.update(download=research.html(report), analysis=research.export_context(report),
+                             filename="research-v"+str(p["rev"])+".html")
         elif op in ("open","annotate","bbb","conformer","original"):
             change, fields = _state_action(p, job, put, get)
             reply.update(fields)

@@ -6,6 +6,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Delivery record
 
+* **0.202.0 (87)** · [Selection and viewer guide](../docs/evidence-0202.md). Base `6ac2b18c0289dbd823044c4fd09a1b7f22a3c039`. Two advisory waves covered QA, visualization and interaction. Scope includes the worker’s research report selection context. Keep native and worker code together. Retain 0.201.0 with its runtime as one rollback unit. The local verification record identifies the published revision, repeat, bundle checks and any unresolved work. Software checks only. The 0.24 classifier and independent review holds remain in place.
+
 * **0.201.0 (86)** · [Navigation and colors](../docs/evidence-0201.md). Based on `c248e879fe1edc58a34b79628cd508b81a15a040`. Three advisers covered interaction, reliability and graphics. Keep the verified build 85 rollback and the clean-revision software inventory. No scientific or independent release approval. See the [verification notes](../docs/ROADMAP.md#build-86-verification) for gates and test limits.
 
 * **0.200.0 (85)** · [Research workspace](../docs/evidence-0200.md). Based on 141cd33a26fe0d1371340daef3bf97d420469e18. Three advisers critiqued scope and three checked the changes. Keep the development inventory separate from archived 0.160 evidence. No new model, simulation or release authority. Verify the installed revision from the bundle before the next replacement.

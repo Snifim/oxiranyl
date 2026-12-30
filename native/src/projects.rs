@@ -41,6 +41,7 @@ fn cached_archive_cannot_be_mistaken_for_an_example_or_preview(){
 pub(crate) struct Projects {
     data: J,
     pub(crate) origin: J,
+    origin_label: String,
     research: research::Analysis,
     backups: backups::Registry,
     study_reply: J,
@@ -207,6 +208,41 @@ impl Projects {
     pub(crate) fn compounds(&mut self) {
         self.page = 0;
     }
+    fn state_label(s: &J) -> String {
+        let q = s["properties"]["formal_charge"].as_i64()
+            .map_or_else(|| "charge unknown".to_string(), |q| format!("charge {q:+}"));
+        format!("{} · {} · {}", val(&s["name"]), q, short(&s["id"]))
+    }
+
+    fn active_project_state(&self) -> Option<&J> {
+        let p = &self.data["current"];
+        list(&p["states"]).iter().find(|s| s["id"] == self.selected && !self.selected.is_empty())
+    }
+
+    fn is_loaded(&self, state: &J) -> bool {
+        let p = &self.data["current"];
+        self.origin["project"] == p["id"] && self.origin["rev"] == p["rev"]
+            && self.origin["state"] == state["id"] && self.origin["binding"] == state["binding"]
+            && self.origin["original"] == state["original"]
+    }
+
+    pub(crate) fn bbb_source(&mut self, ui: &mut Ui, busy: bool) {
+        if self.origin.is_object() {
+            ui.strong(format!("Loaded · {} · revision {}", self.origin_label, self.origin["rev"]));
+        }
+        let Some(s) = self.active_project_state() else {return};
+        if self.is_loaded(s) {return;}
+        let label = format!("Project selection · {}", Self::state_label(s));
+        ui.horizontal_wrapped(|ui| {
+            ui.label(label);
+            if ui.add_enabled(!busy && self.rx.is_none() && self.pending.is_null(),
+                egui::Button::new("Use project selection…")).clicked() {
+                self.send(json!({"op":"open","state":self.selected,"destination":"bbb"}));
+            }
+        });
+        if self.rx.is_some() { ui.label("Loading project…"); }
+    }
+
     fn matches_open(&self, r: &J) -> bool {
         let req = &r["submittedDraft"];
         let src = &r["origin"];
@@ -299,7 +335,7 @@ impl Projects {
             let preview = (job["op"] == "preview").then(|| job.clone());
             let submitted = matches!(
                 val(&job["op"]),
-                "campaign_plan" | "series_report" | "pose" | "open"
+                "campaign_plan" | "series_report" | "pose" | "open" | "analysis" | "report"
             )
             .then(|| job.clone());
             let reply = jobs::invoke_task(job, None, cancel).map(|mut value| {
@@ -371,6 +407,11 @@ impl Projects {
             if !self.campaign.accept(&self.data["current"], r) {
                 self.status="Draft or selection changed. Review the current inputs again.".into();
             }
+            return;
+        }
+        if matches!(op.as_str(), "analysis" | "report")
+            && !self.research.matches_reply(&self.data["current"], &self.selected, &r) {
+            self.status = "Inputs changed. Run the comparison again before exporting.".into();
             return;
         }
         if op == "analysis" {
@@ -626,6 +667,9 @@ impl Projects {
         let writable = p["archived"] != true;
         if self.page == 9 {
             self.overview.show(ui,p,s,&mut self.page,&mut job,&mut self.status);
+            if self.page == 5 {
+                self.research.focus_reference(list(&p["assays"]), &self.selected, self.overview.reference());
+            }
             if job["op"]=="draft_series" {
                 self.campaign.from_selection(&job);
                 self.page=8;
@@ -642,11 +686,13 @@ impl Projects {
         }
         if self.page >= 5 {
             self.research.show(ui, p, s, self.page, &mut job);
+            if job["measurements"] == true {
+                self.page = 3;
+                return J::Null;
+            }
             if let Some(id) = job["select_state"].as_str() {
-                let index = self.research.reference_id();
                 self.search.clear();
                 self.choose(id);
-                self.research.restore_reference(index);
                 self.page = 0;
             }
             return job;
@@ -1507,6 +1553,9 @@ impl App {
             ui.set_width(380f32.min(ctx.screen_rect().width()-48.));
             if document{
                 ui.heading("Load project record?");
+                if let Some(state) = list(&r["current"]["states"]).iter().find(|s| s["id"] == r["origin"]["state"]) {
+                    ui.strong(Projects::state_label(state));
+                }
                 if let Some(doc)=&self.projects.prepared{doc.show_drawing(ui);}
                 ui.label(format!("{} · Record {}",val(&r["filename"]),r["record"].as_u64().unwrap_or(0)+1));
                 ui.label("This replaces the active Workspace structure and its unsaved previews.");
@@ -1557,6 +1606,9 @@ impl App {
             self.jobs.props = J::Null;
             self.jobs.report = J::Null;
             self.projects.origin = r["origin"].clone();
+            self.projects.origin_label = list(&self.projects.data["current"]["states"]).iter()
+                .find(|s| s["id"] == r["origin"]["state"])
+                .map(Projects::state_label).unwrap_or_default();
             self.inspector = true;
             self.tab = match val(&r["destination"]) {
                 "properties" => 2,
@@ -1658,6 +1710,82 @@ mod tests {
         reply["submittedDraft"]["id"]="study1".into();
         view.accept(reply);
         assert!(view.pending.is_null());
+    }
+    #[test]
+    fn reference_requires_unique_state_or_explicit_choice_and_fresh_reply() {
+        let mut view = fixture();
+        view.choose("bravo");
+        let mut rows = vec![json!({"id":"one","row":{"state":"alpha"}})];
+        let a = &mut view.research;
+        a.focus_reference(&rows, "bravo", "");
+        assert!(a.reference_id().is_empty());
+        rows.push(json!({"id":"two","row":{"state":"bravo"}}));
+        a.focus_reference(&rows, "bravo", "");
+        assert_eq!(a.reference_id(), "two");
+        rows.push(json!({"id":"three","row":{"state":"bravo"}}));
+        a.focus_reference(&rows, "bravo", "");
+        assert!(a.reference_id().is_empty());
+        a.focus_reference(&rows, "bravo", "three");
+        rows.reverse();
+        let mut p = json!({"id":"p","rev":1,"assays":rows});
+        let mut r = json!({"op":"analysis","submittedDraft":{"project":"p","rev":1,
+            "op":"analysis","state":"bravo","reference":"three","descriptor":"clogp","counter":"","counterConstruct":""},
+            "analysis":{"id":"p","revision":1,"selected":"bravo","sar":{"reference":"three",
+                "descriptor":"clogp","counter":"","counterConstruct":""}}});
+        assert!(a.matches_reply(&p,"bravo",&r));
+        assert!(!a.matches_reply(&p,"alpha",&r));
+        for k in ["reference","descriptor","counter","counterConstruct"] {
+            let mut other = r.clone();
+            other["analysis"]["sar"][k] = "different".into();
+            assert!(!a.matches_reply(&p,"bravo",&other));
+        }
+        a.accept(r["analysis"].clone());
+        let mut report = r.clone();
+        report["op"] = "report".into();
+        report["submittedDraft"]["op"] = "report".into();
+        report["download"] = "<html/>".into();
+        report["current"] = p.clone();
+        assert!(a.matches_reply(&p,"bravo",&report));
+        report["analysis"]["scenario"] = json!({});
+        assert!(!a.matches_reply(&p,"bravo",&report));
+        report["analysis"]["scenario"] = J::Null;
+        report["analysis"]["selected"] = "alpha".into();
+        assert!(!a.matches_reply(&p,"bravo",&report));
+        r["analysis"]["sar"]["reference"]="two".into();
+        assert!(!a.matches_reply(&p,"bravo",&r));
+        r["analysis"]["sar"]["reference"]="three".into();
+        p["rev"]=2.into();
+        assert!(!a.matches_reply(&p,"bravo",&r));
+        p["rev"]=1.into();
+        rows.push(rows[0].clone());
+        p["assays"]=json!(rows);
+        assert!(!a.matches_reply(&p,"bravo",&r));
+        a.focus_reference(&rows,"bravo","three");
+        assert!(a.reference_id().is_empty());
+        a.focus_reference(&rows,"bravo","one");
+        assert_eq!(a.reference_id(),"one");
+        a.focus_reference(&rows,"bravo","deleted");
+        assert!(a.reference_id().is_empty());
+        r["submittedDraft"]["reference"] = "".into();
+        r["analysis"]["sar"] = J::Null;
+        assert!(a.matches_reply(&p,"bravo",&r));
+        a.focus_reference(&rows,"bravo","one");
+        view.choose("alpha");
+        assert!(view.research.reference_id().is_empty());
+    }
+
+    #[test]
+    fn project_selection_is_distinct_from_loaded_source() {
+        let mut view = fixture();
+        view.origin = json!({"project":"p","rev":1,"state":"alpha","binding":{"record":0}});
+        assert!(view.is_loaded(view.active_project_state().unwrap()));
+        view.choose("bravo");
+        assert!(!view.is_loaded(view.active_project_state().unwrap()));
+        assert_eq!(view.origin["state"], "alpha");
+        assert!(view.pending.is_null() && view.rx.is_none());
+        view.choose("alpha");
+        view.origin["rev"]=0.into();
+        assert!(!view.is_loaded(view.active_project_state().unwrap()));
     }
     #[test]
     fn registry_actions_follow_exact_selection_at_both_widths() {
@@ -1856,6 +1984,26 @@ mod tests {
             "Check late window",
         ] {
             panel.label(text);
+        }
+    }
+
+    #[test]
+    fn choose_b_then_compare_never_sends_the_first_row_for_a() {
+        for (width, scale) in [(435., 1.25), (1050., 1.)] {
+            let mut view = fixture();
+            view.sample_page(5);
+            let mut panel = Panel::new(width);
+            panel.scale(scale);
+            let mut requests = Vec::new();
+            let mut draw = |ui: &mut Ui| {
+                let r = view.draw(ui, None, false);
+                if !r.is_null() { requests.push(r); }
+            };
+            panel.click("State B  ·  #2", &mut draw);
+            panel.click("Compare series", &mut draw);
+            assert_eq!(requests.len(), 1);
+            assert_eq!(requests[0]["reference"], "second");
+            assert_eq!(requests[0]["state"], "bravo");
         }
     }
 

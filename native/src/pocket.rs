@@ -372,9 +372,15 @@ impl Pocket {
         let name=match self.measure{2=>"Distance",3=>"Angle",_=>"Pin"};
         ui.menu_button(format!("Measure · {name}"),|ui|{
             for (n,s) in [(0,"Pin mode"),(2,"Distance · Å"),(3,"Angle · °")]{
-                if ui.selectable_value(&mut self.measure,n,s).clicked(){
-                    self.points.clear();if n>0&&!self.backbone&&!self.side{self.backbone=true;self.side=true;}ui.close_menu();
+                let choice = ui.selectable_value(&mut self.measure, n, s);
+                if choice.changed() {
+                    self.points.clear();
+                    if n > 0 && !self.backbone && !self.side {
+                        self.backbone = true;
+                        self.side = true;
+                    }
                 }
+                if choice.clicked() { ui.close_menu(); }
             }
             if ui.button("Clear markers").clicked(){self.clear_focus();ui.close_menu();}
         });
@@ -455,13 +461,12 @@ impl Pocket {
         if self.hide_all {
             small(ui,"Residue markers and measurements are hidden. Choose Ligand only to hide the protein too.");
         } else {
-            ui.strong("Label text");
-            ui.horizontal_wrapped(|ui| {
-                for (i, name) in ["Off", "Hover", "Nearby", "Interacting", "Pinned", "All"]
-                    .iter()
-                    .enumerate()
-                {
-                    ui.selectable_value(&mut self.mode, i, *name);
+            let limit = format!("Within {:.1} Å", self.radius.min(4.));
+            let names = ["Off", "On hover", "Nearest labels", limit.as_str(), "Pinned", "All in radius"];
+            crate::appearance::dropdown(ui,"label-scope",ui.available_width(),
+                format!("Labels · {}", names.get(self.mode).unwrap_or(&"Unknown")),|ui| {
+                for (i, name) in names.iter().enumerate() {
+                    ui.selectable_value(&mut self.mode,i,*name);
                 }
             });
             if ui
@@ -475,11 +480,14 @@ impl Pocket {
             {
                 self.points.clear();
             }
-            small(ui,"Nearest heavy atoms. Interacting uses ≤4 Å within the radius. Proximity alone cannot establish binding.");
+            let nearby = self.contacts.iter().filter(|c|
+                c.distance <= self.radius && (!model.rows[c.row].extra || self.extras)).count();
+            small(ui, &format!("{nearby} rows in radius · Labels may be limited by space."));
+            small(ui,"Nearest heavy atoms · Proximity alone cannot confirm binding.");
             if self.mode == 4 {
                 small(
                     ui,
-                    "Only pinned residues are shown. Pin a row below or choose Nearby.",
+                    "Pin a residue below or choose Nearest labels.",
                 );
             }
             ui.checkbox(&mut self.details,"Contact types");
@@ -508,11 +516,7 @@ impl Pocket {
 
         ui.separator();
         ui.horizontal_wrapped(|ui| {
-            for (n, s) in [(0, "Pin mode"), (2, "Distance"), (3, "Angle")] {
-                if ui.selectable_value(&mut self.measure, n, s).changed() {
-                    self.points.clear();
-                }
-            }
+            self.measure_picker(ui);
             if ui
                 .add_enabled(
                     !self.points.is_empty() || self.highlight.is_some(),
@@ -678,7 +682,7 @@ impl Pocket {
                         }
                     }
                 });
-                if (self.details || self.pinned.contains(&r.id)) && !hidden {
+                if (self.details || self.pinned.contains(&r.id) || self.highlight == Some(c.row)) && !hidden {
                     small(ui,&format!("{}   ·   {} ↔ {} {}",c.kind,r.atoms[c.atom].name,mesh::symbol(&c.symbol),c.ligand+1));
                 }
             });
@@ -1051,6 +1055,7 @@ mod tests {
             click!("Unpin");
             assert!(p.pinned.is_empty());
             click!("Pin");
+            click!("Labels · Nearest labels");
             click!("Pinned");
             assert_eq!(p.mode, 4);
             click!("Hide all residues");
@@ -1059,14 +1064,19 @@ mod tests {
             assert!(!p.hide_all && p.pinned.contains("A GLY 1"));
             click!("Unpin all");
             assert!(p.pinned.is_empty());
+            click!("Labels · Nearest labels");
             click!("Pinned");
             click!("A GLY 1");
             assert_eq!(p.mode, 2);
             assert_eq!(p.highlight, Some(0));
             assert!(p.pinned.is_empty());
-            click!("Angle");
+            click!("Measure · Pin");
+            click!("Angle · °");
             assert_eq!(p.measure, 3);
             p.points.push(atom(Vec3::X));
+            click!("Measure · Angle");
+            click!("Angle · °");
+            assert_eq!(p.points.len(), 1);
             let mut copy: Pocket=serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
             copy.rebind(&model,"one".into(),&mol);
             assert_eq!(copy.points.len(),1);
@@ -1076,7 +1086,8 @@ mod tests {
             assert!(copy.points.is_empty() && copy.center.is_none());
             click!("Clear");
             assert!(p.points.is_empty());
-            click!("Distance");
+            click!("Measure · Angle");
+            click!("Distance · Å");
             assert_eq!(p.measure, 2);
             click!("Side chains");
             click!("Backbone");

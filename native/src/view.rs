@@ -348,6 +348,7 @@ impl View {
                         self.reveal_layers = true;
                     }
                     ui.separator();
+                    let mut frame = |ui: &mut Ui| {
                     if ui
                         .selectable_label(!self.full && !self.focus && self.style != 2, "Pocket")
                         .clicked()
@@ -379,6 +380,12 @@ impl View {
                     if ui.button("Reset view").clicked() {
                         pocket.recenter();
                         self.reset()
+                    }
+                    };
+                    if ui.available_width() < 272. {
+                        ui.menu_button("View", |ui| frame(ui));
+                    } else {
+                        frame(ui);
                     }
                 });
             });

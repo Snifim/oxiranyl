@@ -30,14 +30,14 @@ pub(crate) const MOLECULES: Entry = entry(1, "Molecular Workspace", "point.3.con
 const PROPERTIES: Entry = entry(2, "Properties", "list.bullet.rectangle");
 const SHEET: Entry = entry(3, "Stoichiometry", "scalemass");
 pub(crate) const DOCKING: Entry = entry(0, "Docking", "cube");
-pub(crate) const BINDING: Entry = entry(9, "Binding Analysis", "scope");
+pub(crate) const BINDING: Entry = entry(9, "Docking · Contacts", "scope");
 pub(crate) const DYNAMICS: Entry = entry(13, "Dynamics", "waveform.path.ecg");
 const SAR: Entry = entry(4, "SAR", "chart.bar");
 const BBB: Entry = entry(5, "BBB", "brain.head.profile");
 pub(crate) const PROJECTS: Entry = entry(14, "My Projects", "folder.fill");
 pub(crate) const SAVED: Entry = entry(10, "Saved Studies", "folder");
 pub(crate) const EXPORT: Entry = entry(11, "Export Results", "square.and.arrow.up");
-const COMPUTE: Entry = entry(7, "Compute", "cpu");
+pub(crate) const COMPUTE: Entry = entry(7, "Compute", "cpu");
 const VALIDATION: Entry = entry(6, "Validation", "checkmark.seal");
 pub(crate) const GUIDE: Entry = entry(12, "Guide", "book");
 
@@ -183,7 +183,7 @@ fn export_name(tab: usize) -> &'static str {
 }
 
 impl App {
-    fn docking_ready(&self) -> bool {
+    pub(crate) fn docking_ready(&self) -> bool {
         self.system != 4
             || (self.jobs.custom["action"] == "dock"
                 && (!jobs::extended_reader() || self.study.page == 4)
@@ -231,11 +231,12 @@ impl App {
     }
     fn disabled_reason(&self, id: usize) -> Option<&'static str> {
         match id {
+            11 if self.shell.presenting => Some("Exit presentation to export results."),
             11 => self.export_target().err(),
             59..=61 if !self.can_jump(id) => Some(
                 "Requires the Mac tools. Close examples and finish or pause active work first.",
             ),
-            28 if !matches!(self.tab, 0 | 1 | 4 | 5) => Some("This page has no side inspector."),
+            28 if !self.inspector_page() => Some("This page has no side inspector."),
             29 | 30 if !self.has_model() => Some("Open a 3D model first."),
             41 | 42 | 43 | 47 | 58 if !self.can_jump(id) => {
                 Some("Open a saved project and wait for pending work.")
@@ -594,7 +595,7 @@ impl App {
                 .default_width(410.)
                 .vscroll(true)
                 .show(ctx, |ui| {
-                    self.recovery_panel(ui);
+                    ui.strong("Local docking archives");
                     if jobs::extended_reader() && self.custom.is_some() {
                         if ui.button("Return to open study").clicked() {
                             self.return_to_custom_study();
@@ -615,6 +616,10 @@ impl App {
                         self.studies_open = false;
                         self.reopen_study();
                     }
+                    ui.separator();
+                    self.recovery_panel(ui);
+                    ui.separator();
+                    ui.strong("Bundled examples");
                     for (i, s) in SYSTEMS[..4].iter().enumerate() {
                         if ui.button(*s).clicked() && self.allow_study_change() {
                             self.open_tab(0);
@@ -669,7 +674,7 @@ impl App {
                 // Changing analysis views must not rewrite camera, layers or clipping.
             }
             EXPORT => self.begin_export(),
-            GUIDE => self.guide = true,
+            GUIDE => self.task_help(None),
             DYNAMICS => self.open_tab(8),
             PROJECTS => self.open_tab(9),
             MOLECULES | PROPERTIES | SHEET | SAR | BBB | VALIDATION | COMPUTE => {
@@ -684,12 +689,16 @@ impl App {
         }
         use appearance::Pane;
         if !matches!(self.tab, 0 | 1 | 2 | 3 | 5 | 9) { return; }
+        // Avoid a blank row before a new study or a result that does not exist yet.
+        if (self.tab == 0 && !self.docking_ready())
+            || (matches!(self.tab, 3 | 5) && self.disabled_reason(EXPORT.id).is_some()
+                && (self.tab == 3 || self.disabled_reason(47).is_some())) { return; }
         let current = self.current_visit().map(Visit::command);
         let mut next = None;
         let mut reasons = Vec::new();
         ui.horizontal_wrapped(|ui| {
             if let Some((name, panes)) = match self.tab {
-                0 => Some(("Docking view", [
+                0 if self.docking_ready() => Some(("Docking view", [
                     Pane::new(DOCKING.id, if self.docking_ready() { "Results" } else { "Setup" },
                         "Return to the current docking study"),
                     Pane::new(BINDING.id, "Contacts", "Inspect residue contacts for this pose")
@@ -719,27 +728,17 @@ impl App {
                 }
             } else {
                 let name = export_name(self.tab);
-                let reason = self.disabled_reason(EXPORT.id);
-                let button = ui.add_enabled(reason.is_none(),egui::Button::new(name));
-                if let Some(why) = reason {
-                    button.on_disabled_hover_text(why);
-                    reasons.push(("Export",why));
-                } else if button.on_hover_text("Preview the scope and source before saving").clicked() {
+                if self.disabled_reason(EXPORT.id).is_none()
+                    && ui.button(name).on_hover_text("Preview the scope and source before saving").clicked() {
                     next = Some(EXPORT.id);
                 }
-                if self.tab == 5 {
-                    let why = self.disabled_reason(47);
-                    let button = ui.add_enabled(why.is_none(), egui::Button::new("Project forms"));
-                    if let Some(why) = why {
-                        button.on_disabled_hover_text(why);
-                        reasons.push(("Project forms",why));
-                    } else if button.on_hover_text("Compare saved chemical forms in Projects").clicked() {
-                        self.jump(47);
-                    }
+                if self.tab == 5 && self.disabled_reason(47).is_none()
+                    && ui.button("Project forms").on_hover_text("Compare saved chemical forms in Projects").clicked() {
+                    self.jump(47);
                 }
             }
             if !reasons.is_empty() {
-                ui.menu_button("Why disabled?", |ui| {
+                ui.menu_button("Requirements", |ui| {
                     ui.set_max_width(265.);
                     for (action, reason) in &reasons {
                         ui.strong(*action);

@@ -226,6 +226,7 @@ impl Study {
         self.result = J::Null;
         self.playback = Playback::default();
         self.form = Plan::default();
+        self.examples_open = study.is_none();
         self.transfer = study.map(|v| Transfer::new(v, index));
         if study.is_none() {
             self.form.run = run + 1;
@@ -262,6 +263,7 @@ impl Study {
         ui.add_space(8.);
         if remove {
             self.transfer = None;
+            self.examples_open = false;
             self.approved = false;
             self.note.clear();
             return false;

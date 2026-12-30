@@ -148,7 +148,7 @@ ASSAY_FILES = (
     "tests/components_0200.json",
     "tests/usage_0200.json",
     "tests/test_workspace_0200.py",
-    "docs/evidence-0200.md", "docs/evidence-0201.md",
+    "docs/evidence-0200.md", "docs/evidence-0201.md", "docs/evidence-0202.md",
     "chemflow/local_bbb.py",
     "chemflow/bbb_panel.py",
     "chemflow/project_report.py",
@@ -189,6 +189,7 @@ ASSAY_FILES = (
     "native/src/smoke/design.rs",
     "native/src/ui_test.rs",
     "native/src/variant.rs",
+    "chemflow/research.py", "tests/test_research.py",
 )
 
 

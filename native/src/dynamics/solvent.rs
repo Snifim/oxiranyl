@@ -244,6 +244,7 @@ pub(crate) struct Study {
     pub(crate) return_abl: Option<(usize, usize)>,
     form: Plan,
     transfer: Option<handoff::Transfer>,
+    examples_open: bool,
     link: links::Link,
     session: Option<Session>,
     progress: J,
@@ -438,13 +439,28 @@ impl Study {
     fn setup(&mut self, ui: &mut Ui, jobs: &Jobs, renderer:&Arc<render::Renderer>) {
         let old = self.form.clone();
         ui.heading("New solvent study");
-        muted(ui, if self.transfer.is_some() {
-            "Docking snapshot   ·   Public or synthetic inputs only   ·   The original study stays unchanged"
+        if self.transfer.is_none() {
+            self.source_picker(ui);
+            if !self.examples_open {
+                if ui.button("Use a bundled example…").clicked() {
+                    self.examples_open = true;
+                    self.approved = false;
+                }
+                return;
+            }
+            ui.horizontal_wrapped(|ui| {
+                ui.strong(self.input_label());
+                if ui.button("Close example setup").clicked() {
+                    self.examples_open=false;
+                    self.approved=false;
+                }
+            });
+            if !self.examples_open {return;}
         } else {
-            "Start from a saved pose. Your open refinement stays separate."
-        });
-        ui.add_space(9.);
-        if self.transfer.is_none() { self.source_picker(ui); }
+            ui.strong(self.input_label());
+            muted(ui,"Public or synthetic inputs only · Original docking study unchanged");
+        }
+        ui.add_space(7.);
         if !self.prepare_ui(ui, jobs, renderer) { return; }
         if ui.available_width() < 735. {
             self.form.form(ui,self.transfer.is_some());
@@ -466,17 +482,15 @@ impl Study {
             self.protocol(&mut c[1], jobs);
         });
     }
+    fn input_label(&self) -> String {
+        if let Some(t)=&self.transfer { t.source_summary() }
+        else if self.form.helix { "Example · Synthetic helix control".into() }
+        else { format!("Example · 1IEP imatinib · run {} · pose {}", self.form.run, self.form.rank) }
+    }
     fn protocol(&mut self, r: &mut Ui, jobs: &Jobs) {
         r.group(|ui|{
                 ui.set_width((ui.available_width()-2.).max(300.));
                 heading(ui,"Batch preview");
-                if let Some(t)=&self.transfer {
-                    ui.strong(t.source_summary());
-                }else if self.form.helix{
-                    ui.strong("Synthetic helix control");
-                }else{
-                    ui.strong(format!("Example · 1IEP imatinib · run {} · pose {}",self.form.run,self.form.rank));
-                }
                 if ui.checkbox(&mut self.form.full_trajectory,"Save all atoms and periodic box vectors").changed() {
                     self.approved=false;
                 }
@@ -513,6 +527,7 @@ impl Study {
                         ui.label("Review chemistry and prepare this pose first.");
                     }else{ui.label("Select an available compute device.");}
                 }
+                ui.strong(self.input_label());
                 ui.add_enabled_ui(ready, |ui|{ui.checkbox(&mut self.approved,"Authorize this batch on this Mac");});
                 if ui.horizontal(|ui|ui.add_enabled(ready&&self.approved&&self.form.valid()&&!jobs.busy(),crate::primary_button(ui,"Start batch"))).inner.clicked(){
                     self.start_batch();

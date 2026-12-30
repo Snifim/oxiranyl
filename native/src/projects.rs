@@ -496,10 +496,21 @@ impl Projects {
         if p["archived"] == true {
             ui.strong("Archived · Restore in Project & history to add records");
         }
-        appearance::sections(ui, "project_section", "Project view", &mut self.page, &[
-            "Compounds","Compare","Studies","Measurements","Project & history",
-            "SAR","Ionization","BBB forms","Series study","Research overview",
-        ]);
+        use appearance::Pane;
+        if let Some(next) = appearance::views(ui, "project_section", "Project view", self.page, &[
+            Pane::new(0, "Compounds", "Browse registered molecular states and their sources"),
+            Pane::new(1, "Compare", "Compare two saved molecular states"),
+            Pane::new(2, "Studies", "Trace a docking pose to its linked solvent batches"),
+            Pane::new(3, "Measurements", "Record assay results, units and experimental conditions"),
+            Pane::new(4, "Project & history", "Review revisions, archive or restore a project"),
+            Pane::new(5, "SAR", "Compare activity under matching assay conditions"),
+            Pane::new(6, "Ionization", "Explore pH and pKa assumptions for this state"),
+            Pane::new(7, "BBB forms", "Compare saved BBB reports across chemical forms"),
+            Pane::new(8, "Series study", "Plan and review a matched compound series"),
+            Pane::new(9, "Research overview", "Inspect the evidence and gaps for this project"),
+        ]) {
+            self.page = next;
+        }
         ui.add_space(8.);
         if self.page == 8 {
             self.campaign.show(ui, p, &mut job, &mut self.status);
@@ -622,6 +633,11 @@ impl Projects {
                     self.campaign.inspect()
                 } else {J::Null};
             }
+            return job;
+        }
+        if self.page == 5 && list(&p["assays"]).is_empty() {
+            ui.strong("No measurements in this project");
+            if ui.button("Open measurements").clicked() { self.page = 3; }
             return job;
         }
         if self.page >= 5 {
@@ -996,6 +1012,11 @@ fn saved_schedule(ui: &mut Ui, summary: &J) {
 }
 
 fn results(ui: &mut Ui, p: &J, s: &J, studies: bool, job: &mut J) {
+    if studies && list(&p["results"]).iter().any(|r| r["state"]==s["id"] && r["kind"]=="study") {
+        ui.collapsing("About linked batches", |ui| {
+            ui.label("Open a pose and choose Linked batches to check saved solvent runs against its original system. Export JSON includes the saved preparation details.");
+        });
+    }
     let mut count = 0;
     for r in list(&p["results"]).iter().rev().filter(|r| {
         r["state"] == s["id"] && (r["kind"] == "study" || r["kind"] == "evidence") == studies
@@ -1033,7 +1054,7 @@ fn results(ui: &mut Ui, p: &J, s: &J, studies: bool, job: &mut J) {
                 }
                 if r["kind"]=="evidence" {
                     saved_schedule(ui, d);
-                    ui.weak("Historical pose link. Preparation details are reported by the export. Reopen Linked batches to check the original system and current diagnostics.");
+                    ui.label("Historical link · Recheck diagnostics in Linked batches.");
                     let mut parents = list(&p["results"]).iter().filter(|item| item["kind"]=="study"
                         && item["state"]==s["id"] && item["summary"]["archive"]==d["archive"]);
                     if let (Some(parent),None)=(parents.next(),parents.next()){
@@ -1062,9 +1083,6 @@ fn results(ui: &mut Ui, p: &J, s: &J, studies: bool, job: &mut J) {
                             }
                         }
                     });
-                    ui.label(
-                        "Open a pose, then choose Linked batches to check saved solvent runs.",
-                    );
                 } else {
                     if r["kind"] == "bbb" {
                         ui.label(val(&d["reason"]));

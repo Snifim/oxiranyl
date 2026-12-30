@@ -477,8 +477,11 @@ impl Step {
             });
         }
         ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.reconcile, false, "Plan");
-            ui.selectable_value(&mut self.reconcile, true, "Reconcile");
+            use crate::appearance::{views,Pane};
+            if let Some(next) = views(ui,"amount_mode","Worksheet",usize::from(self.reconcile),&[
+                Pane::new(0,"Plan","Calculate amounts from equivalents"),
+                Pane::new(1,"Reconcile","Calculate from measured amounts and isolated product"),
+            ]) { self.reconcile = next == 1; }
             if !self.reconcile {
                 ui.label("Reference mmol");
                 entry(
@@ -499,6 +502,8 @@ impl Step {
                     });
                 if ui
                     .add_enabled(ready, egui::Button::new("Fill blank equivalents"))
+                    .on_hover_text("Use equation coefficients for empty reactant fields. Keep entered equivalents.")
+                    .on_disabled_hover_text("Choose a reference with a coefficient and a reactant with a coefficient and blank equivalents.")
                     .clicked()
                 {
                     self.fill();
@@ -512,9 +517,9 @@ impl Step {
             }
         });
         if self.reconcile {
-            small(ui,"Enter active mole amounts, gross masses or volumes. Active stock molarity already accounts for assay.");
+            small(ui,"Active stock molarity already accounts for assay.");
         } else {
-            small(ui,"The reference sets 1 eq. Fill uses equation ratios. Enter equivalents before switching references.");
+            small(ui,"Reference = 1 eq. Enter equivalents before changing it.");
         }
         ui.horizontal_wrapped(|ui| {
             for (role, selection, placeholder, id) in [

@@ -229,13 +229,15 @@ impl Molecule {
             .iter()
             .map(|s| tint.unwrap_or_else(|| if overlay { TEAL } else { element(s, GOLD) }))
             .collect::<Vec<_>>();
-        self.draw_sticks(m, &colors, if overlay { 0.105 } else { 0.17 }, show_guides);
+        self.draw_sticks(m, &colors, if overlay { 0.105 } else { 0.17 }, show_guides, !overlay && tint.is_none());
     }
-    pub fn draw_sticks(&self, m: &mut Mesh, colors: &[V], radius: f32, show_guides: bool) {
-        for (&p, &c) in self.xyz.iter().zip(colors) {
+    pub fn draw_sticks(&self, m: &mut Mesh, colors: &[V], radius: f32, show_guides: bool, ordinary: bool) {
+        for (i, (&p, &c)) in self.xyz.iter().zip(colors).enumerate() {
+            let start = m.v.len();
             m.sphere(p, radius * 1.34, c);
+            if ordinary && crate::mesh::symbol(&self.symbols[i]) == "C" { m.mark_carbon(start); }
         }
-        self.draw_bonds(m, &self.xyz, colors, radius, None, true);
+        self.draw_bond_colors(m, &self.xyz, colors, radius, None, true, ordinary);
         self.draw_marks(m, show_guides);
     }
     fn draw_marks(&self, m: &mut Mesh, show_guides: bool) {

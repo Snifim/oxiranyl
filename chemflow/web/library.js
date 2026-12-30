@@ -348,6 +348,20 @@ function closeView(){
 
  volume=null
 }
+function showTone(){
+ $("customTone").hidden=$("color").selectedIndex!==3;
+ $("toneLabel").textContent=["Cartoon","Carbon","Surface"][$("style").selectedIndex];
+ $("colorCode").value=$("customColor").value.toUpperCase();
+ $("colorCode").removeAttribute("aria-invalid");
+ $("codeError").hidden=true
+}
+function applyTone(){
+ const code=$("colorCode").value.trim().replace(/^#/,"");
+ if(!/^[0-9a-f]{6}$/i.test(code)){
+  $("colorCode").setAttribute("aria-invalid","true");$("codeError").hidden=false;return
+ }
+ $("customColor").value="#"+code;showTone();draw()
+}
 function draw(){
  if(!viewer)return;
  viewer.removeAllSurfaces();viewer.removeAllShapes();
@@ -357,15 +371,20 @@ function draw(){
  }else{
   const chains=[...$("chains").querySelectorAll("input:checked")].map(c=>c.value);
   const filter=$("chains").querySelector("input")?{chain:chains}:{};
-  const scheme=["chain","ssPyMol","Jmol"][$("color").selectedIndex];
+  const custom=$("color").selectedIndex===3;
+  const scheme=["chain","ssPyMol","Jmol","Jmol"][$("color").selectedIndex];
+  const paint=custom?{color:parseInt($("customColor").value.slice(1),16)}:{colorscheme:scheme};
   viewer.setStyle({},{});
   if(!$("chains").querySelector("input")||chains.length){
    const shape=$("style").selectedIndex;
    if(shape===0){
-    viewer.setStyle(filter,{cartoon:{colorscheme:scheme}});
+    viewer.setStyle(filter,{cartoon:paint});
     viewer.addStyle({...filter,hetflag:true},{stick:{radius:.18,colorscheme:"Jmol"}})
-   }else if(shape===1)viewer.setStyle(filter,{stick:{radius:.15,colorscheme:scheme},sphere:{scale:.25,colorscheme:scheme}});
-   else viewer.addSurface($3Dmol.SurfaceType.VDW,{opacity:.87,colorscheme:scheme},filter)
+   }else if(shape===1){
+    const sticks=style=>({stick:{radius:.15,...style},sphere:{scale:.25,...style}});
+    viewer.setStyle(filter,sticks({colorscheme:scheme}));
+    if(custom)viewer.setStyle({...filter,elem:"C"},sticks(paint))
+   }else viewer.addSurface($3Dmol.SurfaceType.VDW,{opacity:.87,...paint},filter)
   }
  }
  viewer.render()
@@ -502,7 +521,14 @@ async function init(){
  $("back").onclick=closeView;$("reset").onclick=()=>{viewer.setView(initialView);viewer.render()};
  $("full").onclick=()=>{$("full").textContent=$("viewer").classList.toggle("big")?"Collapse":"Expand";viewer.resize();viewer.render()};
  $("shot").onclick=()=>download(viewer.pngURI(),"oxiranyl.png");
- $("level").onchange=draw;$("style").onchange=draw;$("color").onchange=draw;
+ $("level").onchange=draw;
+ $("style").onchange=$("color").onchange=$("customColor").onchange=()=>{showTone();draw()};
+ $("colorCode").onchange=applyTone;
+ $("colorCode").onkeydown=e=>{
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();showTone()}
+  if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur()}
+ };
+ $("gestures").ontoggle=()=>viewer?.resize();
  $("queue").onclick=()=>showTab(4);
  $("import").onclick=()=>$("files").click();
  $("files").onchange=async()=>{

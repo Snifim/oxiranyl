@@ -51,7 +51,10 @@ impl Audit {
                 ui.label(format!("{} nonstereo graphs   ·   {} repeated   ·   {} unresolved states   ·   {} source labels",
                     ready["identifiedParents"],ready["repeatedParents"],ready["unresolvedStates"],ready["sourceLabels"]));
                 ui.label(format!("Plotted   ·   {} distinct nonstereo graphs   ·   {} unmapped points",counts["plottedGraphs"],counts["plottedUnknown"]));
-                ui.weak(val(&ready["limits"]));
+                ui.label(val(&ready["limits"]));
+                ui.collapsing("How are structures counted?", |ui| {
+                    ui.label("Nonstereo graphs group structures by connectivity without distinguishing stereoisomers. Source labels alone cannot establish replication.");
+                });
                 ui.strong("Independent structure and series counts unknown");
                 ui.label("Planning floors   ·   60 structures in 6 development series and 20 in 3 additional external series. No external panel assessed.");
             });

@@ -159,6 +159,11 @@ impl Panel {
         }
     }
 
+    pub fn paste(&mut self, text: &str, mut draw: impl FnMut(&mut Ui)) {
+        self.frame_events(&mut draw, None, vec![Event::Paste(text.into())]);
+        self.frame(&mut draw, None);
+    }
+
     pub fn key(&mut self, key: egui::Key, mut draw: impl FnMut(&mut Ui)) {
         for pressed in [true, false] {
             self.frame_events(&mut draw, None, vec![Event::Key {

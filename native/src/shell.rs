@@ -76,6 +76,7 @@ impl Shell {
     pub fn reset_workspace(&mut self) {
         self.workspace = render::Camera {
             rot: glam::Quat::IDENTITY,
+            custom_colors: self.workspace.custom_colors,
             ..Default::default()
         };
     }

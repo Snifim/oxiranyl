@@ -675,11 +675,16 @@ impl Study {
     fn navigation(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
         let previous = self.page;
         if self.page == 0 || self.page == 6 {
-            ui.selectable_value(&mut self.page, 0, "New batch");
-            if ui.selectable_label(self.page == 6, "Mac compute").clicked() {
-                self.page = 6;
-                self.probed = true;
-                self.send(json!({"op":"devices"}));
+            use appearance::{Pane,views};
+            if let Some(next) = views(ui,"solvent_setup","Setup",self.page,&[
+                Pane::new(0,"New batch","Configure a batch without starting it"),
+                Pane::new(6,"Mac compute","Inspect available devices"),
+            ]) {
+                self.page=next;
+                if next == 6 {
+                    self.probed = true;
+                    self.send(json!({"op":"devices"}));
+                }
             }
         } else if self.page == 1 {
             if ui.button("Refresh local studies").clicked() {
@@ -692,19 +697,28 @@ impl Study {
     }
     fn analysis_actions(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
         if self.result.is_object() {
-            ui.selectable_value(&mut self.page, 2, "Summary");
-            ui.selectable_value(&mut self.page, 9, "Evidence");
-            if !list(&self.result["runs"]).is_empty() {
-                ui.selectable_value(&mut self.page, 10, "Sampling");
-                ui.selectable_value(&mut self.page, 3, "Contacts");
-                if !self.selected.is_empty() && ui.selectable_label(self.page == 7,"Inspector").clicked() {
-                    self.open_inspector();
+            let runs = !list(&self.result["runs"]).is_empty();
+            let mut pages = vec![(2,"Summary"), (9,"Evidence")];
+            if runs {
+                pages.extend([(10,"Sampling"),(3,"Contacts")]);
+                if !self.selected.is_empty() { pages.push((7,"Inspector")); }
+                pages.extend([(5,"Motion"),(8,"Atom analysis"),(4,"Compare in 3D")]);
+            }
+            let label = pages.iter().find(|v| v.0 == self.page).map_or("Choose view", |v| v.1);
+            ui.label("Batch view");
+            appearance::dropdown(ui,"batch_view",180.,label,|ui|{
+                for (page,title) in pages {
+                    if ui.selectable_label(self.page == page,title).clicked() {
+                        match page {
+                            7 => self.open_inspector(),
+                            8 => self.open_probe(),
+                            _ => self.page=page,
+                        }
+                        ui.memory_mut(|m|m.close_popup());
+                    }
                 }
-                ui.selectable_value(&mut self.page, 5, "Motion");
-                if ui.selectable_label(self.page == 8,"Atom analysis").clicked() {
-                    self.open_probe();
-                }
-                ui.selectable_value(&mut self.page, 4, "Compare in 3D");
+            });
+            if runs {
                 if self.result["plan"]["fullTrajectory"]==true && ui.button("Export all atoms…")
                     .on_hover_text("Write a verified analysis ZIP in the local SolventMD folder. Includes committed partial runs.").clicked(){
                     self.send(json!({"op":"export_periodic","key":self.result["key"],"viewRevision":self.result["viewRevision"]}));

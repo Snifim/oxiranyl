@@ -1,7 +1,7 @@
 // One small setting shared with the Structure Library. No project file paths.
 mod design;
 mod section;
-pub(crate) use section::sections;
+pub(crate) use section::{sections, views, Pane};
 pub mod icons;
 pub use design::*;
 use eframe::egui::{self, Color32, ThemePreference as Mode};

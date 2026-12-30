@@ -682,48 +682,73 @@ impl App {
         if self.shell.presenting {
             return;
         }
-        let items: &[Entry] = match self.tab {
-            0 => &[DOCKING, BINDING, EXPORT],
-            1 | 2 => &[MOLECULES, PROPERTIES, EXPORT],
-            3 | 5 => &[EXPORT],
-            9 => &[SAVED],
-            _ => return,
-        };
+        use appearance::Pane;
+        if !matches!(self.tab, 0 | 1 | 2 | 3 | 5 | 9) { return; }
+        let current = self.current_visit().map(Visit::command);
+        let mut next = None;
+        let mut reasons = Vec::new();
         ui.horizontal_wrapped(|ui| {
-            for entry in items {
-                let label = match entry.id {
-                    0 if self.docking_ready() => "Results",
-                    0 => "Setup",
-                    9 => "Contacts",
-                    1 => "Structure",
-                    11 => export_name(self.tab),
-                    _ => entry.name,
-                };
-                let reason = self.disabled_reason(entry.id);
-                let active = self.current_visit().map(Visit::command) == Some(entry.id);
-                let button =
-                    ui.add_enabled(reason.is_none(), egui::Button::new(label).selected(active));
-                if let Some(message) = reason {
-                    button.on_disabled_hover_text(message);
-                } else if button.clicked() {
-                    self.destination(entry.id);
+            if let Some((name, panes)) = match self.tab {
+                0 => Some(("Docking view", [
+                    Pane::new(DOCKING.id, if self.docking_ready() { "Results" } else { "Setup" },
+                        "Return to the current docking study"),
+                    Pane::new(BINDING.id, "Contacts", "Inspect residue contacts for this pose")
+                        .unavailable(self.disabled_reason(BINDING.id)),
+                ])),
+                1 | 2 => Some(("Molecule view", [
+                    Pane::new(MOLECULES.id, "Structure", "Inspect coordinates and stereochemistry"),
+                    Pane::new(PROPERTIES.id, "Properties", "Inspect descriptors for this record"),
+                ])),
+                _ => None,
+            } {
+                if let Some(why) = panes[1].blocked { reasons.push((panes[1].label, why)); }
+                next = appearance::views(ui, "workspace_view", name, current.unwrap_or(panes[0].key), &panes);
+                ui.add_space(4.);
+            }
+            if self.tab == 9 {
+                if ui.button(SAVED.name).on_hover_text("Open a saved study or recovery copy").clicked() {
+                    next = Some(SAVED.id);
+                }
+                if ui.button("Published SAR").on_hover_text("Read published assay results separately from your project").clicked() {
+                    self.open_tab(4);
+                }
+                if ui.button("Examples").on_hover_text("Browse examples in Guide").clicked() {
+                    self.guide_query.clear();
+                    self.guide_examples = true;
+                    self.guide = true;
+                }
+            } else {
+                let name = export_name(self.tab);
+                let reason = self.disabled_reason(EXPORT.id);
+                let button = ui.add_enabled(reason.is_none(),egui::Button::new(name));
+                if let Some(why) = reason {
+                    button.on_disabled_hover_text(why);
+                    reasons.push(("Export",why));
+                } else if button.on_hover_text("Preview the scope and source before saving").clicked() {
+                    next = Some(EXPORT.id);
+                }
+                if self.tab == 5 {
+                    let why = self.disabled_reason(47);
+                    let button = ui.add_enabled(why.is_none(), egui::Button::new("Project forms"));
+                    if let Some(why) = why {
+                        button.on_disabled_hover_text(why);
+                        reasons.push(("Project forms",why));
+                    } else if button.on_hover_text("Compare saved chemical forms in Projects").clicked() {
+                        self.jump(47);
+                    }
                 }
             }
-            if self.tab == 9 && ui.button("Published SAR").clicked() {
-                self.open_tab(4);
-            }
-            if self.tab == 9 && ui.button("Examples").clicked() {
-                self.guide = true;
-            }
-            if self.tab == 5
-                && ui
-                    .add_enabled(self.can_jump(47), egui::Button::new("Project forms"))
-                    .on_disabled_hover_text("Open a saved project first.")
-                    .clicked()
-            {
-                self.jump(47);
+            if !reasons.is_empty() {
+                ui.menu_button("Why disabled?", |ui| {
+                    ui.set_max_width(265.);
+                    for (action, reason) in &reasons {
+                        ui.strong(*action);
+                        ui.label(*reason);
+                    }
+                });
             }
         });
+        if let Some(cmd) = next { self.destination(cmd); }
     }
 
     pub fn palette(&mut self, ctx: &egui::Context) {

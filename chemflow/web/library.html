@@ -59,11 +59,15 @@
 <div id="viewer" hidden>
 <div class="tools"><button id="back">← Results</button><strong id="caption"></strong><button id="full">Expand</button><button id="reset">Reset</button><button id="shot">PNG</button></div>
 <div id="scene"></div>
-<div class="tools" id="stylebar"><select id="style"><option>Cartoon</option><option>Ball and stick</option><option>Surface</option></select>
-<select id="color"><option>By chain</option><option>Secondary structure</option><option>By element</option></select>
+<div class="tools" id="stylebar"><select id="style" aria-label="Representation"><option>Cartoon</option><option>Ball and stick</option><option>Surface</option></select>
+<select id="color" aria-label="Color scheme"><option>By chain</option><option>Secondary structure</option><option>By element</option><option>Custom…</option></select>
+<label id="customTone" hidden><span id="toneLabel">Cartoon</span>
+<input id="customColor" type="color" value="#398a82" aria-label="Choose a color">
+<input id="colorCode" type="text" value="#398A82" aria-label="Hex color" placeholder="#RRGGBB" spellcheck="false" autocapitalize="off">
+<span id="codeError" role="alert" hidden>Use six hex digits.</span></label>
 <span id="chains"></span></div>
 <div class="tools" id="contour" hidden>Density level <input type="range" id="level" step="any"><output id="value"></output> <span id="stride"></span></div>
-<p>Drag to rotate · Scroll to zoom · Ctrl-drag to pan</p>
+<details id="gestures"><summary>Viewer controls</summary>Drag to rotate · Scroll to zoom · Ctrl-drag to pan</details>
 </div>
 <div id="downloads" hidden><h1>Downloads</h1><div id="jobs"></div></div>
 </section>

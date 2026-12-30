@@ -261,10 +261,7 @@ impl Analysis {
         match page {
             5 => {
                 ui.strong("Structure–activity series");
-                if assays.is_empty() {
-                    ui.label("Add measurements with a material, species, construct, conditions and time. Or create a separate SAR practice project above.");
-                    return;
-                }
+                if assays.is_empty() { return; }
                 if !assays.iter().any(|a| a["id"] == self.reference) {
                     self.reference = val(&assays[0]["id"]).to_string();
                 }
@@ -284,7 +281,7 @@ impl Analysis {
                     self.counter.clone(),
                     self.counter_construct.clone(),
                 );
-                ui.weak("Match this observation’s assay context across the project");
+                ui.label("Reference observation");
                 egui::ComboBox::from_id_salt("assay")
                     .width(ui.available_width().min(510.))
                     .selected_text(format!("#{} · {}",assays.iter().position(|entry|entry["id"]==a["id"]).unwrap_or_default()+1,desc(a)))
@@ -306,7 +303,9 @@ impl Analysis {
                     .iter()
                     .find(|a| a["id"] == self.reference)
                     .unwrap_or(a);
-                ui.weak(format!("Reference {}   ·   State {}",val(&a["id"]),val(&a["row"]["state"])));
+                ui.collapsing("Record identifiers", |ui| {
+                    ui.label(format!("Observation {}   ·   State {}",val(&a["id"]),val(&a["row"]["state"])));
+                });
                 observation(ui, &a["row"]);
                 ui.horizontal_wrapped(|ui| {
                     ui.label("X axis");
@@ -441,7 +440,11 @@ impl Analysis {
                 6 => "Calculate scenario",
                 _ => "Compare saved forms",
             };
-            if ui.add_enabled(enabled, egui::Button::new(title)).clicked() {
+            if ui.add_enabled(enabled, egui::Button::new(title)).on_hover_text(match page {
+                5 => "Match the reference assay conditions and account for exclusions",
+                6 => "Estimate ionization under the specified assumptions",
+                _ => "Compare existing predictions for the selected forms",
+            }).clicked() {
                 *job = request.clone();
                 self.accept(J::Null);
             }
@@ -571,6 +574,7 @@ impl Analysis {
         self.audit.show(ui,&self.report);
         ui.collapsing("Methods and inclusion rules", |ui| {
             ui.label(val(&d["methods"]));
+            ui.label("A record may summarize several measurements. Ranges use labeled records without pooling or assuming independence.");
         });
         ui.label(format!("Spearman ρ {}",number(&d["rho"])));
         if d["ambiguousConstruct"]==true {
@@ -591,7 +595,7 @@ impl Analysis {
         if !list(&d["replicates"]).is_empty() {
             ui.group(|ui| {
                 ui.strong("Ranges across reported records");
-                ui.weak("Observed ranges across labeled records. A record may summarize multiple measurements. No pooling or assumption of independent experiments.");
+                ui.label("Reported ranges · Independence unverified");
                 for row in list(&d["replicates"]) {
                     ui.push_id(val(&row["observations"][0]["id"]), |ui| ui.collapsing(format!("{} · {} · {}   {} records   ·   pActivity {}–{}",
                         val(&row["name"]), val(&row["target"]), val(&row["construct"]), row["n"],

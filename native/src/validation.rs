@@ -254,26 +254,22 @@ impl Dashboard {
         self.external.report = output;
     }
     pub fn controls(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
-        ui.horizontal_wrapped(|ui| {
-            if ui.selectable_label(!self.panel,"Public pilots").clicked() {
-                self.panel=false;
-                self.current=false;
-                self.inventory=false;
+        use appearance::Pane;
+        let current = if self.inventory {3} else if self.current {2} else {usize::from(self.panel)};
+        let mut views = vec![Pane::new(0, "Public pilots", "Inspect the saved reference comparisons")];
+        if jobs::extended_reader() {
+            views.push(Pane::new(1, "External panel", "Review an external comparison"));
+            views.push(Pane::new(2, "Current study", "Inspect evidence for the active docking study"));
+        }
+        views.push(Pane::new(3, "Data & evidence", "Browse source and model audits"));
+        if let Some(page) = appearance::views(ui, "validation_view", "Validation view", current, &views) {
+            if page == 2 { self.open_current(); }
+            else {
+                self.panel = page != 0;
+                self.current = false;
+                self.inventory = page == 3;
             }
-            if jobs::extended_reader() {
-                if ui.selectable_label(self.panel && !self.current && !self.inventory,"External panel").clicked() {
-                    self.panel=true;
-                    self.current=false;
-                    self.inventory=false;
-                }
-                if ui.selectable_label(self.current,"Current study").clicked() { self.open_current(); }
-            }
-            if ui.selectable_label(self.inventory,"Data & evidence").clicked() {
-                self.panel=true;
-                self.current=false;
-                self.inventory=true;
-            }
-        });
+        }
         if self.inventory {
             self.evidence.show(ui, &mut jobs.status);
         } else if self.current {

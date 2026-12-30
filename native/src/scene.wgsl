@@ -6,6 +6,10 @@ struct Camera {
     layers: vec4<f32>, // back depth, ribbon opacity, light azimuth, ambient occlusion
     wires: vec4<f32>, // opacity, surface tone, ribbon tone, carbon tone
     contrast: vec4<f32>, // light canvas
+    surface_color: vec4<f32>,
+    backbone_color: vec4<f32>,
+    wire_color: vec4<f32>,
+    ligand_color: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> cam: Camera;
 struct Out {
@@ -49,7 +53,15 @@ fn tone(code:f32) -> vec3<f32> {
     let diffuse=max(0.,dot(n,l));
     let spec=pow(max(0.,dot(n,normalize(l+vec3(0.,0.,1.)))),32.);
     let rim=pow(1.-max(0.,n.z),3.);
-    var rgb=i.color*(0.48+0.50*diffuse+0.1*n.z)+vec3(select(0.26,0.095,protein)*spec+0.035*rim);
+    // .w is an explicit override bit. Black and fully transparent layers are independent.
+    var custom=vec4<f32>(0.);
+    if protein {
+        custom=select(cam.surface_color,cam.backbone_color,i.layer > 0.05);
+    } else if i.layer > 0.5 && i.occlusion > 0.5 {
+        custom=select(cam.ligand_color,cam.wire_color,wire);
+    }
+    let base=select(i.color,custom.xyz,custom.w>0.5);
+    var rgb=base*(0.48+0.50*diffuse+0.1*n.z)+vec3(select(0.26,0.095,protein)*spec+0.035*rim);
     if protein {
         rgb=mix(rgb,vec3(0.985,0.987,0.995),clamp(1.-cam.style.y+0.009*max(0.,-i.depth),0.,0.88));
         rgb *= 1. - cam.layers.w * i.occlusion * 0.76;
@@ -61,15 +73,15 @@ fn tone(code:f32) -> vec3<f32> {
             rgb = (rgb - vec3(0.055 * spec)) * (1. - 0.24 * shade);
             if n0.z < 0. { rgb *= 0.73; }
         }
-        rgb *= tone(select(cam.wires.y, cam.wires.z, i.layer > 0.05));
-    } else if wire && i.occlusion > 0.5 {
+        if custom.w < 0.5 { rgb *= tone(select(cam.wires.y, cam.wires.z, i.layer > 0.05)); }
+    } else if wire && i.occlusion > 0.5 && custom.w < 0.5 {
         // Only ordinary wire carbons carry this flag. No tint on heteroatoms.
         rgb *= tone(cam.wires.w);
     }
     // An achromatic silhouette keeps pale atoms visible on a soft-white canvas.
     // Scientific hue, depth ordering, cut planes and opacity stay unchanged.
     if !protein && cam.contrast.x > 0.5 {
-        let pale = smoothstep(0.48, 0.84, min(i.color.r, min(i.color.g, i.color.b)));
+        let pale = smoothstep(0.48, 0.84, min(base.r, min(base.g, base.b)));
         rgb *= 1. - 0.32 * pale * (1. - smoothstep(0.12, 0.58, n.z));
     }
     return vec4(rgb,select(1.,alpha,protein || wire));

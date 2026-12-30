@@ -32,7 +32,7 @@ pub fn ligand(mesh: &mut mesh::Mesh, m: &Molecule, guides:bool) {
         .iter()
         .map(|s| mesh::element(s, GREEN))
         .collect::<Vec<_>>();
-    m.draw_sticks(mesh, &colors, 0.165, guides);
+    m.draw_sticks(mesh, &colors, 0.165, guides, true);
 }
 fn bonds(res: &str) -> Option<&'static str> {
     Some(match res {
@@ -122,13 +122,17 @@ impl Wire {
                 .fixed_decimals(3)
                 .text("Bond width"),
         );
-        ui.checkbox(&mut self.extras, "Water and ion sites");
+        ui.checkbox(&mut self.extras, "Water and ion sites")
+            .on_hover_text("Display only waters and ions present in the saved structure");
         if selected {
             ui.checkbox(&mut self.focus, "Selected residue only");
         }else{
             small(ui, "Choose a row in Compare contacts to isolate a residue.");
         }
-        small(ui,"Nearby heavy atoms · adjustable carbon, blue nitrogen, red oxygen, yellow sulfur. Amber highlights the selection. Water and ions appear only where saved.");
+        ui.collapsing("Wire legend", |ui| {
+            ui.label("Carbon is adjustable. Nitrogen is blue, oxygen red and sulfur yellow. Amber bonds mark the selection.");
+            ui.label("Only saved water and ion sites can appear.");
+        });
         if self.limited {
             small(ui, "Showing the nearest 240 sites.");
         }

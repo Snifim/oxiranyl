@@ -375,9 +375,7 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             if doc.drawing.is_some() {
                 let coords = if flat && !doc.use_generated { "Source XY" } else { "Coordinates" };
-                for (i, label) in ["Both", "2D drawing", coords].iter().enumerate() {
-                    ui.selectable_value(&mut doc.mode, i, *label);
-                }
+                crate::appearance::sections(ui,"molecule_views","Display",&mut doc.mode,&["Both", "2D drawing", coords]);
             }
             if jobs::extended_reader() {
                 if doc.generated.is_some() && doc.mode != 1 {

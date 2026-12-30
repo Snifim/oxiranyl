@@ -69,6 +69,14 @@ impl App {
             self.motion.page = c.step.saturating_sub(10).min(5);
             if name == "docking" {
                 self.v.style = 3;
+                if flag("--custom-colors") {
+                    self.inspector = true;
+                    self.v.layers_open = true;
+                    self.v.camera.surface = 0.35;
+                    self.v.camera.custom_colors = [
+                        Some([57,138,130]), Some([205,132,224]), None, Some([255,201,47]),
+                    ];
+                }
                 ctx.set_theme(if flag("--day") {
                     egui::Theme::Light
                 } else {
@@ -81,6 +89,9 @@ impl App {
                 } else {
                     egui::vec2(1380., 840.)
                 }));
+            }
+            if name == "binding" && flag("--custom-colors") {
+                self.v.layers_open = false;
             }
             if name == "editor" {
                 self.selected = Some(0);

@@ -359,13 +359,13 @@ impl Motion {
         let previous = self.page;
         if !self.solvent.locked() {
             ui.add_enabled_ui(!jobs.busy(), |ui| {
-                if appearance::sections(
-                    ui,
-                    "dynamics_phase",
-                    "Dynamics",
-                    &mut phase,
-                    &["Prepare", "Runs", "Analyze"],
-                ) {
+                use appearance::Pane;
+                if let Some(next) = appearance::views(ui, "dynamics_phase","Dynamics",phase,&[
+                    Pane::new(0,"Prepare","Review the system and protocol"),
+                    Pane::new(1,"Runs","Browse saved batches and checkpoints"),
+                    Pane::new(2,"Analyze","Inspect trajectories, contacts and diagnostics"),
+                ]) {
+                    phase = next;
                     if phase == 2 && !self.solvent.has_summary() {
                         self.page = 2;
                     } else {
@@ -373,36 +373,30 @@ impl Motion {
                         self.solvent.enter(phase);
                     }
                 }
-                ui.horizontal_wrapped(|ui| match phase {
-                    0 => {
-                        if ui.selectable_label(self.page == 5, "Solvent MD").clicked() {
-                            self.page = 5;
-                            self.solvent.enter(0);
-                        }
-                        ui.selectable_value(&mut self.page, 4, "Refine complex");
-                        if ui
-                            .selectable_label(self.page == 3 && self.amber, "Advanced AMBER")
-                            .clicked()
-                        {
-                            self.amber = true;
-                            self.page = 3;
-                        }
-                    }
-                    2 => {
-                        if self.solvent.has_summary()
-                            && ui
-                                .selectable_label(self.page == 5, "Batch results")
-                                .clicked()
-                        {
-                            self.page = 5;
-                            self.solvent.enter(2);
-                        }
-                        ui.selectable_value(&mut self.page, 2, "Import trajectory");
-                        ui.selectable_value(&mut self.page, 0, "Fragments");
-                        ui.selectable_value(&mut self.page, 1, "Elastic modes");
-                    }
-                    _ => {}
-                });
+                // Secondary tools share one picker, independent of the phase control.
+                let options: &[(usize,&str)] = match phase {
+                    0 => &[(5,"Solvent MD"),(4,"Refine complex"),(3,"Advanced AMBER")],
+                    2 if self.solvent.has_summary() => &[(5,"Batch results"),(2,"Import trajectory"),(0,"Fragments"),(1,"Elastic modes")],
+                    2 => &[(2,"Import trajectory"),(0,"Fragments"),(1,"Elastic modes")],
+                    _ => &[],
+                };
+                if let Some(&(_,label)) = options.iter().find(|v| v.0==self.page) {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(if phase == 0 {"Setup"} else {"Analysis"});
+                        appearance::dropdown(ui, "dynamics_tool", 184., label, |ui| {
+                            for &(page, title) in options {
+                                if ui.selectable_label(self.page==page,title).clicked() {
+                                    if page != self.page {
+                                        self.page=page;
+                                        if page==3 { self.amber=true; }
+                                        if page==5 { self.solvent.enter(phase); }
+                                    }
+                                    ui.memory_mut(|m|m.close_popup());
+                                }
+                            }
+                        });
+                    });
+                }
             });
         }
         if previous != self.page {

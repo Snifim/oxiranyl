@@ -3,6 +3,7 @@ use super::*;
 const TOPICS: &[(&str,&[&str])] = &[
     ("Research workspace",&[
         "Projects opens saved work. Switch project preserves the open record until you choose Open. Saved Studies and recovery copies are separate from project snapshots.",
+        "Drop a molecule or choose Open structure… (⌘O on Mac, Ctrl+O elsewhere). Use UTF-8 up to 8 MiB. The basic reader supports V2000 MOL and SDF. The extended reader adds V3000 and CDXML.",
         "Molecules shares one record between Structure and Properties. Use ⌘E to preview the named result export. ADME covers BBB and selected transport endpoints. Request optional calculations explicitly.",
         "Docking → Contacts keeps the same pose. Docking pose cloud shows pose overlap, colored by local mean Vina score. It has no time axis. Experimental density uses separate controls.",
         "Dynamics → Prepare sets up a system. Runs lists local batches. Analyze inspects results or imported coordinates. Use ⌘K → Elastic modes for a structural model without elapsed time.",
@@ -10,6 +11,7 @@ const TOPICS: &[(&str,&[&str])] = &[
         "A current run must retain its scheduled NVT and NPT readings. An incomplete older result stays readable. Production readings cannot replace missing preparation evidence.",
     ]),
     ("Navigation",&[
+        "A rounded group switches views. Use Tab to focus a view, then the left and right arrows to select its neighbors. If space is limited, the same views appear in a menu.",
         "Hover at the left or right edge to reveal a hidden panel. Pin keeps it visible. Use ⌘1 and ⌘2 to toggle panels or ⌘K to find commands. Use − and + below Guide for text size. Drag the inspector edge to resize it.",
     ]),
     ("Void search",&[
@@ -24,6 +26,11 @@ const TOPICS: &[(&str,&[&str])] = &[
         "Search a subunit name, β5 or chain A. Check the author chain and assembly. Browse residues and filter by MET 318, A:318 or A:310–325. In Ligands & extras use the component code. A match is a proposal. Review the named center and choose Apply center.",
         "Review Thr OG1 shows a proposed oxygen position. Verify the mature N-terminus, gaps and biological assembly. Choose Apply center only after checking the chain and coordinates.",
         "The center of a residue uses Cα. The surface is an interpolated envelope with no unique atom identity. Use a labeled anchor to place the box. Verify the box size.",
+    ]),
+    ("Assay readiness",&[
+        "Projects → SAR. Choose a reference observation to match the target and assay conditions. A countertarget adds a second IC₅₀ for each compatible pair. Open Review observations to check exclusions.",
+        "Before exclusions counts primary records, exact measurements and registered states. The graph count groups matching connectivity without stereochemistry. Different states can share a graph. Source labels cannot establish replication.",
+        "Ranges summarize labeled observations without pooling. A reported value can already summarize several measurements. Limits bound a ratio and stay out of point estimates and activity cliffs.",
     ]),
     ("Research overview",&[
         "Choose My Projects and a state. Review measured observations separately from saved predictions and simulation evidence. A saved MD record contains diagnostic traces. Keep the local trajectory for playback.",
@@ -58,6 +65,7 @@ const TOPICS: &[(&str,&[&str])] = &[
         "Validation → CP-17 → Inspect the X5C discrepancy explains the chemistry hold. External panel compares top and lower ranks on the same returned poses.",
     ]),
     ("Dynamics on Mac",&[
+        "Under Prepare, choose a setup tool. Under Analyze, choose Batch results to review saved runs. Use Batch view for Summary, Evidence, Contacts, Motion or Compare in 3D. Inspector needs a selected residue.",
         "Dynamics → Prepare → Solvent MD → Choose saved study… opens Saved Studies. Open a mapped Mac study JSON or use Return to open study. Select an original pose. Linked batches filters Local studies to that exact archive and pose.",
         "Solvent MD → Evidence shows the docking source, planned temperature and seed pairs, partial runs and warnings. Keep the study files with the exported index. Validation includes the review protocol.",
         "Docking → Send to Dynamics copies the selected pose. Use a complete single chain and one noncovalent ligand. Review the drawn protonation and each histidine, then Prepare complex. Check the atom types, charges and any warnings before authorizing a batch. The original pose stays unchanged.",
@@ -86,6 +94,12 @@ const TOPICS: &[(&str,&[&str])] = &[
         "In ADME, open a public or synthetic molecule and select the record. Choose optional evidence before Predict BBB. Only the 0.24 classifier runs by default. The research candidate, transporter and exposure estimates and measured neighbors answer separate questions. Training overlap limits interpretation. Scores are exploratory. Withheld means no call.",
         "Performance identifies your candidate score range. The tick is its mean and the bar shows how often those records carried a BBB+ label. Expand Calls, deferrals and denominators to compare all eligible cases with the cases that received calls.",
     ]),
+    ("Layer colors",&[
+        "Docking → Layers. Choose a color swatch or enter six hexadecimal digits such as #398A82. Apply commits a typed value. Original restores the default. Opacity remains independent.",
+        "Molecules → 3D colors changes ligand carbon. In Structure Library choose Custom and use the swatch or hex field. Choose By chain, Secondary structure or By element to exit custom color.",
+        "Ribbons and tubes share one backbone color. Choose Original for segment colors. Reset colors keeps opacity. Lighting and shading affect the displayed color. Cut faces remain gray.",
+        "Carbon can change color. Other elements, comparison poses, contact marks and quantitative bond colors keep their own colors. Choose a carbon shade distinct from the elements and the background.",
+    ]),
     ("Read the molecular viewer",&[
         "Ribbons are the initial protein view. Layers can add pocket wires or a translucent surface. Contact atom labels follow the selected comparison. Ligand only hides receptor annotations until you return to a protein view.",
         "In Molecular Workspace, select an atom for its available hybridization and charge. Two or three lanes show double or triple bonds. A solid and a dashed lane mark aromatic bonds. Thin links in older docking studies show connectivity only.",
@@ -103,6 +117,7 @@ const TOPICS: &[(&str,&[&str])] = &[
     ]),
     ("Reaction worksheet",&[
         "Choose Stoichiometry → Try practice worksheet to load a synthetic example. Undo restores the previous sheet. You can also drop a worksheet JSON file directly onto Stoichiometry.",
+        "Fill blank equivalents uses reactant coefficients and the reference ratio. Reconcile accepts active mole amounts, gross masses or volumes. Active stock molarity already includes assay.",
         "In Stoichiometry, open a structured reaction or paste Reaction SMILES. Review each group and append it. In Plan, choose a reference reactant, set its mmol and fill blank equivalents. Confirm the roles, coefficients, desired product and material details. Reconcile uses measured amounts and units instead.",
         "For the practice worksheet in Reconcile, enter 1.5 mmol for #1 and 1200 µmol for #2. Review the equation. In #3, enter 85 in Isolated mg and 100 in Assay % to see 80.40% yield. This example assumes 100% assay. Leave unknown assay values blank in other worksheets.",
         "Expand Source and annotations to review linked arrow text. Verify every suggestion. Save worksheet keeps inputs and history. Export CSV gives a report of every step.",
@@ -151,6 +166,7 @@ pub(super) fn show(
     ctx: &egui::Context,
     open: &mut bool,
     query: &mut String,
+    reveal_examples: bool,
     tab: usize,
 ) -> Option<Example> {
     if !*open {
@@ -165,7 +181,8 @@ pub(super) fn show(
                 appearance::entry(ui,w,egui::TextEdit::singleline(query).char_limit(80),"Find a topic or term",false);
                 if ui.button("Clear").clicked(){query.clear();}
             });
-            ui.collapsing("Examples · public and synthetic",|ui|{
+            egui::CollapsingHeader::new("Examples · public and synthetic")
+                .open(reveal_examples.then_some(true)).show(ui,|ui|{
                 ui.label("Preview here. Copying a molecule replaces the Workspace document. Practice creates a separate project.");
                 for (label,info,action) in [
                     ("SAR practice","Fictional IC₅₀ in nM · Mock A / B. Parent 120 / 240, methyl 40 / 600, ethyl 12 / 120, propyl 240 / 320. Anion has no observations.",Example::Practice),

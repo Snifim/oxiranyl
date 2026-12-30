@@ -178,7 +178,7 @@ impl App {
             } else {
                 small(
                     ui,
-                    "Click an atom in the coordinate view or select a row below. Drag to rotate.",
+                    "Select an atom in the viewer or table.",
                 );
             }
             if busy && self.jobs.action == "study_edit" {
@@ -202,7 +202,7 @@ impl App {
                 });
             }
             if ui
-                .add_enabled(!busy, egui::Button::new("Open in BBB"))
+                .add_enabled(!busy, egui::Button::new("Open in ADME"))
                 .clicked()
             {
                 self.tab = 5;

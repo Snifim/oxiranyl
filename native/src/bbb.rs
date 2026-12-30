@@ -14,7 +14,7 @@ impl App {
         }
         ui.separator();
         ui.strong("BBB classification · 0.24");
-        ui.label("The score does not estimate brain concentration.");
+        if !self.bbb.is_null() { ui.label("The score does not estimate brain concentration."); }
         small(
             ui,
             "Runs on this Mac. Use public or synthetic molecules only.",
@@ -86,6 +86,7 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 if ui
                     .add_enabled(!self.jobs.busy(), primary_button(ui, "Predict BBB"))
+                    .on_hover_text("Classify the selected molecular state using historical BBB labels")
                     .clicked()
                 {
                     self.predict_bbb();
@@ -199,8 +200,7 @@ impl App {
             ui.label("The offline predictor requires the packaged Apple Silicon app. Other builds can use the optional classification tools in the inspector.");
         }
         if self.bbb.is_null() {
-            ui.label("Predict the historical BBB class for this molecular state.");
-            small(ui,"A positive call cannot establish unbound brain exposure. Review similarity and uncertainty before use.");
+            ui.label("A positive classification cannot establish unbound brain exposure.");
         }
     }
     pub fn predict_bbb(&mut self) {

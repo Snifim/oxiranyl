@@ -232,10 +232,18 @@ pub fn bond(
     offset: V,
     sides: u32,
 ) {
+    bond_lanes(m,[a,b],colors,r,order,offset,sides,[false;2]);
+}
+
+// Mark each half independently even for dashed and multiple bonds.
+// The tag does not depend on the user's current color or camera.
+fn bond_lanes(m: &mut Mesh, [a,b]: [V;2], colors:[V;2], r:f32, order:Order,
+              offset:V, sides:u32, carbon:[bool;2]) {
     let mut segment = |shift: f32, width: f32, lo: f32, hi: f32| {
         let delta = offset * (shift * r);
-        for (from, to, c) in [(lo, hi.min(0.5), colors[0]), (lo.max(0.5), hi, colors[1])] {
+        for (half, (from, to, c)) in [(lo, hi.min(0.5), colors[0]), (lo.max(0.5), hi, colors[1])].into_iter().enumerate() {
             if to > from {
+                let start = m.v.len();
                 m.tube(
                     a.lerp(b, from) + delta,
                     a.lerp(b, to) + delta,
@@ -243,6 +251,7 @@ pub fn bond(
                     c,
                     sides,
                 );
+                if carbon[half] { m.mark_carbon(start); }
             }
         }
     };
@@ -283,6 +292,10 @@ impl Molecule {
         tint: Option<V>,
         stretch: bool,
     ) {
+        self.draw_bond_colors(m,xyz,colors,r,tint,stretch,false);
+    }
+    pub(crate) fn draw_bond_colors(&self, m: &mut Mesh, xyz:&[V], colors:&[V],
+        r:f32, tint:Option<V>, stretch:bool, ordinary:bool) {
         if stretch {
             for &(i,h) in &self.modeled {
                 let color=V::splat(0.92);
@@ -300,14 +313,15 @@ impl Molecule {
                 .get(id)
                 .copied()
                 .filter(|p| stretch && p.is_finite());
-            let ink = penalty
+            let override_color = penalty
                 .map(stretch_color)
                 .or_else(|| self.axes.get(id).copied().flatten().filter(|_|stretch))
-                .or(tint)
-                .map(|c| [c, c])
+                .or(tint);
+            let carbon = edge.map(|k| ordinary && override_color.is_none() && mesh::symbol(&self.symbols[k]) == "C");
+            let ink = override_color.map(|c| [c,c])
                 .unwrap_or_else(|| [colors[i], colors[j]]);
             let offset = layout.as_ref().map_or(V::ZERO, |l| l.offset(xyz, edge, order));
-            bond(
+            bond_lanes(
                 m,
                 [xyz[i], xyz[j]],
                 ink,
@@ -315,6 +329,7 @@ impl Molecule {
                 order,
                 offset,
                 16,
+                carbon,
             );
         }
     }

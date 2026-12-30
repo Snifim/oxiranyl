@@ -329,7 +329,10 @@ impl App {
                 self.guide_query="Void search".into();
                 self.guide=true;
             }
-            if ui.add_enabled(!self.jobs.busy() && w.scope.applied.is_object(),egui::Button::new("Find voids")).clicked() {
+            if ui.add_enabled(!self.jobs.busy() && w.scope.applied.is_object(),egui::Button::new("Find voids"))
+                .on_hover_text("Find empty regions in the retained chains. Review the original atoms before using a center.")
+                .on_disabled_hover_text(if self.jobs.busy() {"Wait for the active job."} else {"Apply the chain selection first."})
+                .clicked() {
                 search=true;
                 return;
             }
@@ -342,6 +345,9 @@ impl App {
             ui.horizontal_wrapped(|ui|{
                 inspect=ui.add_enabled(!self.jobs.busy(),egui::Button::new("Inspect source…")).clicked();
                 ui.menu_button("Files",|ui|{
+                ui.set_max_width(245.);
+                ui.label("Reports include original coordinates and identifiers. Keep locally.");
+                ui.separator();
                 if ui.button("Save site review…").on_hover_text("Includes all displayed proposals, obstruction coordinates and source identifiers.").clicked(){
                     if let Ok(bytes)=serde_json::to_vec_pretty(&evidence::note(data)){
                         self.jobs.status=save("site-inspection.json",&bytes);

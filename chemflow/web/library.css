@@ -102,9 +102,17 @@ kbd{font:12px -apple-system,sans-serif;background:var(--control);border-radius:5
 #recentList strong{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500}
 #recentList small{flex:none}
 #resultBar{margin:14px 0}
-.segment{gap:2px;background:var(--control);border-radius:10px;padding:3px}
+.segment{gap:3px;background:var(--control);border-radius:10px;padding:3px}
 .segment button{background:transparent;min-height:26px;padding:3px 12px;border-radius:7px}
-.segment button.on{background:var(--surface);box-shadow:0 1px 3px #0001}
+.segment button:hover{background:var(--hover)}
+.segment button.on{background:var(--surface);box-shadow:0 1px 3px #0001;font-weight:600}
+:root[data-theme="dark"] .segment button.on{background:var(--selected)}
+#customTone{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#customColor{width:34px;padding:2px;cursor:pointer}
+#colorCode{width:calc(8ch + 18px);font-family:ui-monospace,monospace}
+#gestures{margin-top:8px;font-size:13px}
+#gestures summary{cursor:pointer}
+#colorCode[aria-invalid=true]{border-color:currentColor}
 #messages{white-space:pre-line;overflow-wrap:anywhere;margin-bottom:12px}
 #results{overflow:auto;border-radius:12px}
 .empty{margin:42px auto;text-align:center;max-width:345px}

@@ -7,9 +7,9 @@
 | Item | Current position |
 | --- | --- |
 | Goal | Follow one molecule from a drawing through a defensible experimental comparison. Make the common path usable without coordinate entry, scripting or repeated file imports. |
-| Rollback baseline | [0.160.0 build 84](https://github.com/Snifim/oxiranyl/commit/22427d422b96855233b1212bba6226f3145cf4e0) · [guide](evidence-0160.md). Verify the actual device before installation. |
-| Working target | [0.200.0 · Research Workspace Consolidation](evidence-0200.md) · build 85. Check the installed bundle record against the published revision. |
-| Current work | [Build 85 verification](#build-85-verification) covers all five areas. Checked items describe software behavior on the tested fixtures. Scope limits remain below. |
+| Rollback baseline | [0.200.0 build 85](https://github.com/Snifim/oxiranyl/commit/c248e879fe1edc58a34b79628cd508b81a15a040) for this UI build. Earlier baseline [0.160.0 build 84](https://github.com/Snifim/oxiranyl/commit/22427d422b96855233b1212bba6226f3145cf4e0) · [guide](evidence-0160.md). Verify the actual device before installation. |
+| Working target | [0.201.0 · Navigation and viewer colors](#02010--navigation-and-viewer-colors) · build 86. Roll back this interface change to [0.200.0 build 85](evidence-0200.md). |
+| Current work | Build 86 implements grouped navigation, contextual help, and layer colors. Preserve [build 85 checks](#build-85-verification) and [verify build 86](#build-86-verification) before replacement. |
 | Next action | Repeat the two end-to-end paths below with keyboard and assistive technology in the signed development app. Check focus, selected record, exclusions and exported evidence at both zoom levels. Keep unverified paths open until these match. |
 | Blocking limits | Use public or invented records only. The primary BBB predictor is 0.24. CP-17 chemistry, independent release and scientific promotion remain on hold. No authorization carries over from this document. |
 
@@ -18,6 +18,27 @@
 **Read selectively.** Start here, then use the [build cycle](build-cycle.md), [operating contract](../AGENTS.md), [repository map](../agents/MAP.md), [handoff](../agents/HANDOFF.md) and [validation gates](validation.md). Verify Git HEAD, the worktree and live coordination status before resuming. The board manages assignments, Git records changes, and evidence records establish what happened. They serve different purposes. This page cannot grant access, lift a hold or substitute for primary evidence.
 
 [Acceptance checklist](#definition-of-success) · [Integration order](#integration-order) · [Research priorities](#beyond-consolidation) · [Updating this plan](#updating-this-plan)
+
+## 0.201.0 · Navigation and viewer colors
+
+Base `c248e879fe1edc58a34b79628cd508b81a15a040`. This is a development UI change. Keep saved projects and scientific code, thresholds, endpoint definitions and approval gates intact. Keep the existing Mac runtime. Test with software fixtures only.
+
+* **U1 · Navigation.** Dynamics uses three grouped views, Projects can have ten and Validation uses individual labels. Give peer views the same selected, hover, focus, unavailable and compact behavior. Use measured widths. Keep file and execution commands outside the selection. Do not change selection, trigger actions or reset a camera on resize.
+* **U2 · Help.** UX found a stale SAR direction and repeated archive instructions. QA found a workspace replacement consequence only on hover. Accept both findings. Keep source, quantities, caveats, refusals and consequences beside decisions. Put longer explanations in keyboard-accessible disclosures and Guide. Keep palette help outside its search focus loop. Test keyboard activation, saved work and empty states, with compact and wide layouts in both appearances.
+* **U3 · Viewer.** Accept user-defined RGB colors with a picker, hex entry and defaults. Preserve element identity, meaningful analysis colors, transparency, depth, coordinates and selection. Read older preferences. Reject malformed colors and test isolated layers, resets and round trips. Check the separate Structure Library. Accept the visualization critique. Mark ordinary carbons explicitly, preserve the camera buffer prefix and keep scores, guides and overlay colors independent.
+* **U4 · Delivery.** Recheck the native UI and software suite, build from the committed revision and verify local inventory and signatures. Keep the session and a verified 0.200.0 rollback bundle. No private data, new model or scientific run. Record incomplete checks explicitly.
+
+### Build 86 verification
+
+Follow one saved state through Projects, then use Docking → Layers, change a color and return to Contacts. A single color replaces the repeating backbone shades in both Ribbons and Tubes. Molecules has a separate 3D colors control. In Structure Library, Custom changes the selected representation. Keep the selection and camera independent of paint. Use Guide → Layer colors for interpretation.
+
+* Development checks on Apple Silicon used `cargo test --offline --locked --release --target aarch64-apple-darwin --manifest-path native/Cargo.toml` (319 passed and 7 ignored), `python tests/verify_phase1.py` (244 passed and 17 optional skips), and the three `node tests/check_library_*.cjs` scripts run individually. The native controls cover keyboard selection at two widths, disabled views, malformed RGB input, Escape, black, legacy settings and separation of element, annotation and overlay colors.
+* The first run caught an outdated development version. The evidence inventory also detected UI source changes. Refresh only affected code hashes and add coverage for the new display files. Preserve all scientific evidence and eligibility flags. Two HTTP tests required local loopback access. Repeat on the clean revision for the delivery record.
+* The Mac Metal window check used `--check-design --custom-colors` and `--day --small-window` in isolated directories. The first inspector wrapped Hex. Reserve space for the button before sizing the menu. The revised compact layout passed visual inspection. The temporary WebKit control check used local HTML, mocked services and a renderer stub at widths 620, 840 and 1280. Discard the asynchronous initialization return value before checking the controls. WebKit service mocks do not test 3Dmol rendering.
+* First package check at `b250c85` refused the missing build 86 guide. Include the [build 86 guide](evidence-0201.md) in the package manifest and evidence inventory. The two software runs in the working directory passed but had untracked inputs. Use an isolated copy of the exact Git revision for clean repeatability checks. Retain the working directory and original logs.
+* Keep logs in the local build folder. Recheck signatures, revision, inventory and backup before installation. No science runs, new training or private files. VoiceOver completion, independent review, scientific promotion and public distribution remain open.
+
+Design references include [Kole Jain on affordances and feedback](https://www.youtube.com/watch?v=EcbgbKtOELY), [Apple on familiarity](https://developer.apple.com/videos/play/wwdc2026/250/), [naming](https://developer.apple.com/videos/play/wwdc2026/290/), [tab views](https://developer.apple.com/design/human-interface-guidelines/tab-views) and [contextual help](https://developer.apple.com/design/human-interface-guidelines/offering-help). Use [hover and focus guidance](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus/) as an interaction check. No general accessibility conformance claim.
 
 ## Decisions and evidence
 

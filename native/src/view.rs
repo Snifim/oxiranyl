@@ -36,6 +36,7 @@ pub struct Display {
     overlay: bool,
     opacity: [f32; 3],
     tones: [u8; 3],
+    custom_colors: crate::render::LayerColors,
     tubes: bool,
     wire_radius: f32,
     wire_width: f32,
@@ -49,6 +50,7 @@ impl Default for Display {
             overlay: false,
             opacity: [1.; 3],
             tones: [0; 3],
+            custom_colors: [None;4],
             tubes: false,
             wire_radius: wire.radius,
             wire_width: wire.width,
@@ -71,6 +73,7 @@ impl Display {
         v.wire_overlay = p.overlay;
         [v.camera.surface, v.camera.ribbons, v.camera.wires] = p.opacity;
         v.camera.tones = p.tones;
+        v.camera.custom_colors = p.custom_colors;
         v.camera.tubes = p.tubes;
         v.wire.radius = p.wire_radius;
         v.wire.width = p.wire_width;
@@ -227,7 +230,7 @@ impl View {
     pub fn display(&self)->Display {
         Display {style:self.style, overlay:self.wire_overlay,
             wire_radius:self.wire.radius, wire_width:self.wire.width, wire_extras:self.wire.extras,
-            opacity:[self.camera.surface,self.camera.ribbons,self.camera.wires],tones:self.camera.tones,tubes:self.camera.tubes}
+            opacity:[self.camera.surface,self.camera.ribbons,self.camera.wires],tones:self.camera.tones,custom_colors:self.camera.custom_colors,tubes:self.camera.tubes}
     }
     pub fn backbone_fallback(&self) -> bool {
         self.style == 1 && !self.loading && self.protein.is_some() && self.ribbon.is_none()
@@ -341,7 +344,7 @@ impl View {
                         self.camera.pan = egui::Vec2::ZERO;
                         pocket.recenter();
                     }
-                    if self.style != 2 && layer_button(ui, &mut self.layers_open, inspector) {
+                    if layer_button(ui, &mut self.layers_open, inspector) {
                         self.reveal_layers = true;
                     }
                     ui.separator();
@@ -744,7 +747,7 @@ fn layer_button(ui: &mut Ui, open: &mut bool, inspector: &mut bool) -> bool {
     let visible = *open && *inspector;
     if ui
         .selectable_label(visible, "Layers")
-        .on_hover_text("Show or hide protein layers in the inspector")
+        .on_hover_text("Adjust visibility, colors and opacity in the inspector")
         .clicked()
     {
         *open = !visible;

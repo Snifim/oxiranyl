@@ -173,6 +173,7 @@ struct App {
     guide: bool,
     preserved_motion: Option<Box<dynamics::Motion>>,
     guide_query: String,
+    guide_examples: bool,
     draft: usize,
     compare_parent: bool,
     cp_check: bool,
@@ -260,6 +261,7 @@ impl App {
             guide: false,
             preserved_motion: None,
             guide_query:String::new(),
+            guide_examples:false,
             draft: 0,
             compare_parent: false,
             cp_check: false,
@@ -409,12 +411,12 @@ impl App {
             } else {
                 egui::Button::new("Open structure…")
             };
-            if ui.add(open).on_hover_text("Choose a local MOL, SDF or CDXML file").clicked() {
+            let formats = if jobs::extended_reader() { "MOL/SDF V2000 or V3000, CDXML" } else { "MOL/SDF V2000" };
+            let shortcut = if cfg!(target_os="macos") { "⌘O" } else { "Ctrl+O" };
+            if ui.add(open).on_hover_text(format!("{shortcut} or drop a file · {formats} · UTF-8 · 8 MiB")).clicked() {
                 self.open_molecule(None);
                 ui.ctx().request_repaint();
             }
-            small(ui, if jobs::extended_reader() {"MOL / SDF · V2000 / V3000 · CDXML · UTF-8 · 8 MiB"} else {"MOL / SDF · V2000 · UTF-8 · 8 MiB"});
-            small(ui, if cfg!(target_os = "macos") { "Drop a file here or press ⌘O." } else { "Drop a file here or press Ctrl+O." });
             if let Some(reason) = &self.file_error {
                 ui.colored_label(appearance::error(ui.visuals().dark_mode),
                     format!("Could not open file. {reason}\nStill showing {}", self.file));
@@ -476,6 +478,7 @@ impl App {
         title(ui, "Structure");
         self.files(ui);
         self.edit_panel(ui);
+        ui.collapsing("3D colors", |ui| self.shell.workspace.tone(ui, 3));
         let m = &self.records[self.record];
         ui.label(format!(
             "{} atoms   ·   {} {}",
@@ -489,16 +492,18 @@ impl App {
             } else if self.document.generated_points().is_some() {
                 "Table follows the generated conformer. Inspection and ZIP use the original file."
             } else {
-                "Source coordinates only. Check stereochemistry and units against the drawing."
+                "Verify source units and stereochemistry."
             },
         );
-        ui.add_enabled_ui(!self.jobs.busy(), |ui| {
-            if ui.button("Inspect file").clicked() {
+        ui.horizontal_wrapped(|ui| {
+          ui.add_enabled_ui(!self.jobs.busy(), |ui| {
+            if ui.button("Inspect file").on_hover_text("Check the original file layout").clicked() {
                 self.jobs.file("report", &self.file, &self.source)
             }
-            if ui.button("Save inspection ZIP").clicked() {
+            if ui.button("Save inspection ZIP").on_hover_text("Save the original source and its inspection report").clicked() {
                 self.jobs.file("bundle", &self.file, &self.source)
             }
+          });
         });
         if !self.jobs.report.is_null() {
             ui.collapsing("Layout report", |ui| report(ui, &self.jobs.report));
@@ -942,7 +947,7 @@ impl App {
         }
     }
     fn inspector_contents(&mut self, ui:&mut Ui){
-                    let layers = self.tab == 0 && self.v.layers_open && self.v.style != 2
+                    let layers = self.tab == 0 && self.v.layers_open
                         && (self.system != 4 || self.custom.is_some())
                         && !(self.system == 2 && !self.heatmap && self.show_field && !self.iso);
                     let mut scroll = egui::ScrollArea::vertical()
@@ -956,25 +961,36 @@ impl App {
                                 if layers {
                                     let previous_display=self.v.display();
                                     ui.horizontal(|ui| {
-                                        ui.heading("Protein layers");
+                                        ui.heading("Layers");
                                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                             if ui.button("Done").clicked() { self.v.layers_open = false; }
                                         });
                                     });
                                     if self.system!=4 || self.study.page==4 && !list(&self.jobs.custom["poses"]).is_empty(){
-                                        self.v.wire_controls(ui,&mut self.pocket);
+                                        self.v.camera.tone(ui, 3);
+                                        if self.v.style != 2 { self.v.wire_controls(ui,&mut self.pocket); }
                                     }
-                                    if self.v.style!=4 && self.pocket.active && self.pocket.isolate {
+                                    if !matches!(self.v.style, 2 | 4) && self.pocket.active && self.pocket.isolate {
                                         if ui.button("Show protein layers").clicked() {
                                             self.pocket.show_protein();
                                         }
-                                    } else if self.v.style!=4 {
+                                    } else if !matches!(self.v.style, 2 | 4) {
                                         let style = if self.v.backbone_fallback() {
                                             small(ui,"No continuous backbone in this view. Showing the surface instead.");
                                             0
                                         } else { self.v.style };
                                         self.v.camera.layers(ui, style, self.v.full, self.v.ligand_depths);
                                     }
+                                    ui.horizontal_wrapped(|ui| {
+                                        if ui.button("Reset colors").on_hover_text("Restore all layer colors without changing opacity").clicked() {
+                                            self.v.camera.custom_colors = [None; 4];
+                                            self.v.camera.tones = [0; 3];
+                                        }
+                                        if ui.link("About colors").clicked() {
+                                            self.guide_query = "Layer colors".into();
+                                            self.guide = true;
+                                        }
+                                    });
                                     if previous_display!=self.v.display(){self.v.preferred=self.v.display();}
                                     ui.separator();
                                 }
@@ -1221,8 +1237,9 @@ impl App {
                     }
                     let cat=if self.system==2 {Some(&self.d.catalogs[1])}else{self.study.catalog.as_ref()};
                     if let Some(cat)=cat {
-                        if ui.add_enabled(!self.jobs.busy()&&!self.motion.refine.in_progress(),egui::Button::new("Refine pose"))
-                            .on_hover_text("Open the full pose and live contacts. Replaces the current refinement workspace. Original study is preserved.").clicked(){
+                        let refine = ui.add_enabled(!self.jobs.busy() && !self.motion.refine.in_progress(),egui::Button::new("Refine pose"));
+                        if self.motion.refine.has_input() { ui.label("Replaces current refinement. Study unchanged."); }
+                        if refine.on_hover_text("Open this pose with live contacts").clicked(){
                             match cat.pose_snapshot(&m,&label) {
                                 Ok(mut doc)=>{
                                     doc["topology"]["poseEvidence"]=if self.system==2{
@@ -1466,10 +1483,14 @@ impl App {
         title(ui, "Rendering and compute");
         ui.label(&self.adapter);
         ui.label(&self.v.status);
-        small(ui,"Indexed geometry stays on the GPU. Rotation and zoom update the camera uniform. The surface uses a smoothed atom-density envelope, not a solvent-excluded or electrostatic map.");
+        ui.collapsing("How rendering works", |ui| {
+            ui.label("Rotation and zoom update the camera on the GPU. The smoothed density envelope does not measure electrostatic potential or solvent accessibility.");
+        });
         ui.add_space(14.);
         ui.heading(format!("{} controls", compute::BACKEND));
-        ui.label("Check a synthetic density field, sparse assembly with duplicate slots, a diagonally dominant Jacobi system and a particle update with a fixed point.");
+        ui.collapsing("What the checks cover", |ui| {
+            ui.label("Synthetic density, sparse assembly with duplicate slots, a diagonally dominant Jacobi system and a particle update with a fixed point.");
+        });
         if ui
             .add_enabled(
                 self.verify.is_none(),
@@ -1692,6 +1713,7 @@ impl eframe::App for App {
             ctx,
             &mut self.guide,
             &mut self.guide_query,
+            std::mem::take(&mut self.guide_examples),
             if self.tab == 0 && self.pocket.active {
                 10
             } else {

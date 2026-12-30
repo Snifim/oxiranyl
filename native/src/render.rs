@@ -253,7 +253,10 @@ impl Renderer {
         })
     }
 }
-type CameraUniform = [[f32; 4]; 10];
+mod colors;
+// The first ten rows are shared with existing camera readers.
+type CameraUniform = [[f32; 4]; 14];
+pub(crate) type LayerColors = [Option<[u8; 3]>; 4];
 fn opaque() -> f32 { 1. }
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Camera {
@@ -270,6 +273,8 @@ pub struct Camera {
     pub wires: f32,
     #[serde(default)]
     pub tones: [u8; 3],
+    #[serde(default)]
+    pub custom_colors: LayerColors,
     #[serde(default)]
     pub tubes: bool,
     pub strength: f32,
@@ -322,6 +327,7 @@ impl Default for Camera {
             ribbons: 1.,
             wires: 1.,
             tones: [0; 3],
+            custom_colors: [None; 4],
             tubes: false,
             strength: 0.85,
             fill_cut: true,
@@ -380,6 +386,7 @@ impl Camera {
             ribbons: self.ribbons,
             wires: self.wires,
             tones: self.tones,
+            custom_colors: self.custom_colors,
             tubes: self.tubes,
             strength: self.strength,
             fill_cut: self.fill_cut,
@@ -416,17 +423,10 @@ impl Camera {
     }
 
     pub fn tone(&mut self, ui: &mut egui::Ui, layer: usize) {
-        let names = if layer == 2 { &PROTEIN_TONES[..4] } else { &PROTEIN_TONES[..] };
-        let current = &mut self.tones[layer];
-        if *current as usize >= names.len() { *current = 0; }
-        let label = ["Surface", if self.tubes { "Tube" } else { "Ribbon" }, "Carbon"][layer];
-        ui.push_id(label, |ui| {
-            let title = format!("{label} · {}", names[*current as usize]);
-            crate::appearance::dropdown(ui, "layer color", ui.available_width(), title, |ui| {
-                for (i, name) in names.iter().enumerate() {
-                    ui.selectable_value(current, i as u8, *name);
-                }
-            });
+        let label = ["Surface", if self.tubes { "Tubes" } else { "Ribbons" }, "Wire carbon", "Ligand carbon"][layer];
+        let names = match layer { 2 => &PROTEIN_TONES[..4], 3 => &PROTEIN_TONES[..1], _ => &PROTEIN_TONES[..] };
+        ui.push_id(("layer-color", layer), |ui| {
+            colors::editor(ui, label, names, self.tones.get_mut(layer), &mut self.custom_colors[layer], layer);
         });
     }
     pub fn layers(
@@ -448,11 +448,11 @@ impl Camera {
                 self.tone(ui, 0);
             }
             if style != 0 {
-                ui.horizontal_wrapped(|ui| {
-                    ui.selectable_value(&mut self.tubes, false, "Ribbons");
-                    ui.selectable_value(&mut self.tubes, true, "Tubes")
-                        .on_hover_text("Smooth Cα backbone path. Gaps separate segments.");
-                });
+                use crate::appearance::{Pane,views};
+                if let Some(next) = views(ui, "backbone-style", "Backbone", usize::from(self.tubes), &[
+                    Pane::new(0,"Ribbons","Show the backbone as a ribbon"),
+                    Pane::new(1,"Tubes","Show the Cα path with gaps between segments"),
+                ]) { self.tubes=next==1; }
                 ui.label(if self.tubes { "Tube opacity" } else { "Ribbon opacity" });
                 ui.add(
                     egui::Slider::new(&mut self.ribbons, 0.0..=1.)
@@ -461,7 +461,7 @@ impl Camera {
                 );
                 self.tone(ui, 1);
             }
-            crate::small(ui, "Protein tints are visual aids. Segment colors repeat. Cut faces stay gray.");
+
             if style == 3 && ui.button("Translucent surface · 35%").clicked() {
                 self.surface = 0.35;
             }
@@ -694,6 +694,7 @@ impl Camera {
         uniform[8] = [self.wires, surface_tint, ribbon_tint, carbon_tint];
         // Separate display-only rim shading. Keep the view/projection, opacity and all base colors fixed.
         uniform[9][0]=if ui.visuals().dark_mode{0.}else{1.};
+        colors::write_uniform(&mut uniform, self.custom_colors);
         ui.painter().add(egui_wgpu::Callback::new_paint_callback(
             rect,
             Frame {

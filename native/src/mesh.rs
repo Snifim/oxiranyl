@@ -68,6 +68,32 @@ fn carbon_and_heteroatom_color_do_not_depend_on_pose(){
     assert_ne!(atom_color("O"),atom_color("N"));
     assert_ne!(atom_color("C"),atom_color("O"));
 }
+#[test]
+fn only_ordinary_ligand_carbons_carry_the_custom_color_flag() {
+    use crate::data::Molecule;
+    let mut mol=Molecule{ symbols: vec!["A".into(),"OA".into()],xyz:vec![V::ZERO, V::X*2.],
+        bonds:vec![[0,1]],..Default::default()};
+    let mut plain=Mesh::default();
+    mol.draw_tinted(&mut plain,false,false,None);
+    let tagged=|v:&Vertex|v.occlusion>0.5;
+    assert!(plain.v.iter().any(|v|tagged(v)&&v.p.x>=0.99));
+    assert!(plain.v.iter().all(|v|if v.p.x<0.99{tagged(v)}else{v.p.x<=1.01 || !tagged(v)}));
+    let mut tint=Mesh::default();
+    mol.draw_tinted(&mut tint,false,false,Some(V::Y));
+    assert_eq!(tint.idx,plain.idx);
+    assert!(tint.v.iter().zip(&plain.v).all(|(a,b)|a.p==b.p&&!tagged(a)));
+    mol.draw_tinted(&mut tint,true,false,None);
+    mol.draw_pose(&mut tint,false,V::X,true);
+    assert!(!tint.v.iter().any(tagged));
+    for penalty in [f32::NAN,1.] {
+        mol.stretch=vec![penalty];
+        mol.axes=vec![Some(V::Y)];
+        let mut marked=Mesh::default();
+        mol.draw_tinted(&mut marked,false,false,None);
+        assert!(marked.v.iter().filter(|v|tagged(v)).all(|v|v.p.x<0.3));
+    }
+}
+
 pub fn element(sym: &str, base: V) -> V {
     match sym {
         "N" | "NA" => V::new(0.23, 0.42, 1.),
@@ -91,7 +117,10 @@ pub fn list(a: &Value) -> &[Value] {
 impl Mesh {
     // The receptor wires have their own depth pass and opacity uniform.
     pub fn mark_wire_carbon(&mut self, from: usize) {
-        // The wire pass has no ambient occlusion. Reuse that attribute for tint.
+        // Wires use the same flag as ligand carbon, in a separate draw layer.
+        self.mark_carbon(from);
+    }
+    pub(crate) fn mark_carbon(&mut self, from: usize) {
         for v in &mut self.v[from..] { v.occlusion = 1.; }
     }
     pub fn mark_wires(&mut self) {

@@ -67,6 +67,9 @@ fn trace(ui:&mut Ui,data:&J,unit:f64,focus:usize,label:&str){
     t.focus=Some(focus); t.show(ui);
 }
 impl Workspace {
+    pub(crate) fn has_input(&self) -> bool {
+        !self.doc.is_null() || !self.model.snapshot.is_null() || !self.history.is_empty()
+    }
     fn busy(&self) -> bool {
         self.session.as_ref().is_some_and(Session::busy)
     }

@@ -29,8 +29,8 @@ pub(crate) const LIBRARY: Entry = entry(8, "Structure Library", "books.vertical"
 pub(crate) const MOLECULES: Entry = entry(1, "Molecular Workspace", "point.3.connected.trianglepath.dotted");
 const PROPERTIES: Entry = entry(2, "Properties", "list.bullet.rectangle");
 const SHEET: Entry = entry(3, "Stoichiometry", "scalemass");
-const DOCKING: Entry = entry(0, "Docking", "cube");
-const BINDING: Entry = entry(9, "Binding Analysis", "scope");
+pub(crate) const DOCKING: Entry = entry(0, "Docking", "cube");
+pub(crate) const BINDING: Entry = entry(9, "Binding Analysis", "scope");
 pub(crate) const DYNAMICS: Entry = entry(13, "Dynamics", "waveform.path.ecg");
 const SAR: Entry = entry(4, "SAR", "chart.bar");
 const BBB: Entry = entry(5, "BBB", "brain.head.profile");
@@ -708,35 +708,6 @@ impl App {
                 } else if button.clicked() {
                     self.destination(entry.id);
                 }
-            }
-            if self.tab == 0 {
-                ui.menu_button("Compare", |ui| {
-                    let label = if self.v.stack.comparison.open {
-                        "End contact comparison"
-                    } else {
-                        "Compare contacts"
-                    };
-                    if ui
-                        .add_enabled(
-                            self.docking_ready() && self.has_model(),
-                            egui::Button::new(label),
-                        )
-                        .on_disabled_hover_text("Open the 3D view of a finished study.")
-                        .clicked()
-                    {
-                        self.v.stack.compare_requested = true;
-                        ui.close_menu();
-                    }
-                    if ui
-                        .add_enabled(self.can_jump(60), egui::Button::new("Fragment analysis…"))
-                        .on_disabled_hover_text("Finish or pause the active run first.")
-                        .on_hover_text("Select the saved study and reference explicitly")
-                        .clicked()
-                    {
-                        self.jump(60);
-                        ui.close_menu();
-                    }
-                });
             }
             if self.tab == 9 && ui.button("Published SAR").clicked() {
                 self.open_tab(4);

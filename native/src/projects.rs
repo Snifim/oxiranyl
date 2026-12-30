@@ -485,12 +485,13 @@ impl Projects {
         ui.separator();
         ui.add_space(6.);
         ui.label(egui::RichText::new(val(&p["name"])).size(21.).strong());
+        let count = |field: &str, noun: &str| {
+            let n = list(&p[field]).len();
+            format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
+        };
         ui.weak(format!(
-            "Revision {}   ·   {} states   ·   {} observations   ·   {} results",
-            p["rev"],
-            list(&p["states"]).len(),
-            list(&p["assays"]).len(),
-            list(&p["results"]).len()
+            "Revision {}   ·   {}   ·   {}   ·   {}",
+            p["rev"], count("states", "state"), count("assays", "observation"), count("results", "result")
         ));
         if p["archived"] == true {
             ui.strong("Archived · Restore in Project & history to add records");

@@ -197,56 +197,33 @@ impl<'a> Trace<'a> {
                 break;
             }
         }
-        let labelled = self.labels.is_some() || self.times.is_some();
-        let label_width = if labelled {
-            [0, (n - 1) / 2, n - 1]
-                .into_iter()
-                .map(|i| {
-                    paint
-                        .layout_no_wrap(self.caption(i, false), font.clone(), p.secondary)
-                        .size()
-                        .x
-                })
-                .fold(0., f32::max)
-                + 10.
-        } else {
-            66.
-        };
-        let ticks = if n == 1 || r.width() < label_width * 2. {
-            vec![0]
-        } else if n < 3 || r.width() < label_width * 4. {
-            vec![0, n - 1]
-        } else if n <= 7 && r.width() > label_width * (n - 1) as f32 * 1.65 {
-            (0..n).collect()
-        } else {
-            vec![0, (n - 1) / 2, n - 1]
-        };
-        for i in ticks {
-            if i > 0
-                && (r.width() < 88.
-                    || (i < n - 1 && r.width() * (i as f32) / ((n - 1) as f32) < 66.))
-            {
-                continue;
+        // Endpoints are aligned inward, interior captions are centered on the
+        // actual sample. Fit those intervals, including uneven rank widths.
+        let mut ticks = Vec::with_capacity(7);
+        for indices in [
+            if n <= 7 { (0..n).collect::<Vec<_>>() } else { vec![] },
+            if n > 3 { vec![0, (n - 1) / 2, n - 1] } else { vec![] },
+            if n > 1 { vec![0, n - 1] } else { vec![] },
+            vec![0],
+        ] {
+            if indices.is_empty() { continue; }
+            ticks.clear();
+            let mut min_x = r.left() - 0.5;
+            for i in &indices {
+                let x = pt(*i, lo).x;
+                let galley = paint.layout_no_wrap(self.caption(*i, false), font.clone(), p.secondary);
+                let w = galley.size().x;
+                let left = if n == 1 { x - w * 0.5 } else if *i == 0 { x }
+                    else if *i == n - 1 { x - w } else { x - w * 0.5 };
+                if left < min_x || left + w > r.right() + 0.5 { break; }
+                ticks.push((x, left, galley));
+                min_x = left + w + 9.;
             }
-            let x = pt(i, lo).x;
+            if ticks.len() == indices.len() { break; }
+        }
+        for (x, left, galley) in ticks {
             paint.vline(x, r.y_range(), grid);
-            let text = self.caption(i, false);
-            paint.text(
-                pos2(x, r.bottom() + 6.),
-                if i == 0 {
-                    Align2::LEFT_TOP
-                } else if i == n - 1 {
-                    Align2::RIGHT_TOP
-                } else {
-                    Align2::CENTER_TOP
-                },
-                text,
-                font.clone(),
-                p.secondary,
-            );
-            if n <= 2 && i == n - 1 {
-                break;
-            }
+            paint.galley(pos2(left, r.bottom() + 6.), galley, p.secondary);
         }
         if let Some(t) = self.target {
             let y = pt(0, t).y;
@@ -357,4 +334,29 @@ fn captions_distinguish_snapshots_from_ranked_poses() {
     let labels = vec!["Run 3 · Pose 2".into(), "Run 1 · Pose 5".into()];
     t.labels = Some(&labels);
     assert_eq!(t.caption(1, false), "Run 1 · Pose 5");
+}
+
+#[test]
+fn ranked_axis_labels_fit_even_for_four_poses_in_a_compact_window() {
+    let values = [1., 2., 3., 4.];
+    let labels: Vec<_> = (1..=4).map(|i| format!("Run 13 · Pose {i}")).collect();
+    let mut trace = Trace::new("Vina", &values);
+    trace.labels = Some(&labels);
+    for scale in [1., 1.3, 2.] {
+        for width in [310., 480., 540., 700., 850.] {
+            let mut panel = crate::ui_test::Panel::new(width);
+            panel.scale(scale);
+            panel.show(|ui| { trace.show(ui); });
+            let shown: Vec<_> = panel.labels.iter().filter(|(s, _, _)| s.starts_with("Run ")).collect();
+            assert!(shown.len() >= 2, "missing labels at {width}");
+            assert_eq!(shown.first().unwrap().0, labels[0]);
+            assert_eq!(shown.last().unwrap().0, labels[3]);
+            for (_, rect, clip) in &shown {
+                assert!(clip.expand(1.).contains_rect(*rect));
+            }
+            for pair in shown.windows(2) {
+                assert!(pair[0].1.right() + 5. <= pair[1].1.left(), "labels crowded at {width} scale {scale}, {shown:?}");
+            }
+        }
+    }
 }

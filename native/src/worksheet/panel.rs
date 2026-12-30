@@ -314,9 +314,6 @@ impl Sheet {
                     "Check worksheet size and fields before saving.".into()
                 };
             }
-            if ui.button("Export CSV").clicked() {
-                j.status = save("stoichiometry.csv", self.book.csv().as_bytes());
-            }
             if ui
                 .add_enabled(!self.undo.is_empty(), egui::Button::new("Undo"))
                 .clicked()

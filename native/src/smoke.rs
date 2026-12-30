@@ -1,5 +1,5 @@
 // Explicit app-only render regression. No system screenshot or docking job.
-use super::{egui, orientations::Scope, App};
+use super::{egui, navigation, orientations::Scope, App};
 mod design;
 #[derive(Default)]
 pub struct Capture {
@@ -886,7 +886,8 @@ impl App {
                 self.pocket.active=true;self.jobs.status.clear();
             }
             2|3=>{self.pocket.toggle_residues(&mut self.v.style);}
-            4|5=>self.toggle_labels(),
+            4=>self.destination(navigation::DOCKING.id),
+            5=>self.destination(navigation::BINDING.id),
             6=>{self.heatmap=true;self.pocket.active=false;self.v.camera.section=0;self.cloud_opacity=0.;}
             7=>self.cloud_opacity=1.,
             8=>{self.v.camera.surface=1.;self.v.camera.cloud_focus=true;}

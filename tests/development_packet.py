@@ -172,6 +172,7 @@ ASSAY_FILES = (
     "native/src/smoke.rs", "native/src/study/eligibility.rs", "native/src/study/subunits.rs",
     "native/src/navigation.rs", "native/macos/commands.m", "native/src/projects/catalog.rs", "tests/test_roadmap.py",
     "native/src/table.rs", "native/src/validation.rs", "native/src/validation/site_pairs.rs",
+    "native/src/chart.rs", "native/src/worksheet/panel.rs",
     "native/src/worksheet.rs", "tests/check_library_search.cjs", "tests/test_project_diagnostics.py",
 )
 

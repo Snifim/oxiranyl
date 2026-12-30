@@ -150,8 +150,8 @@ impl Projects {
                                 ""
                             };
                             ui.weak(format!(
-                                "{archived}{} states · Revision {} · ID {}",
-                                row["count"],
+                                "{archived}{} {} · Revision {} · ID {}",
+                                row["count"], if row["count"] == 1 { "state" } else { "states" },
                                 row["rev"],
                                 short(&row["id"])
                             ))

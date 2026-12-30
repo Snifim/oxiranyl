@@ -1013,13 +1013,6 @@ impl App {
                             });
                         });
     }
-    fn toggle_labels(&mut self) {
-        self.pocket.active = !self.pocket.active;
-        if self.pocket.active {
-            self.heatmap=false;self.show_field=false;
-            if self.v.style==2 {self.v.style=0;}
-        }
-    }
     fn probe_slice(&mut self,ui:&mut Ui) {
         if self.jobs.grid.len() != 55 * 55 * 55 {
             ui.label("Select a probe to load its verified local map.");
@@ -1204,9 +1197,6 @@ impl App {
         if m.xyz.is_empty() || self.shell.presenting {self.v.stack.comparison.clear();}
         if !self.shell.presenting && !m.xyz.is_empty(){
             ui.horizontal_wrapped(|ui|{
-                if self.system!=4 && ui.selectable_label(self.pocket.active,"Pocket labels").on_hover_text("Inspect nearby residues and measure saved coordinates").clicked() {
-                    self.toggle_labels();
-                }
                 if self.system!=4 && self.pocket.active && !self.pocket.residues_hidden() {
                     self.pocket.measure_picker(ui);
                 }
@@ -1261,10 +1251,20 @@ impl App {
                         pocket::compare::Evidence::builtin(label, self.system, self.edit)
                     };
                     self.v.stack.controls(ui,&e,&m);
-                    if self.v.stack.compare_button(ui,&e,&m){
-                        self.inspector=true;
-                        self.v.layers_open=false;
-                    }
+                    ui.menu_button("Compare", |ui| {
+                        if self.v.stack.compare_button(ui, &e, &m) {
+                            self.inspector = true;
+                            self.v.layers_open = false;
+                        }
+                        if ui.add_enabled(self.can_jump(60), egui::Button::new("Fragment analysis…"))
+                            .on_disabled_hover_text("Finish or pause active work and close examples first.")
+                            .on_hover_text("Select the saved study and reference explicitly")
+                            .clicked()
+                        {
+                            self.jump(60);
+                            ui.close_menu();
+                        }
+                    });
                     let catalog=if self.system==4 {self.study.catalog.as_ref()}else{Some(&self.d.catalogs[usize::from(self.system==2)])};
                     self.v.stack.refresh(catalog,&m,e);
                 }else{self.v.stack.comparison.clear();}

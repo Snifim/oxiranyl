@@ -9,8 +9,30 @@ pub(super) fn matches(reply: &J, project: &J, selected: &str) -> bool {
         && r["project"] == project["id"]
         && r["rev"] == project["rev"]
         && r["state"] == selected
-        && list(&project["states"]).iter().any(|s| s["id"] == selected)
+        && list(&project["states"]).iter().any(|s| {
+            s["id"] == selected
+                && s["binding"]["sourceSHA256"].is_string()
+                && s["binding"]["sourceSHA256"] == r["source"]
+                && s["original"].is_string()
+                && s["original"] == r["original"]
+                && s["binding"]["record"]
+                    .as_u64()
+                    .and_then(|n| n.checked_add(1))
+                    .is_some_and(|n| r["record"] == n)
+        })
         && r["archives"].is_array()
+        && list(&r["archives"]).iter().all(|a| {
+            a["poses"].is_array()
+                && list(&a["poses"]).iter().all(|p| {
+                    p["batches"].is_array()
+                        && list(&p["batches"]).iter().all(|b| {
+                            b["snapshots"].as_array().is_some_and(|rows| {
+                                !rows.is_empty()
+                                    && rows.iter().all(|s| checked_usage(s, &a["imported"]))
+                            })
+                        })
+                })
+        })
         && !val(&reply["document"]).is_empty()
 }
 
@@ -98,6 +120,12 @@ pub(super) fn show(ui: &mut Ui, p: &J, state: &J, reply: &J, job: &mut J) {
                                         ui.separator();
                                         ui.weak(format!("Link {} of {}   ·   {}   ·   Revision {}",position + 1,snapshots.len(),val(&saved["created"]),short(&saved["revision"])));
                                         if saved["imported"] == true { ui.label("Imported link · origin unverified"); }
+                                        ui.weak("Saved summary · Resume requires the original checkpoint");
+                                        if saved["usage"]["compare"]==true {
+                                            ui.label("Descriptive replicate comparison only · equilibrium unproven");
+                                        } else {
+                                            ui.strong(format!("Comparison withheld · {}",val(&saved["usage"]["reason"])));
+                                        }
                                         saved_schedule(ui,saved);
                                     });
                                 }
@@ -111,4 +139,68 @@ pub(super) fn show(ui: &mut Ui, p: &J, state: &J, reply: &J, job: &mut J) {
     ui.collapsing("Original records and JSON exports", |ui| {
         results(ui, p, state, true, job)
     });
+}
+
+fn checked_usage(s: &J, imported: &J) -> bool {
+    let u = &s["usage"];
+    if !imported.is_boolean()
+        || !s["imported"].is_boolean()
+        || !s["historical"].is_boolean()
+        || !s["runs"].is_array()
+        || u["view"] != true
+        || u["resume"] != false
+        || u.get("reason").is_none()
+    {
+        return false;
+    }
+    let runs = list(&s["runs"]);
+    let reason = if imported == true || s["imported"] == true {
+        Some("Imported origin unverified")
+    } else if s["historical"] == true {
+        Some("Historical summary without readings")
+    } else if runs.is_empty() || s["complete"] != runs.len() {
+        Some("Incomplete schedule")
+    } else if runs.iter().any(|r| {
+        r["status"] != "Recorded"
+            || r["late"] != 5
+            || r["flagsAvailable"] != true
+            || !r["flags"].as_array().is_some_and(Vec::is_empty)
+    }) {
+        Some("Review warnings or missing diagnostics")
+    } else {
+        let mut seen = std::collections::BTreeMap::<u64, std::collections::BTreeSet<u64>>::new();
+        for run in runs {
+            let (Some(t), Some(seed)) = (run["temperature"].as_u64(), run["seed"].as_u64()) else {
+                return false;
+            };
+            seen.entry(t).or_default().insert(seed);
+        }
+        (seen.values().any(|v| v.len() < 2)
+            || seen.values().map(|v| v.len()).sum::<usize>() != runs.len())
+        .then_some("Need distinct replicate seeds per temperature")
+    };
+    u["reason"] == json!(reason) && u["compare"] == reason.is_none()
+}
+
+#[test]
+fn summary_permissions_agree_with_worker_and_reject_forged_decisions() {
+    for case in list(&serde_json::from_str(include_str!("../../../tests/usage_0200.json")).unwrap())
+    {
+        let runs:Vec<_>=list(&case["seeds"]).iter().enumerate().map(|(i,seed)|json!({
+            "seed":seed, "temperature":if i>0 && case["secondTemperature"]==true{350}else{298},
+            "status":"Recorded","flagsAvailable":true,"flags":list(&case["flags"]),
+            "late":case["late"].as_u64().unwrap_or(5)
+        })).collect();
+        let ok = case["reason"].is_null();
+        let mut s = json!({"complete":case["complete"].as_u64().unwrap_or(runs.len() as u64),
+            "runs":runs,"historical":case["historical"]==true,"imported":case["imported"]==true,
+            "usage":{"view":true,"resume":false,"compare":ok,"reason":case["reason"]}});
+        let imported = json!(case["parentImported"] == true);
+        assert!(checked_usage(&s, &imported), "{case}");
+        s["usage"]["compare"] = (!ok).into();
+        assert!(!checked_usage(&s, &imported));
+        s["usage"]["compare"] = ok.into();
+        s["usage"]["resume"] = true.into();
+        assert!(!checked_usage(&s, &imported));
+    }
 }

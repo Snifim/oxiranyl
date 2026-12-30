@@ -98,6 +98,12 @@ impl Shell {
     pub fn close_left(&mut self) {
         self.left.dismiss();
     }
+    pub(crate) fn show_inspector(&mut self) {
+        self.right = Edge {
+            open: true,
+            ..Default::default()
+        };
+    }
     pub fn right_open(&self) -> bool {
         self.right.open
     }
@@ -214,7 +220,7 @@ impl App {
             11 if self.has_model() => self.shell.export.request(),
             10 | 11 => self.jobs.status = "Open a 3D docking view to present or export it.".into(),
             12 => {
-                self.studies_open = true;
+                self.destination(navigation::SAVED.id);
                 self.recovery.resume = false;
             }
             13 => {
@@ -227,6 +233,16 @@ impl App {
         ctx.request_repaint();
     }
     pub fn shortcuts(&mut self, ctx: &Context) {
+        if !ctx.wants_keyboard_input()
+            && !self.shell.palette
+            && !self.guide
+            && !self.studies_open
+            && self.export_preview.is_none()
+            && !dialogs::pending()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::E))
+        {
+            self.destination(navigation::EXPORT.id);
+        }
         #[cfg(not(target_os = "macos"))]
         for (i, k) in [Key::K, Key::Num1, Key::Num2, Key::P, Key::E, Key::J]
             .into_iter()

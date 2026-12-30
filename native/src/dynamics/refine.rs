@@ -88,7 +88,7 @@ impl Workspace {
     fn restart(&mut self, product: bool, checkpoint: Option<J>) {
         self.begin(if product { "disulfide" } else { "thiols" }, checkpoint)
     }
-    fn begin(&mut self, kind: &str, checkpoint: Option<J>) {
+    pub(super) fn begin(&mut self, kind: &str, checkpoint: Option<J>) {
         let product = kind == "disulfide";
         *self = Self {
             product,
@@ -982,12 +982,7 @@ impl Workspace {
                         self.restart(p, None);
                     }
                 }
-                if ui
-                    .selectable_label(self.doc["topology"]["kind"] == "helix", "Helix + ligand")
-                    .clicked()
-                {
-                    self.begin("helix", None);
-                }
+
                 let pose_input = self.pose();
                 if !pose_input || self.doc["topology"]["poseEvidence"]["abl"].is_array() {
                     if ui
@@ -1054,7 +1049,7 @@ impl Workspace {
                 ui.add_space(18.);
                 ui.heading("Explore a complete complex");
                 ui.label(
-                    "Choose 1IEP dynamics… for imatinib, Helix + ligand for the synthetic control, or Refine pose in Docking.",
+                    "Choose 1IEP dynamics… for imatinib, Guide → Examples for the helix control, or Refine pose in Docking.",
                 );
                 ui.label("Choose Unlinked peptides to drag a ligand or Fixed product to explore two torsions of a disulfide.");
                 small(ui,"Each example has its own graph. Save a checkpoint before switching. No calculation starts on open.");

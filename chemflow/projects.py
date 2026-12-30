@@ -178,7 +178,9 @@ def result_summary(kind, data, state):
               and data["calibrated"] is False and type(data["backboneMatches"]) is int
               and data["backboneMatches"] == matches and (matches >= 2) == (data["status"] == "Withheld"),
               "BBB chemical form or eligibility mismatch.")
-        check(data["schema"] == "oxiranyl-bbb/4" and data["sha256"] == b["sourceSHA256"]
+        from .contracts import validate_bbb_components
+        validate_bbb_components(data)
+        check(data["sha256"] == b["sourceSHA256"]
               and data["record"] == b["record"]+1 and data["modelSHA256"] == SHA256
               and data["status"] in ("Withheld", "Exploratory"), "BBB provenance mismatch.")
         if "research091" in data or "logD74" in data:
@@ -501,13 +503,20 @@ def _catalog(db):
     try:
         db.text_factory = header_text
         for header in db.execute("""SELECT pid,rev,name,tags,archived,count,
-                    (SELECT max(rev) FROM history WHERE pid=heads.pid)
+                    (SELECT max(rev) FROM history WHERE pid=heads.pid),
+                    (SELECT updated FROM history WHERE pid=heads.pid AND rev=heads.rev),
+                    (SELECT change FROM history WHERE pid=heads.pid AND rev=1)
                     FROM heads ORDER BY rowid DESC"""):
-            i, r, n, t, a, c, latest = header
+            i, r, n, t, a, c, latest, updated, creation = header
             if not header_valid(*header[:6]) or r != latest:
                 rows.append(dict(id=None, unavailable=True))
             else:
-                rows.append(dict(id=i, rev=r, name=n, tags=t, archived=bool(a), count=c))
+                row = dict(id=i, rev=r, name=n, tags=t, archived=bool(a), count=c)
+                if isinstance(updated,str) and len(updated)<=40:
+                    row["updated"] = updated
+                if isinstance(creation,str) and creation.startswith("Synthetic practice · fictional measurements"):
+                    row["synthetic"] = True
+                rows.append(row)
     finally:
         db.text_factory = original_factory
     # A lost index entry must not silently remove a project from a lookup.

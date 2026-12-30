@@ -15,7 +15,13 @@ fn bounded(v: &J) -> bool {
 }
 
 fn valid(r: &J, record: usize) -> bool {
-    if r["schema"] != "oxiranyl-bbb/4" || r["record"] != record + 1 || !r["values"].is_object() {
+    if !matches!(
+        r["schema"].as_str(),
+        Some("oxiranyl-bbb/4" | "oxiranyl-bbb/5")
+    ) || !component_contract(r)
+        || r["record"] != record + 1
+        || !r["values"].is_object()
+    {
         return false;
     }
     if r["status"] == "Withheld" {
@@ -25,7 +31,6 @@ fn valid(r: &J, record: usize) -> bool {
             && r["panel"].is_null()
             && r["research091"].is_null() && r["logD74"].is_null();
     }
-    let p = &r["panel"];
     static PRIOR: std::sync::OnceLock<J> = std::sync::OnceLock::new();
     let previous = PRIOR.get_or_init(|| {
         serde_json::from_str(include_str!("../../benchmarks/mac-bbb-024.json")).unwrap()
@@ -53,7 +58,52 @@ fn valid(r: &J, record: usize) -> bool {
         || !r["comparison"]["all"].is_object()
         || !bounded(&r["overlap"]["nearestSimilarity"])
         || r["policy"]["uncertaintyBand"] != serde_json::json!([0.45, 0.70])
-        || p["schema"] != "oxiranyl-bbb-panel/1"
+    {
+        return false;
+    }
+    if r["schema"] == "oxiranyl-bbb/4" {
+        return panel_valid(r, &r["panel"], "panel");
+    }
+    ["neighbors", "transport", "candidate"]
+        .iter()
+        .all(|k| r[*k].is_null() || panel_valid(r, &r[*k], k))
+}
+
+fn component_contract(r: &J) -> bool {
+    let keys = ["neighbors", "transport", "candidate", "research"];
+    if r["schema"] == "oxiranyl-bbb/4" {
+        return r.get("components").is_none() && keys[..3].iter().all(|k| r.get(*k).is_none());
+    }
+    if r.get("panel").is_some() || r["components"].as_object().map(|m| m.len()) != Some(keys.len())
+    {
+        return false;
+    }
+    keys.iter().all(|&k| {
+        let state = r["components"][k].as_str();
+        let expected = match state {
+            Some("Not requested") => false,
+            Some("Withheld") if r["status"] == "Withheld" => false,
+            Some("Unavailable") if r["status"] == "Exploratory" => false,
+            Some("Available") if r["status"] == "Exploratory" => true,
+            _ => return false,
+        };
+        let present = |name: &str| {
+            if expected {
+                r[name].is_object()
+            } else {
+                r.get(name).is_none()
+            }
+        };
+        if k == "research" {
+            present("research091") && present("logD74")
+        } else {
+            present(k)
+        }
+    })
+}
+
+fn panel_valid(r: &J, p: &J, part: &str) -> bool {
+    if p["schema"] != "oxiranyl-bbb-panel/1"
         || p["sha256"] != archive()["bundle"]
         || p["rule"] != archive()["rule"]
         || p["evidence"]["models"] != archive()["models"]
@@ -62,7 +112,11 @@ fn valid(r: &J, record: usize) -> bool {
         return false;
     }
     if p["status"] == "Withheld" {
-        return p["reason"].is_string() && p["outputs"].is_null() && p["label"].is_null();
+        return part == "panel"
+            && p["reason"].is_string()
+            && p["outputs"].is_null()
+            && p["label"].is_null()
+            && p.get("neighbors").is_none();
     }
     let good = |k: &str| {
         let v = &p["outputs"][k];
@@ -85,7 +139,26 @@ fn valid(r: &J, record: usize) -> bool {
             _ => bounded(&v["value"]),
         }
     };
-    if !good("bbb") || !ENDPOINTS.iter().all(|(k, _)| good(k)) {
+    if p["status"] != "Exploratory" {
+        return false;
+    }
+    let refs = list(&p["neighbors"]);
+    let references = refs.len() == 3 && refs.iter().all(|v| valid_neighbor(&r["smiles"], v));
+    let count = p["outputs"].as_object().map(|v| v.len());
+    if part == "neighbors" {
+        return references && count == Some(0) && p["label"].is_null();
+    }
+    let transport = || ENDPOINTS.iter().all(|(k, _)| good(k));
+    if part == "transport" {
+        return transport()
+            && count == Some(ENDPOINTS.len())
+            && p["label"].is_null()
+            && p["neighbors"].is_null();
+    }
+    if !good("bbb")
+        || (part == "panel" && (!transport() || !references || count != Some(6)))
+        || (part == "candidate" && (count != Some(1) || !p["neighbors"].is_null()))
+    {
         return false;
     }
     let b = &p["outputs"]["bbb"];
@@ -98,12 +171,7 @@ fn valid(r: &J, record: usize) -> bool {
     } else {
         "Uncertain"
     };
-    let refs = list(&p["neighbors"]);
-    p["status"] == "Exploratory"
-        && p["label"] == label
-        && p["reason"].is_string()
-        && refs.len() == 3
-        && refs.iter().all(|v| valid_neighbor(&r["smiles"], v))
+    p["label"] == label && p["reason"].is_string()
 }
 
 // Similarity 1 can also occur for different graphs. Compare the exact
@@ -192,7 +260,7 @@ pub fn review(ui: &mut Ui, result: &J) {
     let chart = |ui: &mut Ui| {
         bbb_reporting::calibration(
             ui,
-            result["panel"]["outputs"]["bbb"]["value"].as_f64(),
+            bbb_reporting::candidate_score(result),
             &c["candidateCommon"]["bins"],
         )
     };
@@ -202,7 +270,7 @@ pub fn review(ui: &mut Ui, result: &J) {
             chart(&mut cols[1]);
         });
     } else {
-        if result["panel"]["outputs"]["bbb"]["value"].is_number() {
+        if bbb_reporting::candidate_score(result).is_some() {
             chart(ui);
             ui.separator();
             summary(ui, c);
@@ -280,7 +348,7 @@ fn support_line(v: &J) -> String {
     )
 }
 
-fn card(ui: &mut Ui, r: &J, recent: bool) {
+pub fn card(ui: &mut Ui, r: &J, recent: bool) {
     let colors = appearance::colors(ui);
     egui::Frame::new()
         .fill(colors.raised)
@@ -288,7 +356,11 @@ fn card(ui: &mut Ui, r: &J, recent: bool) {
         .inner_margin(12.)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            let p = &r["panel"];
+            let p = if r["schema"] == "oxiranyl-bbb/5" {
+                &r["candidate"]
+            } else {
+                &r["panel"]
+            };
             let v = &p["outputs"]["bbb"];
             small(
                 ui,
@@ -388,7 +460,11 @@ fn deferral_is_not_an_opposing_prediction(){
     assert_eq!(decision_difference(Some("Uncertain"),None),None);
 }
 pub fn results(ui: &mut Ui, r: &J) {
-    let p = &r["panel"];
+    let p = if r["schema"] == "oxiranyl-bbb/5" {
+        &r["candidate"]
+    } else {
+        &r["panel"]
+    };
     if ui.available_width() >= 610. {
         ui.columns(2, |cols| {
             card(&mut cols[0], r, false);
@@ -414,11 +490,15 @@ pub fn results(ui: &mut Ui, r: &J) {
     if let Some(note)=decision_difference(r["label"].as_str(),p["label"].as_str()) {
         ui.strong(note);
     }
-    small(ui,"0.25 missed its precision target. Open Research & logD for pH 7.4 and the 0.91 experiment.");
-    if p["status"] == "Withheld" {
+    small(
+        ui,
+        "0.25 missed its precision target. Review both fitting overlaps before comparing calls.",
+    );
+}
+pub fn transport(ui: &mut Ui, p: &J) {
+    if p["status"] != "Exploratory" || !p["outputs"]["pampa"].is_object() {
         return;
     }
-    ui.add_space(8.);
     ui.heading("Transport and exposure");
     small(ui,"Expand a row for its definition and test error. Outside domain means insufficient similarity for an estimate.");
     small(ui,"GI PAMPA models a gastrointestinal membrane. Brain-lipid permeability and brain exposure require separate evidence.");
@@ -456,7 +536,14 @@ pub fn results(ui: &mut Ui, r: &J) {
 }
 
 pub fn references(ui: &mut Ui, r: &J, images: &[Option<egui::TextureHandle>]) {
-    let p = &r["panel"];
+    let p = if r["schema"] == "oxiranyl-bbb/5" {
+        &r["neighbors"]
+    } else {
+        &r["panel"]
+    };
+    if p["status"] != "Exploratory" {
+        return;
+    }
     ui.heading("Measured neighbors");
     small(ui,"Three nearest stereochemical fingerprints in the curated B3DB logBB table. Values belong to the reference compounds. Includes held-out logBB records. Similarity is Tanimoto on a 0–1 scale.");
     for (i, row) in list(&p["neighbors"]).iter().enumerate() {
@@ -542,14 +629,26 @@ fn layout_keeps_reference_and_model_cards_in_bounds() {
         for scale in [1., 2.] {
             let mut panel = crate::ui_test::Panel::new(width);
             panel.scale(scale);
-            panel.show(|ui| results(ui, &r));
+            panel.show(|ui| {
+                results(ui, &r);
+                transport(ui, &r["panel"]);
+            });
             assert!(panel.labels.iter().any(|l| l.0 == "Transport and exposure"));
             for (s, b, _) in &panel.labels {
                 assert!(b.right() <= width + 1., "clipped at {width} {s} {b:?}")
             }
-            assert!(panel.labels.iter().any(|l| l.0.contains("gastrointestinal membrane")));
-            panel.click("GI PAMPA     0.400   ·   score", |ui| results(ui, &r));
-            panel.show(|ui| results(ui, &r));
+            assert!(panel
+                .labels
+                .iter()
+                .any(|l| l.0.contains("gastrointestinal membrane")));
+            panel.click("GI PAMPA     0.400   ·   score", |ui| {
+                results(ui, &r);
+                transport(ui, &r["panel"]);
+            });
+            panel.show(|ui| {
+                results(ui, &r);
+                transport(ui, &r["panel"]);
+            });
             assert!(panel.labels.iter().any(|l| l.0.contains("AID 1508612")));
             for (s, b, _) in &panel.labels {
                 assert!(b.right() <= width + 1., "{width} {scale} {s}");
@@ -559,15 +658,42 @@ fn layout_keeps_reference_and_model_cards_in_bounds() {
             gi["supported"] = J::from(false);
             gi["similarity"] = J::from(0.1);
             gi.as_object_mut().unwrap().remove("value");
-            panel.show(|ui| results(ui, &outside));
-            assert!(panel.labels.iter().any(|l| l.0.contains("GI PAMPA") && l.0.contains("Outside domain")));
+            panel.show(|ui| {
+                results(ui, &outside);
+                transport(ui, &outside["panel"]);
+            });
+            assert!(panel
+                .labels
+                .iter()
+                .any(|l| l.0.contains("GI PAMPA") && l.0.contains("Outside domain")));
             outside["panel"]["status"] = J::from("Withheld");
-            panel.show(|ui| results(ui, &outside));
+            panel.show(|ui| {
+                results(ui, &outside);
+                transport(ui, &outside["panel"]);
+            });
             assert!(!panel.labels.iter().any(|l| l.0.contains("GI PAMPA")));
             panel.show(|ui| references(ui, &r, &[None, None, None]));
             for (s, b, _) in &panel.labels {
                 assert!(b.right() <= width + 1., "clipped at {width} {s} {b:?}")
             }
         }
+    }
+}
+
+#[test]
+fn shared_component_fixtures() {
+    let rows: J = serde_json::from_str(include_str!("../../tests/components_0200.json")).unwrap();
+    for row in list(&rows) {
+        let mut r = row.clone();
+        let compatible = if r["schema"] == "oxiranyl-bbb/4" {
+            let p = &mut r["panel"];
+            p["sha256"] = archive()["bundle"].clone();
+            p["rule"] = archive()["rule"].clone();
+            p["evidence"] = serde_json::json!({"models":archive()["models"],"comparison":archive()["comparison"]});
+            component_contract(&r) && panel_valid(&r, &r["panel"], "panel")
+        } else {
+            component_contract(&r)
+        };
+        assert_eq!(row["ok"], compatible, "{row}");
     }
 }

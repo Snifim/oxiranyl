@@ -161,7 +161,13 @@ fn valid_pose_edit(data: &J, binding: &J, archive: &J) -> bool {
 }
 
 impl Wizard {
-    fn edit_binding(&self, r:&J, pose:usize, file:&str, record:usize) -> J {
+    pub(crate) fn empty_setup(&self) -> bool {
+        self.coordinates.is_empty()
+            && self.ligand.is_empty()
+            && self.filename.is_empty()
+            && self.receptor.is_empty()
+    }
+    fn edit_binding(&self, r: &J, pose: usize, file: &str, record: usize) -> J {
         json!({"archiveSHA256":r["archiveSHA256"],"ligandSHA256":r["ligandSHA256"],
                "outputSHA256":r["outputSHA256"],"record":record,"suffix":suffix(file),
                "atom":self.edit_atom,"pose":pose,"element":variant::ELEMENTS[self.edit_element]})
@@ -630,10 +636,6 @@ impl App {
             ui.add_space(10.);
             ui.add_enabled_ui(!self.jobs.busy(),|ui|{
                 if ui.add(primary_button(ui,"Open protein file…")).clicked(){self.load_protein();}
-                #[cfg(target_os = "macos")]
-                if self.study.coordinates.is_empty() && ui.button("Try synthetic peptide").clicked() {
-                    self.load_synthetic_peptide();
-                }
                 if ui.button("Open saved study…").clicked(){self.reopen_study();}
                 if self.projects.supports_jump() && ui.button("Use a project pocket…").clicked(){self.jump(41);}
                 if ui.button("Browse local library files").clicked(){
@@ -1290,16 +1292,17 @@ impl App {
             small(ui,"Bond orders describe the original docked pose. Edits stay separate.");
             Molecule::pose(r,self.pose).inspect_topology(ui);
         }
-        ui.checkbox(&mut self.study.cloud, "Thermal cloud");
+        ui.checkbox(&mut self.study.cloud, "Docking pose cloud");
         if self.study.cloud {
-            ui.checkbox(&mut self.show_selected,"Selected pose");
-            self.v.camera.cloud_controls(ui,&mut self.cloud_opacity);
-            small(ui,"Pose overlap colored by relative score. No equilibrium or affinity interpretation.");
+            ui.checkbox(&mut self.show_selected, "Selected pose");
+            self.v.camera.cloud_controls(ui, &mut self.cloud_opacity);
+            ui.label(format!(
+                "Current archive · {} poses",
+                list(&r["poses"]).len()
+            ));
+            small(ui,"Color · local mean Vina score, kcal/mol. Opacity · pose overlap and display settings. No equilibrium or affinity estimate.");
         }
         ui.horizontal_wrapped(|ui| {
-            if !multi && ui.button("Save JSON").clicked() {
-                self.jobs.status = save_archive("study.json",r);
-            }
             if ui.button(if multi {"Save all raw poses…"}else{"Save poses"}).clicked() {
                 self.jobs.status = save("poses.pdbqt", r["pdbqt"].as_str().unwrap().as_bytes());
             }

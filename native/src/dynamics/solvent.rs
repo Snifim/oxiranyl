@@ -240,8 +240,8 @@ impl Plan {
 #[derive(Default)]
 pub(crate) struct Study {
     pub(crate) resolve_project: bool,
-    pub(crate) return_pose: Option<usize>,
-    pub(crate) return_abl: Option<(usize,usize)>,
+    pub(crate) return_pose: Option<(usize, J, J)>,
+    pub(crate) return_abl: Option<(usize, usize)>,
     form: Plan,
     transfer: Option<handoff::Transfer>,
     link: links::Link,
@@ -674,18 +674,23 @@ impl Study {
     }
     fn navigation(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
         let previous = self.page;
-        ui.selectable_value(&mut self.page, 0, "New batch");
-        if ui.selectable_label(self.page == 6, "Mac compute").clicked() {
-            self.page = 6;
-            self.probed = true;
-            self.send(json!({"op":"devices"}));
+        if self.page == 0 || self.page == 6 {
+            ui.selectable_value(&mut self.page, 0, "New batch");
+            if ui.selectable_label(self.page == 6, "Mac compute").clicked() {
+                self.page = 6;
+                self.probed = true;
+                self.send(json!({"op":"devices"}));
+            }
+        } else if self.page == 1 {
+            if ui.button("Refresh local studies").clicked() {
+                self.open_local();
+            }
+        } else if self.result.is_object() {
+            self.analysis_actions(ui, jobs);
         }
-        if ui
-            .selectable_label(self.page == 1, "Local studies")
-            .clicked()
-        {
-            self.open_local();
-        }
+        self.changed_page(previous);
+    }
+    fn analysis_actions(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
         if self.result.is_object() {
             ui.selectable_value(&mut self.page, 2, "Summary");
             ui.selectable_value(&mut self.page, 9, "Evidence");
@@ -713,9 +718,35 @@ impl Study {
             }
         }
 
+    }
+    pub(super) fn phase(&self) -> usize {
+        if self.session.is_some() || self.page == 1 {
+            1
+        } else if matches!(self.page, 0 | 6) {
+            0
+        } else {
+            2
+        }
+    }
+    pub(super) fn enter(&mut self, phase: usize) {
+        let previous = self.page;
+        match phase {
+            0 => self.page = 0,
+            1 => {
+                self.page = 1;
+                self.open_local();
+            }
+            _ => self.page = 2,
+        }
         self.changed_page(previous);
     }
-    fn changed_page(&mut self,previous:usize) {
+    pub(super) fn has_summary(&self) -> bool {
+        self.result.is_object()
+    }
+    pub(crate) fn locked(&self) -> bool {
+        self.session.is_some()
+    }
+    fn changed_page(&mut self, previous: usize) {
         if self.page != previous {
             if previous==8 && self.page==4 { self.probe_3d(); }
             if previous==8 && self.page==5 { self.explore.motion_sample=self.explore.tools.sample; }
@@ -734,20 +765,11 @@ impl Study {
         renderer: &Arc<render::Renderer>,
         jobs: &mut Jobs,
         layout: &mut crate::analysis_panel::Layout,
-        mode: &mut usize,
-        modes: &[&str],
     ) {
-        crate::appearance::sections(ui,"dynamics_section","Analysis",mode,modes);
-        if self.session.is_none() && *mode==5 {
+        if self.session.is_none() {
             ui.horizontal_wrapped(|ui| self.navigation(ui, jobs));
         }
-        ui.add_space(3.);
         ui.separator();
-        ui.add_space(3.);
-        if *mode != 5 {
-            self.playback.play = false;
-            return;
-        }
         if !self.probed && self.page == 0 && self.session.is_none() && !self.result.is_object()
             && !std::env::args_os().any(|s| s == "--check-solvent" || s == "--check-design") {
             self.probed = true;

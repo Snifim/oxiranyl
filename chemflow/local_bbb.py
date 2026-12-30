@@ -119,6 +119,28 @@ def matching_parents(mol, query, model, index):
                 nearestSimilarity=max(DataStructs.BulkTanimotoSimilarity(query, bank)))
 
 
+def supplementary(job, result):
+    from .contracts import bbb_extras
+    smiles = result["smiles"]
+
+    def part(key):
+        from .bbb_panel import panel
+        data = panel(smiles, key)
+        check(data["status"] == "Exploratory", "Optional features unavailable.")
+        return {key: data}
+
+    def research():
+        from . import bbb_research
+        return dict(research091=bbb_research.predict(smiles), logD74=bbb_research.logd(smiles))
+
+    providers = {k: (lambda k=k: part(k)) for k in ("neighbors","candidate","transport")}
+    bbb_extras(result, job.get("components", []), dict(providers, research=research))
+    if job.get("drawReferences") is True and "neighbors" in result:
+        from .bbb_panel import drawings
+        result["drawings"] = drawings(result["neighbors"]["neighbors"])
+    return result
+
+
 def predict(job):
     from .mac_study import graph
     from .properties import _describe
@@ -126,7 +148,7 @@ def predict(job):
     values, _, _ = _describe(None, None, mol)
     mol = Chem.RemoveHs(checked_ligand(mol))
     smiles = Chem.MolToSmiles(mol)
-    result = dict(schema="oxiranyl-bbb/4", record=job.get("record", 0) + 1,
+    result = dict(schema="oxiranyl-bbb/5", record=job.get("record", 0) + 1,
                   sha256=hashlib.sha256(job["ligand"].encode()).hexdigest(), smiles=smiles,
                   values=values, model="Martins random forest · 300 trees", modelSHA256=SHA256,
                   rdkit=rdBase.rdkitVersion, baselineThreshold=THRESHOLD, comparison=archived_errors(),
@@ -139,8 +161,8 @@ def predict(job):
                   limit="Exploratory class score. Does not determine brain concentration, transport, efficacy or safety.")
     result["backboneMatches"] = len(mol.GetSubstructMatches(BACKBONE))
     if result["backboneMatches"] >= 2:
-        return dict(result, status="Withheld", reason="At least two backbone matches. "
-                    "Too few positive peptide-like examples in the archived comparison.")
+        return supplementary(job, dict(result, status="Withheld", reason="At least two backbone matches. "
+                    "Too few positive peptide-like examples in the archived comparison."))
     model = load_model()
     index, comparison = load_policy(model)
     query = FP.GetFingerprint(mol)
@@ -153,17 +175,6 @@ def predict(job):
     result["policy"].update(domain="Exploratory Tanimoto screen", domainThreshold=rule["similarity"],
                             uncertaintyBand=[rule["negative"],rule["positive"]], sha256=POLICY_SHA,
                             reportSHA256=CHECK_SHA)
-    from .bbb_panel import panel, drawings
-    candidate = panel(smiles)
-    if job.get("drawReferences") is True and "neighbors" in candidate:
-        result["drawings"] = drawings(candidate["neighbors"])
-    try:
-        from . import bbb_research
-    except ImportError:
-        # Older packages can still report the primary prediction.
-        research = {}
-    else:
-        research = dict(research091=bbb_research.predict(smiles), logD74=bbb_research.logd(smiles))
-    return dict(result, panel=candidate, **research, status="Exploratory", score=s, label=category, reason=reason,
+    return supplementary(job, dict(result, status="Exploratory", score=s, label=category, reason=reason,
                 baselineLabel="BBB+" if s >= THRESHOLD else "BBB−", policyComparison=comparison,
-                trainingParent=seen, benchmark=model["benchmark"])
+                trainingParent=seen, benchmark=model["benchmark"]))

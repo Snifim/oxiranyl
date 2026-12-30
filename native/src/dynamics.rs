@@ -8,9 +8,9 @@ use glam::Vec3;
 use serde_json::json;
 mod hydrogen;
 mod movie;
+mod refine;
 mod session;
 mod solvent;
-mod refine;
 const SAVED_WATER: &str = include_str!("../../examples/tutorial/Water-350K.json");
 use movie::Movie;
 
@@ -19,6 +19,7 @@ pub struct Motion {
     pub(crate) refine: refine::Workspace,
     pub page: usize,
     pub movie: Option<Movie>,
+    movie_page: usize,
     error: String,
     cutoff: f32,
     amplitude: f32,
@@ -39,10 +40,11 @@ pub struct Motion {
 impl Default for Motion {
     fn default() -> Self {
         Self {
-            page: if crate::jobs::extended_reader(){5}else{0},
+            page: if crate::jobs::extended_reader() { 5 } else { 0 },
             refine: Default::default(),
             solvent: Default::default(),
             movie: None,
+            movie_page: 2,
             error: String::new(),
             cutoff: 15.,
             amplitude: 2.,
@@ -68,6 +70,19 @@ fn start(jobs: &mut Jobs, mut request: J) {
 }
 
 impl Motion {
+    pub(crate) fn example(&mut self, choice: crate::guide::Example, jobs: &mut Jobs) {
+        match choice {
+            crate::guide::Example::Water => self.replay_water(jobs),
+            crate::guide::Example::Helix => {
+                self.page = 4;
+                self.refine.begin("helix", None);
+            }
+            _ => {
+                self.page = 3;
+                self.amber = false;
+            }
+        }
+    }
     pub fn replay_water(&mut self, jobs: &mut Jobs) {
         if jobs.busy() {
             return;
@@ -83,6 +98,7 @@ impl Motion {
             return;
         }
         self.error.clear();
+        self.movie_page = self.page;
         self.movie = Some(Movie::new(result));
     }
     fn open(&mut self, slot: usize) {
@@ -219,13 +235,6 @@ impl Motion {
     }
     fn simulate(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
         ui.strong("OpenMM 8.6.1 · CPU");
-        ui.horizontal_wrapped(|ui| {
-            for (val, label) in [(false, "Water demo"), (true, "Prepared AMBER")] {
-                if ui.selectable_value(&mut self.amber, val, label).changed() {
-                    self.confirmed = false;
-                }
-            }
-        });
         if self.amber {
             small(ui,"Public or synthetic systems only. Verify matching atom order, parameters and explicit H. No periodic cells, velocities or covalent ligands.");
             ui.horizontal_wrapped(|ui| {
@@ -334,23 +343,87 @@ impl Motion {
                 }
             });
     }
-    pub fn ui(&mut self, ui: &mut Ui, jobs: &mut Jobs, renderer: &Arc<render::Renderer>,layout:&mut crate::analysis_panel::Layout) {
-        let modes=["Fragments","Flexibility","Trajectory","Simulate","Refine","Solvent MD"];
-        if self.page==5 && crate::jobs::extended_reader(){
-            self.solvent.ui(ui,renderer,jobs,layout,&mut self.page,&modes);
+    pub fn ui(
+        &mut self,
+        ui: &mut Ui,
+        jobs: &mut Jobs,
+        renderer: &Arc<render::Renderer>,
+        layout: &mut crate::analysis_panel::Layout,
+    ) {
+        self.page = running_page(self.page, self.solvent.locked());
+        let mut phase = match self.page {
+            0..=2 => 2,
+            3 | 4 => 0,
+            _ => self.solvent.phase(),
+        };
+        let previous = self.page;
+        if !self.solvent.locked() {
+            ui.add_enabled_ui(!jobs.busy(), |ui| {
+                if appearance::sections(
+                    ui,
+                    "dynamics_phase",
+                    "Dynamics",
+                    &mut phase,
+                    &["Prepare", "Runs", "Analyze"],
+                ) {
+                    if phase == 2 && !self.solvent.has_summary() {
+                        self.page = 2;
+                    } else {
+                        self.page = 5;
+                        self.solvent.enter(phase);
+                    }
+                }
+                ui.horizontal_wrapped(|ui| match phase {
+                    0 => {
+                        if ui.selectable_label(self.page == 5, "Solvent MD").clicked() {
+                            self.page = 5;
+                            self.solvent.enter(0);
+                        }
+                        ui.selectable_value(&mut self.page, 4, "Refine complex");
+                        if ui
+                            .selectable_label(self.page == 3 && self.amber, "Advanced AMBER")
+                            .clicked()
+                        {
+                            self.amber = true;
+                            self.page = 3;
+                        }
+                    }
+                    2 => {
+                        if self.solvent.has_summary()
+                            && ui
+                                .selectable_label(self.page == 5, "Batch results")
+                                .clicked()
+                        {
+                            self.page = 5;
+                            self.solvent.enter(2);
+                        }
+                        ui.selectable_value(&mut self.page, 2, "Import trajectory");
+                        ui.selectable_value(&mut self.page, 0, "Fragments");
+                        ui.selectable_value(&mut self.page, 1, "Elastic modes");
+                    }
+                    _ => {}
+                });
+            });
+        }
+        if previous != self.page {
+            if let Some(m) = &mut self.movie {
+                m.close_guide();
+            }
+            self.confirmed = false;
+        }
+        if self.page == 5 && crate::jobs::extended_reader() {
+            self.solvent.ui(ui, renderer, jobs, layout);
             return;
         }
-        if appearance::sections(ui,"dynamics_section","Analysis",&mut self.page,&modes) {
-            if let Some(m)=&mut self.movie {m.close_guide();}
-            self.confirmed=false;
-        }
         ui.horizontal_wrapped(|ui| {
-            if self.page<5 && (self.page==4 || self.movie.is_some()){
-                if ui.selectable_label(!layout.dynamics_hidden,"Inspector").on_hover_text("Show or hide dynamics controls").clicked(){layout.dynamics_hidden = !layout.dynamics_hidden;}
-            }
-            if self.page==3 && crate::jobs::extended_reader() && ui.add_enabled(!jobs.busy(),egui::Button::new("Water demo · 350 K"))
-                .on_hover_text("Open a saved synthetic trajectory without running a simulation. Replaces the displayed result.").clicked(){
-                self.replay_water(jobs);
+            if self.page < 5 && (self.page == 4 || self.movie.is_some()) {
+                if ui
+                    .selectable_label(!layout.dynamics_hidden, "Inspector")
+                    .on_hover_text("Show or hide dynamics controls")
+                    .clicked()
+                {
+                    layout.dynamics_hidden = !layout.dynamics_hidden;
+                }
             }
         });
         ui.add_space(8.);
@@ -358,28 +431,96 @@ impl Motion {
             ui.label("Dynamics requires the packaged Apple Silicon app.");
             return;
         }
-        if self.page == 5 { return; }
-        if self.page == 4 {
-            self.refine.ui(ui, renderer, jobs,layout);
+        if self.page == 5 {
             return;
         }
-        if let Some(movie)=self.movie.as_mut(){
-            movie.analysis(ui,layout);
+        if self.page == 4 {
+            self.refine.ui(ui, renderer, jobs, layout);
+            return;
         }
-        layout.inspector(ui,self.movie.is_none(),|ui|self.inspector(ui,jobs));
-        if let Some(m)=&mut self.movie{m.stage(ui,renderer);}else{
-            let (symbol,headline,detail)=[
-                ("point.3.connected.trianglepath.dotted","Compare ligand fragments","Choose a saved ligand and a baseline pose in the inspector."),
-                ("waveform.path.ecg","Explore protein flexibility","Choose a structure and build a mode in the inspector."),
-                ("folder","Inspect a trajectory","Open an ordered set of models in the inspector."),
-                ("cube","Set up a simulation","Review the system and settings before starting a run."),
+        if self.movie.is_some() && self.movie_page != self.page {
+            let label = match self.movie_page {
+                0 => "Fragment comparison",
+                1 => "Elastic mode",
+                3 => "Simulation",
+                _ => "Trajectory",
+            };
+            ui.horizontal_wrapped(|ui| {
+                ui.label(format!("{label} retained in its own view"));
+                if ui
+                    .add_enabled(!jobs.busy(), egui::Button::new("Return to result"))
+                    .clicked()
+                {
+                    self.page = self.movie_page;
+                    self.confirmed = false;
+                }
+            });
+            // Only display the source picker in another method. In particular, discrete
+            // pose ordinals and mode amplitudes must not acquire a simulation time axis.
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                ui.add_enabled_ui(!jobs.busy(), |ui| self.source(ui, jobs));
+                if !self.error.is_empty() {
+                    ui.colored_label(ui.visuals().error_fg_color, &self.error);
+                }
+                if jobs.busy() && jobs.action == "study_motion" && ui.button("Cancel").clicked() {
+                    jobs.cancel
+                        .store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+            });
+            return;
+        }
+        if let Some(movie) = self.movie.as_mut() {
+            movie.analysis(ui, layout);
+        }
+        layout.inspector(ui, self.movie.is_none(), |ui| self.inspector(ui, jobs));
+        if let Some(m) = &mut self.movie {
+            m.stage(ui, renderer);
+        } else {
+            let (symbol, headline, detail) = [
+                (
+                    "point.3.connected.trianglepath.dotted",
+                    "Compare ligand fragments",
+                    "Choose a saved ligand and a baseline pose in the inspector.",
+                ),
+                (
+                    "waveform.path.ecg",
+                    "Explore protein flexibility",
+                    "Choose a structure and build a mode in the inspector.",
+                ),
+                (
+                    "folder",
+                    "Inspect a trajectory",
+                    "Open an ordered set of models in the inspector.",
+                ),
+                (
+                    "cube",
+                    "Set up a simulation",
+                    "Review the system and settings before starting a run.",
+                ),
             ][self.page];
-            ui.vertical_centered(|ui|{
-                ui.add_space((ui.available_height()/2.-56.).max(4.));
-                let (r,_)=ui.allocate_exact_size(egui::vec2(30.,30.),egui::Sense::hover());
-                crate::shell::symbol(ui,symbol,r,appearance::colors(ui).secondary);
-                ui.heading(headline);small(ui,detail);
+            ui.vertical_centered(|ui| {
+                ui.add_space((ui.available_height() / 2. - 56.).max(4.));
+                let (r, _) = ui.allocate_exact_size(egui::vec2(30., 30.), egui::Sense::hover());
+                crate::shell::symbol(ui, symbol, r, appearance::colors(ui).secondary);
+                ui.heading(headline);
+                small(ui, detail);
             });
         }
+    }
+}
+
+fn running_page(page: usize, locked: bool) -> usize {
+    if locked {
+        5
+    } else {
+        page
+    }
+}
+
+#[test]
+fn active_run_controls_take_priority_over_fragments() {
+    for requested in 0..=5 {
+        assert_eq!(running_page(requested, true), 5);
+        assert_eq!(running_page(requested, false), requested);
     }
 }

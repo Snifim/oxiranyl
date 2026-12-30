@@ -442,7 +442,7 @@ impl Wizard {
 }
 
 impl App {
-    pub(super) fn load_synthetic_peptide(&mut self) {
+    pub(crate) fn load_synthetic_peptide(&mut self) {
         self.choose_model(
             "08-complete-peptide.pdb".into(),
             include_str!("../../../examples/tutorial/08-complete-peptide.pdb").into(),

@@ -65,6 +65,7 @@ pub struct Stack {
     current: Option<Frame>,
     pub comparison: pocket::compare::Panel,
     auto_pin: Option<usize>,
+    pub compare_requested: bool,
 }
 
 impl Stack {
@@ -89,6 +90,7 @@ impl Stack {
         e: &pocket::compare::Evidence,
         m: &Molecule,
     ) -> bool {
+        let requested = std::mem::take(&mut self.compare_requested);
         if self.current.is_none() {
             return false;
         }
@@ -96,6 +98,7 @@ impl Stack {
             .selectable_label(self.comparison.open, "Compare contacts")
             .on_hover_text("Use a pinned pose as A and change the active pose B")
             .clicked()
+            && !requested
         {
             return false;
         }

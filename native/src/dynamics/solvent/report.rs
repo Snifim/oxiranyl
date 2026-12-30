@@ -110,6 +110,35 @@ impl Study {
         let info = &d["info"];
         let ps = num(&p["timestepFs"]) * 0.001;
         let runs = list(&d["runs"]);
+        ui.heading("Run health");
+        if let Some(schedule) = evidence::schedule(p) {
+            let mut flags = Vec::new();
+            for (idx, (temp, seed)) in schedule.iter().enumerate() {
+                let status = if idx >= runs.len() {
+                    "Missing"
+                } else {
+                    evidence::screen(d, idx)
+                };
+                if status != "Recorded" {
+                    flags.push(format!("{temp} K · seed {seed} · {status}"));
+                }
+            }
+            ui.label(format!(
+                "{} observed of {} scheduled · {} need review",
+                runs.len(),
+                schedule.len(),
+                flags.len()
+            ));
+            for note in flags {
+                ui.strong(note);
+            }
+            muted(
+                ui,
+                "Complete diagnostics alone cannot establish equilibration.",
+            );
+        } else {
+            ui.strong("Schedule unavailable · Descriptive results only");
+        }
         let mut resume = false;
         let mut load_saved = false;
         ui.heading(plan_name(p));
@@ -160,7 +189,8 @@ impl Study {
                         )
                         .clicked()
                     {
-                        self.return_pose = Some(i);
+                        self.return_pose =
+                            Some((i, archive["archiveSHA256"].clone(), src["pose"].clone()));
                     }
                     muted(
                         ui,
@@ -799,7 +829,7 @@ impl Study {
                 }
             }
             muted(ui,"The first bin is the end of NPT preparation. A switch is a change between saved samples.");
-            egui::CollapsingHeader::new("Direct pair energies · kJ/mol").default_open(wide).show(ui,|ui|{
+            egui::CollapsingHeader::new("Advanced · Direct pair energies · kJ/mol").default_open(false).show(ui,|ui|{
             muted(ui,"Means over every sample for the selected residue against the ligand. Isolated Coulomb and Lennard-Jones terms omit solvent, periodic images, PME and entropy. They cannot establish affinity.");
             let rows=runs.iter().map(|r|{
                 let energy=&r["pairMeans"][k];

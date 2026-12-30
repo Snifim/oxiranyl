@@ -33,7 +33,7 @@ impl App {
     }
 
     pub fn bbb_page(&mut self, ui: &mut Ui) {
-        title(ui, "Blood–brain barrier");
+        title(ui, "ADME · Blood–brain barrier");
         ui.horizontal_wrapped(|ui| {
             ui.menu_button("Assays and research",|ui|{
             for (id, label) in [(57, "Model errors"), (55, "Compare assays"), (56, "Assay worksheet"), (54, "Endpoint guide"), (52, "ChEMBL exposure"), (53, "ZINC-22 learning")] {
@@ -77,15 +77,18 @@ impl App {
                 ui.label("Reading structure…");
                 return;
             }
+            ui.collapsing("Optional evidence for the next prediction",|ui|{
+                for (i,name) in ["Measured neighbors","Transport and exposure","0.25 research candidate","0.91 research and logD"].iter().enumerate(){
+                    ui.checkbox(&mut self.bbb_parts[i],*name);
+                }
+                small(ui,"The primary 0.24 call is unchanged. Optional tools use separate endpoints and support rules.");
+            });
             ui.horizontal_wrapped(|ui| {
                 if ui
                     .add_enabled(!self.jobs.busy(), primary_button(ui, "Predict BBB"))
                     .clicked()
                 {
                     self.predict_bbb();
-                }
-                if self.bbb["record"] == self.record + 1 {
-                    if ui.button("Export JSON…").clicked(){self.begin_export();}
                 }
             });
             if self.jobs.busy() && self.jobs.action == "study_bbb" {
@@ -100,61 +103,97 @@ impl App {
             let r = &self.bbb;
             if !r.is_null() && r["record"] == self.record + 1 {
                 ui.separator();
-                if r["status"] == "Withheld" {
-                    result_panel(ui, r);
-                } else {
-                    let names=["Predictions","Measured neighbors","0.25 performance","Research & logD"];
-                    if r["panel"]["neighbors"].is_array(){
-                        appearance::sections(ui,"bbb_pages","BBB view",&mut self.bbb_section,&names);
-                    } else {
-                        let mut index=self.bbb_section.saturating_sub(1);
-                        appearance::sections(ui,"bbb_pages","BBB view",&mut index,&[names[0],names[2],names[3]]);
-                        self.bbb_section=[0,2,3][index];
-                    }
-                    ui.add_space(6.);
-                    match self.bbb_section {
-                        1 => bbb_panel::references(ui, r, &self.bbb_images),
-                        2 => bbb_panel::review(ui,r),
-                        3 => research_data::predictions(ui,r),
-                        _ => bbb_panel::results(ui, r),
-                    }
-                    ui.add_space(6.);
-                    ui.collapsing("0.24 result and archived errors", |ui| result_panel(ui, r));
-                }
-                ui.add_space(6.);
-                ui.heading("Molecule profile");
-                small(
+                appearance::sections(
                     ui,
-                    "The 0.25 candidate also uses stereochemical fingerprints and 3D shape. See the JSON report for descriptors and model details.",
+                    "bbb_pages",
+                    "ADME view",
+                    &mut self.bbb_section,
+                    &[
+                        "Primary prediction",
+                        "Molecular properties",
+                        "Transport and exposure",
+                        "Reliability",
+                    ],
                 );
-                let rows = [
-                    ("Formula", "formula"),
-                    ("Molar mass (g/mol)", "molar_mass_g_mol"),
-                    ("Formal charge", "formal_charge"),
-                    ("cLogP", "clogp"),
-                    ("Polar surface area (Å²)", "tpsa_A2"),
-                    ("Hydrogen bond donors", "hbd"),
-                    ("Hydrogen bond acceptors", "hba"),
-                    ("Rotatable bonds", "rotatable_bonds"),
-                ]
-                .iter()
-                .map(|(label, key)| {
-                    let v = &r["values"][*key];
-                    vec![
-                        label.to_string(),
-                        if v.is_f64() {
-                            format!("{:.3}", v.as_f64().unwrap())
+                let legacy = r["schema"] == "oxiranyl-bbb/4";
+                let component = |k: &str| if legacy { &r["panel"] } else { &r[k] };
+                let status = |k: &str| {
+                    r["components"][k]
+                        .as_str()
+                        .unwrap_or("Unavailable in this archive")
+                };
+                match self.bbb_section {
+                    0 if r["status"] == "Withheld" => result_panel(ui, r),
+                    0 => {
+                        bbb_panel::card(ui, r, false);
+                        ui.label(r["reason"].as_str().unwrap_or_default());
+                        small(ui,"Historical label · Raw forest score. No estimate of brain concentration.");
+                        if component("neighbors")["status"] == "Exploratory"
+                            && component("neighbors")["neighbors"].is_array()
+                        {
+                            ui.collapsing("Measured neighbors", |ui| {
+                                bbb_panel::references(ui, r, &self.bbb_images)
+                            });
                         } else {
-                            v.to_string().trim_matches('"').to_owned()
-                        },
-                    ]
-                })
-                .collect::<Vec<_>>();
-                ui.scope(|ui| {
-                    ui.set_width(ui.available_width().min(490.));
-                    table::show(ui, "bbb_molecule", &["Descriptor", "Value"], &rows, None)
-                });
-                ui.collapsing("Structure, method and input hashes", |ui| report(ui, r));
+                            ui.label(format!("Measured neighbors · {}", status("neighbors")));
+                        }
+                    }
+                    2 => {
+                        let p = component("transport");
+                        if p["status"] == "Exploratory" && p["outputs"]["pampa"].is_object() {
+                            bbb_panel::transport(ui, p);
+                        } else {
+                            ui.label(format!("Transport and exposure · {}", status("transport")));
+                        }
+                    }
+                    3 => {
+                        result_panel(ui, r);
+                        if component("candidate")["outputs"]["bbb"].is_object() {
+                            ui.collapsing("0.25 research candidate", |ui| {
+                                bbb_panel::results(ui, r)
+                            });
+                        } else {
+                            ui.label(format!("0.25 candidate · {}", status("candidate")));
+                        }
+                        if r["research091"].is_object() {
+                            ui.collapsing("Research and logD", |ui| {
+                                research_data::predictions(ui, r)
+                            });
+                        } else {
+                            ui.label(format!("0.91 and logD · {}", status("research")));
+                        }
+                        ui.collapsing("Structure, method and input hashes", |ui| report(ui, r));
+                    }
+                    _ => {
+                        let rows = [
+                            ("Formula", "formula"),
+                            ("Molar mass (g/mol)", "molar_mass_g_mol"),
+                            ("Formal charge", "formal_charge"),
+                            ("cLogP", "clogp"),
+                            ("Polar surface area (Å²)", "tpsa_A2"),
+                            ("Hydrogen bond donors", "hbd"),
+                            ("Hydrogen bond acceptors", "hba"),
+                            ("Rotatable bonds", "rotatable_bonds"),
+                        ]
+                        .iter()
+                        .map(|(label, key)| {
+                            let v = &r["values"][*key];
+                            vec![
+                                label.to_string(),
+                                if v.is_f64() {
+                                    format!("{:.3}", v.as_f64().unwrap())
+                                } else {
+                                    v.to_string().trim_matches('"').to_owned()
+                                },
+                            ]
+                        })
+                        .collect::<Vec<_>>();
+                        ui.scope(|ui| {
+                            ui.set_width(ui.available_width().min(490.));
+                            table::show(ui, "bbb_molecule", &["Descriptor", "Value"], &rows, None)
+                        });
+                    }
+                }
             }
         } else {
             ui.label("The offline predictor requires the packaged Apple Silicon app. Other builds can use the optional classification tools in the inspector.");
@@ -163,20 +202,6 @@ impl App {
             ui.label("Predict the historical BBB class for this molecular state.");
             small(ui,"A positive call cannot establish unbound brain exposure. Review similarity and uncertainty before use.");
         }
-        ui.collapsing("Model history and validation",|ui|{
-            ui.collapsing("Historical benchmark · B3DB",|ui| bbb_panel::review(ui,&J::Null));
-            ui.collapsing("0.24 decision policy", |ui| {
-                static POLICY: std::sync::OnceLock<J> = std::sync::OnceLock::new();
-                policy_panel(
-                    ui,
-                    POLICY.get_or_init(|| {
-                        serde_json::from_str(include_str!("../../benchmarks/mac-bbb-024.json"))
-                            .expect("BBB evidence")
-                    }),
-                )
-            });
-            ui.collapsing("Earlier model comparison",|ui|lab::assays(ui,true,&self.d.bbb));
-        });
     }
     pub fn predict_bbb(&mut self) {
         self.bbb_section = 0;
@@ -184,8 +209,14 @@ impl App {
         self.bbb = J::Null;
         self.bbb_error = None;
         self.bbb_pending = Some((self.source.clone(), self.record));
+        let components: Vec<_> = ["neighbors", "transport", "candidate", "research"]
+            .into_iter()
+            .zip(self.bbb_parts)
+            .filter_map(|(k, on)| on.then_some(k))
+            .collect();
+        self.bbb_parts = [false; 4];
         self.jobs.submit(
-            serde_json::json!({"action":"study_bbb","drawReferences":true,"ligand":self.source,
+            serde_json::json!({"action":"study_bbb","components":components,"drawReferences":true,"ligand":self.source,
             "record":self.record,"suffix":crate::study::suffix(&self.file)}),
         );
     }
@@ -303,13 +334,6 @@ fn result_panel(ui: &mut Ui, r: &J) {
         bounds.y_range(),
         (3., ui.visuals().text_color()),
     );
-    small(
-        ui,
-        &format!(
-            "Original 0.50 cutoff   ·   {}    /    score scale 0 to 1",
-            r["baselineLabel"].as_str().unwrap_or("—")
-        ),
-    );
     ui.label(format!(
         "Likely BBB−  ≤ {:.2}     ·     Uncertain between     ·     Likely BBB+  ≥ {:.2}",
         num(&policy["uncertaintyBand"][0]),
@@ -325,6 +349,21 @@ fn result_panel(ui: &mut Ui, r: &J) {
     });
     small(ui, "Matching ignores stereochemistry. Docking, dynamics and receptor contacts do not enter this model.");
     ui.separator();
+    small(
+        ui,
+        "Historical thresholds, error counts and calibration are in Validation → BBB.",
+    );
+}
+
+pub(crate) fn historical(ui: &mut Ui, r: &J) {
+    if r["status"] != "Exploratory" || !r["comparison"]["all"].is_object() {
+        return;
+    }
+    ui.label(format!(
+        "Earlier 0.50 decision for record {} · {}",
+        r["record"],
+        r["baselineLabel"].as_str().unwrap_or("Unavailable")
+    ));
     policy_panel(ui, &r["policyComparison"]);
     ui.separator();
     let data = &r["comparison"];

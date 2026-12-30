@@ -14,9 +14,9 @@ pub fn initial_scale() -> f32 {
 // IDs for menus and shortcuts. Only actual page visits enter the history.
 use routes::Visit;
 
-#[derive(Clone, Copy)]
-struct Entry {
-    id: usize,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Entry {
+    pub(crate) id: usize,
     name: &'static str,
     icon: &'static str,
 }
@@ -25,32 +25,103 @@ const fn entry(id: usize, name: &'static str, icon: &'static str) -> Entry {
     Entry { id, name, icon }
 }
 
-const LIBRARY: Entry = entry(8, "Structure Library", "books.vertical");
-const MOLECULES: Entry = entry(1, "Molecular Workspace", "point.3.connected.trianglepath.dotted");
+pub(crate) const LIBRARY: Entry = entry(8, "Structure Library", "books.vertical");
+pub(crate) const MOLECULES: Entry = entry(1, "Molecular Workspace", "point.3.connected.trianglepath.dotted");
 const PROPERTIES: Entry = entry(2, "Properties", "list.bullet.rectangle");
 const SHEET: Entry = entry(3, "Stoichiometry", "scalemass");
 const DOCKING: Entry = entry(0, "Docking", "cube");
 const BINDING: Entry = entry(9, "Binding Analysis", "scope");
-const DYNAMICS: Entry = entry(13, "Dynamics", "waveform.path.ecg");
+pub(crate) const DYNAMICS: Entry = entry(13, "Dynamics", "waveform.path.ecg");
 const SAR: Entry = entry(4, "SAR", "chart.bar");
 const BBB: Entry = entry(5, "BBB", "brain.head.profile");
-const PROJECTS: Entry = entry(14, "My Projects", "folder.fill");
-const SAVED: Entry = entry(10, "Saved Studies", "folder");
-const EXPORT: Entry = entry(11, "Export Results", "square.and.arrow.up");
+pub(crate) const PROJECTS: Entry = entry(14, "My Projects", "folder.fill");
+pub(crate) const SAVED: Entry = entry(10, "Saved Studies", "folder");
+pub(crate) const EXPORT: Entry = entry(11, "Export Results", "square.and.arrow.up");
 const COMPUTE: Entry = entry(7, "Compute", "cpu");
 const VALIDATION: Entry = entry(6, "Validation", "checkmark.seal");
-const GUIDE: Entry = entry(12, "Guide", "book");
+pub(crate) const GUIDE: Entry = entry(12, "Guide", "book");
 
 const COMMANDS: &[Entry] = &[
     LIBRARY, MOLECULES, PROPERTIES, SHEET, DOCKING, BINDING, DYNAMICS, SAR, BBB,
     PROJECTS, SAVED, EXPORT, COMPUTE, VALIDATION, GUIDE,
 ];
 const SIDEBAR: &[(&str, &[Entry])] = &[
-    ("Workspace", &[LIBRARY, MOLECULES, PROPERTIES, SHEET]),
-    ("Research", &[DOCKING, BINDING, DYNAMICS, SAR, BBB]),
-    ("Projects", &[PROJECTS, SAVED, EXPORT]),
-    ("Tools", &[COMPUTE, VALIDATION, GUIDE]),
+    ("Workspace", &[PROJECTS, MOLECULES, LIBRARY]),
+    ("Research", &[DOCKING, DYNAMICS, SAR, BBB, SHEET]),
+    ("Tools", &[VALIDATION, COMPUTE, GUIDE]),
 ];
+
+fn short_label(entry: Entry) -> &'static str {
+    match entry.id {
+        14 => "Projects",
+        1 => "Molecules",
+        8 => "Structures",
+        5 => "ADME",
+        7 => "Settings",
+        _ => entry.name,
+    }
+}
+
+// The original native commands use 0..14. Reserve the upper half for
+// registry entries and reject anything not actually present in the menu.
+#[cfg(any(target_os = "macos", test))]
+const MENU_DESTINATION: u8 = 0x80;
+
+#[cfg(any(target_os = "macos", test))]
+fn native_destination(tag: u8) -> Option<Entry> {
+    let id = tag.checked_sub(MENU_DESTINATION)?;
+    SIDEBAR.iter().flat_map(|(_, items)| items.iter()).copied()
+        .find(|entry| entry.id == usize::from(id))
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn mac_menu(verify: bool) -> bool {
+    use std::ffi::{c_char, CString};
+    extern "C" {
+        fn ox_add_destination(tag: u8, label: *const c_char, separator: bool) -> bool;
+        fn ox_has_destination(tag: u8, label: *const c_char) -> bool;
+    }
+    let mut complete = true;
+    for (group, (_, items)) in SIDEBAR.iter().enumerate() {
+        for (index, &entry) in items.iter().enumerate() {
+            let name = CString::new(short_label(entry)).expect("Static menu label");
+            let tag = MENU_DESTINATION + u8::try_from(entry.id).expect("Menu ID");
+            // AppKit main thread only. Both calls copy or compare the label synchronously.
+            complete &= unsafe {
+                if verify {
+                    ox_has_destination(tag, name.as_ptr())
+                } else {
+                    ox_add_destination(tag, name.as_ptr(), group > 0 && index == 0)
+                }
+            };
+        }
+    }
+    complete
+}
+
+#[cfg(target_os = "macos")]
+impl App {
+    pub(crate) fn menu_destination(&mut self, tag: u8) {
+        let Some(entry) = native_destination(tag) else { return };
+        if self.export_preview.is_some() || self.studies_open || self.guide
+            || self.recovery.resume || self.shell.palette || dialogs::pending()
+        {
+            self.jobs.status = "Close the open panel before changing views.".into();
+            return;
+        }
+        self.destination(entry.id);
+    }
+}
+
+#[test]
+fn native_menu_can_only_route_registered_sidebar_destinations() {
+    let ids: Vec<_> = (0..=u8::MAX).filter_map(native_destination).map(|e| e.id).collect();
+    assert_eq!(ids.len(), SIDEBAR.iter().map(|(_, rows)| rows.len()).sum::<usize>());
+    assert!(native_destination(14).is_none());
+    assert_eq!(native_destination(MENU_DESTINATION + 14), Some(PROJECTS));
+    assert!(!ids.contains(&EXPORT.id));
+    assert!(!ids.contains(&BINDING.id));
+}
 
 fn palette_commands() -> impl Iterator<Item = (usize, &'static str)> {
     COMMANDS.iter().map(|item| (item.id, item.name))
@@ -118,6 +189,28 @@ impl App {
                 && (!jobs::extended_reader() || self.study.page == 4)
                 && !self.study.preview.active())
     }
+    pub(crate) fn properties_match(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        if self.jobs.props.is_object()
+            && self.jobs.props["sha256"] != document::source_hash(&self.source)
+        {
+            return false;
+        }
+        !self.records.is_empty()
+            && self.jobs.props["records"]
+                .as_array()
+                .is_some_and(|rows| rows.len() == self.records.len())
+    }
+    fn current_bbb_source(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            self.bbb["sha256"] == document::source_hash(&self.source)
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            self.bbb_pending.is_none()
+        }
+    }
     fn export_target(&self) -> Result<Target, &'static str> {
         if self.jobs.busy() || dialogs::pending() {
             return Err("Finish the active operation first.");
@@ -126,16 +219,33 @@ impl App {
             self.tab,
             self.docking_ready(),
             self.file_error.is_none() && !self.editor.active(),
-            self.jobs.props["records"]
-                .as_array()
-                .is_some_and(|r| r.len() == self.records.len()),
-            self.bbb["record"] == self.record + 1 && self.bbb["schema"] == "oxiranyl-bbb/4",
+            self.properties_match(),
+            self.bbb["record"] == self.record + 1
+                && self.current_bbb_source()
+                && matches!(
+                    self.bbb["schema"].as_str(),
+                    Some("oxiranyl-bbb/4" | "oxiranyl-bbb/5")
+                ),
             self.tab == 3 && self.sheet.valid(),
         )
     }
     fn disabled_reason(&self, id: usize) -> Option<&'static str> {
         match id {
             11 => self.export_target().err(),
+            59..=61 if !self.can_jump(id) => Some(
+                "Requires the Mac tools. Close examples and finish or pause active work first.",
+            ),
+            28 if !matches!(self.tab, 0 | 1 | 4 | 5) => Some("This page has no side inspector."),
+            29 | 30 if !self.has_model() => Some("Open a 3D model first."),
+            41 | 42 | 43 | 47 | 58 if !self.can_jump(id) => {
+                Some("Open a saved project and wait for pending work.")
+            }
+            44..=46 | 48 if !self.can_jump(id) => {
+                Some("Open a compatible study, pose or solvent result first.")
+            }
+            _ if !self.can_jump(id) => {
+                Some("Finish the current operation or enable the required local tools.")
+            }
             9 if !self.docking_ready()
                 || (self.system == 4 && list(&self.jobs.custom["poses"]).is_empty()) =>
             {
@@ -143,6 +253,17 @@ impl App {
             }
             _ => None,
         }
+    }
+    fn encode_document_result(&self, data: &J, scope: &str) -> Result<Vec<u8>, &'static str> {
+        let mut out = data.clone();
+        if !out.is_object() {
+            return Err("Incomplete result.");
+        }
+        out["sourceContext"] = serde_json::json!({"scope":scope,
+            "sourceSHA256":data["sha256"],"sourceFile":self.file,
+            "projectOrigin":self.projects.origin,"record":data["record"],
+            "coordinateScope":"Original file, not viewer edits or generated conformers"});
+        serde_json::to_vec_pretty(&out).map_err(|_| "Cannot encode result.")
     }
     fn prepare_export(&self) -> Result<Export, &'static str> {
         let target = self.export_target()?;
@@ -176,9 +297,17 @@ impl App {
                         SYSTEMS[self.system]
                     )
                 };
+                let selected = if self.system == 4 {
+                    data["poses"]
+                        .get(self.pose)
+                        .map(|p| format!(" · Active run {} pose {}", p["run"], p["rank"]))
+                        .unwrap_or_default()
+                } else {
+                    format!(" · Active pose {}", self.pose + 1)
+                };
                 (
                     "study.json",
-                    subject,
+                    format!("{subject}{selected} · Whole archive, independent of display filters"),
                     study::encode_archive(data)
                         .map_err(|_| "Study exceeds the 64 MB export limit.")?,
                 )
@@ -190,18 +319,22 @@ impl App {
             ),
             Target::Properties => (
                 "properties.json",
-                format!("{} · all {} records", self.file, self.records.len()),
-                serde_json::to_vec(&self.jobs.props).map_err(|_| "Cannot encode properties.")?,
+                format!(
+                    "{} · all {} records · original file · JSON",
+                    self.file,
+                    self.records.len()
+                ),
+                self.encode_document_result(&self.jobs.props, "All source records")?,
             ),
             Target::Bbb => (
                 "bbb-result.json",
                 format!(
-                    "{} · record {} of {}",
+                    "{} · record {} of {} · BBB · original structure · JSON",
                     self.file,
                     self.record + 1,
                     self.records.len()
                 ),
-                serde_json::to_vec_pretty(&self.bbb).map_err(|_| "Cannot encode BBB report.")?,
+                self.encode_document_result(&self.bbb, "One molecular state")?,
             ),
         };
         Ok(Export {
@@ -279,12 +412,9 @@ impl App {
             if !compact {
                 small(ui, group);
             }
-            for &Entry { id: tab, name, icon } in *items {
-                let name = if tab == 11 {
-                    export_name(self.tab)
-                } else {
-                    name
-                };
+            for &entry in *items {
+                let Entry { id: tab, icon, .. } = entry;
+                let name = short_label(entry);
                 let reason = self.disabled_reason(tab);
                 let enabled = reason.is_none();
                 let ink = if enabled {
@@ -292,7 +422,11 @@ impl App {
                 } else {
                     ui.visuals().weak_text_color()
                 };
-                let active = current == Some(tab);
+                let active = current.map(|id| match id {
+                    2 => 1,
+                    9 => 0,
+                    _ => id,
+                }) == Some(tab);
                 let (rect, response) = ui.allocate_exact_size(
                     egui::vec2(width, if short { 26. } else { 30. }),
                     if enabled {
@@ -316,6 +450,14 @@ impl App {
                         rect,
                         appearance::CONTROL_RADIUS,
                         color.gamma_multiply(fade),
+                    );
+                }
+                if response.has_focus() {
+                    ui.painter().rect_stroke(
+                        rect.shrink(1.),
+                        appearance::CONTROL_RADIUS,
+                        egui::Stroke::new(1.5_f32, ui.visuals().text_color()),
+                        egui::StrokeKind::Inside,
                     );
                 }
                 response.widget_info(|| {
@@ -358,6 +500,25 @@ impl App {
                     if ui.add_enabled(enabled, egui::Button::new(name)).clicked() {
                         self.destination(tab);
                         ui.close_menu();
+                    }
+                    let related: &[usize] = match entry.id {
+                        8 => &[59],
+                        0 => &[60],
+                        13 => &[44, 61],
+                        14 => &[58, 43],
+                        5 => &[40, 47],
+                        _ => &[],
+                    };
+                    for &(id, title) in routes::QUICK.iter().filter(|(id, _)| related.contains(id))
+                    {
+                        let reason = self.disabled_reason(id);
+                        let r = ui.add_enabled(reason.is_none(), egui::Button::new(title));
+                        if let Some(why) = reason {
+                            r.on_disabled_hover_text(why);
+                        } else if r.clicked() {
+                            self.jump(id);
+                            ui.close_menu();
+                        }
                     }
                     if ui.button("Hide sidebar").clicked() {
                         self.sidebar = false;
@@ -484,32 +645,116 @@ impl App {
             return;
         }
         self.shell.close_left();
-        match tab {
-            8 => self.jobs.status = self.library.open(&self.jobs),
-            10 => self.studies_open = true,
-            9 | 0 => {
+        let Some(command) = COMMANDS.iter().copied().find(|cmd| cmd.id == tab) else {
+            self.jobs.status = "Command unavailable.".into();
+            return;
+        };
+        match command {
+            LIBRARY => self.jobs.status = self.library.open(&self.jobs),
+            SAR if self.projects.supports_jump() => {
+                self.projects.jump(5);
+                self.open_tab(9);
+            }
+
+            SAVED => self.studies_open = true,
+            BINDING | DOCKING => {
                 if self.system == 4 && self.study.page == 4 {
                     self.study.labels = tab == 9;
                 }
+                if tab == 9 && !self.inspector {
+                    self.shell.show_inspector();
+                }
                 self.pocket.active = tab == 9;
                 self.open_tab(0);
-                if tab == 9 {
-                    self.inspector = true;
-                    if self.v.style == 2 {
-                        self.v.style = 0;
-                    }
-                    self.heatmap = false;
-                    self.show_field = false;
-                    self.iso = false;
-                }
+                // Changing analysis views must not rewrite camera, layers or clipping.
             }
-            11 => self.begin_export(),
-            12 => self.guide = true,
-            13 => self.open_tab(8),
-            14 => self.open_tab(9),
-            k => self.open_tab(k),
+            EXPORT => self.begin_export(),
+            GUIDE => self.guide = true,
+            DYNAMICS => self.open_tab(8),
+            PROJECTS => self.open_tab(9),
+            MOLECULES | PROPERTIES | SHEET | SAR | BBB | VALIDATION | COMPUTE => {
+                self.open_tab(command.id)
+            }
+            _ => unreachable!("Only registered commands can be routed"),
         }
     }
+    pub(crate) fn context_actions(&mut self, ui: &mut Ui) {
+        if self.shell.presenting {
+            return;
+        }
+        let items: &[Entry] = match self.tab {
+            0 => &[DOCKING, BINDING, EXPORT],
+            1 | 2 => &[MOLECULES, PROPERTIES, EXPORT],
+            3 | 5 => &[EXPORT],
+            9 => &[SAVED],
+            _ => return,
+        };
+        ui.horizontal_wrapped(|ui| {
+            for entry in items {
+                let label = match entry.id {
+                    0 if self.docking_ready() => "Results",
+                    0 => "Setup",
+                    9 => "Contacts",
+                    1 => "Structure",
+                    11 => export_name(self.tab),
+                    _ => entry.name,
+                };
+                let reason = self.disabled_reason(entry.id);
+                let active = self.current_visit().map(Visit::command) == Some(entry.id);
+                let button =
+                    ui.add_enabled(reason.is_none(), egui::Button::new(label).selected(active));
+                if let Some(message) = reason {
+                    button.on_disabled_hover_text(message);
+                } else if button.clicked() {
+                    self.destination(entry.id);
+                }
+            }
+            if self.tab == 0 {
+                ui.menu_button("Compare", |ui| {
+                    let label = if self.v.stack.comparison.open {
+                        "End contact comparison"
+                    } else {
+                        "Compare contacts"
+                    };
+                    if ui
+                        .add_enabled(
+                            self.docking_ready() && self.has_model(),
+                            egui::Button::new(label),
+                        )
+                        .on_disabled_hover_text("Open the 3D view of a finished study.")
+                        .clicked()
+                    {
+                        self.v.stack.compare_requested = true;
+                        ui.close_menu();
+                    }
+                    if ui
+                        .add_enabled(self.can_jump(60), egui::Button::new("Fragment analysis…"))
+                        .on_disabled_hover_text("Finish or pause the active run first.")
+                        .on_hover_text("Select the saved study and reference explicitly")
+                        .clicked()
+                    {
+                        self.jump(60);
+                        ui.close_menu();
+                    }
+                });
+            }
+            if self.tab == 9 && ui.button("Published SAR").clicked() {
+                self.open_tab(4);
+            }
+            if self.tab == 9 && ui.button("Examples").clicked() {
+                self.guide = true;
+            }
+            if self.tab == 5
+                && ui
+                    .add_enabled(self.can_jump(47), egui::Button::new("Project forms"))
+                    .on_disabled_hover_text("Open a saved project first.")
+                    .clicked()
+            {
+                self.jump(47);
+            }
+        });
+    }
+
     pub fn palette(&mut self, ctx: &egui::Context) {
         let mut choice = None;
         let modal = egui::Modal::new(egui::Id::new("command-palette")).show(ctx, |ui| {
@@ -528,11 +773,11 @@ impl App {
             let query = self.shell.query.trim().to_lowercase();
             let rows: Vec<_> = palette_commands()
                 .filter(|(id, name)| {
-                    self.can_jump(*id)
-                        && (routes::matches(*id,name,&query)
-                            || (*id == 11 && export_name(self.tab).to_lowercase().contains(&query)))
-                        && (*id != 28 || matches!(self.tab, 0 | 1 | 4 | 5))
-                        && (!matches!(*id, 29 | 30) || self.has_model())
+                    routes::matches(*id, name, &query)
+                        || (*id == 11 && export_name(self.tab).to_lowercase().contains(&query))
+                        || COMMANDS
+                            .iter()
+                            .any(|e| e.id == *id && short_label(*e).to_lowercase().contains(&query))
                 })
                 .collect();
             if rows.is_empty() {
@@ -584,7 +829,10 @@ impl App {
                         }
                     }
                 });
-            self.shell.row=selected;
+            self.shell.row = selected;
+            if let Some(reason) = self.disabled_reason(rows[selected].0) {
+                ui.label(reason);
+            }
             small(ui, "↑ ↓  Navigate      Return  Open      Esc  Dismiss");
         });
         if choice.is_some()
@@ -599,6 +847,65 @@ impl App {
             Some(id) => self.destination(id),
             None => (),
         }
+    }
+}
+
+// Exercised inside the isolated packaged --check-projects process. No worker calls.
+#[cfg(target_os = "macos")]
+impl App {
+    pub(crate) fn verify_workspace_transitions(&mut self) {
+        use serde_json::json;
+        assert!(mac_menu(true), "Native menu is missing a destination");
+        let acid = include_str!("../../chemflow/web/Benzoic-acid.mol");
+        let file = |second: &str| format!("{}\n$$$$\n{}\n$$$$\n", SAMPLE.trim_end(), second.trim_end());
+        let a = file(acid);
+        let b = file(SAMPLE);
+        self.destination(MOLECULES.id);
+        self.load_record("pair.sdf".into(), a.clone(), 1);
+        assert_eq!((self.records.len(), self.record), (2, 1));
+        let reply = json!({"sha256":document::source_hash(&a), "records":[{},{}]});
+        self.jobs.props = reply.clone();
+        self.record_view();
+        self.destination(PROPERTIES.id);
+        self.record_view();
+        let original = self.prepare_export().expect("matching property reply");
+        let record:J = serde_json::from_slice(&original.bytes).unwrap();
+        assert_eq!(record["sourceContext"]["sourceSHA256"], reply["sha256"]);
+        self.navigate_history(false);
+        assert_eq!((self.tab, self.record), (1, 1));
+        self.load_record("pair.sdf".into(), b.clone(), 1);
+        self.jobs.props = reply;
+        self.destination(PROPERTIES.id);
+        assert!(self.prepare_export().is_err(), "late reply for another source");
+        self.jobs.props = json!({"sha256":document::source_hash(&b), "records":[{},{}]});
+        assert_ne!(original.bytes, self.prepare_export().unwrap().bytes);
+        self.load_record("bad.sdf".into(), "broken".into(), 1);
+        assert!(self.prepare_export().is_err(), "failed load masquerading as current result");
+        self.destination(DOCKING.id);
+        self.system = 2;
+        self.changed_docking_system();
+        self.pose = 1;
+        self.scope = orientations::Scope::Leaders;
+        self.v.camera.zoom = 1.7;
+        self.v.camera.section = 1;
+        self.v.camera.clip = 0.25;
+        self.v.overlay = true;
+        let camera = self.v.camera.clone();
+        let study = self.prepare_export().unwrap();
+        self.destination(BINDING.id);
+        assert!(self.binding_page());
+        self.destination(DOCKING.id);
+        assert!(!self.binding_page());
+        assert_eq!(self.v.camera, camera);
+        assert_eq!(self.scope, orientations::Scope::Leaders);
+        assert!(self.v.overlay);
+        assert_eq!(self.pose, 1);
+        assert_eq!(study.subject, self.prepare_export().unwrap().subject);
+        self.pose = 0;
+        let first = self.prepare_export().unwrap();
+        assert_ne!(study.subject, first.subject);
+        assert_eq!(study.bytes, first.bytes, "whole archive changed with the selection");
+        println!("Workspace identity and docking transitions passed");
     }
 }
 
@@ -630,8 +937,20 @@ fn palette_preserves_shortcuts_independently_of_sidebar_layout() {
             assert!(entries.contains(&(item.id, item.name)));
         }
     }
-    for (id, query) in [(2, "properties"), (9, "binding analysis"), (14, "my projects"),
-                         (11, "export results"), (47, "bbb forms")] {
-        assert!(entries.iter().any(|&(key, name)| key == id && routes::matches(key, name, query)));
+    for (id, query) in [
+        (2, "properties"),
+        (9, "binding analysis"),
+        (14, "my projects"),
+        (11, "export results"),
+        (47, "bbb forms"),
+        (7, "settings"),
+        (13, "solvent md"),
+        (59, "elastic modes"),
+        (60, "fragments"),
+        (5, "adme"),
+    ] {
+        assert!(entries
+            .iter()
+            .any(|&(key, name)| key == id && routes::matches(key, name, query)));
     }
 }

@@ -20,20 +20,25 @@ pub(crate) const QUICK: &[(usize, &str)] = &[
     (56, "Assay worksheet  ·  BBB evidence"),
     (57, "Model errors  ·  BBB evidence"),
     (58, "Research overview  ·  My Projects"),
+    (59, "Elastic modes  ·  Structures"),
+    (60, "Fragment analysis  ·  Compare poses"),
+    (61, "Imported trajectory  ·  Dynamics"),
 ];
 
 fn aliases(id: usize) -> &'static str {
     match id {
         0 => "vina receptor docking box new dock study",
-        1 => "molecule open mol sdf",
+        1 => "molecules molecule open mol sdf",
         2 => "descriptors lipophilicity molecular weight",
         3 => "reaction yield worksheet",
         4 => "structure activity potency",
-        5 => "blood brain barrier predict permeability logd",
+        5 => "adme blood brain barrier predict permeability logd transport exposure",
         6 => "science confidence validation data",
         9 => "binding interactions contacts residues",
         10 => "reopen docking archive saved studies",
-        13 => "md molecular dynamics simulation trajectory",
+        7 => "settings appearance resources",
+        8 => "structures receptor library",
+        13 => "solvent md molecular dynamics simulation trajectory runs prepare analyze",
         14 => "my projects compounds registry",
         40 => "bbb benchmark compare errors specificity sensitivity precision",
         41 => "receptor ensemble campaign starting conformers series",
@@ -53,6 +58,9 @@ fn aliases(id: usize) -> &'static str {
         56 => "bbb csv permeability replicate worksheet efflux ratios papp",
         55 => "bbb compare assays pampa efflux mdr1 pgp bcrp permeability bounds retests",
         54 => "perfusion transport efflux kp passive pampa permeability unbound brain guide",
+        59 => "flexibility spring protein structure modes",
+        60 => "fragments docking compare poses",
+        61 => "analyze import trajectory",
         53 => "zinc22 representation learning fingerprint encoder neural model",
         _ => "",
     }
@@ -162,6 +170,7 @@ impl App {
             }
             Visit::Project(section) => self.projects.jump(section),
             Visit::Validation => self.dashboard.inventory = false,
+            Visit::Sar => return self.open_tab(4),
             Visit::Binding if self.disabled_reason(view.command()).is_some() => {
                 return self.destination(DOCKING.id);
             }
@@ -177,6 +186,13 @@ impl App {
                 !self.jobs.busy()
                     && !self.study.preview.active()
                     && (id == 50 || jobs::extended_reader())
+            }
+            59..=61 => {
+                jobs::extended_reader()
+                    && !self.jobs.busy()
+                    && !self.motion.solvent.locked()
+                    && !self.motion.refine.in_progress()
+                    && self.preserved_motion.is_none()
             }
             44 => jobs::extended_reader() && self.motion.solvent.available(),
             45 => {
@@ -197,6 +213,14 @@ impl App {
             return;
         }
         match id {
+            59..=61 => {
+                self.motion.page = match id {
+                    59 => 1,
+                    60 => 0,
+                    _ => 2,
+                };
+                self.destination(DYNAMICS.id);
+            }
             50 | 51 => {
                 self.destination(0);
                 let system = if id == 50 { 3 } else { 4 };

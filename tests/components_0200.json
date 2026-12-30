@@ -1,0 +1,9 @@
+[
+  {"ok":true,"schema":"oxiranyl-bbb/4","status":"Exploratory","panel":{"schema":"oxiranyl-bbb-panel/1","status":"Withheld","reason":"Unavailable"}},
+  {"ok":false,"schema":"oxiranyl-bbb/4","status":"Exploratory","panel":{"schema":"oxiranyl-bbb-panel/1","status":"Withheld","reason":"Unavailable","neighbors":[{"smiles":"CCC","sameGraph":true,"logBB":0.1}]}},
+  {"ok":true,"schema":"oxiranyl-bbb/5","status":"Exploratory","components":{"neighbors":"Not requested","transport":"Unavailable","candidate":"Not requested","research":"Not requested"}},
+  {"ok":false,"schema":"oxiranyl-bbb/5","status":"Exploratory","components":{"neighbors":"Not requested","transport":"Unavailable","candidate":"Available","research":"Not requested"}},
+  {"ok":false,"schema":"oxiranyl-bbb/5","status":"Withheld","components":{"neighbors":"Available","transport":"Withheld","candidate":"Withheld","research":"Withheld"},"neighbors":{}},
+  {"ok":false,"schema":"oxiranyl-bbb/5","status":"Exploratory","components":{"neighbors":"Not requested","transport":"Not requested","candidate":"Not requested","research":"Available"},"logD74":{}},
+  {"ok":true,"schema":"oxiranyl-bbb/5","status":"Withheld","components":{"neighbors":"Withheld","transport":"Not requested","candidate":"Withheld","research":"Withheld"}}
+]

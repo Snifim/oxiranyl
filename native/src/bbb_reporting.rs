@@ -51,8 +51,20 @@ pub(super) fn primary_range(r: &J, c: &J) -> Option<J> {
     Some(json!({"range":interval(num(&b["lower"])),"bin":b,"positive":(observed*n as f64).round() as u64,"sparse":n<30}))
 }
 
+pub(super) fn candidate_score(r: &J) -> Option<f64> {
+    let key = if r["schema"] == "oxiranyl-bbb/5" {
+        if r["components"]["candidate"] != "Available" {
+            return None;
+        }
+        "candidate"
+    } else {
+        "panel"
+    };
+    r[key]["outputs"]["bbb"]["value"].as_f64()
+}
+
 pub fn report(r: &J, c: &J) -> J {
-    let score = r["panel"]["outputs"]["bbb"]["value"].as_f64();
+    let score = candidate_score(r);
     let bins = &c["candidateCommon"]["bins"];
     let row = bin(score, bins).map(|i| {
         let v = &bins[i];
@@ -200,7 +212,8 @@ pub fn details(ui: &mut Ui, r: &J, c: &J) {
         for (label,key) in [("All calls","coverage"),("Coverage among negatives","negativeCoverage"),("Coverage among positives","positiveCoverage"),
             ("Specificity on calls","calledSpecificity"),("Sensitivity on calls","calledSensitivity"),("Precision","calledPrecision"),
             ("False positives / negatives","eligibleFalsePositiveRate"),("True negatives / negatives","eligibleTrueNegativeRate"),("Recall on all positives","eligibleRecall")]{
-            let fmt=|v:&J|format!("{}/{} · {:.1}%",v["numerator"],v["denominator"],num(&v["rate"])*100.);
+            let fmt=|v:&J|v["rate"].as_f64().map_or_else(||"Unavailable".into(),
+                |rate|format!("{}/{} · {:.1}%",v["numerator"],v["denominator"],rate*100.));
             rows.push(vec![label.into(),fmt(&summary["baseline"][key]),fmt(&summary["challenger"][key])]);
         }
         table::show(ui,"bbb_denominators",&["Measure","0.24","0.25"],&rows,None);
@@ -255,4 +268,15 @@ fn primary_band_matches_the_archived_frequency_and_keeps_the_raw_score() {
     }
     assert!(primary_range(&json!({}),c).is_none());
     assert!(primary_range(&json!({"score":1.1}),c).is_none());
+}
+
+#[test]
+fn archived_candidate_highlight_requires_a_score_from_this_result() {
+    let mut r = json!({"schema":"oxiranyl-bbb/5","components":{"candidate":"Not requested"},
+        "candidate":{"outputs":{"bbb":{"value":0.35}}},"panel":{"outputs":{"bbb":{"value":0.91}}}});
+    assert_eq!(candidate_score(&r), None);
+    r["components"]["candidate"] = "Available".into();
+    assert_eq!(candidate_score(&r), Some(0.35));
+    r["schema"] = "oxiranyl-bbb/4".into();
+    assert_eq!(candidate_score(&r), Some(0.91));
 }

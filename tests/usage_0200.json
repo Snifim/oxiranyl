@@ -1,0 +1,12 @@
+[
+  {"seeds":[42,43],"reason":null},
+  {"seeds":[42,42],"reason":"Need distinct replicate seeds per temperature"},
+  {"seeds":[42,43],"secondTemperature":true,"reason":"Need distinct replicate seeds per temperature"},
+  {"seeds":[42,43],"late":1,"reason":"Review warnings or missing diagnostics"},
+  {"seeds":[42,43],"flags":["temperature"],"reason":"Review warnings or missing diagnostics"},
+  {"seeds":[42,43],"historical":true,"reason":"Historical summary without readings"},
+  {"seeds":[42,43],"imported":true,"reason":"Imported origin unverified"},
+  {"seeds":[42,43],"parentImported":true,"reason":"Imported origin unverified"},
+  {"seeds":[42,43],"complete":1,"reason":"Incomplete schedule"},
+  {"seeds":[],"reason":"Incomplete schedule"}
+]

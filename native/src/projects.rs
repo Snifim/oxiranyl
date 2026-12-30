@@ -164,10 +164,17 @@ impl Projects {
             let mut saved = self.data["current"]["results"][0]["summary"].clone();
             saved["revision"] = "2ca841ba".into();
             saved["created"] = "Synthetic example".into();
+            saved["historical"] = false.into();
+            saved["imported"] = false.into();
+            saved["usage"] =
+                json!({"view":true,"resume":false,"compare":false,"reason":"Incomplete schedule"});
+            self.data["current"]["states"][0]["binding"]["sourceSHA256"] = "a".repeat(64).into();
+            self.data["current"]["states"][0]["original"] = "b".repeat(64).into();
             self.study_reply = json!({"document":"Layout only","studyReport":{
                 "schema":"oxiranyl-study-report/1","project":"demo","state":"alpha","rev":1,
+                "source":"a".repeat(64),"original":"b".repeat(64),"record":1,
                 "counts":{"archives":1,"poses":2,"linkedPoses":1,"batches":1,"revisions":1},
-                "archives":[{"id":"example","archive":"75da37e8","receptor":"5fa03992","attempts":[
+                "archives":[{"id":"example","imported":false,"archive":"75da37e8","receptor":"5fa03992","attempts":[
                     {"run":1,"seed":17,"status":"complete","count":2}],
                     "poses":[{"id":"1.1","run":1,"rank":1,"score":-0.5,"batches":[]},
                         {"id":"1.2","run":1,"rank":2,"score":-0.4,"batches":[
@@ -180,6 +187,9 @@ impl Projects {
         if page >= 5 {
             self.research.sample(&mut self.data["current"]);
         }
+    }
+    pub(crate) fn practice_copy(&mut self) {
+        self.send(json!({"op":"practice","name":"SAR practice · fictional data"}));
     }
     pub(crate) fn series(&mut self) {
         self.page = 5;
@@ -197,6 +207,48 @@ impl Projects {
     pub(crate) fn compounds(&mut self) {
         self.page = 0;
     }
+    fn matches_open(&self, r: &J) -> bool {
+        let req = &r["submittedDraft"];
+        let src = &r["origin"];
+        let current = &self.data["current"];
+        let identity = if r["document"].is_object() {
+            &r["document"]["identity"]
+        } else if let Some(preview) = &self.prepared {
+            preview.identity()
+        } else {
+            return false;
+        };
+        identity.is_object()
+            && *identity == src["binding"]
+            && req["op"] == "open"
+            && req["project"].is_string()
+            && req["state"].is_string()
+            && req["rev"].is_number()
+            && req["state"] == src["state"]
+            && ["project", "rev"].iter().all(|k| req[*k] == src[*k])
+            && current["id"] == src["project"]
+            && current["rev"] == src["rev"]
+            && r["current"]["id"] == current["id"]
+            && r["current"]["rev"] == current["rev"]
+            && list(&current["states"]).iter().any(|s| {
+                s["id"] == src["state"]
+                    && s["binding"].is_object()
+                    && s["binding"] == src["binding"]
+                    && s["binding"]["record"] == r["record"]
+                    && s["original"] == src["original"]
+            })
+            && (if req["id"].is_string() {
+                list(&current["results"]).iter().any(|x| {
+                    x["id"] == req["id"]
+                        && x["state"] == src["state"]
+                        && x["kind"] == r["destination"]
+                        && r["payload"].is_object()
+                })
+            } else {
+                r["destination"] == req["destination"] && r["payload"].is_null()
+            })
+    }
+
     fn send(&mut self, mut job: J) {
         if matches!(val(&job["op"]), "attach" | "evidence") && job["confirmed"] != true {
             job["project"] = self.data["current"]["id"].clone();
@@ -245,7 +297,11 @@ impl Projects {
                 Err(e) => {let _ = tx.send((Err(e),None)); return;}
             };
             let preview = (job["op"] == "preview").then(|| job.clone());
-            let submitted = matches!(val(&job["op"]), "campaign_plan" | "series_report" | "pose").then(||job.clone());
+            let submitted = matches!(
+                val(&job["op"]),
+                "campaign_plan" | "series_report" | "pose" | "open"
+            )
+            .then(|| job.clone());
             let reply = jobs::invoke_task(job, None, cancel).map(|mut value| {
                 if let Some(request)=overview {value["overviewRequest"]=request;}
                 if let Some(request)=submitted {value["submittedDraft"]=request;}
@@ -343,6 +399,12 @@ impl Projects {
                 self.status="Pose or project changed. Reopen the saved study.".into();
                 return;
             }
+        }
+        if op == "open" && !self.matches_open(&r) {
+            self.pending = J::Null;
+            self.prepared = None;
+            self.status = "Project or state changed. Choose the saved record again.".into();
+            return;
         }
         if op == "open" || op == "pose" || op == "resolve" {
             self.pending = r;
@@ -1460,6 +1522,10 @@ impl App {
 
     fn load_project_record(&mut self, ctx: &egui::Context, r: &mut J) -> Result<(), String> {
         if r["op"] == "open" {
+            if !self.projects.matches_open(r) {
+                self.projects.prepared = None;
+                return Err("The saved project changed. Open the record again.".into());
+            }
             let name = val(&r["filename"]).to_string();
             let text = val(&r["text"]).to_string();
             let index = r["record"].as_u64().ok_or("Record missing")? as usize;
@@ -1469,6 +1535,8 @@ impl App {
                 .take()
                 .ok_or("Preview expired. Choose the record again.")?;
             self.install_document(name, text, index, doc);
+            self.jobs.props = J::Null;
+            self.jobs.report = J::Null;
             self.projects.origin = r["origin"].clone();
             self.inspector = true;
             self.tab = match val(&r["destination"]) {
@@ -1540,6 +1608,22 @@ mod tests {
             {"id":"bravo","name":"State B","filename":"sample.sdf","binding":{"record":1},"canonical":"CO","properties":{"formula":"CH4O"}}
         ],"results":[],"assays":[]}}));
         view
+    }
+    #[test]
+    fn opening_checks_the_preview_identity_even_at_the_same_index() {
+        let mut view = fixture();
+        let current = &mut view.data["current"];
+        let binding =
+            json!({"record":0,"sourceSHA256":"a".repeat(64),"graphSHA256":"c".repeat(64)});
+        current["states"][0]["binding"] = binding.clone();
+        let mut reply = json!({"submittedDraft":{"op":"open","project":"p","rev":1,"state":"alpha","destination":"workspace"},
+            "origin":{"project":"p","rev":1,"state":"alpha","binding":binding},
+            "current":current,"destination":"workspace","record":0,"document":{"identity":binding}});
+        assert!(view.matches_open(&reply));
+        reply["document"]["identity"]["sourceSHA256"] = "b".repeat(64).into();
+        assert!(!view.matches_open(&reply));
+        reply["document"] = J::Null;
+        assert!(!view.matches_open(&reply));
     }
     #[test]
     fn matching_pose_numbers_are_bound_to_the_requested_archive() {
@@ -1632,8 +1716,24 @@ mod tests {
     fn report_belongs_to_the_selected_revision_and_leaves_the_draft_intact() {
         let mut view = fixture();
         view.draft["name"] = "Unsaved".into();
+        view.data["current"]["states"][0]["binding"]["sourceSHA256"] = "a".repeat(64).into();
+        view.data["current"]["states"][0]["original"] = "b".repeat(64).into();
         let r = json!({"op":"study_report", "document":"mock",
-            "studyReport":{"project":"p","rev":1,"state":"alpha","schema":"oxiranyl-study-report/1","archives":[]}});
+            "studyReport":{"project":"p","rev":1,"state":"alpha","schema":"oxiranyl-study-report/1","archives":[],
+             "source":"a".repeat(64),"original":"b".repeat(64),"record":1}});
+        for (k, value) in [
+            ("source", json!("c".repeat(64))),
+            ("record", json!(2)),
+            ("original", json!("c".repeat(64))),
+        ] {
+            let mut wrong = r.clone();
+            wrong["studyReport"][k] = value;
+            assert!(!study_report::matches(
+                &wrong,
+                &view.data["current"],
+                "alpha"
+            ));
+        }
         view.accept(r.clone());
         assert_eq!(view.study_reply, r);
         let cancelled = jobs::Cancel::default();

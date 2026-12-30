@@ -215,7 +215,7 @@ class Packaging(unittest.TestCase):
         source = fixture()["ligand"]
         other = source.replace("  1  2  1  0", "  1  2  2  0")
         pair=source+"$$$$\n"+other+"$$$$\n"
-        job=dict(action="study_bbb",ligand=pair,suffix=".sdf")
+        job=dict(action="study_bbb",ligand=pair,suffix=".sdf",components=["neighbors","transport","candidate"])
         for i, formula in enumerate(("CH4O","CH2O")):
             r=worker(app,dict(job,record=i))
             self.assertEqual((r["record"],r["values"]["formula"]),(i+1,formula))
@@ -224,13 +224,14 @@ class Packaging(unittest.TestCase):
             self.assertTrue(0<=r["score"]<=1)
             self.assertEqual(r["baselineLabel"], "BBB+" if r["score"]>=.5 else "BBB−")
             self.assertEqual(r["benchmark"]["n"],1424)
-            self.assertEqual(r["schema"], "oxiranyl-bbb/4")
+            self.assertEqual(r["schema"], "oxiranyl-bbb/5")
             self.assertFalse(r["calibrated"])
-            panel=r["panel"]
+            panel=r["candidate"]
             self.assertEqual(panel["schema"],"oxiranyl-bbb-panel/1")
             self.assertEqual(panel["sha256"],hashlib.sha256(Path("chemflow/bbb-panel.json.gz").read_bytes()).hexdigest())
-            self.assertEqual(set(panel["outputs"]), {"bbb","pampa","pgp","bcrp","logBB","kpuu"})
-            self.assertEqual(len(panel["neighbors"]),3)
+            self.assertEqual(set(panel["outputs"]), {"bbb"})
+            self.assertEqual(set(r["transport"]["outputs"]), {"pampa","pgp","bcrp","logBB","kpuu"})
+            self.assertEqual(len(r["neighbors"]["neighbors"]),3)
             self.assertNotIn("drawings", r)
             self.assertEqual(r["overlap"]["sourceParent"], r["trainingParent"])
             self.assertIsInstance(r["overlap"]["usedForFit"], bool)

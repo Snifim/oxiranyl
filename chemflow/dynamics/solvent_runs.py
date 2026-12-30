@@ -493,7 +493,9 @@ def execute(root,key,emit,timer=None):
             return dict(**summary(s), pausedAfterMinutes=timer.minutes, pauseReason=reason)
         if reason := timer.reason():
             return paused(reason)
+        from ..contracts import require_diagnostics
         check_resume(db, s)
+        require_diagnostics(s["log"], s["leg"], eq, s["step"])
         progress("Building water box")
         doc,system,pos,info=solvent.prepare(p, prepared_study(db, p))
         if backend in device.GPU:
@@ -564,6 +566,8 @@ def execute(root,key,emit,timer=None):
                             "Unstable state. Previous checkpoint retained.")
                 if phase!="Sampling" and stop==target:
                     s["log"].append(dict(leg=s["leg"],phase=phase,step=stop,**metrics))
+                if stop == 2*eq:
+                    require_diagnostics(s["log"], s["leg"], eq, stop)
                 if stop>=2*eq and (stop-2*eq)%stride==0:
                     i=(stop-2*eq)//stride
                     if p.get("fullTrajectory"):

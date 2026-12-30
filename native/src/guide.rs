@@ -1,6 +1,14 @@
-//! Searchable reference. Navigation here never mutates a study.
+//! Reading the guide never starts a job. Example actions require explicit selection.
 use super::*;
 const TOPICS: &[(&str,&[&str])] = &[
+    ("Research workspace",&[
+        "Projects opens saved work. Switch project preserves the open record until you choose Open. Saved Studies and recovery copies are separate from project snapshots.",
+        "Molecules shares one record between Structure and Properties. Use ⌘E to preview the named result export. ADME covers BBB and selected transport endpoints. Request optional calculations explicitly.",
+        "Docking → Contacts keeps the same pose. Docking pose cloud shows pose overlap, colored by local mean Vina score. It has no time axis. Experimental density uses separate controls.",
+        "Dynamics → Prepare sets up a system. Runs lists local batches. Analyze inspects results or imported coordinates. Use ⌘K → Elastic modes for a structural model without elapsed time.",
+        "Projects → Studies → Check study links rechecks a saved summary. Resume requires the original checkpoint. Descriptive replicate comparisons need complete diagnostics and distinct seeds for each temperature. Equilibration still needs scientific review.",
+        "A current run must retain its scheduled NVT and NPT readings. An incomplete older result stays readable. Production readings cannot replace missing preparation evidence.",
+    ]),
     ("Navigation",&[
         "Hover at the left or right edge to reveal a hidden panel. Pin keeps it visible. Use ⌘1 and ⌘2 to toggle panels or ⌘K to find commands. Use − and + below Guide for text size. Drag the inspector edge to resize it.",
     ]),
@@ -20,7 +28,7 @@ const TOPICS: &[(&str,&[&str])] = &[
     ("Research overview",&[
         "Choose My Projects and a state. Review measured observations separately from saved predictions and simulation evidence. A saved MD record contains diagnostic traces. Keep the local trajectory for playback.",
         "Plan a series using matched assays, exact chemical states and reviewed receptor settings. Record exclusions before interpreting results.",
-        "In My Projects, choose Open next to an existing project. If a project is active, choose Switch project first. New SAR practice creates a separate fictional series. Choose Compare series, then pick a point. Use this state opens its registry entry.",
+        "In My Projects, choose Open next to an existing project. If a project is active, choose Switch project first. Guide → Examples → SAR practice creates a separate fictional series. Choose Compare series, then pick a point. Use this state opens its registry entry.",
         "Measurements can describe one state or the whole compound. Include the material, assay, species, construct, conditions, time and source. SAR lists exclusions and compares exact compatible observations.",
         "Choose a registered compound in My Projects and use Dock in saved pocket to review another ligand at the same receptor and box. For a new structure, search annotated chain names and pick a bound component or a residue in Site.",
         "Ionization shows a one-site scenario from your own inputs. BBB forms compares saved predictions and separates similarity from overlap. Export research report includes the entire project. Keep the portable snapshot for recovery.",
@@ -45,12 +53,12 @@ const TOPICS: &[(&str,&[&str])] = &[
         "Generate 3D checks specified stereo and tries up to three embedding starts. Select Source XY to inspect flat input after a failure. The coordinate table follows the selected view. Inspection ZIP keeps the original source.",
     ]),
     ("Whole-complex refinement on Mac",&[
-        "Docking → Refine pose opens a copy of the selected noncovalent pose. For imatinib use 1IEP dynamics… → Open prepared complex. Authorize Release & relax, choose End and run Short MD. Select a residue to track a specific pair. Explore geometric contacts or match an independently reviewed AMBER pair. Use Dynamics → Refine → Helix + ligand for a fully synthetic demonstration. Choose the mobile region and drag the gold ligand. Minimize, play recorded iterations, then Release & relax. Only a converged, released result enables short MD. Use End before editing and save branches before switching.",
+        "Docking → Refine pose opens a copy of the selected noncovalent pose. For imatinib use 1IEP dynamics… → Open prepared complex. Authorize Release & relax, choose End and run Short MD. Select a residue to track a specific pair. Explore geometric contacts or match an independently reviewed AMBER pair. Use Guide → Examples → Helix + ligand for a fully synthetic demonstration. Choose the mobile region and drag the gold ligand. Minimize, play recorded iterations, then Release & relax. Only a converged, released result enables short MD. Use End before editing and save branches before switching.",
         "Review → Add reviewed state to ensemble stages up to four separately reviewed receptors. Verify the common frame, then Dock ensemble. Save each study independently. No score is transferred to a moved pose.",
         "Validation → CP-17 → Inspect the X5C discrepancy explains the chemistry hold. External panel compares top and lower ranks on the same returned poses.",
     ]),
     ("Dynamics on Mac",&[
-        "Solvent MD → New batch → Choose saved study… opens Saved Studies. Open a mapped Mac study JSON or use Return to open study. Select an original pose. Linked batches filters Local studies to that exact archive and pose.",
+        "Dynamics → Prepare → Solvent MD → Choose saved study… opens Saved Studies. Open a mapped Mac study JSON or use Return to open study. Select an original pose. Linked batches filters Local studies to that exact archive and pose.",
         "Solvent MD → Evidence shows the docking source, planned temperature and seed pairs, partial runs and warnings. Keep the study files with the exported index. Validation includes the review protocol.",
         "Docking → Send to Dynamics copies the selected pose. Use a complete single chain and one noncovalent ligand. Review the drawn protonation and each histidine, then Prepare complex. Check the atom types, charges and any warnings before authorizing a batch. The original pose stays unchanged.",
         "Solvent MD → Mac compute compares the CPU and available GPU on a synthetic helix. Choose Use Automatic to select the fastest passing device for a new batch. Set Pause after to limit a session. Resuming keeps the original device.",
@@ -61,21 +69,21 @@ const TOPICS: &[(&str,&[&str])] = &[
         "Docking → Ligand strain and torsions measures an isolated ligand. Pick an axis to scan, then drag across the plot. Compare contacts has Cation–π and Mixed filters. Solvent MD → Summary links back to a matching loaded archive.",
         "Atom analysis → Pin sample, advance one frame, then Freeze partners. The two middle rows move one partner while holding the other at the reference. They are coordinate substitutions only.",
         "Find (⌘K) opens tasks by name. Try custom docking, saved poses, BBB comparison, or MD history. Back and Forward revisit pages without reopening files.",
-        "Solvent MD → Contacts shows the spread across complete runs for each residue. Compare matched seeds at two temperatures. Check diagnostics and pending runs first.",
+        "Dynamics → Analyze → Contacts shows the spread across complete runs for each residue. Compare matched seeds at two temperatures. Check diagnostics and pending runs first.",
         "Docking → Validation → Current study separates recovery at the top rank from recovery in lower ranks when a reference is available. A recovery score cannot establish binding affinity.",
-        "Solvent MD → Local studies reopens a saved batch. Select a Summary row for temperature and density checks. A short run cannot establish equilibrium. Motion → Fragments & RMSF shows fragment RMSD from the input pose and atomic fluctuations about each atom’s mean.",
+        "Dynamics → Runs reopens a saved batch. Select a Summary row for temperature and density checks. A short run cannot establish equilibrium. Motion → Fragments & RMSF shows fragment RMSD from the input pose and atomic fluctuations about each atom’s mean.",
         "New batch uses 1 fs by default. Switching to 2 fs keeps preset durations and sample times. The experimental 4 fs option changes solute hydrogen masses and requires separate consent. Compare against 1 fs before interpreting changes.",
         "Contacts outlines the highest occupancy in each run. Sort by temperature and seed, then click a residue name to inspect it across runs. Select a sample on the strip or plots. View sample in 3D opens that exact snapshot. Focus contact zooms into the nearest recorded pair.",
         "In Compare in 3D, use Fit both for a shared scale or Follow ligand to center each ligand. Overlay A/B adds the other pose in teal. Input pose shows violet carbons. Centroid trail and Analysis → Migration track the ligand center after protein fitting. Periodic images can cause apparent jumps.",
         "In Contacts, search for MET 318 by number. Select H geometry and use First switch or click a timeline. In Compare in 3D, choose Pairs to follow a specific hydrogen or pin the nearest pair. Cyan marks qualifying H geometry, rose marks a nearest contact, and violet marks a pin. Click Analysis to compare distances and angles, then click a trace to open a saved sample.",
-        "Save your current result, then choose Dynamics → Simulate → Water demo · 350 K. Step from frame 32 to 33 with the right arrow and jump to 48. Violet dashes mark the frames that meet the geometric criteria. Teal H1 and amber H2 stay on the same water. Use H bonds on other trajectories with qualifying contacts.",
+        "Save your current result, then choose Guide → Examples → Water replay · 350 K. Step from frame 32 to 33 with the right arrow and jump to 48. Violet dashes mark the frames that meet the geometric criteria. Teal H1 and amber H2 stay on the same water. Use H bonds on other trajectories with qualifying contacts.",
         "In Fragments, open CP-17 and choose Trp 1 or Trp 2. Turn on Reference. The mapped comparison covers 44 atoms. Select Use current as baseline and Overlay to keep a violet copy of a pose. Click the plot to change frames. Three independent search results have no time axis. Use Current study to inspect your own saved poses.",
-        "Flexibility shows a scaled spring motion. Trajectory reads ordered PDB models. In Simulate, review the water demo and run it locally. Prepared AMBER inputs require a matching topology and coordinates. Short vacuum checks cannot establish binding or equilibrium. Save JSON before switching results. Trace CSV includes selected atom IDs.",
+        "Elastic modes show a scaled spring motion. Dynamics → Analyze reads ordered PDB models. Review the water demo under Guide → Examples. Prepared AMBER inputs require a matching topology and coordinates. Short vacuum checks cannot establish binding or equilibrium. Save JSON before switching results. Trace CSV includes selected atom IDs.",
     ]),
     ("Blood–brain barrier",&[
         "Validation → Data & evidence → BBB lab exercise uses invented scores. Select a count to inspect a decision, then copy a practice matrix or export just the exercise.",
-        "BBB → Research & logD separates distribution at pH 7.4 from the historical class. Validation → Data & evidence compares six development rules, logD controls and study limits. The 0.91 score cannot support a negative decision.",
-        "In BBB, open a public or synthetic molecule, select the record and click Predict BBB. Compare the archived call with the 0.25 candidate, then inspect transporter scores, exposure estimates and measured neighbors. Training overlap limits interpretation. Scores are exploratory. Withheld means no call.",
+        "ADME → Reliability → Research and logD separates distribution at pH 7.4 from the historical class. Validation → Data & evidence compares six development rules, logD controls and study limits. The 0.91 score cannot support a negative decision.",
+        "In ADME, open a public or synthetic molecule and select the record. Choose optional evidence before Predict BBB. Only the 0.24 classifier runs by default. The research candidate, transporter and exposure estimates and measured neighbors answer separate questions. Training overlap limits interpretation. Scores are exploratory. Withheld means no call.",
         "Performance identifies your candidate score range. The tick is its mean and the bar shows how often those records carried a BBB+ label. Expand Calls, deferrals and denominators to compare all eligible cases with the cases that received calls.",
     ]),
     ("Read the molecular viewer",&[
@@ -129,14 +137,55 @@ fn matches(title:&str,body:&[&str],query:&str)->bool {
     let text=format!("{} {}",title,body.join(" ")).to_lowercase();
     query.split_whitespace().all(|word|text.contains(&word.to_lowercase()))
 }
-pub(super) fn show(ctx:&egui::Context,open:&mut bool,query:&mut String,tab:usize) {
-    if !*open {query.clear();return}
+#[derive(Clone, Copy)]
+pub(super) enum Example {
+    Practice,
+    Aster,
+    Acid,
+    Peptide,
+    Water,
+    WaterSetup,
+    Helix,
+}
+pub(super) fn show(
+    ctx: &egui::Context,
+    open: &mut bool,
+    query: &mut String,
+    tab: usize,
+) -> Option<Example> {
+    if !*open {
+        query.clear();
+        return None;
+    }
+    let mut choice = None;
     egui::Window::new("Oxiranyl guide").fade_in(false).fade_out(false)
         .open(open).default_width(460.).show(ctx,|ui|{
             ui.horizontal(|ui|{
                 let w=(ui.available_width()-62.).max(100.);
                 appearance::entry(ui,w,egui::TextEdit::singleline(query).char_limit(80),"Find a topic or term",false);
                 if ui.button("Clear").clicked(){query.clear();}
+            });
+            ui.collapsing("Examples · public and synthetic",|ui|{
+                ui.label("Preview here. Copying a molecule replaces the Workspace document. Practice creates a separate project.");
+                for (label,info,action) in [
+                    ("SAR practice","Fictional IC₅₀ in nM · Mock A / B. Parent 120 / 240, methyl 40 / 600, ethyl 12 / 120, propyl 240 / 320. Anion has no observations.",Example::Practice),
+                    ("Aster-01","Synthetic MOL · Workspace drawing",Example::Aster),
+                    ("Benzoic acid","MOL · C₇H₆O₂ · neutral acid",Example::Acid),
+                    ("Synthetic peptide","Complete teaching receptor · new empty custom study only",Example::Peptide),
+                    ("Water replay · 350 K","Saved synthetic trajectory · three waters in vacuum",Example::Water),
+                    ("Water setup","Synthetic TIP3P in vacuum · no automatic simulation",Example::WaterSetup),
+                    ("Helix + ligand","Synthetic refinement control · isolated example",Example::Helix)]{
+                    ui.push_id(label,|ui|{ui.collapsing(label,|ui|{
+                        ui.label(info);
+                        let caption=match action {
+                            Example::Practice=>"Create practice copy",
+                            Example::Aster|Example::Acid=>"Copy to Workspace",
+                            Example::Peptide=>"Use in Docking",
+                            _=>"Open example"
+                        };
+                        if ui.button(caption).clicked(){choice=Some(action);}
+                    });});
+                }
             });
             let context=relevant(tab);
             egui::ScrollArea::vertical().id_salt(("guide",tab,query.as_str())).max_height((ctx.screen_rect().height() - 180.).clamp(160.,560.)).show(ui,|ui|{
@@ -159,6 +208,10 @@ pub(super) fn show(ctx:&egui::Context,open:&mut bool,query:&mut String,tab:usize
                 ui.collapsing("About Oxiranyl",|ui|{ui.heading(RELEASE);provenance::show(ui);});
             });
         });
+    if choice.is_some() {
+        *open = false;
+    }
+    choice
 }
 #[test]
 fn find_scientific_conditions(){

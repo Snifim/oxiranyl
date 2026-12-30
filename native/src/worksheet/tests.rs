@@ -426,3 +426,22 @@ fn continuous_worksheet_typing() {
         assert!(step.reviewed);
     }
 }
+
+#[test]
+fn same_product_different_denominators() {
+    let mut book = example();
+    let step = &mut book.steps[0];
+    step.scale = "1".into();
+    for r in &mut step.rows[..3] {
+        r.ratio = "1".into();
+        r.eq = "1".into();
+        r.purity = "100".into();
+        r.unit = Unit::Mmol;
+    }
+    step.rows[2].isolated = "80".into(); // 0.5 mmol at 160 mg/mmol
+    step.rows[0].measured = "1".into();
+    step.rows[1].measured = "0.5".into();
+    assert_eq!(step.calculate(&[]).rows[2].yield_pct, Some(50.));
+    step.reconcile = true;
+    assert_eq!(step.calculate(&[]).rows[2].yield_pct, Some(100.));
+}

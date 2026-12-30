@@ -240,9 +240,13 @@ impl App {
                             self.v.wire_overlay=step==3 || step==7;
                             self.v.camera.surface=0.3;
                         }
-                        4=>{
-                            self.tab=5;
-                            self.load("Benzoic-acid.mol".into(),include_str!("../../chemflow/web/Benzoic-acid.mol").into());
+                        4 => {
+                            self.tab = 5;
+                            self.load(
+                                "Benzoic-acid.mol".into(),
+                                include_str!("../../chemflow/web/Benzoic-acid.mol").into(),
+                            );
+                            self.bbb_parts[3] = true;
                             self.predict_bbb();
                             self.bbb_section=3;
                         }
@@ -298,6 +302,8 @@ impl App {
             println!("{} · {name}",self.adapter);
             t.capture_started=None;t.capture_request=None;t.frames=0;t.step+=1;
             if t.step==if lab {12} else if research {16} else {8} {
+                #[cfg(target_os="macos")]
+                if !lab && !research { self.verify_workspace_transitions(); }
                 self.capture=None;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
@@ -927,11 +933,11 @@ impl App {
             );
         }
         if step == 3 {
-            assert_eq!(self.bbb["schema"], "oxiranyl-bbb/4", "{}", self.jobs.status);
+            assert_eq!(self.bbb["schema"], "oxiranyl-bbb/5", "{}", self.jobs.status);
             assert!(self.bbb["score"].is_number());
         }
         if step >= 5 {
-            assert_eq!(self.bbb["panel"]["status"], "Exploratory");
+            assert_eq!(self.bbb["neighbors"]["status"], "Exploratory");
             assert_eq!(self.bbb_images.iter().flatten().count(), 3);
         }
         if step == 4 {
@@ -989,8 +995,12 @@ impl App {
                 ctx.set_theme(egui::Theme::Dark);
                 self.withheld_fixture();
             }
-            4 if std::env::args_os().any(|s|s=="--check-bbb") => {
-                self.load("Benzoic-acid.mol".into(),include_str!("../../chemflow/web/Benzoic-acid.mol").into());
+            4 if std::env::args_os().any(|s| s == "--check-bbb") => {
+                self.load(
+                    "Benzoic-acid.mol".into(),
+                    include_str!("../../chemflow/web/Benzoic-acid.mol").into(),
+                );
+                self.bbb_parts = [true, true, true, false];
                 self.predict_bbb();
             }
             5 => self.bbb_section=1,

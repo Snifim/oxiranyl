@@ -15,6 +15,29 @@ def reference(item):
                 imported=item.get("imported", False))
 
 
+def usage(saved, imported):
+    """For an already verified summary. A link never contains a resumable system."""
+    reason = None
+    if imported or saved["imported"]:
+        reason = "Imported origin unverified"
+    elif saved["historical"]:
+        reason = "Historical summary without readings"
+    elif not saved["runs"] or saved["complete"] != len(saved["runs"]):
+        reason = "Incomplete schedule"
+    else:
+        groups = defaultdict(set)
+        for row in saved["runs"]:
+            if (row["status"] != "Recorded" or row.get("flagsAvailable") is not True
+                    or row.get("flags") != [] or row.get("late") != 5):
+                reason = "Review warnings or missing diagnostics"
+                break
+            groups[row["temperature"]].add(row["seed"])
+        if not reason and (sum(map(len, groups.values())) != len(saved["runs"])
+                           or min(map(len, groups.values())) < 2):
+            reason = "Need distinct replicate seeds per temperature"
+    return dict(view=True, resume=False, compare=reason is None, reason=reason)
+
+
 def snapshot(item, doc, summary):
     runs = summary.get("runs")
     if runs is None:
@@ -59,6 +82,7 @@ def checked_study(item, state, children, get, batches, account):
               "Batch key conflict or repeated revision. Review the linked records.")
         revisions.add(summary["revision"])
         saved = snapshot(child, doc, summary)
+        saved["usage"] = usage(saved, item.get("imported", False))
         account(saved)
         batch["snapshots"].append(saved)
     return dict(**reference(item), archive=info["archive"], receptor=info["receptor"],
@@ -175,6 +199,10 @@ small{display:block}h2,h3,h4,h5,small{break-after:avoid}h5{font-size:1rem;margin
                     out.append(f'<h5>Link {index} of {len(b["snapshots"])} · {scope} · {s["complete"]} of {len(s["runs"])} complete</h5>'
                                f'<small>Analysis {h(s["analysis"])} · Revision {h(s["revision"])}</small>')
                     provenance(s)
+                    why = s["usage"]["reason"]
+                    comparison = ("Comparison withheld · " + h(why) if why else
+                                  "Descriptive replicate comparison only · equilibrium unproven")
+                    out.append(f"<p>View saved summary · Resume requires original checkpoint · {comparison}</p>")
                     out.append("<ul>")
                     for run in s["runs"]:
                         out.append(f'<li>{h(run["temperature"])} K · MD seed {h(run["seed"])} · {h(run["status"])}')

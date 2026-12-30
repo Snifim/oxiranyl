@@ -63,13 +63,13 @@ const SYSTEMS: [&str; 5] = [
 const EDITS: [&str; 5] = ["parent", "minusC", "plusC", "plusO", "plusF"];
 const TABS: [&str; 10] = [
     "Docking",
-    "Workspace",
+    "Molecules",
     "Properties",
     "Stoichiometry",
     "SAR",
-    "BBB",
+    "ADME · BBB",
     "Validation",
-    "Compute",
+    "Settings",
     "Dynamics",
     "My Projects",
 ];
@@ -156,6 +156,7 @@ struct App {
     strain: strain::Panel,
     bbb_pending: Option<(String,usize)>,
     bbb: J,
+    bbb_parts: [bool; 4],
     bbb_section: usize,
     bbb_images: Vec<Option<egui::TextureHandle>>,
     bbb_error: Option<String>,
@@ -170,6 +171,7 @@ struct App {
     appearance: appearance::Appearance,
     display_font: bool,
     guide: bool,
+    preserved_motion: Option<Box<dynamics::Motion>>,
     guide_query: String,
     draft: usize,
     compare_parent: bool,
@@ -219,6 +221,10 @@ impl App {
         let thermal = std::env::args_os().any(|s| s == "--show-thermal");
         let adapter = format!("{:?}  ·  {}", gpu.backend, gpu.name);
         let appearance = appearance::Appearance::new(&cc.egui_ctx);
+        #[cfg(target_os = "macos")]
+        if !navigation::mac_menu(false) {
+            eprintln!("Some native navigation entries were unavailable. Use Find Command.");
+        }
         let capture=smoke::Capture::from_args();
         let replay=jobs::extended_reader() && std::env::args_os().any(|s|s=="--water-replay");
         let recovery=recovery::Recovery::new(capture.is_some()||replay);
@@ -236,6 +242,7 @@ impl App {
             strain: Default::default(),
             bbb_pending: None,
             bbb: J::Null,
+            bbb_parts: [false; 4],
             bbb_section: 0,
             bbb_images: Vec::new(),
             bbb_error: None,
@@ -251,13 +258,29 @@ impl App {
             d: Data::new(),
             display_font: install_fonts(&cc.egui_ctx),
             guide: false,
+            preserved_motion: None,
             guide_query:String::new(),
             draft: 0,
             compare_parent: false,
             cp_check: false,
             v,
-            tab: usize::from(std::env::args_os().any(|s| s == "--workspace")),
-            system: if thermal { 2 } else if jobs::extended_reader() && std::env::args_os().any(|s| s == "--new-study") { 4 } else { 0 },
+            tab: if std::env::args_os().any(|s| s == "--workspace") {
+                1
+            } else if thermal
+                || std::env::args_os()
+                    .any(|s| s == "--new-study" || s.to_string_lossy().starts_with("--check-"))
+            {
+                0
+            } else {
+                9
+            },
+            system: if thermal {
+                2
+            } else if jobs::extended_reader() && std::env::args_os().any(|s| s == "--new-study") {
+                4
+            } else {
+                0
+            },
             pose: 0,
             trial: 0,
             edit: 0,
@@ -312,6 +335,55 @@ impl App {
         self.jobs.status = "Could not open file. The previous structure is still displayed.".into();
         self.file_error = Some(reason);
     }
+    fn open_example(&mut self, example: guide::Example) {
+        use guide::Example::*;
+        if self.jobs.busy()
+            || self.editor.active()
+            || self.study.preview.active()
+            || self.motion.refine.in_progress()
+            || !self.motion.solvent.available()
+            || self.preserved_motion.is_some()
+        {
+            self.jobs.status = "Finish the current action or close the example first.".into();
+            return;
+        }
+        match example {
+            Practice => {
+                self.destination(navigation::PROJECTS.id);
+                self.projects.practice_copy();
+            }
+            Aster | Acid => {
+                self.destination(navigation::MOLECULES.id);
+                let (name, source) = if matches!(example, Aster) {
+                    ("Aster-01.mol", SAMPLE)
+                } else {
+                    (
+                        "Benzoic-acid.mol",
+                        include_str!("../../chemflow/web/Benzoic-acid.mol"),
+                    )
+                };
+                self.request_file(name.into(), source.into(), 0);
+            }
+            Peptide => {
+                #[cfg(target_os = "macos")]
+                if self.study.empty_setup() && self.jobs.custom.is_null() {
+                    self.jump(51);
+                    if self.system == 4 {
+                        self.load_synthetic_peptide();
+                    }
+                    return;
+                }
+                self.jobs.status =
+                    "Use an empty custom study on Mac before importing the teaching receptor."
+                        .into();
+            }
+            Water | WaterSetup | Helix => {
+                self.preserved_motion = Some(Box::new(std::mem::take(&mut self.motion)));
+                self.motion.example(example, &mut self.jobs);
+                self.destination(navigation::DYNAMICS.id);
+            }
+        }
+    }
     fn open_molecule(&mut self, path: Option<&std::path::Path>) {
         const LIMIT: u64 = 8 * 1024 * 1024;
         let result = match path {
@@ -347,34 +419,27 @@ impl App {
                 ui.colored_label(appearance::error(ui.visuals().dark_mode),
                     format!("Could not open file. {reason}\nStill showing {}", self.file));
             }
-            ui.horizontal_wrapped(|ui| {
-                if ui.button("Aster-01").clicked() {
-                    self.request_file("Aster-01.mol".into(), SAMPLE.into(), 0)
-                }
-                if ui.button("Benzoic acid").clicked() {
-                    self.request_file(
-                        "Benzoic-acid.mol".into(),
-                        include_str!("../../chemflow/web/Benzoic-acid.mol").into(), 0,
-                    )
-                }
-            });
+            if self.source == SAMPLE
+                || self.source == include_str!("../../chemflow/web/Benzoic-acid.mol")
+            {
+                ui.strong("Example molecule");
+            }
             ui.strong(&self.file);
+            let origin = &self.projects.origin;
+            if origin["project"].is_string() {
+                small(
+                    ui,
+                    &format!(
+                        "Registered state · revision {} · source record {}",
+                        origin["rev"],
+                        self.record + 1
+                    ),
+                );
+            }
             ui.horizontal_wrapped(|ui| {
                 if ui.button("My Projects…").on_hover_text("Register the active record in a local project").clicked() {
                     self.projects.compounds();
-                    self.destination(14);
-                }
-                if self.file_error.is_none() && !self.editor.active() {
-                    let next = match self.tab {
-                        1 => Some(("Properties", 2)),
-                        2 => Some(("View structure", 1)),
-                        _ => None,
-                    };
-                    if let Some((label, tab)) = next {
-                        if ui.button(label).on_hover_text("Keep the same file and selected record").clicked() {
-                            self.destination(tab);
-                        }
-                    }
+                    self.destination(navigation::PROJECTS.id);
                 }
             });
             self.document_info(ui);
@@ -395,6 +460,9 @@ impl App {
                     self.record = old;
                     self.request_file(self.file.clone(), self.source.clone(), selected);
                 } else if self.record != old {
+                    self.jobs.input_generation += 1;
+                    self.projects.origin = J::Null;
+                    self.bbb_pending = None;
                     self.bbb = J::Null;
                     self.bbb_images.clear();
                     self.bbb_error = None;
@@ -489,9 +557,7 @@ impl App {
             .show(ctx, |ui| {
                 let old = self.system;
                 let ready = self.study.page == 4 && self.jobs.custom["action"] == "dock";
-                if study_heading(ui, &mut self.system, ready, self.display_font) {
-                    if old==self.system {self.begin_export();}
-                }
+                study_heading(ui, &mut self.system, ready, self.display_font);
                 if old!=self.system {
                     if self.allow_study_change() {self.changed_docking_system();} else {self.system=old;}
                 }
@@ -607,7 +673,7 @@ impl App {
             if self.heatmap {
                 let rows = orientations::rows(&self.d, self.system, EDITS[self.edit]);
                 ui.horizontal_wrapped(|ui| {
-                    ui.selectable_value(&mut self.density, true, "Density cloud");
+                    ui.selectable_value(&mut self.density, true, "Docking pose cloud");
                     ui.selectable_value(&mut self.density, false, "Pose sticks");
                 });
                 ui.horizontal_wrapped(|ui| {
@@ -621,8 +687,14 @@ impl App {
                 });
                 if self.density {
                     ui.checkbox(&mut self.show_selected, "Selected pose");
-                    self.v.camera.cloud_controls(ui,&mut self.cloud_opacity);
-                    small(ui, "Overlap does not measure binding probability.");
+                    self.v.camera.cloud_controls(ui, &mut self.cloud_opacity);
+                    let n = match self.scope {
+                        orientations::Scope::All => rows.len(),
+                        orientations::Scope::Leaders => list(&self.d.abl["results"]["runs"]).len(),
+                        orientations::Scope::Single => 1,
+                    };
+                    ui.label(format!("{} · {n} poses", SYSTEMS[self.system]));
+                    small(ui,"Color · local mean Vina score, kcal/mol. Opacity · overlap and display settings. No probability or affinity estimate.");
                 } else {
                     small(ui, "Thick sticks show the selection. Pink marks the optional reference.");
                 }
@@ -920,7 +992,20 @@ impl App {
                                                 "result.json",
                                                 &mut self.jobs.status,
                                             );
-                                            report(ui, &self.jobs.predictions[kind]);
+                                            let r=&self.jobs.predictions[kind];
+                                            for split in ["development","holdout"]{
+                                                if let Some(groups)=r[split]["bySeries"].as_object(){
+                                                    ui.strong(format!("{split} · {} series",groups.len()));
+                                                    if groups.len()<3 || r[split]["coveragePass"]!=true{
+                                                        ui.label("Descriptive only · Require ≥80% in each of at least three scheduled series.");
+                                                    }
+                                                    for (name,g) in groups{
+                                                        let mae=g["mae"].as_f64().map_or_else(||"—".into(),|v|format!("{v:.3}"));
+                                                        ui.label(format!("{name} · {} of {} called · {} deferred · MAE {mae} on calls",g["called"],g["n"],g["abstained"]));
+                                                    }
+                                                }
+                                            }
+                                            report(ui, r);
                                         }
 
                                     }
@@ -1312,7 +1397,11 @@ impl App {
     fn property_values(&mut self, ui: &mut Ui) {
         ui.heading(format!("Descriptors   ·   Record {}", self.record + 1));
         let obj = &self.jobs.props;
-        if obj.is_null() {
+        if self.editor.active() || self.file_error.is_some() {
+            ui.label("Resolve the previous molecular input before continuing.");
+            return;
+        }
+        if !self.properties_match() {
             if let Some(reason) = &self.jobs.property_error {
                 ui.colored_label(appearance::error(ui.visuals().dark_mode), reason);
             } else if self.jobs.busy() && self.jobs.action == "properties" {
@@ -1370,7 +1459,6 @@ impl App {
                 _ => "Reference data unavailable. Calculated descriptors are still shown.",
             });
         }
-        export(ui, obj, "properties.json", &mut self.jobs.status);
         ui.collapsing("Methods and full record", |ui| report(ui, obj));
     }
     fn compute(&mut self, ui: &mut Ui) {
@@ -1405,7 +1493,7 @@ impl App {
     }
 }
 // Keep a single title on the left. The switcher is an action, not a second title.
-fn study_heading(ui: &mut Ui, selected: &mut usize, ready: bool, display_font: bool) -> bool {
+fn study_heading(ui: &mut Ui, selected: &mut usize, ready: bool, display_font: bool) {
     let current = *selected;
     let (heading, meta) = match current {
         0 => (
@@ -1442,14 +1530,13 @@ fn study_heading(ui: &mut Ui, selected: &mut usize, ready: bool, display_font: b
         ui.label(label);
         small(ui, meta);
     };
-    let mut export = false;
     let mut controls = |ui: &mut Ui| {
         study_picker(ui, selected);
-        if current != 4 || ready {
-            export = ui.button("Export results").clicked();
-        }
-        if current != 4 && ui.add(primary_button(ui, "New study")).clicked() {
-            *selected = 4;
+        if current != 4 {
+            let action = if ready { "Resume study" } else { "Custom study" };
+            if ui.add(primary_button(ui, action)).clicked() {
+                *selected = 4;
+            }
         }
     };
     let width = ui.available_width();
@@ -1458,7 +1545,7 @@ fn study_heading(ui: &mut Ui, selected: &mut usize, ready: bool, display_font: b
         ui.horizontal_wrapped(&mut controls);
     } else {
         ui.horizontal_top(|ui| {
-            let text_width = width - 362. - ui.spacing().item_spacing.x;
+            let text_width = width - 284. - ui.spacing().item_spacing.x;
             ui.allocate_ui_with_layout(
                 egui::vec2(text_width, 0.),
                 egui::Layout::top_down(egui::Align::Min),
@@ -1470,7 +1557,6 @@ fn study_heading(ui: &mut Ui, selected: &mut usize, ready: bool, display_font: b
             ui.horizontal(&mut controls);
         });
     }
-    export
 }
 
 fn study_picker(ui: &mut Ui, selected: &mut usize) -> egui::Response {
@@ -1527,9 +1613,10 @@ impl eframe::App for App {
                     self.open_molecule(None);
                 }
                 3 => self.jobs.status = "Wait for the current task before opening another file.".into(),
-                4 => self.jobs.status = self.library.open(&self.jobs),
-                5 => self.guide = true,
+                4 => self.destination(navigation::LIBRARY.id),
+                5 => self.destination(navigation::GUIDE.id),
                 7..=13 => self.command(ctx,command),
+                128..=255 => self.menu_destination(command),
                 _ => (),
             }
         }
@@ -1601,7 +1688,18 @@ impl eframe::App for App {
         if !dialogs::pending() { self.shortcuts(ctx); }
         self.receive_picture(ctx);
         let canvas = ctx.style().visuals.panel_fill;
-        guide::show(ctx,&mut self.guide,&mut self.guide_query,if self.tab==0 && self.pocket.active {10}else{self.tab});
+        if let Some(example) = guide::show(
+            ctx,
+            &mut self.guide,
+            &mut self.guide_query,
+            if self.tab == 0 && self.pocket.active {
+                10
+            } else {
+                self.tab
+            },
+        ) {
+            self.open_example(example);
+        }
         if !self.shell.presenting && !self.jobs.status.is_empty() {
         egui::TopBottomPanel::bottom("status")
             .frame(egui::Frame::new().fill(canvas).inner_margin(10))
@@ -1636,6 +1734,16 @@ impl eframe::App for App {
             .show(ctx, |ui| {
                 ui.scope(|ui| {
                     ui.set_min_size(ui.available_size());
+                    if self.preserved_motion.is_some() {
+                        ui.horizontal_wrapped(|ui|{
+                            ui.strong("Synthetic example · Original Dynamics workspace retained");
+                            if ui.add_enabled(!self.jobs.busy() && self.motion.solvent.available() && !self.motion.refine.in_progress(),egui::Button::new("Close example")).clicked(){
+                                self.motion = *self.preserved_motion.take().unwrap();
+                                self.tab=8;
+                            }
+                        });
+                    }
+                    self.context_actions(ui);
                     if self.tab == 8 {
                         self.motion.ui(ui, &mut self.jobs, &self.v.renderer,&mut self.shell.layout);
                         if let Some((trial,i))=self.motion.solvent.return_abl.take() {
@@ -1644,10 +1752,14 @@ impl eframe::App for App {
                                 self.inspector=true;self.heatmap=false;self.show_field=false;self.v.reset();self.v.revision+=1;
                             }
                         }
-                        if let Some(i)=self.motion.solvent.return_pose.take() {
-                            self.tab=0;self.system=4;self.study.page=4;self.pose=i;
-                            self.study.preview.clear();self.study.edit_visible=false;
-                            self.inspector=true;self.heatmap=false;self.v.reset();self.v.revision+=1;
+                        if let Some((i,archive,pose))=self.motion.solvent.return_pose.take(){
+                            if !self.allow_study_change() || !archive.is_string() ||
+                                self.jobs.custom["archiveSHA256"]!=archive || self.jobs.custom["poses"][i]["id"]!=pose {
+                                self.jobs.status="Docking source changed. Reopen the exact archive and close edits.".into();
+                            } else {
+                                self.tab=0;self.system=4;self.study.page=4;self.pose=i;
+                                self.study.edit_visible=false;self.v.revision+=1;
+                            }
                         }
                         if std::mem::take(&mut self.motion.refine.back){self.tab=0;}
                         return;
@@ -1692,9 +1804,10 @@ impl eframe::App for App {
                             2 => self.properties(ui),
                             3 => self.sheet.show(ui, &mut self.jobs),
                             4 => {
+                                ui.heading("SAR · Published references");
                                 ui.horizontal_wrapped(|ui| {
                                     if ui.button("Open project SAR").clicked() {
-                                        self.destination(14);
+                                        self.destination(navigation::PROJECTS.id);
                                         self.projects.series();
                                     }
                                     if self.projects.supports_jump() {
@@ -1707,6 +1820,11 @@ impl eframe::App for App {
                             },
                             5 => self.bbb_page(ui),
                             6 => {
+                                ui.collapsing("BBB · Historical validation",|ui|{
+                                    bbb_panel::review(ui,&self.bbb);
+                                    bbb::historical(ui,&self.bbb);
+                                    ui.collapsing("Earlier model comparison",|ui|lab::assays(ui,true,&self.d.bbb));
+                                });
                                 self.dashboard.controls(ui,&mut self.jobs);
                                 if self.dashboard.panel {return;}
                                 if let Some((system, index)) = self.dashboard.show(ui, &mut self.jobs.status) {

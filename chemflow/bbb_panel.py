@@ -92,7 +92,7 @@ def drawings(rows):
     return pictures
 
 
-def panel(smiles):
+def panel(smiles, component=None):
     data = load()
     result = dict(sha256=SHA, schema="oxiranyl-bbb-panel/1", evidence=data["evidence"],
                   rule=data["rule"], sources=data["sources"], status="Exploratory")
@@ -101,13 +101,18 @@ def panel(smiles):
     except (ValueError, RuntimeError) as exc:
         return dict(result, status="Withheld", reason=str(exc))
     result["descriptors"] = dict(zip(ft.COLUMNS,desc,strict=True))
-    result["neighbors"] = neighbors(q,data["references"])
-    for ref in result["neighbors"]:
-        ref["sameGraph"] = ref["smiles"] == smiles
+    if component in (None, "neighbors"):
+        result["neighbors"] = neighbors(q,data["references"])
+        for ref in result["neighbors"]:
+            ref["sameGraph"] = ref["smiles"] == smiles
+        if component == "neighbors":
+            return dict(result, outputs={})
     parent = ft.identity(Chem.MolFromSmiles(smiles))[0]
     x = np.concatenate((np.asarray(q,dtype=float),desc))
     outputs = {}
     for name, model in data["models"].items():
+        if component is not None and (name == "bbb") != (component == "candidate"):
+            continue
         bank = [DataStructs.CreateFromBinaryText(base64.b64decode(s,validate=True)) for s in model["bank"]]
         sim = max(DataStructs.BulkTanimotoSimilarity(q,bank))
         supported = sim >= model["floor"]

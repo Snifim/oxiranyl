@@ -104,6 +104,10 @@ pub(crate) struct Prepared {
     drawing: Option<egui::TextureHandle>,
 }
 impl Prepared {
+    pub(crate) fn identity(&self) -> &J {
+        &self.info["identity"]
+    }
+
     pub(crate) fn show_drawing(&self, ui:&mut Ui) {
         if let Some(drawing)=&self.drawing {
             let w=ui.available_width().min(265.).min(ui.ctx().screen_rect().height()*0.4);
@@ -161,7 +165,8 @@ impl App {
         index: usize,
         prepared: Prepared,
     ) {
-        let same = name == self.file && text == self.source;
+        self.jobs.input_generation += 1;
+        let same = name == self.file && text == self.source && self.projects.origin.is_null();
         if !same {
             self.jobs.props = J::Null;
             self.jobs.report = J::Null;
@@ -300,6 +305,11 @@ impl App {
     }
     pub fn conformer_ready(&mut self, result: J) {
         let doc = &mut self.document;
+        if let Some(id) = result["request"].as_u64() {
+            if doc.conformer.as_ref().is_some_and(|p| p.request != id) {
+                return;
+            }
+        }
         let Some(pending) = doc.conformer.take() else {
             return;
         };

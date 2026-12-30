@@ -6,6 +6,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Delivery record
 
+* **0.200.0 (85)** · [Research workspace](../docs/evidence-0200.md). Based on 141cd33a26fe0d1371340daef3bf97d420469e18. Three advisers critiqued scope and three checked the changes. Keep the development inventory separate from archived 0.160 evidence. No new model, simulation or release authority. Verify the installed revision from the bundle before the next replacement.
+
 * **0.160.0 (84)** · [Specification](../docs/roadmap-0160-spec.md) and [guide](../docs/evidence-0160.md). Check the 0.160.0 evidence packet and application inventory against the exact revision. Retain 0.153.0 as rollback. No new scientific jobs or model promotion. Independent release and scientific review remain outstanding.
 
 * **0.153.0 (83)** · [Scope](../docs/roadmap-0153-spec.md) and [research guide](../docs/evidence-0153.md). The two advisory passes led to explicit site proposals, source and destination rechecks, bounded decimal validation and diagnostic continuity. Cases without eligible centers remain failures. No experimental model, new simulations, formal release or change to research holds. Preserve local trajectories separately.

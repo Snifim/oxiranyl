@@ -99,6 +99,34 @@ static NSMenuItem *item(NSString *title, SEL action, NSString *key) {
     return result;
 }
 
+// Rust provides the same destinations, labels and grouping as the sidebar.
+// AppKit owns keyboard navigation and exposes these entries to VoiceOver.
+static NSMenu *navigationMenu;
+bool ox_add_destination(unsigned char tag, const char *label, bool separator) {
+    if (!commands.send || !NSApp.mainMenu || !label) return false;
+    if (!navigationMenu) {
+        NSMenu *bar = NSApp.mainMenu;
+        NSString *title = [bar itemWithTitle:@"Go"] ? @"Navigate" : @"Go";
+        navigationMenu = [[NSMenu alloc] initWithTitle:title];
+        NSInteger index = [bar indexOfItemWithTitle:@"View"];
+        index = index < 0 ? bar.numberOfItems : index + 1;
+        [bar insertItemWithTitle:title action:nil keyEquivalent:@"" atIndex:index].submenu = navigationMenu;
+    }
+    if ([navigationMenu itemWithTag:tag]) return false;
+    NSString *name = [NSString stringWithUTF8String:label];
+    if (separator) [navigationMenu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *entry = item(name, @selector(viewCommand:), @"");
+    entry.tag = tag;
+    [navigationMenu addItem:entry];
+    return true;
+}
+
+bool ox_has_destination(unsigned char tag, const char *label) {
+    NSMenuItem *entry = [navigationMenu itemWithTag:tag];
+    return entry && entry.target == commands && entry.action == @selector(viewCommand:)
+        && [entry.title isEqualToString:[NSString stringWithUTF8String:label]];
+}
+
 // Register before AppKit delivers the launch document. Keep cold opens queued
 // until the renderer and menu callback are ready.
 void ox_prepare_documents(void) {

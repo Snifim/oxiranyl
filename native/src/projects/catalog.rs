@@ -78,13 +78,6 @@ impl Projects {
                 if ui.button("Import snapshot…").clicked() {
                     *job = json!({"pick":"unpack"});
                 }
-                if ui
-                    .button("New SAR practice")
-                    .on_hover_text("Create a separate project with fictional observations")
-                    .clicked()
-                {
-                    *job = json!({"op":"practice","name":"SAR practice · fictional data"});
-                }
             });
         }
         if !current || self.manage || self.page == 4 {
@@ -163,6 +156,12 @@ impl Projects {
                                 short(&row["id"])
                             ))
                             .on_hover_text(val(&row["id"]));
+                            if let Some(t) = row["updated"].as_str() {
+                                ui.weak(format!("Saved {t}"));
+                            }
+                            if row["synthetic"] == true {
+                                ui.strong("Synthetic practice");
+                            }
                             if same && row["rev"] != active["rev"] {
                                 ui.label("Reload replaces unsaved edits.");
                             }

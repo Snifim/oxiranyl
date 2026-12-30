@@ -10,6 +10,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 
+METRICS = dict(volume=1.0, kelvin=298.0, bar=1.0, density=1.0, potential=-3.0)
+
+
 class SolventControls(unittest.TestCase):
     def setUp(self):
         # No scientific dependencies, calculations, saved studies or app launches.
@@ -149,7 +152,7 @@ class SolventControls(unittest.TestCase):
         with (patch.object(runs.solvent, "prepare", return_value=({}, system, None, {"particles":0,"soluteSHA":"f"*64})),
               patch.object(runs.analysis, "Analyzer", return_value=analyzer),
               patch.object(runs, "minimize"),
-              patch.object(runs, "measure", return_value=(None, {"volume":1})) as measured,
+              patch.object(runs, "measure", return_value=(None, METRICS)) as measured,
               patch.object(runs, "context", return_value=(ctx, bar)),
               patch.object(runs, "load", return_value={})):
             paused = runs.execute(self.root, key, lambda _: None, timer)
@@ -375,7 +378,7 @@ class SolventControls(unittest.TestCase):
         with (patch.object(runs.solvent, "prepare", return_value=({}, system, None, {"particles":0,"soluteSHA":"f"*64})),
               patch.object(runs.analysis, "Analyzer"),
               patch.object(runs, "minimize"),
-              patch.object(runs, "measure", return_value=(None, {})),
+              patch.object(runs, "measure", return_value=(None, METRICS)),
               patch.object(runs, "context", return_value=(ctx, None)) as context,
               patch.object(runs.os, "environ", {"OPENMM_CPU_THREADS": "6"})):
             for step in (100, 200):
@@ -403,6 +406,8 @@ class SolventControls(unittest.TestCase):
             with runs.study(self.root, key, True) as db:
                 state, _ = runs.restore(db, key)
                 state["step"] = 2500
+                state["log"] = [dict(leg=0, phase="NVT" if i <= 10 else "NPT", step=i*100, **METRICS)
+                                for i in range(1,21)]
                 state["info"] = {"particles":0,"soluteSHA":"f"*64}
                 if repeats==1:
                     state["build"]="0.96.0"
@@ -424,7 +429,7 @@ class SolventControls(unittest.TestCase):
             with (patch.object(runs.solvent, "prepare", return_value=({}, system, None, {"particles":0,"soluteSHA":"f"*64})),
                   patch.object(runs.analysis, "Analyzer", return_value=analyzer),
                   patch.object(runs, "minimize"),
-                  patch.object(runs, "measure", return_value=(None, {"volume":1})),
+                  patch.object(runs, "measure", return_value=(None, METRICS)),
                   patch.object(runs, "context", return_value=(ctx, None)) as context,
                   patch.object(runs, "load", return_value={"complete":True})):
                 def tick(update):

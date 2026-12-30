@@ -216,6 +216,10 @@ pub(crate) fn invoke_task(job: J, project: Option<PathBuf>, cancel: Cancel) -> R
 }
 #[derive(Default)]
 pub struct Jobs {
+    // Each task has a private, single-use reply channel. Reject replies if
+    // the molecule or record changed during the lifetime of that channel.
+    pub(crate) input_generation: u64,
+    pub(crate) submitted_generation: u64,
     pub(crate) project: Option<PathBuf>,
     pub(crate) started: Option<std::time::Instant>,
     pub(crate) history: std::collections::VecDeque<String>,
@@ -327,6 +331,7 @@ impl Jobs {
         if self.busy() {
             return;
         }
+        self.submitted_generation = self.input_generation;
         self.action = job["action"].as_str().unwrap().to_owned();
         let (tx, rx) = mpsc::channel();
         self.rx = Some(rx);
@@ -366,7 +371,25 @@ impl Jobs {
             _ => Err("Worker stopped".into()),
         };
         self.rx = None;
-        let seconds = self.started.take().map(|t| t.elapsed().as_secs_f32()).unwrap_or_default();
+        let seconds = self
+            .started
+            .take()
+            .map(|t| t.elapsed().as_secs_f32())
+            .unwrap_or_default();
+        if self.input_generation != self.submitted_generation
+            && matches!(
+                self.action.as_str(),
+                "properties"
+                    | "report"
+                    | "preview"
+                    | "study_bbb"
+                    | "study_conformer"
+                    | "study_edit"
+            )
+        {
+            self.status = "Discarded a reply for a previous molecular state.".into();
+            return None;
+        }
         let outcome = if msg.is_ok() { "Completed" } else { "Failed" };
         self.history.push_front(format!("{}   ·   {outcome}   ·   {seconds:.1} s", self.action));
         self.history.truncate(10);
@@ -637,4 +660,17 @@ fn session_history_is_bounded_and_does_not_record_payloads() {
     assert!(jobs.history[1].contains("Completed"));
     assert!(jobs.history.iter().all(|line| !line.contains("example")));
     assert_eq!(jobs.report["name"], "example data");
+}
+
+#[test]
+fn late_reply_even_after_round_trip_cannot_replace_current_properties() {
+    let mut jobs = Jobs::default();
+    let (send, reply) = std::sync::mpsc::channel();
+    jobs.rx = Some(reply);
+    jobs.action = "properties".into();
+    jobs.props = json!({"records":[{"test":"new"}]});
+    jobs.input_generation = 2;
+    send.send(Ok(json!({"records":[{"test":"old"}]}))).unwrap();
+    assert!(jobs.poll(&egui::Context::default()).is_none());
+    assert_eq!(jobs.props["records"][0]["test"], "new");
 }

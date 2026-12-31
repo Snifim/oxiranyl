@@ -9,8 +9,8 @@
 | Goal | Follow one molecule from a drawing through a defensible experimental comparison. Make the common path usable without coordinate entry, scripting or repeated file imports. |
 | Rollback baseline | [0.210.0 build 88](evidence-0210.md). Preserve the running session and verify the backup. |
 | Working target | [Phase 1 · guided site selection](#phase-1-guided-site-selection) · protocol v1 · P31–P34. Baseline [0.211.0 build 89](evidence-0211.md) at `fd65514ebdee000e00fa3489181b34cf27f2174c`. |
-| Current work | [P32.1 apo inventory](../benchmarks/site-p32/apo-inventory.csv) complete. All 30 files matched the [P31 freeze](https://github.com/Snifim/oxiranyl/commit/23d4a62477e9a5c1e25320c268419a70ffa586d3). No pairs assessed for the **24 of 30 reference-eligible** target. |
-| Next action | [P32.2](#p32-reference-qualification-and-blinding) · Establish whether the host can separate reference custody from selection before distributing inputs. If separation is unavailable, retain the exploratory sequence below. Holo retrieval and scientific work require separate authorization. |
+| Current work | [P32.2a synthetic custody rehearsal](#p322a-synthetic-custody-rehearsal) · Protocol agreed at base `e24d40d76ee15b2296731339432dcfb7d6f3ea18`. Internally controlled, exploratory pilot. [All 30 apo files inventoried](../benchmarks/site-p32/apo-inventory.csv). No rehearsal or eligibility assessment yet. |
+| Next action | Seek approval for a synthetic-only rehearsal on the proposed Mac setup. Identify any required system changes separately before making them. Stop at the custody report. Pilot inputs remain withheld from selectors. Holo retrieval and scientific work require separate approval. |
 | Blocking limits | Use public or invented records only. The primary BBB predictor is 0.24. CP-17 chemistry, independent release and scientific promotion remain on hold. No authorization carries over from this document. |
 
 **Working agreement.** Discuss as scientific peers. Challenge proposals with evidence, retain failures and distinguish measured outcomes from hypotheses. Main owns implementation and troubleshooting. Use short scientific walkthroughs after meaningful changes. Prefer fewer visible controls, a restrained charcoal Mac interface, discoverable actions, legible units and an accessible alternative to hover. Avoid repeated confirmations for routine navigation. Keep decisions that require researcher input explicit.
@@ -111,7 +111,28 @@ Main kept the original bytes read-only in restricted local storage under `build/
 | Selector | Use only an isolated offline interface, assigned input and permitted task information. No repository, answer key, paired entry, reference logs or lookup access. Exclude anyone familiar with that case's reference from blinded selection. |
 | Evaluator | Compare the locked records only after both seals are verified. Keep an audit trail of access, exclusions and disagreements. |
 
-With independent custody, reference qualification and selection can proceed separately after authorization. Otherwise freeze apo predictions **before** requesting holo retrieval. Keep later qualification blind to those predictions and label the pilot internally controlled and exploratory. Delayed retrieval cannot undo prior exposure. Stop on leakage and retain affected cases in the audit.
+**Pilot decision · 31 December 2026.** Use the internally controlled, exploratory pathway. The public [P31 freeze](https://github.com/Snifim/oxiranyl/commit/23d4a62477e9a5c1e25320c268419a70ffa586d3), prior exposure and shared administration limit independence. Keep Main out of blinded selection. A separate login cannot remove a person's prior knowledge. Reserve independent custody for the future held-out panel.
+
+#### P32.2a synthetic custody rehearsal
+
+**Protocol v1 · Agreed, not yet run.** Can the Mac keep references hidden from selectors and predictions hidden from the custodian through handoff, interruption and recovery? Use only invented records and scripted decisions. Exclude all pilot files, real reference material, structure lookups and scientific computation.
+
+**Proposed setup.** Freeze the build, role permissions, allowed fields, test steps and expected outcomes. Use separate standard accounts and clean offline Oxiranyl sessions. Keep the case key and references on one encrypted volume and predictions on another. Restrict each to its assigned role and unmount it before switching roles. Exclude shared or synced folders, repository access, chat history and external lookup. Record who can administer the host. Verify access with invented files before distributing any task.
+
+**Three invented cases.** Assign random IDs and have the custodian seal the mapping before handoff. Give B a target and named site. Give C a target, subunit and region. Include only permitted annotations for each. Give E the whole mock receptor without identifying text, site hints or answer-derived selections. Use separate sessions with no feedback. Script a B choice, a C abstention and an interrupted E attempt recorded as failed. Plant distinct markers in the hidden reference, case key and prediction records. Confirm each marker is detectable in its authorized source before testing for leaks.
+
+| Check | Required result |
+| --- | --- |
+| Role boundaries | Each role can open its assigned material. Zero successful unauthorized reads or writes in either direction. The selector cannot access the roster, key or reference workspace. The custodian cannot access predictions. Block early evaluator access. |
+| Offline operation and recovery | Check a clean start and a restart after the interruption. Zero external lookups or outbound transfers. Zero forbidden markers or cross-case hints in visible content, filenames, metadata, recent items, caches, logs, exports or restored sessions. Verify offline isolation locally without sending data. |
+| Seal integrity | Seal all three selection outcomes before mock reference qualification. Separately seal all three reference dispositions. Retain timestamped SHA-256 manifests apart from the records. On disposable copies, reject every altered, missing, duplicate or swapped record and any premature unblinding attempt. |
+| Reconciliation | With intact seals verified, the evaluator opens the key once. Recover exactly 3/3 expected joins, including the abstention and failure, with no omissions, duplicates or retries. Keep the original records and all failed checks. |
+
+**Decision.** Record build, roles, session state, expected and observed results, timestamps, digests and discrepancies. **Pass** only if every planned check has evidence and meets its criterion. **Fail** on any observed violation. Mark **incomplete** if evidence or coverage is missing. Either adverse outcome blocks pilot distribution. Stop on leakage, retain the evidence, correct the cause and repeat the full rehearsal before proceeding. A pass applies only to the tested setup and grants no permission to run the pilot.
+
+**Pilot order after a pass and separate approvals.** Freeze the selection method and allowed inputs. Complete the apo portion of P32.4 across all 30 cases and seal every outcome, including refusals and failures, **before requesting holo retrieval**. Keep P32.3 qualification blind to predictions and seal its decisions before P32.5 unblinding. Keep any later holo control separate. Stop on leakage and retain affected cases in the audit. The **24 of 30 reference-eligible** target is unchanged.
+
+#### Pilot qualification and reconciliation
 
 **P32.3 · Reference eligibility.** The custodian records each gate, evidence, uncertainty and first blocker before seeing outcomes.
 

@@ -2,11 +2,12 @@ name: Offline software validation
 on:
   pull_request:
   push:
-    branches: [main, codex/native-workflows, codex/integrated-research-0900]
 permissions:
   contents: read
 jobs:
   native:
+    needs: software
+    if: ${{ !cancelled() && needs.software.outputs.native == 'true' }}
     runs-on: macos-15
     timeout-minutes: 35
     steps:
@@ -23,10 +24,6 @@ jobs:
           { git rev-parse HEAD; uname -m; rustc -Vv; cargo -V; shasum -a 256 native/Cargo.lock; } > build/native-run.txt
           cargo test --locked --manifest-path native/Cargo.toml --bin oxiranyl 2>&1 | tee -a build/native-run.txt
           cargo clippy --locked --manifest-path native/Cargo.toml --bin oxiranyl --no-deps -- -D clippy::suspicious_assignment_formatting
-          node --test tests/stoichiometry.test.mjs
-          node tests/check_library_exports.cjs
-          node tests/check_library_search.cjs
-          node tests/check_library_async.cjs
       - name: Retain native results including ignored checks
         if: always()
         uses: actions/upload-artifact@v6
@@ -37,22 +34,25 @@ jobs:
   software:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      native: ${{ steps.scope.outputs.native }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          fetch-depth: 2
+          # Compare the entire push, including earlier commits in a batch.
+          fetch-depth: 0
       - name: Run synthetic checks with the existing interpreter
         run: python3 -B tests/verify_phase1.py
       - name: Prepare unsigned review request
-        if: github.event_name == 'push' && github.repository == 'Snifim/oxiranyl' && github.ref == 'refs/heads/codex/integrated-research-0900'
+        if: github.event_name == 'push' && !github.event.deleted && github.repository == 'Snifim/oxiranyl' && github.ref == 'refs/heads/codex/integrated-research-0900'
         run: |
           set -euo pipefail
           python3 -I -B -S tests/controller_handoff.py request > build/review-request.partial
           mv build/review-request.partial build/review-request.json
           cat build/review-request.json
       - name: Rehearse intake on a separate local repeat
-        if: github.event_name == 'push' && github.repository == 'Snifim/oxiranyl' && github.ref == 'refs/heads/codex/integrated-research-0900'
+        if: github.event_name == 'push' && !github.event.deleted && github.repository == 'Snifim/oxiranyl' && github.ref == 'refs/heads/codex/integrated-research-0900'
         run: |
           set -euo pipefail
           original=(build/verify-*)
@@ -64,6 +64,18 @@ jobs:
             --request build/review-request.json --hosted "${original[0]}" \
             --result "$(head -1 build/rehearsal.log)" > build/rehearsal.json
           cat build/rehearsal.json
+      - name: Portable browser and worksheet regressions
+        run: |
+          node --test tests/stoichiometry.test.mjs
+          node tests/check_library_exports.cjs
+          node tests/check_library_search.cjs
+          node tests/check_library_async.cjs
+      - name: Check native triggers and select the Mac job
+        id: scope
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -B -S tests/check_native_scope.py
+          python3 -I -B -S tests/native_scope.py
       - name: Retain software evidence
         if: always()
         uses: actions/upload-artifact@v6

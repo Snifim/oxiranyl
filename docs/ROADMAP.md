@@ -19,6 +19,16 @@
 
 [Acceptance checklist](#definition-of-success) · [Integration order](#integration-order) · [Research priorities](#beyond-consolidation) · [Updating this plan](#updating-this-plan)
 
+### Hosted validation · 31 December 2026
+
+**CI-1** starts at `f3a8acd0d3e2ba09f7eb7cfc7e887501d64202e5`. Runs 45–55 passed Ubuntu checks but never acquired an Apple Silicon runner. Keep software checks on every push and pull request. Request a Mac for native changes, including compiled inputs, or explicit builds. Preserve the separate installer, controller rehearsal and release gate. No application or study changes.
+
+Accepted the QA concern that a directory filter would miss embedded files and drop browser checks. Move portable Node checks to Ubuntu. Use the full push range or the tested pull request merge against its base. Require positive and negative trigger tests, the offline suite and a hosted software run that skips the Mac on this maintenance change. Revert the scoped CI change if it drops required coverage.
+
+The [current workflow](../.github/workflows/validation.yml) supersedes the trigger list in the pinned release record. The [selector](../tests/native_scope.py) requests Apple Silicon for changes under `native/`, files embedded by Rust, `chemflow/web/research.js` or a push with `[mac-build]` in the head commit message. New branches compare against the common ancestor with the default branch. A tag alone or a deleted ref skips the Mac. A failed comparison blocks software validation. Skips supply no native evidence. Manual installer checks and the distribution gate are unchanged.
+
+**Local checks.** `python -B -S tests/check_native_scope.py` passed four trigger tests. Replaying the three P31–P32 commits skipped the Mac and the preceding three native changes selected it. All four Node commands passed. The first `python tests/verify_phase1.py` run detected an edit to the pinned release source (`build/verify-y9w6_mwp`). Restored that file byte for byte. The repeat passed 246 tests with 17 optional skips (`build/verify-w1f73674`). Check the hosted software result and Mac disposition on the published revision.
+
 ## Phase 1 guided site selection
 
 **31 December 2026 · Protocol v1.** The researcher's first question is whether a known target and functional region can lead to a defensible box without typing coordinates. Blind discovery is secondary. The [earlier replay](evidence-0152.md) found no usable center in two comparable cases and two misses in the other two. Keep those cases for development only. The [named-region software checks](evidence-0211.md) leave real coverage unknown.

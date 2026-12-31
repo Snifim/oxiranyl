@@ -23,6 +23,8 @@ const TOPICS: &[(&str,&[&str])] = &[
     ]),
     ("Select a region",&[
         "Drop one PDB or mmCIF in an empty New study. For a saved study use Open saved study. Retain the chains needed for the biological interface.",
+        "In Find region, try ATP pocket, active site, a site ID or sites to browse file annotations. Review the source and chain before selecting a member. Author and software labels describe origin only. Confirm the biological role separately.",
+        "If the mmCIF contains direct SIFTS residue mappings, Load UniProt features accepts a matching local UniProtKB JSON entry. Only exact supported features are listed. Reopen the file to restore these session hints. Review the evidence codes and coverage.",
         "In Site, search by subunit (β5), chain:A, MET318, A:318, A:310–325 or component code. Match the author chain and assembly to your experiment. Browse residues to narrow a chain. A proposed residue starts at Cα. Pick a named atom in its menu and inspect the box in 3D. Apply center commits it. Cancel restores the previous choice.",
         "Review Thr OG1 shows a proposed oxygen position. Verify the mature N-terminus, gaps and biological assembly. Choose Apply center only after checking the chain and coordinates.",
         "The center of a residue uses Cα. The surface is an interpolated envelope with no unique atom identity. Use a labeled anchor to place the box. Verify the box size.",

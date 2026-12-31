@@ -168,6 +168,11 @@ def coordinates(job):
         inventory=dict(components=components,partialOccupancy=partial)
         if job["action"]=="study_structure" and key in ("pdb","cif"):
             from .receptor_scope import chain_annotations
+            from .site_annotations import annotations
+            from .structure_review import MARK
+            inventory.update(annotations(model, block if key == "cif" else None, text))
+            if MARK in text and ("fileSites" in inventory or "uniProtMap" in inventory):
+                inventory["siteNotice"] = "Source annotations on a reviewed derivative. Verify altered positions."
             inventory["chainAnnotations"]=chain_annotations(
                 protein_segments, block if key=="cif" else None, text if key=="pdb" else "")
     return dict(**inventory,rows=rows,ranges=ranges,sha256=sha,source=key,excluded=dict(other),

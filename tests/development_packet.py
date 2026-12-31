@@ -149,6 +149,8 @@ ASSAY_FILES = (
     "tests/usage_0200.json",
     "tests/test_workspace_0200.py",
     "docs/evidence-0200.md", "docs/evidence-0201.md", "docs/evidence-0202.md",
+    "examples/tutorial/09-named-region.pdb", "docs/evidence-0211.md", "chemflow/site_annotations.py", "tests/check_regions_0211.py",
+    "native/src/study/protocol/sites/regions.rs",
     "docs/evidence-0210.md", "native/src/dynamics/solvent/links.rs",
     "chemflow/local_bbb.py",
     "chemflow/bbb_panel.py",

@@ -39,7 +39,7 @@ pub(super) fn matches(id: &str, annotation: &J, q: &str) -> bool {
         .iter()
         .any(|s| desc.contains(s));
     }
-    id == q || (!query.is_empty() && text.contains(&query))
+    id == q || (!query.is_empty() && format!(" {text} ").contains(&format!(" {query} ")))
 }
 pub(super) fn description(m: &J, id: &str) -> String {
     let row = &m["chainAnnotations"][id];

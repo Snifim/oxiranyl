@@ -1,6 +1,7 @@
 //! Display-only index. Filtering never changes the receptor or a reviewed site.
 use super::*;
 use std::collections::BTreeMap;
+mod regions;
 
 #[derive(Default)]
 struct Chain {
@@ -83,11 +84,22 @@ impl Preview {
     }
 }
 
+#[derive(Clone, PartialEq)]
+struct ModelKey {
+    digest: String,
+    model: usize,
+    selection: J,
+    annotations: String,
+    sites: usize,
+    links: usize,
+}
+
 #[derive(Default)]
 pub(super) struct Finder {
-    key: Option<(String, usize, J)>,
+    key: Option<ModelKey>,
     chains: BTreeMap<String, Chain>,
     chain: Option<String>,
+    regions: regions::Regions,
     residues: Vec<Entry>,
     components: Vec<Entry>,
     use_components: bool,
@@ -125,6 +137,7 @@ impl Protocol {
     }
     pub(in crate::study) fn clear_proposal(&mut self) {
         self.finder.pending = None;
+        self.finder.regions.proposed = None;
     }
     #[cfg(test)]
     fn review_thr(&mut self, m: &J, row: usize, atom: usize) {
@@ -151,6 +164,12 @@ impl Finder {
         }
     }
     fn propose(&mut self, site: (Site, usize, Option<usize>), fit: bool, provisional: bool) {
+        if self.pending.is_none()
+            || self.pending.map(|v| v.1) != Some(site.1)
+            || site.0 == "component"
+        {
+            self.regions.proposed = None;
+        }
         self.pending = Some(site);
         self.provisional_thr = provisional;
         self.suggested_fit = fit;
@@ -162,6 +181,13 @@ impl Finder {
     fn proposal(&mut self, ui: &mut Ui, m: &J) -> Option<(Site, usize, Option<usize>)> {
         let (kind, i, atom) = self.pending?;
         ui.strong("Proposed center");
+        self.regions.context(ui);
+        if !self.regions.valid(i, m) {
+            self.pending = None;
+            self.regions.proposed = None;
+            small(ui, "Region changed. Choose the residue again.");
+            return None;
+        }
         if kind != "component" {
             ui.label(subunits::description(
                 m,
@@ -244,17 +270,28 @@ impl Finder {
             .or_else(|| m["fileSHA256"].as_str())
             .unwrap_or("");
         let model = m["modelIndex"].as_u64().unwrap_or(0) as usize;
-        if self.key.as_ref().is_some_and(|(s, n, selection)| {
-            s == digest && *n == model && selection == &m["receptorScope"]["selection"]
+        let stamp = m["annotationSHA256"].as_str().unwrap_or("");
+        let sites = list(&m["fileSites"]).len();
+        let links = list(&m["uniProtMap"]).len();
+        if self.key.as_ref().is_some_and(|k| {
+            k.digest == digest
+                && k.model == model
+                && k.selection == m["receptorScope"]["selection"]
+                && k.annotations == stamp
+                && k.sites == sites
+                && k.links == links
         }) {
             return;
         }
         *self = Self {
-            key: Some((
-                digest.to_owned(),
+            key: Some(ModelKey {
+                digest: digest.to_owned(),
                 model,
-                m["receptorScope"]["selection"].clone(),
-            )),
+                selection: m["receptorScope"]["selection"].clone(),
+                annotations: stamp.to_owned(),
+                sites,
+                links,
+            }),
             changed: true,
             ..Self::default()
         };
@@ -299,6 +336,7 @@ impl Finder {
             });
         }
         self.components.sort_by_key(|c| std::cmp::Reverse(c.heavy));
+        self.regions = regions::Regions::build(m, &self.residues);
         self.use_components = !self.components.is_empty();
     }
     fn refresh(&mut self, query: &str) {
@@ -306,6 +344,7 @@ impl Finder {
             return;
         }
         self.pending = None;
+        self.regions.refresh(query, self.chain.as_deref());
         self.previous_query = query.to_owned();
         self.changed = false;
         let (primary, other) = if self.use_components {
@@ -354,7 +393,7 @@ impl Finder {
         let roles = self
             .key
             .as_ref()
-            .and_then(|(_, _, s)| s["roles"].as_object());
+            .and_then(|key| key.selection["roles"].as_object());
         match roles {
             Some(map) => format!(
                 "Retained Cα atoms in box   {text} · {} chains excluded from model",
@@ -380,7 +419,7 @@ impl Finder {
             ui,
             ui.available_width(),
             egui::TextEdit::singleline(query).char_limit(80),
-            "β5, chain:A, A:318, MET318 or STI",
+            "Site name, β5, A:318 or ligand code",
             false,
         );
         if query.trim().is_empty() && !self.components.is_empty() && !self.residues.is_empty() {
@@ -473,6 +512,9 @@ impl Finder {
             }
         }
         self.refresh(query);
+        if self.region_controls(ui, m, key) {
+            return None;
+        }
         if !self.matched_chains.is_empty() {
             let mut action = None;
             let adduct = list(&m["components"]).iter().any(|c| c["name"] == "X5C");
@@ -516,10 +558,14 @@ impl Finder {
             }
         }
         let count = self.hits.len() + self.other_hits.len();
-        if count == 0 && self.matched_chains.is_empty() {
+        if count == 0 && self.matched_chains.is_empty() && !self.regions.has_hits() {
             small(
                 ui,
-                "No match. Check the chain filter or try a residue number or range.",
+                if list(&m["fileSites"]).is_empty() && list(&m["uniProtMap"]).is_empty() {
+                    "No named sites in this file. Check the chain, component or residue number."
+                } else {
+                    "No match in this selection. Check the chain filter or residue range."
+                },
             );
         }
         if self.chain.is_some() || !query.is_empty() {
@@ -638,7 +684,16 @@ impl App {
             self.study = Wizard::default();
             self.study.page = 2;
             self.study.box_visible = true;
-            self.study.protocol.query = "A:1–2".into();
+            self.study.protocol.query = if std::env::args_os().any(|x| x == "--region-flow") {
+                self.jobs.custom["source"] = json!("pdb");
+                self.jobs.custom["fileSites"] = json!([{
+                    "id":"D1", "description":"Synthetic ATP binding site", "evidence":"AUTHOR",
+                    "members":[{"chain":"A","number":2,"name":"GLY"},{"issue":"Excluded component"}]
+                }]);
+                "ATP pocket".into()
+            } else {
+                "A:1–2".into()
+            };
             self.jobs.center = [0.; 3];
             self.jobs.size = 20.;
             self.v.style = 0;
@@ -648,6 +703,12 @@ impl App {
         } else if step == 1 {
             self.anchor_site("residue", 0);
             self.study.protocol.finder.index(&self.jobs.custom);
+            if std::env::args_os().any(|x| x == "--region-flow") {
+                let f = &mut self.study.protocol.finder;
+                f.refresh("ATP pocket");
+                assert!(f.offer_member(&self.jobs.custom, 0, 1));
+                assert!(f.regions.valid(1, &self.jobs.custom));
+            }
             self.study
                 .protocol
                 .finder
@@ -795,7 +856,7 @@ impl App {
 mod tests {
     use super::*;
 
-    fn model() -> J {
+    pub(super) fn model() -> J {
         let mut m: J = serde_json::from_str(include_str!(
             "../../../../examples/tutorial/04-saved-study.json"
         ))

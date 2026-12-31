@@ -7,10 +7,10 @@
 | Item | Current position |
 | --- | --- |
 | Goal | Follow one molecule from a drawing through a defensible experimental comparison. Make the common path usable without coordinate entry, scripting or repeated file imports. |
-| Rollback baseline | [0.202.0 build 87](evidence-0202.md). Preserve the running session and verify the backup. |
-| Working target | 0.210.0 · build 88 · explicit site selection and study continuity |
-| Current work | Verify the integrated [site and study changes](evidence-0210.md) on the frozen revision. |
-| Next action | Before evaluating additional engines, settle the provenance, independence, resource budget and decision thresholds below. Measure investigator errors on matched site-selection tasks. |
+| Rollback baseline | [0.210.0 build 88](evidence-0210.md). Preserve the running session and verify the backup. |
+| Working target | 0.211.0 · build 89 · named regions from local evidence |
+| Current work | Verify the published [named region workflow](evidence-0211.md) and the whole Mac bundle. Keep the prior development app as a unit. |
+| Next action | Before claiming useful coverage, freeze a public panel of structures with independently recorded site assignments. Count missing annotations and wrong-copy selections separately. Obtain approval before retrieval and evaluation. |
 | Blocking limits | Use public or invented records only. The primary BBB predictor is 0.24. CP-17 chemistry, independent release and scientific promotion remain on hold. No authorization carries over from this document. |
 
 **Working agreement.** Discuss as scientific peers. Challenge proposals with evidence, retain failures and distinguish measured outcomes from hypotheses. Main owns implementation and troubleshooting. Use short scientific walkthroughs after meaningful changes. Prefer fewer visible controls, a restrained charcoal Mac interface, discoverable actions, legible units and an accessible alternative to hover. Avoid repeated confirmations for routine navigation. Keep decisions that require researcher input explicit.
@@ -18,6 +18,20 @@
 **Read selectively.** Start here, then use the [build cycle](build-cycle.md), [operating contract](../AGENTS.md), [repository map](../agents/MAP.md), [handoff](../agents/HANDOFF.md) and [validation gates](validation.md). Verify Git HEAD, the worktree and live coordination status before resuming. The board manages assignments, Git records changes, and evidence records establish what happened. They serve different purposes. This page cannot grant access, lift a hold or substitute for primary evidence.
 
 [Acceptance checklist](#definition-of-success) · [Integration order](#integration-order) · [Research priorities](#beyond-consolidation) · [Updating this plan](#updating-this-plan)
+
+## 0.211.0 · Find named regions in the current model
+
+Base `d4fc17e06a8dca859025e3c49d08b2967299feec`. The researcher prioritizes finding a named site without entering coordinates. Build on the Site finder, keep manual selection and voids available. No new engine, network service, docking, simulation, ML or private data. Preserve study schemas, the 0.24 primary model and existing holds. Retain the verified 0.210.0 bundle with its runtime as rollback. Installation requires Mac verification.
+
+1. **Evidence before selection.** Read deposited PDB SITE and REMARK 800 or mmCIF site descriptions and members locally for study previews. Distinguish author, software and unknown evidence. Limit UniProt integration to verifiable residue correspondences under the offline constraint. Never infer positions from sequence offsets, names or proximity. No automatic transfer between copies.
+2. **Choose a real anchor.** Search names in Docking → Site. Show the annotation source, exact chain and mapped residues. Explain missing or excluded positions. Review a specific residue or atom with the existing 3D preview and Apply center. Unavailable mappings leave the prior center intact. Keep optional metadata outside frozen protocols and old archives.
+3. **Verify.** Use only invented controls and existing bundled public examples offline. Check missing and inconsistent mappings, author versus label numbering, copy selection, chain changes, false keyword matches, stale proposals, absent data and old inputs. Run native, worker, Mac interaction and root software checks, repeat at the published revision and retain a local development record. These checks cannot establish the biological site or validate a docking method.
+
+**Critique and disposition.** Main used the native structure and UX profiles for scoped read-only advice. Accept both findings. A chain filter must never resolve a numbering conflict. Map against the full selected source model before filtering and recheck the exact retained residue when proposing a center. Require direct residue-level SIFTS data and a matching local UniProtKB entry for optional feature lookup. Segment offsets and inferred feature names are out of scope. Prevent name-only results from triggering a false empty state, keep evidence visible through atom changes, and show the applied center once. Verify narrow layouts and independent negative cases.
+
+**Integration and acceptance.** The second structure and QA wave identified unknown symmetry, disputed reverse mappings, stale optional evidence, hidden exclusions and expensive excluded spans. Accept these findings. Withhold disputed members, bound traversal across all copies, keep unmapped reasons and invalidate proposals on evidence changes. Page long results and preserve the source heading. The suggested duplicate Applied label was not reproducible because the existing ready check already excludes pending proposals. Preserve the existing placement.
+
+Prepublication checks on Apple Silicon passed 336 native tests in debug and release, 246 Python software tests and seven isolated worker checks. Seven native tests and 17 optional Python checks were skipped in the standard suites. The first invented mmCIF lacked required model fields, corrected in the fixture. Root verification needed local loopback access. The initial staged app passed compact and wide Metal site checks. Recheck the exact revision after publication and retain local installation and verification records. No generalization claim follows from synthetic annotations. Human navigation, external coverage, independent review and scientific promotion remain unresolved.
 
 ## 0.210.0 · From site search to the correct result
 

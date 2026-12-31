@@ -74,6 +74,8 @@ def sources(rev):
         add("chemflow/ligand_starts.py", CF+"ligand_starts.py")
     if "campaign.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/campaign.py", CF+"campaign.py")
+    if "site_annotations.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
+        add("chemflow/site_annotations.py", CF+"site_annotations.py")
     if "site_inspection.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():
         add("chemflow/site_inspection.py",CF+"site_inspection.py")
     if "pocket_search.py" in git("ls-tree","--name-only",rev+":chemflow").decode().splitlines():

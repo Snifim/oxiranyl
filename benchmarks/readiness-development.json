@@ -1,6 +1,6 @@
 {
   "schema": "oxiranyl-readiness/1",
-  "version": "0.210.0",
+  "version": "0.211.0",
   "claims": [
     {
       "id": "reproducibility",
@@ -213,7 +213,7 @@
     "native/src/projects/overview.rs": "ec52b8cb0403106c8d112c53b34c8139a2341ca51d35cdb1baea99df0e504cdc",
     "chemflow/campaign.py": "77f0af3167546d0b16f19cb19dd3ad3d9cf3ba105bb9f7cdc01354098b2d4262",
     "native/src/navigation_routes.rs": "d9bdef30e6805711642306597a630e98923946ceda7d339eab95ae9b6cd67fc0",
-    "native/src/study/protocol/sites.rs": "3a4f586cf4c939546e1feec9caa0e2fc14d3625879316a8a4f96d1dc07c15c5a",
+    "native/src/study/protocol/sites.rs": "56894c6a23803aa9a71ebc81cc9f800b74311412a57292770b90c33d5b15ea84",
     "native/src/document/checks.rs": "92ee90d1edbb466c3036941ea8cb7ceb591beff007a890aad4433e3034289dd3",
     "chemflow/rigid_receptor.py": "3fb449200fa37f575576e293c73ed8b60e9dfae3812b1919c0df4155978a9d42",
     "native/src/study/preparation.rs": "78ac870db19960802ec229b136fc0e61312b40719b0b7e408e231ddd4466a379",
@@ -224,7 +224,7 @@
     "examples/tutorial/08-complete-peptide.pdb": "23111db825817bc7024e18ea5e8eefc7339c56a3750e90a58f40fc581a642ab0",
     "tests/fixtures/rigid-0111.pdbqt": "f1640ceda6bce74229650736ffcc9e2452bd73114444d3bc5f4523eb0a93ec37",
     "chemflow/structure_review.py": "bc4ce1ed029a0b524b7d2a4afe531c6e27c7c362c99d2e9bc94ccb32db5f9939",
-    "chemflow/custom.py": "ce1376b308a915995fc2db18f8771a1a7bef353e5e5de47647c76d32fe756d26",
+    "chemflow/custom.py": "183b4bf395a597239211b4f235bca7ae4fa1aeab500f2c8ec217af2ded7e2f75",
     "chemflow/study_record.py": "d05b50c61e12d9ab64b4628a3a10312dbcf046f5bfe368e865e584cac9c9732a",
     "chemflow/study_plan.py": "fc4c438fcf60406d3801c2e1bb0ffc35a17a908492e0c5df94fab38c0e918183",
     "native/src/study/inspection.rs": "2e83d0187b50c96d725ca51749dd2d63f50f5e19e3b070dce88f6d540b901485",
@@ -296,11 +296,11 @@
     "native/src/dynamics/solvent.rs": "25d1522a4e0739a5488f8303cde4a8d3ee24e7e506ae77a7dcaea15c6e5a6250",
     "native/src/dynamics/solvent/evidence.rs": "8f8a17a496fe941757a1eb9567d5c4cb320b35c386a8ac4e7ca143c872e6ba6a",
     "native/src/dynamics/solvent/handoff.rs": "09d8f60da2ebd8dd367e8a380e658afcf89d31d70212dcd7b25fd33f050f1582",
-    "native/src/guide.rs": "1425e567154bf6bc78cc43a2cde2c74a2bd2a5112376c0cfef84b8ebf7f8dbbe",
+    "native/src/guide.rs": "78db70d364a0955376e44d048ebc6bb051078b9b24f44991ff44cf293eec7035",
     "native/src/research_data/development.rs": "b6ade36b496f97cd89f10f36e0e411fdf26a9b4380a2aa66436fbc77f9169285",
     "native/src/smoke.rs": "0a6cb963aabafbe7fba0c46cd02928c51d14b70b31b9f24505c1c4c5a677fc16",
     "native/src/study/eligibility.rs": "7373b095ac819f23edcab039336fed8d019c2f71e1e9c55755a5be0b87ceef20",
-    "native/src/study/subunits.rs": "20e861ef91ea981d9bb8675d6a248eb3216ef315cba30cd78e32ff74d2044a19",
+    "native/src/study/subunits.rs": "37a8226d8d1331b187db71fec90f8e62d7cb2cbebeb87e6cfc6daa33b3752efa",
     "native/src/table.rs": "9be3aaa749bfd71232c9fe471a30899f613ec1383b3b63e9c3043a583ed063b4",
     "native/src/validation.rs": "f28532466ec23480b4095a7fdcd7b09b0154a8ba4b2da211922575c2e33da3c9",
     "native/src/validation/site_pairs.rs": "56cbb7e150da99cdf4604dad83ec843c35c2b3e353345ef3a745ffbbae7a5ed5",
@@ -317,7 +317,7 @@
     "native/src/projects/creation.rs": "e4596dcbb4b40f85842a42c48627529e02dec02f7c09a6395cec94a60284df22",
     "native/src/recovery.rs": "8ae2016cb10abd505b84941bdfc57b33e23006fb21e54455bf5d37f8cfaebd71",
     "chemflow/library/store.py": "a1055acedf388183d5616602f9ce1d9484406ea9466d5b74eb9a26066107e0ed",
-    "native/macos/guides.txt": "4087ce2b8cb79a8f9aef0aa85f794dc80fba56b52a2f0f54a5acebe042875cba",
+    "native/macos/guides.txt": "fbe7d9bdcaebba2ebce5b40ac4aaf7a7013cd75eb7acab13d5b5c0868141cfc4",
     "tests/check_wire_0160.py": "72605c43dd0d0a6e13b3572698d02b8999e4e99620df93f443b24b972dc49fe7",
     "benchmarks/nearby-replay-0160.json": "407af42a1836d8b17564767eee0078433bca4e9d56257dbffd454034d3d65cd5",
     "native/src/navigation.rs": "878d27fd4605b3e7cdf1c46c8678b45cacec9a0f39062d4935f617046c81e4bd",
@@ -363,6 +363,11 @@
     "chemflow/research.py": "d67ae0eb15e18b1bd22ae2ce9e253f18704ea80ae453b8469163791fe544ac3b",
     "tests/test_research.py": "36a612f7c112410dba4bb9fcaea6a4fa63fe66088f859fd5cfc953cb7905721b",
     "docs/evidence-0210.md": "84cf84d1a11c4f87db445618f615e5c081614be31f638f2b293de1224670abec",
-    "native/src/dynamics/solvent/links.rs": "7287488b024701bc27ad0fd21e3a81b17f32db856e470db7d99bc973f43dea28"
+    "native/src/dynamics/solvent/links.rs": "7287488b024701bc27ad0fd21e3a81b17f32db856e470db7d99bc973f43dea28",
+    "docs/evidence-0211.md": "a10a24515e0d2f914b3ab1537c474117da355ff2af0e5381a001092ec5e70d1c",
+    "chemflow/site_annotations.py": "4321b62e95e486cdff993af9042d56d189fb637fd6a17da0e6f5aade0d1e8141",
+    "tests/check_regions_0211.py": "be45e24dfdd80586c006857e098a80f5e076af86e74a83ba8913a5000e6fc0ee",
+    "native/src/study/protocol/sites/regions.rs": "b8cdf7265835b229717452363ed7c401147815dd74b30a0e7c32c4962f5d573e",
+    "examples/tutorial/09-named-region.pdb": "30b32e6b81177362033411110442d60e6ba43ad0752d03b9ef3d92687b06bff3"
   }
 }

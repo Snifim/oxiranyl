@@ -27,6 +27,7 @@ results/
 !chemflow/web/pair.sdf
 !examples/tutorial/01-model.pdb
 !examples/tutorial/08-complete-peptide.pdb
+!examples/tutorial/09-named-region.pdb
 !tests/fixtures/rigid-0111.pdbqt
 !examples/tutorial/02-receptor.pdbqt
 !examples/tutorial/03-ligand.mol

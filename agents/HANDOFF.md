@@ -6,6 +6,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Delivery record
 
+* **0.211.0 (89)** · [Named regions](../docs/evidence-0211.md). Base `d4fc17e06a8dca859025e3c49d08b2967299feec`. Native structure, UX and QA advisers covered source mapping, scope changes and controls. Local PDB/mmCIF annotations and optional SIFTS-linked UniProt features are preview hints. Keep the verified 0.210.0 bundle for rollback. Local verification records track the final revision, installed inventory and skips. No release, docking accuracy or scientific promotion claim.
+
 * **0.210.0 (88)** · [Site and handoff guide](../docs/evidence-0210.md). Base `39edbc4b9ed1bf2ef2ed292fd1fec295961ac05f`. Keep the verified 0.202.0 app as a unit for rollback. The local record covers Mac checks, frozen revision, installation and unresolved gates. The advisory waves addressed site geometry, selection identity, displayed results and duplicated actions. No docking or model change. Independent release and scientific promotion remain on hold.
 
 * **0.202.0 (87)** · [Selection and viewer guide](../docs/evidence-0202.md). Base `6ac2b18c0289dbd823044c4fd09a1b7f22a3c039`. Two advisory waves covered QA, visualization and interaction. Scope includes the worker’s research report selection context. Keep native and worker code together. Retain 0.201.0 with its runtime as one rollback unit. The local verification record identifies the published revision, repeat, bundle checks and any unresolved work. Software checks only. The 0.24 classifier and independent review holds remain in place.

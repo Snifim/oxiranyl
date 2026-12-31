@@ -9,8 +9,8 @@
 | Goal | Follow one molecule from a drawing through a defensible experimental comparison. Make the common path usable without coordinate entry, scripting or repeated file imports. |
 | Rollback baseline | [0.210.0 build 88](evidence-0210.md). Preserve the running session and verify the backup. |
 | Working target | [Phase 1 · guided site selection](#phase-1-guided-site-selection) · protocol v1 · P31–P34. Baseline [0.211.0 build 89](evidence-0211.md) at `fd65514ebdee000e00fa3489181b34cf27f2174c`. |
-| Current work | P31 complete. [Pilot roster and exclusions](p31-selection.md) frozen from public metadata. Thirty provisional apo–holo pairs, 15 named sites and 15 subunit and region tasks. No coordinates or scientific outcomes. |
-| Next action | P32 is on hold. Before retrieval, agree on reference custody and a scoped coordinate-access plan for the frozen cases. Obtain fresh explicit approval for downloads and separately for scientific work. |
+| Current work | [P32 protocol](#p32-reference-qualification-and-blinding) agreed. [P31 froze 30 development pairs](https://github.com/Snifim/oxiranyl/commit/23d4a62477e9a5c1e25320c268419a70ffa586d3). The feasibility target is **24 of 30 reference-eligible pairs**. No coordinates retrieved or pilot outcomes measured. |
+| Next action | P32.1 awaits fresh approval for the 30 listed apo mmCIF files and inventory only. Confirm custody before access. Stop after inventory. Holo retrieval and scientific work require separate authorization. |
 | Blocking limits | Use public or invented records only. The primary BBB predictor is 0.24. CP-17 chemistry, independent release and scientific promotion remain on hold. No authorization carries over from this document. |
 
 **Working agreement.** Discuss as scientific peers. Challenge proposals with evidence, retain failures and distinguish measured outcomes from hypotheses. Main owns implementation and troubleshooting. Use short scientific walkthroughs after meaningful changes. Prefer fewer visible controls, a restrained charcoal Mac interface, discoverable actions, legible units and an accessible alternative to hover. Avoid repeated confirmations for routine navigation. Keep decisions that require researcher input explicit.
@@ -28,7 +28,7 @@ The **biological anchor** identifies the intended site in a specified assembly a
 ### Study checkpoints
 
 - [x] P31 · Freeze public sampling rules, pilot roster, task prompts and exclusions before obtaining coordinates. [Selection record](p31-selection.md) · [Task cards](../benchmarks/site-p31/prompts.csv) · [Checksums](../benchmarks/site-p31/SHA256SUMS)
-- [ ] P32 · Check reference transfer, blinding, controls and complete accounting in the development pilot. Resolve failures and lock the independent protocol before any held-out evaluation.
+- [ ] P32 · [Qualify references and check blinding](#p32-reference-qualification-and-blinding) in the development pilot. Resolve failures and lock the independent protocol before any held-out evaluation.
 - [ ] P33 · Evaluate guided selection against independently held references. Report blind discovery, difficult cases and human usability separately.
 - [ ] P34 · Decide whether P2Rank warrants further study from paired evidence, local cost and rights. Keep any untested comparison open.
 
@@ -79,6 +79,41 @@ Use a single proper rigid transform from matched protein Cα positions to transf
 
 Independently timestamp the roster, prompts, input hashes, code, versions, eligibility and tie rules, attempt limits, seeds, hardware and costs before evaluation. Seal all proposals, ranks, refusals and failures before releasing references. Keep reference construction separate from prediction. Without independent custody the comparison remains exploratory.
 
+### P32 reference qualification and blinding
+
+**31 December 2026 · Protocol v1.** The researcher accepted a feasibility target of 24 eligible references among the 30 frozen pairs. The question is whether the experimental evidence supports scoring the intended region. A valid reference can coexist with a failed selection. The [P31 roster](../benchmarks/site-p31/roster.json), [selection record](p31-selection.md) and repository history expose the reference identities. Main has seen them. Keep this material away from selectors. No retrieval or evaluation has started.
+
+**Documentation checks.** The ten P31 file digests matched the frozen list. During drafting, the sandbox blocked two loopback checks in `python tests/verify_phase1.py`. With localhost access the offline suite passed 246 software tests with 17 optional skips. These checks leave every P32 scientific gate open.
+
+**P32.1 · Apo inventory.** Verify the [P31 checksums](../benchmarks/site-p31/SHA256SUMS) and access boundaries first. With scoped approval, retrieve only the 30 original deposited apo mmCIF files from the public PDB archive. Preserve immutable bytes. Log case, accession, URL, retrieval time, source revision, byte count, SHA-256, method, resolution, model and assembly identifiers, failures and retries. Reconcile discrepancies against the freeze before use. Never substitute a newer revision or another pair silently. Stop at inventory. Apply the same rules to the 30 holo files under separate approval. Additional validation reports or density data require their own scope.
+
+**P32.2 · Custody.** Verify host-enforced separation of files, accounts and logs before distributing inputs. Separate chats alone cannot enforce blinding.
+
+| Role | Access and responsibility |
+| --- | --- |
+| Reference custodian | Hold the case key, both originals, sources and reference decisions. Seal eligibility and experimental assignments without seeing predictions. |
+| Selector | Use only an isolated offline interface, assigned input and permitted task information. No repository, answer key, paired entry, reference logs or lookup access. Exclude anyone familiar with that case's reference from blinded selection. |
+| Evaluator | Compare the locked records only after both seals are verified. Keep an audit trail of access, exclusions and disagreements. |
+
+With independent custody, reference qualification and selection can proceed separately after authorization. Otherwise freeze apo predictions **before** requesting holo retrieval. Keep later qualification blind to those predictions and label the pilot internally controlled and exploratory. Delayed retrieval cannot undo prior exposure. Stop on leakage and retain affected cases in the audit.
+
+**P32.3 · Reference eligibility.** The custodian records each gate, evidence, uncertainty and first blocker before seeing outcomes.
+
+| Gate | Required check |
+| --- | --- |
+| Structural identity | Verify construct, modifications, missing segments, model, assembly operators, partners and author-to-label mapping. Resolve the intended copy or prespecified equivalents. Check generated copies in cases 23, 26 and 28. |
+| Ligand identity | Verify the specified instance against the chemical component dictionary and experiment. Require complete heavy atoms, supported stereochemistry, occupancy and noncovalent status. Review alternate states and competing copies. |
+| Biological relevance | Independently support the requested region and the ligand's role there. Check packing contacts, alternative sites and evidence circularity, especially for case 30. |
+| Apo vacancy | Examine the transferred site for ligands, additives, metals, cofactors, waters and alternate states. Preserve source atoms. Distinguish water obstruction from site occupancy. Review phosphate in 26 and additives and mutation metadata in 27. |
+| Transfer | Apply the [protein-only transfer criteria](#tasks-and-reference-custody) above. Record both coverage fractions, correspondence, transform direction, global and local residuals. Retain failures without refitting. |
+| Experimental support | Assess available local fit, occupancy, disorder and validation warnings. Withhold if essential evidence is unavailable. Resolution alone cannot establish ligand quality. |
+
+Classify each reference as **eligible** when all gates pass, **withheld** for unresolved evidence or **incompatible** for a demonstrated criterion failure. Record all failed gates. Independently classify the workflow as successful, incorrect, abstained, blocked or failed. Never exclude an eligible reference because Oxiranyl refused the input.
+
+**P32.4 · Selection lock.** For B/C give the [assigned prompt](../benchmarks/site-p31/prompts.csv) and only the evidence allowed by the method below. For E remove identifying text, site hints and reference-derived selections while preserving the whole receptor, required components and frame. Record every input transformation. Isolate tasks and the ligand-removed holo control to prevent carryover. Before any feedback, seal each method's input digest, version, anchor, copy, proposed center, box, candidate order, refusals, warnings, interventions and elapsed time, including failures.
+
+**P32.5 · Reconciliation.** After both records are locked, unblind once. Join by case and method, reconcile all 30 cases and apply the [scoring rules](#scoring-and-acceptance). Report eligibility separately from localization, containment and usable-box recovery. Preserve the original records and document any revised protocol before another authorized evaluation.
+
 ### Comparisons
 
 | Method | Role |
@@ -112,7 +147,7 @@ Score an axis-aligned **24 Å cube** in the input frame for every controlled com
 | Manual XYZ entries in successful selections | Zero |
 | Median time to correct selection in a separate human study | ≤60 seconds |
 
-**Pilot exit.** Require an auditable disposition for every locked case, an assessable B and C task in every category, correct recovery of a known synthetic transform and rejection of wrong-copy, disputed and inadequate-coverage controls. Stop for leakage, lost failures, silent identity errors or unresolved discrepancies. Record any shortfall and revisit feasibility before proceeding. Keep failed records, version corrections and repeat affected development checks before locking the independent design. Pilot rates are descriptive. They cannot satisfy the independent targets.
+**Pilot exit.** Require **30/30 dispositions** and **at least 24/30 eligible references (80%)**, including at least one eligible B and one eligible C in every category. Withheld and incompatible cases stay in the denominator. Require correct recovery of the known synthetic transform and rejection of wrong-copy, disputed and inadequate-coverage controls. Require zero undocumented substitutions, detected leaks, silent identity errors or unexplained outcomes. Any shortfall triggers feasibility review before expansion. Keep failures, never replace locked cases and repeat affected development checks only after authorization. The 24/30 gate measures reference availability. The separate ≥80% usable-box target above applies to independent evaluation.
 
 **Accounting.** Show all scheduled cases, reference-assessable cases, delivered proposals and successes side by side. Use the same eligible references for paired methods. Count import failures, timeouts, abstentions, holds and missing proposals as no delivered success on assessable cases. A missing reference prevents accuracy scoring. Preserve all reasons and first blocker per case.
 

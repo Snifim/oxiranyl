@@ -1,0 +1,57 @@
+apo,holo,apo_species,holo_species,apo_chains,holo_chains,apo_branch_count,holo_branch_count,apo_modifications,holo_modifications,component,holo_instances,apo_paper,holo_paper
+1DQW,1DQX,Saccharomyces cerevisiae,Saccharomyces cerevisiae,A@A@1 B@B@1,A@A@1 B@B@1,0,0,,,BMP,BMP@E@A@601@1 BMP@F@B@602@1,10.1073/pnas.030409797,10.1073/pnas.030409797
+1GY0,1OG1,Rattus norvegicus,Rattus norvegicus,A@A@1,A@A@1,0,0,,,TAD,TAD@B@A@1227@1,10.1016/S0022-2836(02)00818-5,10.1021/BI034625W
+1HM5,1G98,Oryctolagus cuniculus,Oryctolagus cuniculus,A@A@1 B@B@1,A@A@1 B@B@1,0,0,,,PA5,PA5@C@A@558@1 PA5@D@B@558@1,10.1016/S0022-2836(02)00892-6,10.1021/bi0018483
+1HM5,1XTB,Oryctolagus cuniculus,Oryctolagus cuniculus,A@A@1 B@B@1,A@A@1 B@B@1,0,0,,,S6P,S6P@C@A@2002@1 S6P@D@B@2001@1,10.1016/S0022-2836(02)00892-6,10.1110/ps.041070205
+1J4B,1LOO,Mus musculus,Mus musculus,"A@A@1,2","A@A@1,2",0,0,,,GTP,"GTP@B@A@458@1,2",10.1074/jbc.M106294200,10.1074/jbc.M203730200
+1RNF,2RNF,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,UM3,UM3@C@A@301@1,10.1006/jmbi.1998.2288,10.1006/jmbi.1998.2288
+1SNT,2F12,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,HTM,HTM@C@A@1001@1,10.1074/jbc.M411506200,-
+1SNT,2F13,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,DYM,DYM@C@A@1001@1,10.1074/jbc.M411506200,-
+1SNZ,1SO0,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,GAL,GAL@E@A@500@1,10.1074/jbc.M402347200,10.1074/jbc.M402347200
+1YPI,2YPI,Saccharomyces cerevisiae,Saccharomyces cerevisiae,A@A@1 B@B@1,A@A@1 B@B@1,0,0,,,PGA,PGA@C@A@249@1 PGA@D@B@249@1,10.1021/bi00480a009,10.1021/bi00480a010
+1YPI,7TIM,Saccharomyces cerevisiae,Saccharomyces cerevisiae,A@A@1 B@B@1,A@A@1 B@B@1,0,0,,,PGH,PGH@C@A@249@1 PGH@D@B@249@1,10.1021/bi00480a009,10.1021/bi00238a002
+2AR7,2BBW,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,GP5,GP5@C@A@225@1,-,-
+2PAW,1A26,Gallus gallus,Gallus gallus,A@A@1,A@A@1,0,0,,,CNA,CNA@B@A@200@1,10.1021/bi972383s,10.1006/jmbi.1998.1673
+2PAW,1PAX,Gallus gallus,Gallus gallus,A@A@1,A@A@1,0,0,,,DHQ,DHQ@B@A@200@1,10.1021/bi972383s,10.1073/pnas.93.15.7481
+2PAW,3PAX,Gallus gallus,Gallus gallus,A@A@1,A@A@1,0,0,,,3MB,3MB@B@A@1@1,10.1021/bi972383s,10.1021/bi972383s
+3D7C,5MLJ,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,9ST,9ST@D@A@902@1,10.1016/j.cell.2012.02.013,10.1021/acs.jmedchem.6b01566
+3FXY,3RM9,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,613,613@C@A@1@1,10.1002/pro.63,-
+3FXY,3RME,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,A1BEM,A1BEM@D@A@418@1,10.1002/pro.63,-
+3GLK,3GID,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,S1A,S1A@C@A@1000@1,10.1016/j.bmcl.2009.03.107,10.1016/j.bmcl.2009.03.107
+3KL1,3NR4,Arabidopsis thaliana,Arabidopsis thaliana,A@A@1 B@B@1,A@A@1 B@B@1,0,0,,,PYV,PYV@D@A@191@1 PYV@E@B@191@1,10.1016/j.str.2012.02.019,10.1074/jbc.M110.160192
+3VIA,3AJ4,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,SEP,SEP@C@A@111@1,10.1107/S0907444911051626,10.1073/pnas.1109101108
+4E5B,8YD9,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,6GI,6GI@B@A@401@1,10.1016/j.jmb.2012.10.007,-
+4JMI,4JMO,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,JAF,JAF@B@A@301@1,10.1021/jm4009357,10.1021/jm4009357
+4JYP,4JYM,Arabidopsis thaliana,Arabidopsis thaliana,A@A@1,A@A@1,0,0,,,KKN,KKN@C@A@301@1,10.1073/pnas.1306265110,10.1073/pnas.1306265110
+4KC0,4KBY,Mus musculus,Mus musculus,A@A@1 B@B@1,A@A@1 B@B@1,0,0,,,C2E,C2E@C@A@401@1,10.1107/S0907444912047269,10.1107/S0907444912047269
+4WYI,4X1T,Arabidopsis thaliana,Arabidopsis thaliana,A@A@1,A@A@1,0,0,,,UDP,UDP@B@A@601@1,10.1111/tpj.13129,10.1111/tpj.13129
+4WYN,4WYZ,Bos taurus,Bos taurus,A@A@1,A@A@1,0,0,,,U3P,U3P@C@A@401@1,10.1016/j.str.2015.10.011,10.1016/j.str.2015.10.011
+4XQR,5JUZ,Homo sapiens,Homo sapiens,"A@F@1,2","A@F@1,2",0,0,,,YL4,"YL4@D@F@403@1,2",10.1016/j.jsb.2026.108316,10.1021/acs.jmedchem.6b01888
+4XQR,5JV0,Homo sapiens,Homo sapiens,"A@F@1,2","A@F@1,2",0,0,,,YL5,"YL5@D@F@403@1,2 YL5@E@F@404@1,2 YL5@F@F@405@1,2",10.1016/j.jsb.2026.108316,10.1021/acs.jmedchem.6b01888
+4XQR,5JV1,Homo sapiens,Homo sapiens,"A@F@1,2","A@F@1,2",0,0,,,YL6,"YL6@D@F@403@1,2 YL6@E@F@404@1,2",10.1016/j.jsb.2026.108316,10.1021/acs.jmedchem.6b01888
+4XQR,5JV2,Homo sapiens,Homo sapiens,"A@F@1,2","A@F@1,2",0,0,,,6O3,"6O3@E@F@404@1,2 6O3@F@F@405@1,2",10.1016/j.jsb.2026.108316,10.1021/acs.jmedchem.6b01888
+4XQR,6N7Y,Homo sapiens,Homo sapiens,"A@F@1,2","A@F@1,2",0,0,,,KFA,"KFA@C@F@402@1,2",10.1016/j.jsb.2026.108316,10.1021/acs.jmedchem.9b01104
+4XQR,6N82,Homo sapiens,Homo sapiens,"A@F@1,2","A@F@1,2",0,0,,,YF7,"YF7@C@F@402@1,2 YF7@D@F@403@1,2",10.1016/j.jsb.2026.108316,10.1021/acs.jmedchem.9b01104
+4XQR,6N83,Homo sapiens,Homo sapiens,"A@F@1,2","A@F@1,2",0,0,,,YL6,"YL6@B@F@401@1,2",10.1016/j.jsb.2026.108316,10.1021/acs.jmedchem.9b01104
+4XQR,6OAG,Homo sapiens,Homo sapiens,"A@F@1,2","A@F@1,2",0,0,,,M2Y,"M2Y@B@F@401@1,2 M2Y@C@F@402@1,2",10.1016/j.jsb.2026.108316,10.1021/acs.jmedchem.9b01104
+4XQR,6OAH,Homo sapiens,Homo sapiens,"A@F@1,2","A@F@1,2",0,0,,,M2V,"M2V@C@F@402@1,2 M2V@D@F@403@1,2",10.1016/j.jsb.2026.108316,10.1021/acs.jmedchem.9b01104
+5E7I,5E7J,Homo sapiens,Homo sapiens,A@B@1,A@A@1,0,0,,,AMP,AMP@B@A@801@1,10.1074/jbc.M115.700625,10.1074/jbc.M115.700625
+5E7I,5E7M,Homo sapiens,Homo sapiens,A@B@1,A@A@1,0,0,,,ANP,ANP@B@A@801@1,10.1074/jbc.M115.700625,10.1074/jbc.M115.700625
+5ET5,5ET6,Homo sapiens,Homo sapiens,"A@A@1,2,3,4","A@A@1,2 C@B@1,2",0,0,,,AMP,"AMP@E@A@401@1,2 AMP@G@B@401@1,2",10.1107/S2059798316001765,10.1107/S2059798316001765
+5HTR,5HTV,Arabidopsis thaliana,Arabidopsis thaliana,A@A@1,A@A@1,0,0,,,ANP,ANP@B@A@501@1,10.1371/journal.pone.0156067,10.1371/journal.pone.0156067
+5HTR,5HTX,Arabidopsis thaliana,Arabidopsis thaliana,A@A@1,A@A@1,0,0,,,ADP,ADP@B@A@501@1,10.1371/journal.pone.0156067,10.1371/journal.pone.0156067
+5J2V,5J20,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,6FJ,6FJ@B@A@301@1,10.1038/s41467-017-02258-w,10.1038/s41467-017-02258-w
+5JH3,5J94,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,1XF,1XF@B@A@301@1,10.1002/1873-3468.12495,10.1038/ncomms4287
+5JH3,5JA7,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,6HM,6HM@C@A@301@1,10.1002/1873-3468.12495,10.1002/1873-3468.12495
+5M7R,5M7S,Homo sapiens,Homo sapiens,A@A@1 B@B@1,A@A@1 B@B@1,0,0,,,NHT,NHT@C@A@1001@1 NHT@D@B@1001@1,10.1038/nchembio.2358,10.1038/nchembio.2358
+5M7R,5M7U,Homo sapiens,Homo sapiens,A@A@1 B@B@1,A@A@1 B@B@1,0,0,,,XHA,XHA@C@A@1001@1 XHA@D@B@1001@1,10.1038/nchembio.2358,10.1038/nchembio.2358
+5M7R,7OU6,Homo sapiens,Homo sapiens,A@A@1 B@B@1,A@AAA@1 B@BBB@1,0,0,,,1XI,1XI@C@AAA@1001@1 1XI@D@BBB@1001@1,10.1038/nchembio.2358,10.1021/jacs.1c10504
+5ZFH,5ZFI,Mus musculus,Mus musculus,A@A@1,A@A@1,0,0,,,9C9,9C9@B@A@301@1,10.1016/j.bmc.2018.05.044,10.1016/j.bmc.2018.05.044
+5ZFH,6AHS,Mus musculus,Mus musculus,A@A@1,A@A@1,0,0,,,9YO,9YO@B@A@301@1,10.1016/j.bmc.2018.05.044,10.1016/j.bmcl.2018.11.011
+6D48,6D49,Homo sapiens,Homo sapiens,A@E@1,A@A@1,0,0,,,FVP,FVP@G@A@205@1,10.1016/j.isci.2019.07.023,10.1016/j.isci.2019.07.023
+6D48,6D4A,Homo sapiens,Homo sapiens,A@E@1,A@A@1,0,0,,,FVP,FVP@E@A@203@1,10.1016/j.isci.2019.07.023,10.1016/j.isci.2019.07.023
+6IRX,6IRY,Danio rerio,Danio rerio,A@A@1,A@A@1,0,0,(MSE) (MSE) (MSE) (MSE) (MSE) (MSE) (MSE) (MSE) (MSE) (MSE) (MSE),,SAH,SAH@B@A@701@1,10.1126/science.aav0080,10.1126/science.aav0080
+6JVF,3ZR0,Homo sapiens,Homo sapiens,A@A@1,A@A@1,0,0,,,8OG,8OG@C@A@1157@1,10.1016/j.bioorg.2021.104813,10.1016/J.FEBSLET.2011.07.017
+7CIU,7CIV,Drosophila melanogaster,Drosophila melanogaster,A@A@1,A@A@1,0,0,,,ACO,ACO@B@A@301@1,-,-
+7VES,7VEX,Mus musculus,Mus musculus,A@A@1,A@A@1,0,0,,,GTP,GTP@B@A@501@1,10.26508/lsa.202101149,10.26508/lsa.202101149
+8GMZ,7YRJ,Drosophila melanogaster,Drosophila melanogaster,A@D@1,A@B@1,0,0,,,SFG,SFG@E@B@401@1,-,-

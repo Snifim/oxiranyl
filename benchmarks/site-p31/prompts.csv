@@ -1,0 +1,31 @@
+case,task,apo,prompt,accepted_alternative
+P31-01,B,5J2V,Human HSP90α N-terminal domain. Locate the ATP pocket.,ATP-binding site
+P31-02,C,2AR7,"Human adenylate kinase 4. In author chain A, locate the nucleotide-binding region.",adenylate kinase pocket
+P31-03,B,7VES,Mouse Irgb6. Locate the GTP-binding site.,GTP pocket
+P31-04,C,5E7I,"Human DDX3X catalytic core. In author chain B, locate the nucleotide-binding region of the helicase core.",ATP site
+P31-05,B,5HTR,Arabidopsis putative sugar kinase Q8L794. Locate the adenine nucleotide pocket.,ATP site
+P31-06,C,5ZFH,"Mouse kallikrein 7. In author chain A, locate the substrate-recognition cleft of the protease.",catalytic cleft
+P31-07,B,1RNF,Human RNase 4. Locate the uridine recognition site.,uridine pocket
+P31-08,C,1SNT,"Human NEU2. In author chain A, locate the sialic acid recognition region of the catalytic domain.",sialic acid pocket
+P31-09,B,6JVF,Human MTH1. Locate the oxidized purine substrate pocket.,8-oxo nucleotide site
+P31-10,C,3FXY,"Human acidic mammalian chitinase. In author chain A, locate the substrate-binding groove of the catalytic domain.",chitin-binding cleft
+P31-11,B,2PAW,Chicken PARP catalytic fragment. Locate the NAD donor site.,nicotinamide pocket
+P31-12,C,7CIU,"Fruit fly agmatine N-acetyltransferase S171A. In author chain A, locate the acetyl donor recognition region of the transferase.",acetyl-CoA pocket
+P31-13,B,4WYI,Arabidopsis MGD1. Locate the UDP-sugar donor pocket.,UDP pocket
+P31-14,C,1GY0,"Rat ART2.2. In author chain A, locate the donor-binding region of the ADP-ribosyltransferase.",NAD pocket
+P31-15,B,1SNZ,Human galactose mutarotase. Locate the galactose-binding site.,galactose pocket
+P31-16,C,3VIA,"Human evectin-2 PH domain. In author chain A, locate the acidic phospholipid recognition region of the PH domain.",phosphoserine pocket
+P31-17,B,4JYP,Arabidopsis KAI2. Locate the karrikin pocket.,karrikin-binding site
+P31-18,C,6D48,"Human CD33. In author chain E, locate the sialylated glycan recognition region of the extracellular domain.",sialoside pocket
+P31-19,B,4JMI,Human cytohesin-2 Sec7 domain. Locate the ARF recognition surface.,ARNO exchange site
+P31-20,C,8GMZ,"Fruit fly SAMTOR. In author chain D, locate the methyl donor sensing region of the regulatory domain.",S-adenosylmethionine site
+P31-21,B,3KL1,Arabidopsis PYL2. Locate the abscisic acid receptor pocket.,ABA pocket
+P31-22,C,1DQW,"Yeast orotidine 5′-phosphate decarboxylase. In author chain A, locate the substrate recognition region of the decarboxylase dimer.",orotidine phosphate site
+P31-23,B,1J4B,Mouse muscle adenylosuccinate synthetase. Locate the GTP pocket.,GTP-binding site
+P31-24,C,1YPI,"Yeast triosephosphate isomerase. In author chain A, locate the catalytic substrate loop region of the dimeric isomerase.",triose phosphate pocket
+P31-25,B,4KC0,Mouse STING. Locate the cyclic dinucleotide pocket.,cyclic di-GMP site
+P31-26,C,4XQR,"Human farnesyl diphosphate synthase. In author chain F (operator 1), locate the noncatalytic regulatory region of the synthase dimer.",FPPS allosteric site
+P31-27,B,5JH3,Human cathepsin K C25S. Locate the allosteric effector site.,allosteric pocket
+P31-28,C,5ET5,"Human muscle fructose-1,6-bisphosphatase. In author chain A (operator 1), locate the adenine nucleotide regulatory region of the tetramer.",AMP pocket
+P31-29,B,3GLK,Human acetyl-CoA carboxylase 2. Locate the allosteric pocket of the biotin carboxylase domain.,biotin carboxylase regulatory pocket
+P31-30,C,4E5B,"Human p38α. In author chain A, locate the non-ATP regulatory region of the kinase domain.",allosteric inhibitor pocket

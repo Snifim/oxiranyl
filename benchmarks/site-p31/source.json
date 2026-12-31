@@ -1,0 +1,367 @@
+{
+  "candidateCount": 2809,
+  "clusterSHA256": "52aeb91d0b4195befffc4e4422e7bc4adb1b7115f4cc092b7ec01544a1e17c47",
+  "clusterURL": "https://cdn.rcsb.org/resources/sequence/clusters/clusters-by-entity-100.txt",
+  "groupCount": 1198,
+  "initialCatalogueSHA256": "c815cb2c2633566d8cf703d1196a631091a306b4be96b4da0a9fb0ac2e8f1d2a",
+  "metadataEndpoint": "https://data.rcsb.org/graphql",
+  "metadataQueries": {
+    "extra": "{entries(entry_ids:IDS){rcsb_id assemblies{rcsb_id pdbx_struct_assembly_gen{asym_id_list oper_expression} rcsb_assembly_info{polymer_entity_instance_count}}\n    polymer_entities{rcsb_id rcsb_polymer_entity_container_identifiers{entity_id} polymer_entity_instances{rcsb_polymer_entity_instance_container_identifiers{asym_id auth_asym_id}}}\n    nonpolymer_entities{nonpolymer_entity_instances{rcsb_nonpolymer_entity_instance_container_identifiers{asym_id auth_asym_id auth_seq_id comp_id}}}\n    rcsb_entry_info{branched_entity_count}}}",
+    "r": "{entries(entry_ids:IDS){rcsb_id struct{title} exptl{method} rcsb_entry_info{resolution_combined} rcsb_accession_info{initial_release_date revision_date}\n    rcsb_primary_citation{pdbx_database_id_DOI title}\n    assemblies{rcsb_id rcsb_assembly_info{polymer_entity_instance_count} pdbx_struct_assembly{details oligomeric_details}}\n    polymer_entities{entity_poly{pdbx_seq_one_letter_code_can type} rcsb_polymer_entity{pdbx_description}\n    rcsb_polymer_entity_container_identifiers{uniprot_ids auth_asym_ids asym_ids}\n    pfams{rcsb_pfam_accession}} nonpolymer_entities{rcsb_nonpolymer_entity_container_identifiers{nonpolymer_comp_id asym_ids auth_asym_ids} nonpolymer_comp{chem_comp{id name formula type}\n    rcsb_chem_comp_info{atom_count_heavy}}}}}",
+    "tax": "{entries(entry_ids:IDS){rcsb_id polymer_entities{rcsb_entity_source_organism{ncbi_taxonomy_id ncbi_scientific_name}entity_poly{pdbx_seq_one_letter_code} rcsb_polymer_entity{pdbx_mutation}}}}"
+  },
+  "nominations": 56,
+  "previousCautionIDs": [
+    "1E8Y",
+    "2E3S",
+    "2FY2",
+    "2I3U",
+    "3U0V",
+    "4CXI",
+    "4WKF",
+    "5NFA",
+    "6GLF",
+    "6IBD",
+    "9ILB",
+    "9Z70"
+  ],
+  "priorIDs": [
+    "1DRF",
+    "1FKJ",
+    "1H1H",
+    "1IEP",
+    "1NM8",
+    "1QMT",
+    "1RBP",
+    "1S5O",
+    "1SMB",
+    "1UCH",
+    "1X70",
+    "1YET",
+    "2PRG",
+    "2VFK",
+    "2VFY",
+    "2W26",
+    "3ERT",
+    "3HNB",
+    "3HNY",
+    "3MXF",
+    "3PTB",
+    "3TCT",
+    "4AIW",
+    "4IPC",
+    "4IZE",
+    "4LWC",
+    "4N1R",
+    "4YUM",
+    "5H1J",
+    "5H1M",
+    "6P9E",
+    "7YV4",
+    "8P0T",
+    "8Z3H",
+    "8Z3J",
+    "9C54",
+    "9C56"
+  ],
+  "retrievedUTC": "2026-12-31",
+  "rights": "https://www.rcsb.org/pages/usage-policy",
+  "schema": "oxiranyl/site-p31-sources/1",
+  "screenCounts": {
+    "accession": 27,
+    "assembly-size": 90,
+    "canonical-construct": 1914,
+    "category-full": 6,
+    "deposited-construct": 1,
+    "extra-ligand-copies": 6,
+    "family": 61,
+    "family-used": 13,
+    "historical-caution": 26,
+    "method-or-resolution": 11,
+    "no-component-ge7": 161,
+    "outside-site-catalogue": 11,
+    "outside-target-catalogue": 377,
+    "polymer": 45,
+    "prior-project-ID": 30,
+    "selected": 30
+  },
+  "search": {
+    "allo": {
+      "idCount": 290,
+      "idSetSHA256": "c3a6c62bc619f8088344ed6246653b593a3ab1861c2642f3d5066ecde6f5ccb2",
+      "request": {
+        "query": {
+          "logical_operator": "and",
+          "nodes": [
+            {
+              "parameters": {
+                "attribute": "exptl.method",
+                "operator": "exact_match",
+                "value": "X-RAY DIFFRACTION"
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_entry_info.resolution_combined",
+                "operator": "less_or_equal",
+                "value": 2.5
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_accession_info.initial_release_date",
+                "operator": "less_or_equal",
+                "value": "2025-12-31"
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_entry_info.polymer_entity_count",
+                "operator": "equals",
+                "value": 1
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_entity_source_organism.taxonomy_lineage.id",
+                "operator": "in",
+                "value": [
+                  "9606",
+                  "10090",
+                  "10116",
+                  "9913",
+                  "9823",
+                  "9031",
+                  "3702",
+                  "559292",
+                  "4932",
+                  "9986",
+                  "9940",
+                  "9615",
+                  "7227",
+                  "7955",
+                  "6239",
+                  "9796"
+                ]
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "struct.title",
+                "operator": "contains_words",
+                "value": "allosteric allostery"
+              },
+              "service": "text",
+              "type": "terminal"
+            }
+          ],
+          "type": "group"
+        },
+        "request_options": {
+          "results_content_type": [
+            "experimental"
+          ],
+          "return_all_hits": true
+        },
+        "return_type": "entry"
+      },
+      "requestSHA256": "8c8ac2d7631963c7b14b371199b7739866c39408b067a929e1db02d2348c3c8e",
+      "responseSHA256": "55c7bed1dbc616c593ec63f01454941295b73f8c737d43d83ded4fede8334812"
+    },
+    "apo": {
+      "idCount": 4862,
+      "idSetSHA256": "89307e29be2841a26abaacab0b0c4cee3ccd6a29c01f999fc876f017e7c6bea5",
+      "request": {
+        "query": {
+          "logical_operator": "and",
+          "nodes": [
+            {
+              "parameters": {
+                "attribute": "exptl.method",
+                "operator": "exact_match",
+                "value": "X-RAY DIFFRACTION"
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_entry_info.resolution_combined",
+                "operator": "less_or_equal",
+                "value": 2.5
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_accession_info.initial_release_date",
+                "operator": "less_or_equal",
+                "value": "2025-12-31"
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_entry_info.polymer_entity_count",
+                "operator": "equals",
+                "value": 1
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_entity_source_organism.taxonomy_lineage.id",
+                "operator": "in",
+                "value": [
+                  "9606",
+                  "10090",
+                  "10116",
+                  "9913",
+                  "9823",
+                  "9031",
+                  "3702",
+                  "559292",
+                  "4932",
+                  "9986",
+                  "9940",
+                  "9615",
+                  "7227",
+                  "7955",
+                  "6239",
+                  "9796"
+                ]
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_entry_info.nonpolymer_entity_count",
+                "operator": "equals",
+                "value": 0
+              },
+              "service": "text",
+              "type": "terminal"
+            }
+          ],
+          "type": "group"
+        },
+        "request_options": {
+          "results_content_type": [
+            "experimental"
+          ],
+          "return_all_hits": true
+        },
+        "return_type": "entry"
+      },
+      "requestSHA256": "b5eeb5acc0bc2dac816936d2993cb7c0b0c4db722f70f973d31fe9f046bde946",
+      "responseSHA256": "3c611ebf2ff73dc5015f98973cf9827a6b7959407a5fc2b14ec5a32043584125"
+    },
+    "holo": {
+      "idCount": 40275,
+      "idSetSHA256": "20109607711e965980817e254728219d0c40eb5f3608925ffbebeb76cfca977e",
+      "request": {
+        "query": {
+          "logical_operator": "and",
+          "nodes": [
+            {
+              "parameters": {
+                "attribute": "exptl.method",
+                "operator": "exact_match",
+                "value": "X-RAY DIFFRACTION"
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_entry_info.resolution_combined",
+                "operator": "less_or_equal",
+                "value": 2.5
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_accession_info.initial_release_date",
+                "operator": "less_or_equal",
+                "value": "2025-12-31"
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_entry_info.polymer_entity_count",
+                "operator": "equals",
+                "value": 1
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_entity_source_organism.taxonomy_lineage.id",
+                "operator": "in",
+                "value": [
+                  "9606",
+                  "10090",
+                  "10116",
+                  "9913",
+                  "9823",
+                  "9031",
+                  "3702",
+                  "559292",
+                  "4932",
+                  "9986",
+                  "9940",
+                  "9615",
+                  "7227",
+                  "7955",
+                  "6239",
+                  "9796"
+                ]
+              },
+              "service": "text",
+              "type": "terminal"
+            },
+            {
+              "parameters": {
+                "attribute": "rcsb_entry_info.nonpolymer_entity_count",
+                "operator": "greater",
+                "value": 0
+              },
+              "service": "text",
+              "type": "terminal"
+            }
+          ],
+          "type": "group"
+        },
+        "request_options": {
+          "results_content_type": [
+            "experimental"
+          ],
+          "return_all_hits": true
+        },
+        "return_type": "entry"
+      },
+      "requestSHA256": "3b240f834b66046d70647c07b6a068147a27d50b31130d6e6c6cd2c4399d483e",
+      "responseSHA256": "0f85c3c42c694af549593fb1d3c9db76c07315dd6a459fe2c1b43db3c47a1a60"
+    }
+  },
+  "searchEndpoint": "https://search.rcsb.org/rcsbsearch/v2/query"
+}

@@ -1,0 +1,3861 @@
+{
+  "cases": [
+    {
+      "apo": {
+        "accessions": [
+          "P07900"
+        ],
+        "assembly": "5J2V-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "5b9901822346fdab43e07aae04d6770f9324b776d47ac1138678915d1cb6b08e",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "5b9901822346fdab43e07aae04d6770f9324b776d47ac1138678915d1cb6b08e",
+        "entity": "5J2V_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Crystal Structure of Hsp90-alpha Apo N-domain",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "5J2V",
+        "pfam": [
+          "PF13589"
+        ],
+        "polymerLength": 208,
+        "referenceDOI": "10.1038/s41467-017-02258-w",
+        "release": "2017-10-11",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.59,
+        "revision": "2024-05-08",
+        "source": "https://www.rcsb.org/structure/5J2V"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-01",
+      "category": 1,
+      "family": [
+        "PF13589"
+      ],
+      "flags": [
+        "Prior project Pfam overlap. Development only."
+      ],
+      "holo": {
+        "accessions": [
+          "P07900"
+        ],
+        "assembly": "5J20-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "5b9901822346fdab43e07aae04d6770f9324b776d47ac1138678915d1cb6b08e",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "5b9901822346fdab43e07aae04d6770f9324b776d47ac1138678915d1cb6b08e",
+        "entity": "5J20_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "HSP90 in complex with 5-[4-(2-Fluoro-phenyl)-5-oxo-4,5-dihydro-1H-[1,2,4]triazol-3-yl]-N-furan-2-ylmethyl-2,4-dihydroxy-N-methyl-benzamide",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "301",
+            "ccd": "6FJ",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "5J20",
+        "pfam": [
+          "PF13589"
+        ],
+        "polymerLength": 208,
+        "referenceDOI": "10.1038/s41467-017-02258-w",
+        "release": "2017-12-06",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.76,
+        "revision": "2024-01-10",
+        "source": "https://www.rcsb.org/structure/5J20"
+      },
+      "priorPfamOverlap": [
+        "1YET"
+      ],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "301",
+        "ccd": "6FJ",
+        "dictionaryHeavyAtoms": 31,
+        "dictionaryType": "non-polymer",
+        "label": "B",
+        "operator": "1"
+      },
+      "rankSHA256": "4c423d758688eee9b30005953ad158555f2d386c02e2af0c88b252297e11024c",
+      "selectionBasis": "Chaperone domain with a non-nucleotide inhibitor as the reference.",
+      "siteKey": "hsp90-atp",
+      "sourceLeads": [
+        "https://doi.org/10.1038/s41467-017-02258-w"
+      ],
+      "target": "Human HSP90α N-terminal domain",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "P27144"
+        ],
+        "assembly": "2AR7-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "072ba165cce6611f98ebe1167448575c8e7ceb1b42312f3b35048e46720c3534",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "072ba165cce6611f98ebe1167448575c8e7ceb1b42312f3b35048e46720c3534",
+        "entity": "2AR7_1",
+        "entryAssemblySizes": [
+          1,
+          1,
+          4,
+          4,
+          2,
+          2,
+          2
+        ],
+        "entryTitle": "Crystal structure of human adenylate kinase 4, AK4",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "2AR7",
+        "pfam": [
+          "PF00406",
+          "PF05191"
+        ],
+        "polymerLength": 246,
+        "referenceDOI": null,
+        "release": "2005-12-06",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.15,
+        "revision": "2023-08-23",
+        "source": "https://www.rcsb.org/structure/2AR7"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-02",
+      "category": 1,
+      "family": [
+        "PF00406",
+        "PF05191"
+      ],
+      "flags": [
+        "No primary DOI in holo record. Confirm experimental source independently."
+      ],
+      "holo": {
+        "accessions": [
+          "P27144"
+        ],
+        "assembly": "2BBW-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "072ba165cce6611f98ebe1167448575c8e7ceb1b42312f3b35048e46720c3534",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "072ba165cce6611f98ebe1167448575c8e7ceb1b42312f3b35048e46720c3534",
+        "entity": "2BBW_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "Crystal structure of human adenylate kinase 4 (AK4) in complex with diguanosine pentaphosphate",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "225",
+            "ccd": "GP5",
+            "label": "C",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "2BBW",
+        "pfam": [
+          "PF00406",
+          "PF05191"
+        ],
+        "polymerLength": 246,
+        "referenceDOI": null,
+        "release": "2005-12-06",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.05,
+        "revision": "2023-08-23",
+        "source": "https://www.rcsb.org/structure/2BBW"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "225",
+        "ccd": "GP5",
+        "dictionaryHeavyAtoms": 59,
+        "dictionaryType": "non-polymer",
+        "label": "C",
+        "operator": "1"
+      },
+      "rankSHA256": "50d02af603d70045ee486c18d2dd53ef23ed787fbd44a58de590e1b4f75e3022",
+      "selectionBasis": "Spanning dinucleotide analogue. Restrict the question to binding and review alternative assembly assignments.",
+      "siteKey": "ak4-nucleotide",
+      "sourceLeads": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC2676352/"
+      ],
+      "target": "Human adenylate kinase 4",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q3T9E4"
+        ],
+        "assembly": "7VES-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "80e696ad640dd15c19b27000420d49d7ae77ce8dc78645d5cae3065c1ba83574",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "80e696ad640dd15c19b27000420d49d7ae77ce8dc78645d5cae3065c1ba83574",
+        "entity": "7VES_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Crystal Structure of nucleotide-free Irgb6",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Mus musculus"
+        ],
+        "pdb": "7VES",
+        "pfam": [
+          "PF05049"
+        ],
+        "polymerLength": 417,
+        "referenceDOI": "10.26508/lsa.202101149",
+        "release": "2021-11-03",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.0,
+        "revision": "2023-11-29",
+        "source": "https://www.rcsb.org/structure/7VES"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-03",
+      "category": 1,
+      "family": [
+        "PF05049"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "Q3T9E4"
+        ],
+        "assembly": "7VEX-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "80e696ad640dd15c19b27000420d49d7ae77ce8dc78645d5cae3065c1ba83574",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "80e696ad640dd15c19b27000420d49d7ae77ce8dc78645d5cae3065c1ba83574",
+        "entity": "7VEX_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Crystal Structure of GTP-bound Irgb6",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "501",
+            "ccd": "GTP",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Mus musculus"
+        ],
+        "pdb": "7VEX",
+        "pfam": [
+          "PF05049"
+        ],
+        "polymerLength": 417,
+        "referenceDOI": "10.26508/lsa.202101149",
+        "release": "2021-11-03",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.51,
+        "revision": "2023-11-29",
+        "source": "https://www.rcsb.org/structure/7VEX"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "501",
+        "ccd": "GTP",
+        "dictionaryHeavyAtoms": 32,
+        "dictionaryType": "non-polymer",
+        "label": "B",
+        "operator": "1"
+      },
+      "rankSHA256": "b30650f573a30ff4531acdf28b81d2a35fbd44714ebeda80c3805ba67082216c",
+      "selectionBasis": "Nucleotide-free and GTP-bound forms of a mammalian GTPase.",
+      "siteKey": "irgb6-gtp",
+      "sourceLeads": [
+        "https://doi.org/10.26508/lsa.202101149"
+      ],
+      "target": "Mouse Irgb6",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "O00571"
+        ],
+        "assembly": "5E7I-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "9e6b5899da39ae3ae0f154fd1534418545d2d2a2025097b74092a1bb3b2cf800",
+        "chains": [
+          {
+            "author": "B",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "9e6b5899da39ae3ae0f154fd1534418545d2d2a2025097b74092a1bb3b2cf800",
+        "entity": "5E7I_1",
+        "entryAssemblySizes": [
+          1,
+          1,
+          1
+        ],
+        "entryTitle": "Crystal structure of the active catalytic core of the human DEAD-box protein DDX3",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "5E7I",
+        "pfam": [
+          "PF00270",
+          "PF00271"
+        ],
+        "polymerLength": 452,
+        "referenceDOI": "10.1074/jbc.M115.700625",
+        "release": "2015-12-02",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.223,
+        "revision": "2024-03-06",
+        "source": "https://www.rcsb.org/structure/5E7I"
+      },
+      "apoFocus": {
+        "author": "B",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-04",
+      "category": 1,
+      "family": [
+        "PF00270",
+        "PF00271"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "O00571"
+        ],
+        "assembly": "5E7M-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "9e6b5899da39ae3ae0f154fd1534418545d2d2a2025097b74092a1bb3b2cf800",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "9e6b5899da39ae3ae0f154fd1534418545d2d2a2025097b74092a1bb3b2cf800",
+        "entity": "5E7M_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Crystal structure of the active catalytic core of the human DEAD-box protein DDX3 bound to AMPPNP",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "801",
+            "ccd": "ANP",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "5E7M",
+        "pfam": [
+          "PF00270",
+          "PF00271"
+        ],
+        "polymerLength": 452,
+        "referenceDOI": "10.1074/jbc.M115.700625",
+        "release": "2015-12-02",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.304,
+        "revision": "2024-03-06",
+        "source": "https://www.rcsb.org/structure/5E7M"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "801",
+        "ccd": "ANP",
+        "dictionaryHeavyAtoms": 31,
+        "dictionaryType": "non-polymer",
+        "label": "B",
+        "operator": "1"
+      },
+      "rankSHA256": "c6b83ed88a8206c571cd6532cfbb56e93560cac51d0cd5500169f96ac55891c2",
+      "selectionBasis": "Two nucleotide states of a helicase core. Check domain closure.",
+      "siteKey": "ddx3x-atp",
+      "sourceLeads": [
+        "https://doi.org/10.1074/jbc.M115.700625"
+      ],
+      "target": "Human DDX3X catalytic core",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q8L794"
+        ],
+        "assembly": "5HTR-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "5a1d9ff6a8f0d7fb87298ea535f68bf209dfab0407d3f763b22b457629b726e8",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "5a1d9ff6a8f0d7fb87298ea535f68bf209dfab0407d3f763b22b457629b726e8",
+        "entity": "5HTR_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Putative sugar kinases from Arabidopsis thaliana in apo form",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Arabidopsis thaliana"
+        ],
+        "pdb": "5HTR",
+        "pfam": [
+          "PF00370"
+        ],
+        "polymerLength": 439,
+        "referenceDOI": "10.1371/journal.pone.0156067",
+        "release": "2016-06-08",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.0,
+        "revision": "2024-03-20",
+        "source": "https://www.rcsb.org/structure/5HTR"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-05",
+      "category": 1,
+      "family": [
+        "PF00370"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "Q8L794"
+        ],
+        "assembly": "5HTX-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "5a1d9ff6a8f0d7fb87298ea535f68bf209dfab0407d3f763b22b457629b726e8",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "5a1d9ff6a8f0d7fb87298ea535f68bf209dfab0407d3f763b22b457629b726e8",
+        "entity": "5HTX_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Putative sugar kinases from Arabidopsis thaliana in complex with ADP",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "501",
+            "ccd": "ADP",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Arabidopsis thaliana"
+        ],
+        "pdb": "5HTX",
+        "pfam": [
+          "PF00370"
+        ],
+        "polymerLength": 439,
+        "referenceDOI": "10.1371/journal.pone.0156067",
+        "release": "2016-06-08",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.492,
+        "revision": "2024-03-20",
+        "source": "https://www.rcsb.org/structure/5HTX"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "501",
+        "ccd": "ADP",
+        "dictionaryHeavyAtoms": 27,
+        "dictionaryType": "non-polymer",
+        "label": "B",
+        "operator": "1"
+      },
+      "rankSHA256": "e8bdda8f0333632ccbb72f1a46b0de5d2f7bd91aea284bc7a8e81aa387495515",
+      "selectionBasis": "Sugar kinase with alternative nucleotide ligands. Do not assume sugar specificity.",
+      "siteKey": "sugar-kinase-nucleotide",
+      "sourceLeads": [
+        "https://doi.org/10.1371/journal.pone.0156067"
+      ],
+      "target": "Arabidopsis putative sugar kinase Q8L794",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q91VE3"
+        ],
+        "assembly": "5ZFH-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "3de21ffc84ee53f0219099b4976f24956c83418a1c3b40ed69606058340f8e59",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "3de21ffc84ee53f0219099b4976f24956c83418a1c3b40ed69606058340f8e59",
+        "entity": "5ZFH_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Mouse Kallikrein 7",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Mus musculus"
+        ],
+        "pdb": "5ZFH",
+        "pfam": [
+          "PF00089"
+        ],
+        "polymerLength": 224,
+        "referenceDOI": "10.1016/j.bmc.2018.05.044",
+        "release": "2018-06-27",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.93,
+        "revision": "2024-10-16",
+        "source": "https://www.rcsb.org/structure/5ZFH"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-06",
+      "category": 2,
+      "family": [
+        "PF00089"
+      ],
+      "flags": [
+        "Prior project Pfam overlap. Development only."
+      ],
+      "holo": {
+        "accessions": [
+          "Q91VE3"
+        ],
+        "assembly": "6AHS-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "3de21ffc84ee53f0219099b4976f24956c83418a1c3b40ed69606058340f8e59",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "3de21ffc84ee53f0219099b4976f24956c83418a1c3b40ed69606058340f8e59",
+        "entity": "6AHS_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Mouse Kallikrein 7 in complex with imidazolinylindole derivative",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "301",
+            "ccd": "9YO",
+            "label": "B",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "303",
+            "ccd": "CL",
+            "label": "D",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "304",
+            "ccd": "CL",
+            "label": "E",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "302",
+            "ccd": "TRS",
+            "label": "C",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Mus musculus"
+        ],
+        "pdb": "6AHS",
+        "pfam": [
+          "PF00089"
+        ],
+        "polymerLength": 224,
+        "referenceDOI": "10.1016/j.bmcl.2018.11.011",
+        "release": "2019-01-02",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.75,
+        "revision": "2024-11-20",
+        "source": "https://www.rcsb.org/structure/6AHS"
+      },
+      "priorPfamOverlap": [
+        "3PTB"
+      ],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "301",
+        "ccd": "9YO",
+        "dictionaryHeavyAtoms": 26,
+        "dictionaryType": "non-polymer",
+        "label": "B",
+        "operator": "1"
+      },
+      "rankSHA256": "12e40f940315c6709cba3fdac8387074e305738947570b0c0b9c291e8e3498e4",
+      "selectionBasis": "Two inhibitor series. Check buffer molecules and chemical linkage.",
+      "siteKey": "klk7-active",
+      "sourceLeads": [
+        "https://doi.org/10.1016/j.bmcl.2018.11.011",
+        "https://doi.org/10.1016/j.bmc.2018.05.044"
+      ],
+      "target": "Mouse kallikrein 7",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "P34096"
+        ],
+        "assembly": "1RNF-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "ad0622ce24576543e994baf2ef9fb8980fb385f8c64dea0e95f0eb3bcf59f2d1",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "ad0622ce24576543e994baf2ef9fb8980fb385f8c64dea0e95f0eb3bcf59f2d1",
+        "entity": "1RNF_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "X-RAY CRYSTAL STRUCTURE OF UNLIGANDED HUMAN RIBONUCLEASE 4",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "1RNF",
+        "pfam": [
+          "PF00074"
+        ],
+        "polymerLength": 120,
+        "referenceDOI": "10.1006/jmbi.1998.2288",
+        "release": "1999-10-29",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.1,
+        "revision": "2024-11-06",
+        "source": "https://www.rcsb.org/structure/1RNF"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-07",
+      "category": 2,
+      "family": [
+        "PF00074"
+      ],
+      "flags": [
+        "Prior project Pfam overlap. Development only."
+      ],
+      "holo": {
+        "accessions": [
+          "P34096"
+        ],
+        "assembly": "2RNF-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "ad0622ce24576543e994baf2ef9fb8980fb385f8c64dea0e95f0eb3bcf59f2d1",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "ad0622ce24576543e994baf2ef9fb8980fb385f8c64dea0e95f0eb3bcf59f2d1",
+        "entity": "2RNF_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "X-RAY CRYSTAL STRUCTURE OF HUMAN RIBONUCLEASE 4 IN COMPLEX WITH D(UP)",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "301",
+            "ccd": "UM3",
+            "label": "C",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "2RNF",
+        "pfam": [
+          "PF00074"
+        ],
+        "polymerLength": 120,
+        "referenceDOI": "10.1006/jmbi.1998.2288",
+        "release": "1999-11-10",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.4,
+        "revision": "2024-11-20",
+        "source": "https://www.rcsb.org/structure/2RNF"
+      },
+      "priorPfamOverlap": [
+        "1H1H",
+        "1QMT"
+      ],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "301",
+        "ccd": "UM3",
+        "dictionaryHeavyAtoms": 20,
+        "dictionaryType": "non-polymer",
+        "label": "C",
+        "operator": "1"
+      },
+      "rankSHA256": "1f123530cdb8c03284f3fa9aeadc36d0ac4be7f719bdd211b89f3384a670148c",
+      "selectionBasis": "Unliganded and nucleotide-bound RNase. Shares a family with pancreatic RNase.",
+      "siteKey": "rnase4-uridine",
+      "sourceLeads": [
+        "https://doi.org/10.1006/jmbi.1998.2288"
+      ],
+      "target": "Human RNase 4",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q9Y3R4"
+        ],
+        "assembly": "1SNT-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "ac873833818f7ef113d9889a6b1ea1058fb525e6145085661095492aa82f3144",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "ac873833818f7ef113d9889a6b1ea1058fb525e6145085661095492aa82f3144",
+        "entity": "1SNT_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Structure of the human cytosolic sialidase Neu2",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "1SNT",
+        "pfam": [
+          "PF13088"
+        ],
+        "polymerLength": 382,
+        "referenceDOI": "10.1074/jbc.M411506200",
+        "release": "2004-11-02",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.75,
+        "revision": "2024-11-20",
+        "source": "https://www.rcsb.org/structure/1SNT"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-08",
+      "category": 2,
+      "family": [
+        "PF13088"
+      ],
+      "flags": [
+        "No primary DOI in holo record. Confirm experimental source independently."
+      ],
+      "holo": {
+        "accessions": [
+          "Q9Y3R4"
+        ],
+        "assembly": "2F12-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "ac873833818f7ef113d9889a6b1ea1058fb525e6145085661095492aa82f3144",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "ac873833818f7ef113d9889a6b1ea1058fb525e6145085661095492aa82f3144",
+        "entity": "2F12_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Crystal Structure of the Human Sialidase Neu2 in Complex with 3- hydroxypropyl ether mimetic Inhibitor",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "1001",
+            "ccd": "HTM",
+            "label": "C",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "1002",
+            "ccd": "PO4",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "2F12",
+        "pfam": [
+          "PF13088"
+        ],
+        "polymerLength": 382,
+        "referenceDOI": null,
+        "release": "2006-11-21",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.27,
+        "revision": "2025-06-04",
+        "source": "https://www.rcsb.org/structure/2F12"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "1001",
+        "ccd": "HTM",
+        "dictionaryHeavyAtoms": 19,
+        "dictionaryType": "L-saccharide",
+        "label": "C",
+        "operator": "1"
+      },
+      "rankSHA256": "538456fa3f1306b1d3b95a4cbd2e01b2a154d17643dd834b3ace16373b3df1c2",
+      "selectionBasis": "Sugar-mimetic inhibitors. Confirm stereochemistry and phosphate position later.",
+      "siteKey": "neu2-catalytic",
+      "sourceLeads": [
+        "https://pubmed.ncbi.nlm.nih.gov/15501818/",
+        "https://doi.org/10.1074/jbc.M411506200"
+      ],
+      "target": "Human NEU2",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "P36639"
+        ],
+        "assembly": "6JVF-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "13e46f3bda9c34b9432ccbb79f65335eec4d7d753e97179ae8f100183fb747e4",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "13e46f3bda9c34b9432ccbb79f65335eec4d7d753e97179ae8f100183fb747e4",
+        "entity": "6JVF_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "Crystal structure of human apo MTH1",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "6JVF",
+        "pfam": [
+          "PF00293"
+        ],
+        "polymerLength": 156,
+        "referenceDOI": "10.1016/j.bioorg.2021.104813",
+        "release": "2020-10-28",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.73,
+        "revision": "2024-03-27",
+        "source": "https://www.rcsb.org/structure/6JVF"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-09",
+      "category": 2,
+      "family": [
+        "PF00293"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "P36639"
+        ],
+        "assembly": "3ZR0-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "13e46f3bda9c34b9432ccbb79f65335eec4d7d753e97179ae8f100183fb747e4",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "13e46f3bda9c34b9432ccbb79f65335eec4d7d753e97179ae8f100183fb747e4",
+        "entity": "3ZR0_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "Crystal structure of human MTH1 in complex with 8-oxo-dGMP",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "1157",
+            "ccd": "8OG",
+            "label": "C",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "1158",
+            "ccd": "SO4",
+            "label": "D",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "1159",
+            "ccd": "SO4",
+            "label": "E",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "3ZR0",
+        "pfam": [
+          "PF00293"
+        ],
+        "polymerLength": 156,
+        "referenceDOI": "10.1016/J.FEBSLET.2011.07.017",
+        "release": "2011-07-27",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.8,
+        "revision": "2023-12-20",
+        "source": "https://www.rcsb.org/structure/3ZR0"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "1157",
+        "ccd": "8OG",
+        "dictionaryHeavyAtoms": 24,
+        "dictionaryType": "DNA linking",
+        "label": "C",
+        "operator": "1"
+      },
+      "rankSHA256": "573072db31a9f51763b8f49bfd323ee1ecf70888c382c6cc99bfbef14dfef744",
+      "selectionBasis": "Nucleotide hydrolase with a product reference. Check sulfate separately.",
+      "siteKey": "mth1-substrate",
+      "sourceLeads": [
+        "https://doi.org/10.1016/J.FEBSLET.2011.07.017",
+        "https://doi.org/10.1016/j.bioorg.2021.104813"
+      ],
+      "target": "Human MTH1",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q9BZP6"
+        ],
+        "assembly": "3FXY-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "22568105d939a33a857c830e1ee14cf82b7cde6228dc0edb75519313e16837f9",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "22568105d939a33a857c830e1ee14cf82b7cde6228dc0edb75519313e16837f9",
+        "entity": "3FXY_1",
+        "entryAssemblySizes": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "entryTitle": "Acidic Mammalian Chinase, Catalytic Domain",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "3FXY",
+        "pfam": [
+          "PF00704"
+        ],
+        "polymerLength": 395,
+        "referenceDOI": "10.1002/pro.63",
+        "release": "2009-03-10",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.0,
+        "revision": "2024-10-16",
+        "source": "https://www.rcsb.org/structure/3FXY"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-10",
+      "category": 2,
+      "family": [
+        "PF00704"
+      ],
+      "flags": [
+        "No primary DOI in holo record. Confirm experimental source independently."
+      ],
+      "holo": {
+        "accessions": [
+          "Q9BZP6"
+        ],
+        "assembly": "3RM9-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "22568105d939a33a857c830e1ee14cf82b7cde6228dc0edb75519313e16837f9",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "22568105d939a33a857c830e1ee14cf82b7cde6228dc0edb75519313e16837f9",
+        "entity": "3RM9_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "AMCase in complex with Compound 3",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "1",
+            "ccd": "613",
+            "label": "C",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "3RM9",
+        "pfam": [
+          "PF00704"
+        ],
+        "polymerLength": 395,
+        "referenceDOI": null,
+        "release": "2011-08-24",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.1,
+        "revision": "2024-11-20",
+        "source": "https://www.rcsb.org/structure/3RM9"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "1",
+        "ccd": "613",
+        "dictionaryHeavyAtoms": 16,
+        "dictionaryType": "non-polymer",
+        "label": "C",
+        "operator": "1"
+      },
+      "rankSHA256": "664a2b883384541b68369d8c9344ad16006eaa0f1574d77e67491d2475549d78",
+      "selectionBasis": "Small-molecule inhibitor series in a glycosidase domain. Confirm actual contact site later.",
+      "siteKey": "amcase-cleft",
+      "sourceLeads": [
+        "https://pubmed.ncbi.nlm.nih.gov/19241384/",
+        "https://doi.org/10.1002/pro.63"
+      ],
+      "target": "Human acidic mammalian chitinase",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "P26446"
+        ],
+        "assembly": "2PAW-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "a689110ac48f40bd4ecfab7ef515c7e332edf2943f1e83f4ad222b9a1fba4384",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "a689110ac48f40bd4ecfab7ef515c7e332edf2943f1e83f4ad222b9a1fba4384",
+        "entity": "2PAW_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "THE CATALYTIC FRAGMENT OF POLY(ADP-RIBOSE) POLYMERASE",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Gallus gallus"
+        ],
+        "pdb": "2PAW",
+        "pfam": [
+          "PF00644",
+          "PF02877"
+        ],
+        "polymerLength": 361,
+        "referenceDOI": "10.1021/bi972383s",
+        "release": "1998-05-27",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.3,
+        "revision": "2024-02-21",
+        "source": "https://www.rcsb.org/structure/2PAW"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-11",
+      "category": 3,
+      "family": [
+        "PF00644",
+        "PF02877"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "P26446"
+        ],
+        "assembly": "1PAX-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "a689110ac48f40bd4ecfab7ef515c7e332edf2943f1e83f4ad222b9a1fba4384",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "a689110ac48f40bd4ecfab7ef515c7e332edf2943f1e83f4ad222b9a1fba4384",
+        "entity": "1PAX_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "THE CATALYTIC FRAGMENT OF POLY(ADP-RIBOSE) POLYMERASE COMPLEXED WITH 3,4-DIHYDRO-5-METHYL-ISOQUINOLINONE",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "200",
+            "ccd": "DHQ",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Gallus gallus"
+        ],
+        "pdb": "1PAX",
+        "pfam": [
+          "PF00644",
+          "PF02877"
+        ],
+        "polymerLength": 361,
+        "referenceDOI": "10.1073/pnas.93.15.7481",
+        "release": "1997-05-15",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.4,
+        "revision": "2024-02-14",
+        "source": "https://www.rcsb.org/structure/1PAX"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "200",
+        "ccd": "DHQ",
+        "dictionaryHeavyAtoms": 12,
+        "dictionaryType": "non-polymer",
+        "label": "B",
+        "operator": "1"
+      },
+      "rankSHA256": "1ead5d428151b3fde6a9a8f41cfbac7735e2fae0dc4b1d27d540614a9e86b64f",
+      "selectionBasis": "Compare an analogue and smaller competitors at the donor site. Confirm bound extent later.",
+      "siteKey": "parp-donor",
+      "sourceLeads": [
+        "https://doi.org/10.1073/pnas.93.15.7481",
+        "https://doi.org/10.1021/bi972383s"
+      ],
+      "target": "Chicken PARP catalytic fragment",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q9W469"
+        ],
+        "assembly": "7CIU-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "80996c2d48b7f841dab048ac6436d7939ffbf0ae2b2b62761d9822aedab227af",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "80996c2d48b7f841dab048ac6436d7939ffbf0ae2b2b62761d9822aedab227af",
+        "entity": "7CIU_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "Crystal Structure of Agmatine N-Acetyltransferase mutant S171A apo form",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Drosophila melanogaster"
+        ],
+        "pdb": "7CIU",
+        "pfam": [
+          "PF00583"
+        ],
+        "polymerLength": 216,
+        "referenceDOI": null,
+        "release": "2021-07-21",
+        "reportedMutations": "S171A",
+        "resolutionAngstrom": 1.825,
+        "revision": "2023-11-29",
+        "source": "https://www.rcsb.org/structure/7CIU"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-12",
+      "category": 3,
+      "family": [
+        "PF00583"
+      ],
+      "flags": [
+        "No primary DOI in holo record. Confirm experimental source independently."
+      ],
+      "holo": {
+        "accessions": [
+          "Q9W469"
+        ],
+        "assembly": "7CIV-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "80996c2d48b7f841dab048ac6436d7939ffbf0ae2b2b62761d9822aedab227af",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "80996c2d48b7f841dab048ac6436d7939ffbf0ae2b2b62761d9822aedab227af",
+        "entity": "7CIV_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Crystal Structure of Agmatine N-Acetyltransferase mutant S171A in complex with Ac-CoA",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "301",
+            "ccd": "ACO",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Drosophila melanogaster"
+        ],
+        "pdb": "7CIV",
+        "pfam": [
+          "PF00583"
+        ],
+        "polymerLength": 216,
+        "referenceDOI": null,
+        "release": "2021-08-18",
+        "reportedMutations": "S171A",
+        "resolutionAngstrom": 1.848,
+        "revision": "2023-11-29",
+        "source": "https://www.rcsb.org/structure/7CIV"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "301",
+        "ccd": "ACO",
+        "dictionaryHeavyAtoms": 51,
+        "dictionaryType": "non-polymer",
+        "label": "B",
+        "operator": "1"
+      },
+      "rankSHA256": "2d313b8a28328e4a9f9f34dbc6cd4d92746d345ac0c2d0834efcdf2ddf46e2bd",
+      "selectionBasis": "Single donor as reference in matched S171A constructs. Check flexible ligand extent.",
+      "siteKey": "agmn-donor",
+      "sourceLeads": [
+        "https://pubmed.ncbi.nlm.nih.gov/29044148/"
+      ],
+      "target": "Fruit fly agmatine N-acetyltransferase S171A",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "O81770"
+        ],
+        "assembly": "4WYI-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "916fce532d1b900ae1d0097464fbd45f8de83690c669afc949e75deb137e505e",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "916fce532d1b900ae1d0097464fbd45f8de83690c669afc949e75deb137e505e",
+        "entity": "4WYI_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "The crystal structure of Arabidopsis thaliana galactolipid synthase, MGD1 (apo-form)",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Arabidopsis thaliana"
+        ],
+        "pdb": "4WYI",
+        "pfam": [
+          "PF04101",
+          "PF06925"
+        ],
+        "polymerLength": 408,
+        "referenceDOI": "10.1111/tpj.13129",
+        "release": "2016-02-17",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.5,
+        "revision": "2024-05-08",
+        "source": "https://www.rcsb.org/structure/4WYI"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-13",
+      "category": 3,
+      "family": [
+        "PF04101",
+        "PF06925"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "O81770"
+        ],
+        "assembly": "4X1T-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "916fce532d1b900ae1d0097464fbd45f8de83690c669afc949e75deb137e505e",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "916fce532d1b900ae1d0097464fbd45f8de83690c669afc949e75deb137e505e",
+        "entity": "4X1T_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "The crystal structure of Arabidopsis thaliana galactolipid synthase MGD1 in complex with UDP",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "602",
+            "ccd": "EDO",
+            "label": "C",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "603",
+            "ccd": "EDO",
+            "label": "D",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "604",
+            "ccd": "EDO",
+            "label": "E",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "605",
+            "ccd": "EDO",
+            "label": "F",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "606",
+            "ccd": "EDO",
+            "label": "G",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "607",
+            "ccd": "EDO",
+            "label": "H",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "608",
+            "ccd": "EDO",
+            "label": "I",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "609",
+            "ccd": "EDO",
+            "label": "J",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "610",
+            "ccd": "EDO",
+            "label": "K",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "601",
+            "ccd": "UDP",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Arabidopsis thaliana"
+        ],
+        "pdb": "4X1T",
+        "pfam": [
+          "PF04101",
+          "PF06925"
+        ],
+        "polymerLength": 408,
+        "referenceDOI": "10.1111/tpj.13129",
+        "release": "2016-02-10",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.25,
+        "revision": "2024-01-10",
+        "source": "https://www.rcsb.org/structure/4X1T"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "601",
+        "ccd": "UDP",
+        "dictionaryHeavyAtoms": 25,
+        "dictionaryType": "RNA linking",
+        "label": "B",
+        "operator": "1"
+      },
+      "rankSHA256": "393780e02538056e8e4f6954b31dc868f08b126526dca0bcef863438baa7e45a",
+      "selectionBasis": "Transferase with a nucleotide product marking the donor region.",
+      "siteKey": "mgd1-donor",
+      "sourceLeads": [
+        "https://doi.org/10.1111/tpj.13129"
+      ],
+      "target": "Arabidopsis MGD1",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "P20974"
+        ],
+        "assembly": "1GY0-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "6380015cbfce4e382160325239f0d3c653658c3100fcff9260a3e212fee9ea41",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "6380015cbfce4e382160325239f0d3c653658c3100fcff9260a3e212fee9ea41",
+        "entity": "1GY0_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "crystal structure of the eucaryotic mono-ADP-ribosyltransferase ART2.2; CRYSTAL FORM C (P3121)",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Rattus norvegicus"
+        ],
+        "pdb": "1GY0",
+        "pfam": [
+          "PF01129"
+        ],
+        "polymerLength": 226,
+        "referenceDOI": "10.1016/S0022-2836(02)00818-5",
+        "release": "2002-09-26",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.08,
+        "revision": "2024-10-23",
+        "source": "https://www.rcsb.org/structure/1GY0"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-14",
+      "category": 3,
+      "family": [
+        "PF01129"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "P20974"
+        ],
+        "assembly": "1OG1-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "6380015cbfce4e382160325239f0d3c653658c3100fcff9260a3e212fee9ea41",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "6380015cbfce4e382160325239f0d3c653658c3100fcff9260a3e212fee9ea41",
+        "entity": "1OG1_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "CRYSTAL STRUCTURE OF THE EUCARYOTIC MONO-ADP-RIBOSYLTRANSFERASE ART2.2 IN COMPLEX WITH TAD",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "1227",
+            "ccd": "TAD",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Rattus norvegicus"
+        ],
+        "pdb": "1OG1",
+        "pfam": [
+          "PF01129"
+        ],
+        "polymerLength": 226,
+        "referenceDOI": "10.1021/BI034625W",
+        "release": "2003-08-28",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.0,
+        "revision": "2024-10-16",
+        "source": "https://www.rcsb.org/structure/1OG1"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "1227",
+        "ccd": "TAD",
+        "dictionaryHeavyAtoms": 43,
+        "dictionaryType": "non-polymer",
+        "label": "B",
+        "operator": "1"
+      },
+      "rankSHA256": "8d8187f0af6f932e8b5eb8a699889f44b491ffd7abb8063033211df72545d183",
+      "selectionBasis": "Donor analogue in a transferase. Exclude buffer-only and other crystal forms without the intended analogue.",
+      "siteKey": "art2-donor",
+      "sourceLeads": [
+        "https://doi.org/10.1021/BI034625W",
+        "https://doi.org/10.1016/S0022-2836(02)00818-5"
+      ],
+      "target": "Rat ART2.2",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q96C23"
+        ],
+        "assembly": "1SNZ-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "a7092b32e9a336f910d7e3543a0e05328439f2fefcaef76dd1e91e3c47d771be",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "a7092b32e9a336f910d7e3543a0e05328439f2fefcaef76dd1e91e3c47d771be",
+        "entity": "1SNZ_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "Crystal structure of apo human galactose mutarotase",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "1SNZ",
+        "pfam": [
+          "PF01263"
+        ],
+        "polymerLength": 344,
+        "referenceDOI": "10.1074/jbc.M402347200",
+        "release": "2004-03-30",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.2,
+        "revision": "2023-08-23",
+        "source": "https://www.rcsb.org/structure/1SNZ"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-15",
+      "category": 3,
+      "family": [
+        "PF01263"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "Q96C23"
+        ],
+        "assembly": "1SO0-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "a7092b32e9a336f910d7e3543a0e05328439f2fefcaef76dd1e91e3c47d771be",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "a7092b32e9a336f910d7e3543a0e05328439f2fefcaef76dd1e91e3c47d771be",
+        "entity": "1SO0_1",
+        "entryAssemblySizes": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "entryTitle": "Crystal structure of human galactose mutarotase complexed with galactose",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "500",
+            "ccd": "GAL",
+            "label": "E",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "1SO0",
+        "pfam": [
+          "PF01263"
+        ],
+        "polymerLength": 344,
+        "referenceDOI": "10.1074/jbc.M402347200",
+        "release": "2004-03-30",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.3,
+        "revision": "2023-08-23",
+        "source": "https://www.rcsb.org/structure/1SO0"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "500",
+        "ccd": "GAL",
+        "dictionaryHeavyAtoms": 12,
+        "dictionaryType": "D-saccharide, beta linking",
+        "label": "E",
+        "operator": "1"
+      },
+      "rankSHA256": "dbe707cbdb0cb553d55e9a485ce4298e9a745dd840354e980123a05eb4f9c002",
+      "selectionBasis": "Simple sugar isomerization site. Check sugar state.",
+      "siteKey": "galm-sugar",
+      "sourceLeads": [
+        "https://doi.org/10.1074/jbc.M402347200"
+      ],
+      "target": "Human galactose mutarotase",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q96CS7"
+        ],
+        "assembly": "3VIA-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "cce81d735aab7e4bbac47da361511a3fdff6689d82e40b1a5231eedc3c4d2a9a",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "cce81d735aab7e4bbac47da361511a3fdff6689d82e40b1a5231eedc3c4d2a9a",
+        "entity": "3VIA_1",
+        "entryAssemblySizes": [
+          1,
+          1,
+          2
+        ],
+        "entryTitle": "Crystal structure of the PH domain of Evectin-2 from human",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "3VIA",
+        "pfam": [
+          "PF00169"
+        ],
+        "polymerLength": 112,
+        "referenceDOI": "10.1107/S0907444911051626",
+        "release": "2012-01-25",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.75,
+        "revision": "2024-03-20",
+        "source": "https://www.rcsb.org/structure/3VIA"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-16",
+      "category": 4,
+      "family": [
+        "PF00169"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "Q96CS7"
+        ],
+        "assembly": "3AJ4-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "cce81d735aab7e4bbac47da361511a3fdff6689d82e40b1a5231eedc3c4d2a9a",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "cce81d735aab7e4bbac47da361511a3fdff6689d82e40b1a5231eedc3c4d2a9a",
+        "entity": "3AJ4_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "Crystal structure of the PH domain of Evectin-2 from human complexed with O-phospho-L-serine",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "112",
+            "ccd": "EDO",
+            "label": "D",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "111",
+            "ccd": "SEP",
+            "label": "C",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "3AJ4",
+        "pfam": [
+          "PF00169"
+        ],
+        "polymerLength": 112,
+        "referenceDOI": "10.1073/pnas.1109101108",
+        "release": "2011-05-25",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.0,
+        "revision": "2023-11-01",
+        "source": "https://www.rcsb.org/structure/3AJ4"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "111",
+        "ccd": "SEP",
+        "dictionaryHeavyAtoms": 11,
+        "dictionaryType": "L-peptide linking",
+        "label": "C",
+        "operator": "1"
+      },
+      "rankSHA256": "20ccd56dd023d29f5273ed052e961ec28a73b358289eaa0f7e7ba06b30280022",
+      "selectionBasis": "Free headgroup analogue. Verify free status of the peptide-linking CCD entry.",
+      "siteKey": "evectin-headgroup",
+      "sourceLeads": [
+        "https://doi.org/10.1073/pnas.1109101108",
+        "https://doi.org/10.1107/S0907444911051626"
+      ],
+      "target": "Human evectin-2 PH domain",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q9SZU7"
+        ],
+        "assembly": "4JYP-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "b40624111a87307410038f69d42549431069b5237db73fd5134cee9cdfd84a64",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "b40624111a87307410038f69d42549431069b5237db73fd5134cee9cdfd84a64",
+        "entity": "4JYP_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "crystal Structure of KAI2 Apo form",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Arabidopsis thaliana"
+        ],
+        "pdb": "4JYP",
+        "pfam": [
+          "PF12697"
+        ],
+        "polymerLength": 270,
+        "referenceDOI": "10.1073/pnas.1306265110",
+        "release": "2013-05-08",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.3,
+        "revision": "2024-02-28",
+        "source": "https://www.rcsb.org/structure/4JYP"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-17",
+      "category": 4,
+      "family": [
+        "PF12697"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "Q9SZU7"
+        ],
+        "assembly": "4JYM-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "b40624111a87307410038f69d42549431069b5237db73fd5134cee9cdfd84a64",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "b40624111a87307410038f69d42549431069b5237db73fd5134cee9cdfd84a64",
+        "entity": "4JYM_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "crystal Structure of KAI2 in complex with 3-methyl-2H-furo[2,3-c]pyran-2-one",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "301",
+            "ccd": "KKN",
+            "label": "C",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Arabidopsis thaliana"
+        ],
+        "pdb": "4JYM",
+        "pfam": [
+          "PF12697"
+        ],
+        "polymerLength": 270,
+        "referenceDOI": "10.1073/pnas.1306265110",
+        "release": "2013-05-08",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.35,
+        "revision": "2023-09-20",
+        "source": "https://www.rcsb.org/structure/4JYM"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "301",
+        "ccd": "KKN",
+        "dictionaryHeavyAtoms": 11,
+        "dictionaryType": "non-polymer",
+        "label": "C",
+        "operator": "1"
+      },
+      "rankSHA256": "88b33a37e1d9f74d377bcc9f62a582379e613bf043cd9c71d1378617aaf80848",
+      "selectionBasis": "Receptor question on a hydrolase fold. Confirm binding mode and linkage before scoring.",
+      "siteKey": "kai2-karrikin",
+      "sourceLeads": [
+        "https://doi.org/10.1073/pnas.1306265110"
+      ],
+      "target": "Arabidopsis KAI2",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "P20138"
+        ],
+        "assembly": "6D48-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "9431a735adcb0f49c55d99d1ec928b607e2a0e65f7b993178b6ea3644e2ceb44",
+        "chains": [
+          {
+            "author": "E",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "9431a735adcb0f49c55d99d1ec928b607e2a0e65f7b993178b6ea3644e2ceb44",
+        "entity": "6D48_1",
+        "entryAssemblySizes": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "entryTitle": "Cell Surface Receptor",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "6D48",
+        "pfam": [
+          "PF07686"
+        ],
+        "polymerLength": 127,
+        "referenceDOI": "10.1016/j.isci.2019.07.023",
+        "release": "2019-04-17",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.776,
+        "revision": "2024-10-30",
+        "source": "https://www.rcsb.org/structure/6D48"
+      },
+      "apoFocus": {
+        "author": "E",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-18",
+      "category": 4,
+      "family": [
+        "PF07686"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "P20138"
+        ],
+        "assembly": "6D4A-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "9431a735adcb0f49c55d99d1ec928b607e2a0e65f7b993178b6ea3644e2ceb44",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "9431a735adcb0f49c55d99d1ec928b607e2a0e65f7b993178b6ea3644e2ceb44",
+        "entity": "6D4A_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "Cell Surface Receptor with Bound Ligand at 1.75-A Resolution",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "203",
+            "ccd": "FVP",
+            "label": "E",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "201",
+            "ccd": "GOL",
+            "label": "C",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "202",
+            "ccd": "GOL",
+            "label": "D",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "6D4A",
+        "pfam": [
+          "PF07686"
+        ],
+        "polymerLength": 127,
+        "referenceDOI": "10.1016/j.isci.2019.07.023",
+        "release": "2019-04-17",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.751,
+        "revision": "2024-10-23",
+        "source": "https://www.rcsb.org/structure/6D4A"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "203",
+        "ccd": "FVP",
+        "dictionaryHeavyAtoms": 68,
+        "dictionaryType": "non-polymer",
+        "label": "E",
+        "operator": "1"
+      },
+      "rankSHA256": "8bc70e18ef48dfdfb9254c0af9de804dfd398cd11fd36d3652754702b7427676",
+      "selectionBasis": "Large glycomimetic. Keep possible fixed-box limits in the denominator.",
+      "siteKey": "cd33-sialic",
+      "sourceLeads": [
+        "https://doi.org/10.1016/j.isci.2019.07.023"
+      ],
+      "target": "Human CD33",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q99418"
+        ],
+        "assembly": "4JMI-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "cbb13f93b040f6adddab4b0356ceea116a359c57d30b0ae5f048f85e21b0ed36",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "cbb13f93b040f6adddab4b0356ceea116a359c57d30b0ae5f048f85e21b0ed36",
+        "entity": "4JMI_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Sec7 domain of ARNO, an exchange factor, at 1.5 Angstrom resolution",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "4JMI",
+        "pfam": [
+          "PF01369"
+        ],
+        "polymerLength": 200,
+        "referenceDOI": "10.1021/jm4009357",
+        "release": "2013-10-23",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.5,
+        "revision": "2023-11-08",
+        "source": "https://www.rcsb.org/structure/4JMI"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-19",
+      "category": 4,
+      "family": [
+        "PF01369"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "Q99418"
+        ],
+        "assembly": "4JMO-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "cbb13f93b040f6adddab4b0356ceea116a359c57d30b0ae5f048f85e21b0ed36",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "cbb13f93b040f6adddab4b0356ceea116a359c57d30b0ae5f048f85e21b0ed36",
+        "entity": "4JMO_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Complexe of ARNO Sec7 domain with the protein-protein interaction inhibitor N-(4-hydroxy-2,6-dimethylphenyl)-4-methoxybenzenesulfonamide",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "301",
+            "ccd": "JAF",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "4JMO",
+        "pfam": [
+          "PF01369"
+        ],
+        "polymerLength": 200,
+        "referenceDOI": "10.1021/jm4009357",
+        "release": "2013-10-23",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.8,
+        "revision": "2024-11-20",
+        "source": "https://www.rcsb.org/structure/4JMO"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "301",
+        "ccd": "JAF",
+        "dictionaryHeavyAtoms": 21,
+        "dictionaryType": "non-polymer",
+        "label": "B",
+        "operator": "1"
+      },
+      "rankSHA256": "b6352b7a8a373a93add4416c074798eabc26d2c6b7be9a00b68f4597053843f6",
+      "selectionBasis": "Regulatory exchange factor. Confirm fragment location relative to its physiological interaction surface.",
+      "siteKey": "arno-interface",
+      "sourceLeads": [
+        "https://doi.org/10.1021/jm4009357"
+      ],
+      "target": "Human cytohesin-2 Sec7 domain",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q9W138"
+        ],
+        "assembly": "8GMZ-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "f8afef89a97828f44b056afb798f685a22b5818b34b241a039f7a47a3e479e60",
+        "chains": [
+          {
+            "author": "D",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "f8afef89a97828f44b056afb798f685a22b5818b34b241a039f7a47a3e479e60",
+        "entity": "8GMZ_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Structure of methyltransferase",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Drosophila melanogaster"
+        ],
+        "pdb": "8GMZ",
+        "pfam": [
+          "PF11968"
+        ],
+        "polymerLength": 236,
+        "referenceDOI": null,
+        "release": "2023-08-30",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.88,
+        "revision": "2026-03-04",
+        "source": "https://www.rcsb.org/structure/8GMZ"
+      },
+      "apoFocus": {
+        "author": "D",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-20",
+      "category": 4,
+      "family": [
+        "PF11968"
+      ],
+      "flags": [
+        "No primary DOI in holo record. Confirm experimental source independently."
+      ],
+      "holo": {
+        "accessions": [
+          "Q9W138"
+        ],
+        "assembly": "7YRJ-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "f8afef89a97828f44b056afb798f685a22b5818b34b241a039f7a47a3e479e60",
+        "chains": [
+          {
+            "author": "B",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "f8afef89a97828f44b056afb798f685a22b5818b34b241a039f7a47a3e479e60",
+        "entity": "7YRJ_1",
+        "entryAssemblySizes": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "entryTitle": "S-adenosylmethionine sensor upstream of mTORC1",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "B",
+            "authorNumber": "401",
+            "ccd": "SFG",
+            "label": "E",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Drosophila melanogaster"
+        ],
+        "pdb": "7YRJ",
+        "pfam": [
+          "PF11968"
+        ],
+        "polymerLength": 236,
+        "referenceDOI": null,
+        "release": "2023-08-16",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.35,
+        "revision": "2026-03-04",
+        "source": "https://www.rcsb.org/structure/7YRJ"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "B",
+        "authorNumber": "401",
+        "ccd": "SFG",
+        "dictionaryHeavyAtoms": 27,
+        "dictionaryType": "non-polymer",
+        "label": "E",
+        "operator": "1"
+      },
+      "rankSHA256": "dc412dc722662e7c721c0c75d64593fed1da3c3739ad623785b2bc070b2f89e7",
+      "selectionBasis": "Sensor with an analogue. The apo entry title alone is nonspecific.",
+      "siteKey": "samtor-sensor",
+      "sourceLeads": [
+        "https://pubmed.ncbi.nlm.nih.gov/35776786/"
+      ],
+      "target": "Fruit fly SAMTOR",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "O80992"
+        ],
+        "assembly": "3KL1-1",
+        "assemblySize": 2,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "7d003d4329ca260a410cf57a4a8259e864294c41b8179adc565f3265a84632eb",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          },
+          {
+            "author": "B",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "7d003d4329ca260a410cf57a4a8259e864294c41b8179adc565f3265a84632eb",
+        "entity": "3KL1_1",
+        "entryAssemblySizes": [
+          2
+        ],
+        "entryTitle": "Crystal structure of abscisic acid receptor PYL2 at 1.55 A",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Arabidopsis thaliana"
+        ],
+        "pdb": "3KL1",
+        "pfam": [
+          "PF10604"
+        ],
+        "polymerLength": 190,
+        "referenceDOI": "10.1016/j.str.2012.02.019",
+        "release": "2010-11-10",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.55,
+        "revision": "2024-03-20",
+        "source": "https://www.rcsb.org/structure/3KL1"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-21",
+      "category": 5,
+      "family": [
+        "PF10604"
+      ],
+      "flags": [
+        "Verify copy mapping and all assembly partners. Symmetry equivalence unassigned."
+      ],
+      "holo": {
+        "accessions": [
+          "O80992"
+        ],
+        "assembly": "3NR4-1",
+        "assemblySize": 2,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "7d003d4329ca260a410cf57a4a8259e864294c41b8179adc565f3265a84632eb",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          },
+          {
+            "author": "B",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "7d003d4329ca260a410cf57a4a8259e864294c41b8179adc565f3265a84632eb",
+        "entity": "3NR4_1",
+        "entryAssemblySizes": [
+          2,
+          2
+        ],
+        "entryTitle": "Pyrabactin-bound PYL2",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "191",
+            "ccd": "PYV",
+            "label": "D",
+            "operators": "1"
+          },
+          {
+            "author": "B",
+            "authorNumber": "191",
+            "ccd": "PYV",
+            "label": "E",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Arabidopsis thaliana"
+        ],
+        "pdb": "3NR4",
+        "pfam": [
+          "PF10604"
+        ],
+        "polymerLength": 190,
+        "referenceDOI": "10.1074/jbc.M110.160192",
+        "release": "2010-07-14",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.006,
+        "revision": "2023-11-01",
+        "source": "https://www.rcsb.org/structure/3NR4"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "191",
+        "ccd": "PYV",
+        "dictionaryHeavyAtoms": 22,
+        "dictionaryType": "non-polymer",
+        "label": "D",
+        "operator": "1"
+      },
+      "rankSHA256": "0c209eff7ee6938ead2b78d6e6d78bb158ac5c0717afc47e8e112c08f83a5195",
+      "selectionBasis": "Two receptor copies and an alternative ligand. Check copy correspondence.",
+      "siteKey": "pyl2-aba",
+      "sourceLeads": [
+        "https://doi.org/10.1074/jbc.M110.160192",
+        "https://doi.org/10.1016/j.str.2012.02.019"
+      ],
+      "target": "Arabidopsis PYL2",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "P03962"
+        ],
+        "assembly": "1DQW-1",
+        "assemblySize": 2,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "ce69b379b84b801d8668b6a72d5822a422435fcc5721f5bc97bd737665fa0b0c",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          },
+          {
+            "author": "B",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "ce69b379b84b801d8668b6a72d5822a422435fcc5721f5bc97bd737665fa0b0c",
+        "entity": "1DQW_1",
+        "entryAssemblySizes": [
+          2,
+          2
+        ],
+        "entryTitle": "CRYSTAL STRUCTURE OF OROTIDINE 5'-PHOSPHATE DECARBOXYLASE",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Saccharomyces cerevisiae"
+        ],
+        "pdb": "1DQW",
+        "pfam": [
+          "PF00215"
+        ],
+        "polymerLength": 267,
+        "referenceDOI": "10.1073/pnas.030409797",
+        "release": "2000-03-20",
+        "reportedMutations": "S2H, N267D",
+        "resolutionAngstrom": 2.1,
+        "revision": "2024-02-07",
+        "source": "https://www.rcsb.org/structure/1DQW"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-22",
+      "category": 5,
+      "family": [
+        "PF00215"
+      ],
+      "flags": [
+        "Verify copy mapping and all assembly partners. Symmetry equivalence unassigned."
+      ],
+      "holo": {
+        "accessions": [
+          "P03962"
+        ],
+        "assembly": "1DQX-1",
+        "assemblySize": 2,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "ce69b379b84b801d8668b6a72d5822a422435fcc5721f5bc97bd737665fa0b0c",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          },
+          {
+            "author": "B",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "ce69b379b84b801d8668b6a72d5822a422435fcc5721f5bc97bd737665fa0b0c",
+        "entity": "1DQX_1",
+        "entryAssemblySizes": [
+          2,
+          2
+        ],
+        "entryTitle": "CRYSTAL STRUCTURE OF OROTIDINE 5'-PHOSPHATE DECARBOXYLASE COMPLEXED TO 6-HYDROXYURIDINE 5'-PHOSPHATE (BMP)",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "601",
+            "ccd": "BMP",
+            "label": "E",
+            "operators": "1"
+          },
+          {
+            "author": "B",
+            "authorNumber": "602",
+            "ccd": "BMP",
+            "label": "F",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Saccharomyces cerevisiae"
+        ],
+        "pdb": "1DQX",
+        "pfam": [
+          "PF00215"
+        ],
+        "polymerLength": 267,
+        "referenceDOI": "10.1073/pnas.030409797",
+        "release": "2000-03-20",
+        "reportedMutations": "S2H, N267D",
+        "resolutionAngstrom": 2.4,
+        "revision": "2024-02-07",
+        "source": "https://www.rcsb.org/structure/1DQX"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "601",
+        "ccd": "BMP",
+        "dictionaryHeavyAtoms": 22,
+        "dictionaryType": "RNA linking",
+        "label": "E",
+        "operator": "1"
+      },
+      "rankSHA256": "16381a2e3c0e9c210a4ebd1b81980bb7552092611217dffa349e7dc9a5cc98b5",
+      "selectionBasis": "Analogue in the dimeric enzyme with multiple ligand copies.",
+      "siteKey": "ompdc-omp",
+      "sourceLeads": [
+        "https://doi.org/10.1073/pnas.030409797"
+      ],
+      "target": "Yeast orotidine 5′-phosphate decarboxylase",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "P28650"
+        ],
+        "assembly": "1J4B-1",
+        "assemblySize": 2,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "88a99e5a837d5734c6da5103a50ce145582aa8b19dc13a8dc1c89ca7ca549d37",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1,2"
+          }
+        ],
+        "depositedPolymerSHA256": "88a99e5a837d5734c6da5103a50ce145582aa8b19dc13a8dc1c89ca7ca549d37",
+        "entity": "1J4B_1",
+        "entryAssemblySizes": [
+          2
+        ],
+        "entryTitle": "Recombinant Mouse-Muscle Adenylosuccinate Synthetase",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Mus musculus"
+        ],
+        "pdb": "1J4B",
+        "pfam": [
+          "PF00709"
+        ],
+        "polymerLength": 457,
+        "referenceDOI": "10.1074/jbc.M106294200",
+        "release": "2001-11-21",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.5,
+        "revision": "2023-08-16",
+        "source": "https://www.rcsb.org/structure/1J4B"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-23",
+      "category": 5,
+      "family": [
+        "PF00709"
+      ],
+      "flags": [
+        "Verify copy mapping and all assembly partners. Symmetry equivalence unassigned."
+      ],
+      "holo": {
+        "accessions": [
+          "P28650"
+        ],
+        "assembly": "1LOO-1",
+        "assemblySize": 2,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "88a99e5a837d5734c6da5103a50ce145582aa8b19dc13a8dc1c89ca7ca549d37",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1,2"
+          }
+        ],
+        "depositedPolymerSHA256": "88a99e5a837d5734c6da5103a50ce145582aa8b19dc13a8dc1c89ca7ca549d37",
+        "entity": "1LOO_1",
+        "entryAssemblySizes": [
+          2
+        ],
+        "entryTitle": "Crystal Structure of the Mouse-Muscle Adenylosuccinate Synthetase Ligated with GTP",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "458",
+            "ccd": "GTP",
+            "label": "B",
+            "operators": "1,2"
+          }
+        ],
+        "organism": [
+          "Mus musculus"
+        ],
+        "pdb": "1LOO",
+        "pfam": [
+          "PF00709"
+        ],
+        "polymerLength": 457,
+        "referenceDOI": "10.1074/jbc.M203730200",
+        "release": "2002-08-28",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.2,
+        "revision": "2023-10-25",
+        "source": "https://www.rcsb.org/structure/1LOO"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "458",
+        "ccd": "GTP",
+        "dictionaryHeavyAtoms": 32,
+        "dictionaryType": "non-polymer",
+        "label": "B",
+        "operator": "1"
+      },
+      "rankSHA256": "259fbc037a8f546547064839b4000f4551e01b014ced95042fce5b1145bd4ed7",
+      "selectionBasis": "Only the GTP-only complex. Check assembly-generated partners.",
+      "siteKey": "adss-gtp",
+      "sourceLeads": [
+        "https://doi.org/10.1074/jbc.M203730200",
+        "https://doi.org/10.1074/jbc.M106294200"
+      ],
+      "target": "Mouse muscle adenylosuccinate synthetase",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "P00942"
+        ],
+        "assembly": "1YPI-1",
+        "assemblySize": 2,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "c79163f1d8be1936b97a4fa08ca64cd918c6819516a2c24eecbfc0f78d63a0bb",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          },
+          {
+            "author": "B",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "c79163f1d8be1936b97a4fa08ca64cd918c6819516a2c24eecbfc0f78d63a0bb",
+        "entity": "1YPI_1",
+        "entryAssemblySizes": [
+          2
+        ],
+        "entryTitle": "STRUCTURE OF YEAST TRIOSEPHOSPHATE ISOMERASE AT 1.9-ANGSTROMS RESOLUTION",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Saccharomyces cerevisiae"
+        ],
+        "pdb": "1YPI",
+        "pfam": [
+          "PF00121"
+        ],
+        "polymerLength": 247,
+        "referenceDOI": "10.1021/bi00480a009",
+        "release": "1991-01-15",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.9,
+        "revision": "2024-02-14",
+        "source": "https://www.rcsb.org/structure/1YPI"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-24",
+      "category": 5,
+      "family": [
+        "PF00121"
+      ],
+      "flags": [
+        "Verify copy mapping and all assembly partners. Symmetry equivalence unassigned."
+      ],
+      "holo": {
+        "accessions": [
+          "P00942"
+        ],
+        "assembly": "2YPI-1",
+        "assemblySize": 2,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "c79163f1d8be1936b97a4fa08ca64cd918c6819516a2c24eecbfc0f78d63a0bb",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          },
+          {
+            "author": "B",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "c79163f1d8be1936b97a4fa08ca64cd918c6819516a2c24eecbfc0f78d63a0bb",
+        "entity": "2YPI_1",
+        "entryAssemblySizes": [
+          2
+        ],
+        "entryTitle": "CRYSTALLOGRAPHIC ANALYSIS OF THE COMPLEX BETWEEN TRIOSEPHOSPHATE ISOMERASE AND 2-PHOSPHOGLYCOLATE AT 2.5-ANGSTROMS RESOLUTION. IMPLICATIONS FOR CATALYSIS",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "249",
+            "ccd": "PGA",
+            "label": "C",
+            "operators": "1"
+          },
+          {
+            "author": "B",
+            "authorNumber": "249",
+            "ccd": "PGA",
+            "label": "D",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Saccharomyces cerevisiae"
+        ],
+        "pdb": "2YPI",
+        "pfam": [
+          "PF00121"
+        ],
+        "polymerLength": 247,
+        "referenceDOI": "10.1021/bi00480a010",
+        "release": "1991-01-15",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.5,
+        "revision": "2024-02-21",
+        "source": "https://www.rcsb.org/structure/2YPI"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "249",
+        "ccd": "PGA",
+        "dictionaryHeavyAtoms": 9,
+        "dictionaryType": "non-polymer",
+        "label": "C",
+        "operator": "1"
+      },
+      "rankSHA256": "27713724d8b9cf6e04877293745de769469be8aa651c40a916dcaec505331a39",
+      "selectionBasis": "Dimeric enzyme with substrate analogue references. Verify loop correspondence.",
+      "siteKey": "tim-substrate",
+      "sourceLeads": [
+        "https://doi.org/10.1021/bi00480a010",
+        "https://doi.org/10.1021/bi00480a009"
+      ],
+      "target": "Yeast triosephosphate isomerase",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q3TBT3"
+        ],
+        "assembly": "4KC0-1",
+        "assemblySize": 2,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "3040c12cadf111ece988781038412b34c7a01ce9e2d48d65e84349acd6adbd93",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          },
+          {
+            "author": "B",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "3040c12cadf111ece988781038412b34c7a01ce9e2d48d65e84349acd6adbd93",
+        "entity": "4KC0_1",
+        "entryAssemblySizes": [
+          2
+        ],
+        "entryTitle": "mSTING",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Mus musculus"
+        ],
+        "pdb": "4KC0",
+        "pfam": [
+          "PF15009"
+        ],
+        "polymerLength": 207,
+        "referenceDOI": "10.1107/S0907444912047269",
+        "release": "2013-05-29",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.2,
+        "revision": "2024-03-20",
+        "source": "https://www.rcsb.org/structure/4KC0"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-25",
+      "category": 5,
+      "family": [
+        "PF15009"
+      ],
+      "flags": [
+        "Verify copy mapping and all assembly partners. Symmetry equivalence unassigned."
+      ],
+      "holo": {
+        "accessions": [
+          "Q3TBT3"
+        ],
+        "assembly": "4KBY-1",
+        "assemblySize": 2,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "3040c12cadf111ece988781038412b34c7a01ce9e2d48d65e84349acd6adbd93",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          },
+          {
+            "author": "B",
+            "label": "B",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "3040c12cadf111ece988781038412b34c7a01ce9e2d48d65e84349acd6adbd93",
+        "entity": "4KBY_1",
+        "entryAssemblySizes": [
+          2
+        ],
+        "entryTitle": "mSTING/c-di-GMP",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "401",
+            "ccd": "C2E",
+            "label": "C",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Mus musculus"
+        ],
+        "pdb": "4KBY",
+        "pfam": [
+          "PF15009"
+        ],
+        "polymerLength": 207,
+        "referenceDOI": "10.1107/S0907444912047269",
+        "release": "2013-05-29",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.36,
+        "revision": "2024-03-20",
+        "source": "https://www.rcsb.org/structure/4KBY"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "401",
+        "ccd": "C2E",
+        "dictionaryHeavyAtoms": 46,
+        "dictionaryType": "non-polymer",
+        "label": "C",
+        "operator": "1"
+      },
+      "rankSHA256": "27759b37a7c2ba7a0372ee1a17e68723dddb889d6f95c5dbb76ec219346e1115",
+      "selectionBasis": "A single deposited ligand in a dimer. Preserve both partners.",
+      "siteKey": "sting-cdn",
+      "sourceLeads": [
+        "https://doi.org/10.1107/S0907444912047269"
+      ],
+      "target": "Mouse STING",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "P14324"
+        ],
+        "assembly": "4XQR-1",
+        "assemblySize": 2,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "6bad582da04ff0f6ac4f38a9c6af59977e1fed9f11eedcae0a12b471c6c55470",
+        "chains": [
+          {
+            "author": "F",
+            "label": "A",
+            "operators": "1,2"
+          }
+        ],
+        "depositedPolymerSHA256": "6bad582da04ff0f6ac4f38a9c6af59977e1fed9f11eedcae0a12b471c6c55470",
+        "entity": "4XQR_1",
+        "entryAssemblySizes": [
+          2
+        ],
+        "entryTitle": "Crystal structure of unliganded human FPPS at 2.15 angstrom resolution",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "F",
+            "authorNumber": "401",
+            "ccd": "PO4",
+            "label": "B",
+            "operators": "1,2"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "4XQR",
+        "pfam": [
+          "PF00348"
+        ],
+        "polymerLength": 375,
+        "referenceDOI": "10.1016/j.jsb.2026.108316",
+        "release": "2016-01-20",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.15,
+        "revision": "2026-04-08",
+        "source": "https://www.rcsb.org/structure/4XQR"
+      },
+      "apoFocus": {
+        "author": "F",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-26",
+      "category": 6,
+      "family": [
+        "PF00348"
+      ],
+      "flags": [
+        "Small nonpolymer records present in apo proxy. Site occupancy unresolved.",
+        "Verify copy mapping and all assembly partners. Symmetry equivalence unassigned."
+      ],
+      "holo": {
+        "accessions": [
+          "P14324"
+        ],
+        "assembly": "5JUZ-1",
+        "assemblySize": 2,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "6bad582da04ff0f6ac4f38a9c6af59977e1fed9f11eedcae0a12b471c6c55470",
+        "chains": [
+          {
+            "author": "F",
+            "label": "A",
+            "operators": "1,2"
+          }
+        ],
+        "depositedPolymerSHA256": "6bad582da04ff0f6ac4f38a9c6af59977e1fed9f11eedcae0a12b471c6c55470",
+        "entity": "5JUZ_1",
+        "entryAssemblySizes": [
+          2
+        ],
+        "entryTitle": "Crystal structure of human FPPS in complex with an allosteric inhibitor CL-06-057",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "F",
+            "authorNumber": "401",
+            "ccd": "CL",
+            "label": "B",
+            "operators": "1,2"
+          },
+          {
+            "author": "F",
+            "authorNumber": "402",
+            "ccd": "CL",
+            "label": "C",
+            "operators": "1,2"
+          },
+          {
+            "author": "F",
+            "authorNumber": "403",
+            "ccd": "YL4",
+            "label": "D",
+            "operators": "1,2"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "5JUZ",
+        "pfam": [
+          "PF00348"
+        ],
+        "polymerLength": 375,
+        "referenceDOI": "10.1021/acs.jmedchem.6b01888",
+        "release": "2017-03-15",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.4,
+        "revision": "2023-09-27",
+        "source": "https://www.rcsb.org/structure/5JUZ"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "F",
+        "authorNumber": "403",
+        "ccd": "YL4",
+        "dictionaryHeavyAtoms": 31,
+        "dictionaryType": "non-polymer",
+        "label": "D",
+        "operator": "1"
+      },
+      "rankSHA256": "201803934636a3026288b5144dc00f644a3717a110e4de476a934182ed40f88f",
+      "selectionBasis": "Unliganded title with phosphate present. Check site vacancy and separate from metal-dependent catalysis.",
+      "siteKey": "fpps-allosteric",
+      "sourceLeads": [
+        "https://doi.org/10.1021/acs.jmedchem.6b01888",
+        "https://doi.org/10.1016/j.jsb.2026.108316"
+      ],
+      "target": "Human farnesyl diphosphate synthase",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "P43235"
+        ],
+        "assembly": "5JH3-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "9f4f5aec5c896323e3fa56f7ec1870aef8035e511dac0a3b533dd7de7dff4fc6",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "9f4f5aec5c896323e3fa56f7ec1870aef8035e511dac0a3b533dd7de7dff4fc6",
+        "entity": "5JH3_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Human cathepsin K mutant C25S",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "303",
+            "ccd": "ACT",
+            "label": "D",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "304",
+            "ccd": "CL",
+            "label": "E",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "301",
+            "ccd": "SO4",
+            "label": "B",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "302",
+            "ccd": "SO4",
+            "label": "C",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "5JH3",
+        "pfam": [],
+        "polymerLength": 223,
+        "referenceDOI": "10.1002/1873-3468.12495",
+        "release": "2016-11-30",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.75,
+        "revision": "2024-11-20",
+        "source": "https://www.rcsb.org/structure/5JH3"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-27",
+      "category": 6,
+      "family": [
+        "PF00112"
+      ],
+      "flags": [
+        "Small nonpolymer records present in apo proxy. Site occupancy unresolved.",
+        "Apo Pfam unavailable. Family assigned from sequence-identical holo entry."
+      ],
+      "holo": {
+        "accessions": [
+          "P43235"
+        ],
+        "assembly": "5JA7-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "9f4f5aec5c896323e3fa56f7ec1870aef8035e511dac0a3b533dd7de7dff4fc6",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "9f4f5aec5c896323e3fa56f7ec1870aef8035e511dac0a3b533dd7de7dff4fc6",
+        "entity": "5JA7_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "Human cathepsin K mutant C25S in complex with the allosteric effector NSC94914",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "301",
+            "ccd": "6HM",
+            "label": "C",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "302",
+            "ccd": "SO4",
+            "label": "D",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "5JA7",
+        "pfam": [
+          "PF00112"
+        ],
+        "polymerLength": 223,
+        "referenceDOI": "10.1002/1873-3468.12495",
+        "release": "2016-11-30",
+        "reportedMutations": "C25S",
+        "resolutionAngstrom": 1.61,
+        "revision": "2024-10-16",
+        "source": "https://www.rcsb.org/structure/5JA7"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "301",
+        "ccd": "6HM",
+        "dictionaryHeavyAtoms": 20,
+        "dictionaryType": "non-polymer",
+        "label": "C",
+        "operator": "1"
+      },
+      "rankSHA256": "46a6ce7173958c752eb0d1218966ac403ff9ffbc0dde9e070f94d1fea94a679a",
+      "selectionBasis": "Matched C25S constructs. Apo proxy carries sulfate, acetate and chloride. Holo Pfam only.",
+      "siteKey": "ctsk-effector",
+      "sourceLeads": [
+        "https://doi.org/10.1002/1873-3468.12495"
+      ],
+      "target": "Human cathepsin K C25S",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "O00757"
+        ],
+        "assembly": "5ET5-1",
+        "assemblySize": 4,
+        "assignment": "software_defined_assembly",
+        "canonicalPolymerSHA256": "4b41b26691e2be22e73a9137181796ca04ad26458abe72eacedb82e58f587755",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1,2,3,4"
+          }
+        ],
+        "depositedPolymerSHA256": "4b41b26691e2be22e73a9137181796ca04ad26458abe72eacedb82e58f587755",
+        "entity": "5ET5_1",
+        "entryAssemblySizes": [
+          4
+        ],
+        "entryTitle": "Human muscle fructose-1,6-bisphosphatase in active R-state",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "5ET5",
+        "pfam": [
+          "PF00316",
+          "PF18913"
+        ],
+        "polymerLength": 338,
+        "referenceDOI": "10.1107/S2059798316001765",
+        "release": "2016-04-13",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.67,
+        "revision": "2024-01-10",
+        "source": "https://www.rcsb.org/structure/5ET5"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-28",
+      "category": 6,
+      "family": [
+        "PF00316",
+        "PF18913"
+      ],
+      "flags": [
+        "Verify copy mapping and all assembly partners. Symmetry equivalence unassigned."
+      ],
+      "holo": {
+        "accessions": [
+          "O00757"
+        ],
+        "assembly": "5ET6-1",
+        "assemblySize": 4,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "4b41b26691e2be22e73a9137181796ca04ad26458abe72eacedb82e58f587755",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1,2"
+          },
+          {
+            "author": "B",
+            "label": "C",
+            "operators": "1,2"
+          }
+        ],
+        "depositedPolymerSHA256": "4b41b26691e2be22e73a9137181796ca04ad26458abe72eacedb82e58f587755",
+        "entity": "5ET6_1",
+        "entryAssemblySizes": [
+          4,
+          4
+        ],
+        "entryTitle": "Human muscle fructose-1,6-bisphosphatase in inactive T-state in complex with AMP",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "401",
+            "ccd": "AMP",
+            "label": "E",
+            "operators": "1,2"
+          },
+          {
+            "author": "B",
+            "authorNumber": "401",
+            "ccd": "AMP",
+            "label": "G",
+            "operators": "1,2"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "5ET6",
+        "pfam": [
+          "PF00316",
+          "PF18913"
+        ],
+        "polymerLength": 338,
+        "referenceDOI": "10.1107/S2059798316001765",
+        "release": "2016-04-13",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.845,
+        "revision": "2024-01-10",
+        "source": "https://www.rcsb.org/structure/5ET6"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "401",
+        "ccd": "AMP",
+        "dictionaryHeavyAtoms": 23,
+        "dictionaryType": "non-polymer",
+        "label": "E",
+        "operator": "1"
+      },
+      "rankSHA256": "6de6da2d42f6826395ad14cda5d92cfcc070cc0a4cef15c26efa796e3003854d",
+      "selectionBasis": "Active and inactive conformations. Check oligomeric changes and transfer without refitting.",
+      "siteKey": "fbp2-amp",
+      "sourceLeads": [
+        "https://doi.org/10.1107/S2059798316001765"
+      ],
+      "target": "Human muscle fructose-1,6-bisphosphatase",
+      "task": "C"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "O00763"
+        ],
+        "assembly": "3GLK-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "529e203433798cd03cd64226f142c8a03a1f44df153f3e13b8d25ecd974425dc",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "529e203433798cd03cd64226f142c8a03a1f44df153f3e13b8d25ecd974425dc",
+        "entity": "3GLK_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "The biotin carboxylase (BC) domain of human Acetyl-CoA Carboxylase 2 (ACC2)",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "3GLK",
+        "pfam": [
+          "PF00289",
+          "PF02785"
+        ],
+        "polymerLength": 540,
+        "referenceDOI": "10.1016/j.bmcl.2009.03.107",
+        "release": "2009-03-24",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.1,
+        "revision": "2024-02-21",
+        "source": "https://www.rcsb.org/structure/3GLK"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-29",
+      "category": 6,
+      "family": [
+        "PF00289",
+        "PF02785"
+      ],
+      "flags": [],
+      "holo": {
+        "accessions": [
+          "O00763"
+        ],
+        "assembly": "3GID-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "529e203433798cd03cd64226f142c8a03a1f44df153f3e13b8d25ecd974425dc",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "529e203433798cd03cd64226f142c8a03a1f44df153f3e13b8d25ecd974425dc",
+        "entity": "3GID_1",
+        "entryAssemblySizes": [
+          1,
+          1
+        ],
+        "entryTitle": "The biotin carboxylase (BC) domain of human Acetyl-CoA Carboxylase 2 (ACC2) in complex with Soraphen A",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "1000",
+            "ccd": "S1A",
+            "label": "C",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "3GID",
+        "pfam": [
+          "PF00289",
+          "PF02785"
+        ],
+        "polymerLength": 540,
+        "referenceDOI": "10.1016/j.bmcl.2009.03.107",
+        "release": "2009-03-17",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.3,
+        "revision": "2024-02-21",
+        "source": "https://www.rcsb.org/structure/3GID"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "1000",
+        "ccd": "S1A",
+        "dictionaryHeavyAtoms": 37,
+        "dictionaryType": "non-polymer",
+        "label": "C",
+        "operator": "1"
+      },
+      "rankSHA256": "6f6ff59a0233bb253b78d92fd4c583b5c0101a38b37712d4b847f659bb57a2b6",
+      "selectionBasis": "Secondary pocket on an isolated carboxylase domain.",
+      "siteKey": "acc2-soraphen",
+      "sourceLeads": [
+        "https://doi.org/10.1016/j.molcel.2004.11.034",
+        "https://doi.org/10.1016/j.bmcl.2009.03.107"
+      ],
+      "target": "Human acetyl-CoA carboxylase 2",
+      "task": "B"
+    },
+    {
+      "apo": {
+        "accessions": [
+          "Q16539"
+        ],
+        "assembly": "4E5B-1",
+        "assemblySize": 1,
+        "assignment": "author_and_software_defined_assembly",
+        "canonicalPolymerSHA256": "539a4d890afc072187b18b4a970c82df0c180f5a8e93ab2442dbfe99c0aec049",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "539a4d890afc072187b18b4a970c82df0c180f5a8e93ab2442dbfe99c0aec049",
+        "entity": "4E5B_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Structure of p38a MAP kinase without BOG",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "4E5B",
+        "pfam": [
+          "PF00069"
+        ],
+        "polymerLength": 360,
+        "referenceDOI": "10.1016/j.jmb.2012.10.007",
+        "release": "2012-10-31",
+        "reportedMutations": null,
+        "resolutionAngstrom": 2.0,
+        "revision": "2024-02-28",
+        "source": "https://www.rcsb.org/structure/4E5B"
+      },
+      "apoFocus": {
+        "author": "A",
+        "label": "A",
+        "operator": "1"
+      },
+      "case": "P31-30",
+      "category": 6,
+      "family": [
+        "PF00069"
+      ],
+      "flags": [
+        "No primary DOI in holo record. Confirm experimental source independently."
+      ],
+      "holo": {
+        "accessions": [
+          "Q16539"
+        ],
+        "assembly": "8YD9-1",
+        "assemblySize": 1,
+        "assignment": "author_defined_assembly",
+        "canonicalPolymerSHA256": "539a4d890afc072187b18b4a970c82df0c180f5a8e93ab2442dbfe99c0aec049",
+        "chains": [
+          {
+            "author": "A",
+            "label": "A",
+            "operators": "1"
+          }
+        ],
+        "depositedPolymerSHA256": "539a4d890afc072187b18b4a970c82df0c180f5a8e93ab2442dbfe99c0aec049",
+        "entity": "8YD9_1",
+        "entryAssemblySizes": [
+          1
+        ],
+        "entryTitle": "Crystal structure of p38alpha with an allosteric inhibitor 3",
+        "method": "X-RAY DIFFRACTION",
+        "nonpolymerInstances": [
+          {
+            "author": "A",
+            "authorNumber": "401",
+            "ccd": "6GI",
+            "label": "B",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "402",
+            "ccd": "GOL",
+            "label": "C",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "403",
+            "ccd": "GOL",
+            "label": "D",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "404",
+            "ccd": "GOL",
+            "label": "E",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "405",
+            "ccd": "GOL",
+            "label": "F",
+            "operators": "1"
+          },
+          {
+            "author": "A",
+            "authorNumber": "406",
+            "ccd": "GOL",
+            "label": "G",
+            "operators": "1"
+          }
+        ],
+        "organism": [
+          "Homo sapiens"
+        ],
+        "pdb": "8YD9",
+        "pfam": [
+          "PF00069"
+        ],
+        "polymerLength": 360,
+        "referenceDOI": null,
+        "release": "2025-02-26",
+        "reportedMutations": null,
+        "resolutionAngstrom": 1.66,
+        "revision": "2025-02-26",
+        "source": "https://www.rcsb.org/structure/8YD9"
+      },
+      "priorPfamOverlap": [],
+      "provisionalHoloLigand": {
+        "author": "A",
+        "authorNumber": "401",
+        "ccd": "6GI",
+        "dictionaryHeavyAtoms": 36,
+        "dictionaryType": "non-polymer",
+        "label": "B",
+        "operator": "1"
+      },
+      "rankSHA256": "8ffc81921dc3a343db676af29af63cde438e945c3ab5b3af333495ac6e7530f8",
+      "selectionBasis": "Single inhibitor instance. The broad site name may warrant abstention. Require independent site adjudication.",
+      "siteKey": "p38-atp-independent",
+      "sourceLeads": [
+        "https://www.rcsb.org/structure/8YD9",
+        "https://doi.org/10.1016/j.jmb.2012.10.007"
+      ],
+      "target": "Human p38α",
+      "task": "C"
+    }
+  ],
+  "retrievedUTC": "2026-12-31",
+  "schema": "oxiranyl/site-p31/1",
+  "status": "development pilot, metadata only, no reference adjudication"
+}

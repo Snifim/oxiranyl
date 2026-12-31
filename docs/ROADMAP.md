@@ -8,9 +8,9 @@
 | --- | --- |
 | Goal | Follow one molecule from a drawing through a defensible experimental comparison. Make the common path usable without coordinate entry, scripting or repeated file imports. |
 | Rollback baseline | [0.210.0 build 88](evidence-0210.md). Preserve the running session and verify the backup. |
-| Working target | 0.211.0 · build 89 · named regions from local evidence |
-| Current work | Verify the published [named region workflow](evidence-0211.md) and the whole Mac bundle. Keep the prior development app as a unit. |
-| Next action | Before claiming useful coverage, freeze a public panel of structures with independently recorded site assignments. Count missing annotations and wrong-copy selections separately. Obtain approval before retrieval and evaluation. |
+| Working target | [Phase 1 · guided site selection](#phase-1-guided-site-selection) · protocol v1 · P31–P34. Baseline [0.211.0 build 89](evidence-0211.md) at `fd65514ebdee000e00fa3489181b34cf27f2174c`. |
+| Current work | P31 complete. [Pilot roster and exclusions](p31-selection.md) frozen from public metadata. Thirty provisional apo–holo pairs, 15 named sites and 15 subunit and region tasks. No coordinates or scientific outcomes. |
+| Next action | P32 is on hold. Before retrieval, agree on reference custody and a scoped coordinate-access plan for the frozen cases. Obtain fresh explicit approval for downloads and separately for scientific work. |
 | Blocking limits | Use public or invented records only. The primary BBB predictor is 0.24. CP-17 chemistry, independent release and scientific promotion remain on hold. No authorization carries over from this document. |
 
 **Working agreement.** Discuss as scientific peers. Challenge proposals with evidence, retain failures and distinguish measured outcomes from hypotheses. Main owns implementation and troubleshooting. Use short scientific walkthroughs after meaningful changes. Prefer fewer visible controls, a restrained charcoal Mac interface, discoverable actions, legible units and an accessible alternative to hover. Avoid repeated confirmations for routine navigation. Keep decisions that require researcher input explicit.
@@ -18,6 +18,118 @@
 **Read selectively.** Start here, then use the [build cycle](build-cycle.md), [operating contract](../AGENTS.md), [repository map](../agents/MAP.md), [handoff](../agents/HANDOFF.md) and [validation gates](validation.md). Verify Git HEAD, the worktree and live coordination status before resuming. The board manages assignments, Git records changes, and evidence records establish what happened. They serve different purposes. This page cannot grant access, lift a hold or substitute for primary evidence.
 
 [Acceptance checklist](#definition-of-success) · [Integration order](#integration-order) · [Research priorities](#beyond-consolidation) · [Updating this plan](#updating-this-plan)
+
+## Phase 1 guided site selection
+
+**31 December 2026 · Protocol v1.** The researcher's first question is whether a known target and functional region can lead to a defensible box without typing coordinates. Blind discovery is secondary. The [earlier replay](evidence-0152.md) found no usable center in two comparable cases and two misses in the other two. Keep those cases for development only. The [named-region software checks](evidence-0211.md) leave real coverage unknown.
+
+The **biological anchor** identifies the intended site in a specified assembly and copy. Record the evidence source, feature, chain identifiers and mapped residues or atom. The **docking center** locates the search box. Record its XYZ position, derivation, dimensions, frame, displacement from the chosen residue or group center, and holds separately. A center may move within the pocket without changing its biological assignment. A geometric suggestion cannot establish that assignment. Preserve explicit review and **Apply center**.
+
+### Study checkpoints
+
+- [x] P31 · Freeze public sampling rules, pilot roster, task prompts and exclusions before obtaining coordinates. [Selection record](p31-selection.md) · [Task cards](../benchmarks/site-p31/prompts.csv) · [Checksums](../benchmarks/site-p31/SHA256SUMS)
+- [ ] P32 · Check reference transfer, blinding, controls and complete accounting in the development pilot. Resolve failures and lock the independent protocol before any held-out evaluation.
+- [ ] P33 · Evaluate guided selection against independently held references. Report blind discovery, difficult cases and human usability separately.
+- [ ] P34 · Decide whether P2Rank warrants further study from paired evidence, local cost and rights. Keep any untested comparison open.
+
+These are study checkpoints, separate from the delivered interface in P15. No downloads, runs, new tools, installations or product changes are authorized by this plan. Keep runtime offline. Each retrieval and scientific workload needs fresh scoped approval. Phase 1 ends at site and box review. Defer receptor generation, Vina, DiffDock-L, pose recovery and dynamics to separately approved work. Preserve the [validation gates](validation.md) and all existing holds.
+
+### P31 metadata freeze · 31 December 2026
+
+The approved metadata screen covers 2,809 candidate pairings. The curated site catalogue nominated 56. One pair differed in deposited polymer modifications and six had extra inhibitor instances. Ordering the remaining 49 under the family rule and category caps selected [30 pairs](../benchmarks/site-p31/roster.json), five per category. [All dispositions](../benchmarks/site-p31/screen.csv) are retained. A separate readback reproduced the ordered roster, task balance and source digests. The [checksum list](../benchmarks/site-p31/SHA256SUMS) has SHA-256 `bee757b89a44191d04f9d8e143af577069c0c3e3d83727874d02abb44d5785c5`.
+
+Accepted the structure adviser's critique of the earlier screen. Check both members, distinguish assemblies from deposited chains and retain author and label identifiers. One polymer entity allows homomers but limits interface coverage. Three pilot families overlap previous project records. Preserve all pilot families outside the independent panel. Keep the small additives in cases 26 and 27 for later assessment. Site vacancy, copy correspondence, experimental assignments and ligand quality remain unverified. No replacements, coordinate retrieval, scientific evaluation or application change at this checkpoint.
+
+### Pilot and independent panel
+
+Use one public experimental apo–holo pair, one target site and **one primary guided task per case**. The apo input is unoccupied at the site. The holo structure supplies the hidden bound ligand. A ligand-removed holo input is a separate conformation control. Keep the two results paired, with one vote per case.
+
+| Primary structural category | Pilot | Independent target |
+| --- | ---: | ---: |
+| Kinases and nucleotide-binding proteins | 5 | 35 |
+| Proteases and hydrolases | 5 | 35 |
+| Other metabolic enzymes | 5 | 35 |
+| Receptors and regulatory proteins | 5 | 30 |
+| Multisubunit or interface sites | 5 | 35 |
+| Allosteric or secondary sites | 5 | 30 |
+| **Total pairs** | **30** | **200** |
+
+1. **Define the sample before inspecting performance.** Record the public archive snapshot, query, release cutoff, rights, family definitions and screening log. Assign overlapping cases first to allosteric or secondary sites, then interfaces or multisubunit sites, then the first applicable remaining row. Retain secondary tags. Within each row order unique candidate pairs by ascending SHA-256 of `site-v1|apo-ID|holo-ID|assembly|site-ID` using canonical archive identifiers and the curator's fixed site key. Process rows in table order and take the first metadata-eligible pairs for each task. Keep one pair per target family in the pilot. Record shortfalls and all exclusions. Never replace a locked case, including one that fails later reference checks.
+2. **Screen consistently.** Require matched experimental X-ray structures at ≤2.5 Å, compatible constructs, unchanged site residues, identifiable assembly and copy, and a resolved noncovalent ligand with complete heavy atoms, unambiguous stereochemistry and occupancy. Confirm against the experimental record after separately authorized retrieval. Keep missing, conflicting and incomplete annotations in the sample. Record alternate states, waters, missing atoms and retained components. No silent repair or deletion.
+3. **Isolate cohorts.** Exclude previously examined Oxiranyl families from independent testing. Keep related target families, structurally similar pockets and ligand series together across splits. Audit publication dates and training overlap for the exact method versions. Classify uncertain independence as exploratory. Reserve **40 additional challenge cases** for metals, essential cofactors, covalent or modified sites, ambiguous copies and unresolved states. Score appropriate refusals separately. No relaxation of chemistry holds.
+4. **Lock before evaluation.** Keep the pilot out of the independent panel. Use pilot discordance and independent family counts to size the held-out comparison for the predeclared gains. The 200-pair allocation is a planning target. Document any revision and power assumptions before selecting the independent roster. Report results for this mix of categories without inferring their prevalence in laboratory work.
+
+### Tasks and reference custody
+
+| Task | Information supplied | Use |
+| --- | --- | --- |
+| A | Verified residue and subunit | Positive control for exact lookup |
+| B | Target and named functional site | Primary guided task |
+| C | Target, subunit and functional region | Primary guided task |
+| D | Independently documented reference compound and its site context | Secondary guided task |
+| E | Whole receptor alone | Secondary blind discovery |
+
+Assign three B and two C tasks in odd-numbered structural categories and two B and three C in even ones (15 each). Aim for equal numbers in the independent panel. Freeze task wording and synonyms from independent biological evidence before inspecting search results. Keep A, D and E in separate sessions. Never reveal an A residue or D compound to rescue B or C. When several sites fit the prompt, request clarification or abstain. Include deliberately ambiguous and wrong-copy controls with expected outcomes fixed in advance.
+
+An independent curator records primary experimental sources, assembly, author and label chain IDs, accepted equivalent copies, site members, functional residues, contacts, ligand identity, coordinates and uncertainties. Require experimental support independent of the annotation under test. Keep the answer key inaccessible to selectors. For E withhold target identifiers, site annotations, ligand coordinates, boxes and ligand-informed chain selection. Never use the matched holo ligand to choose an apo center.
+
+Before prediction, classify deposited annotations as **sufficient** if the prompt identifies a unique intended site or accepted equivalent with at least one directly mapped member. Otherwise classify them as **deficient** and distinguish missing, incomplete, conflicting and unmapped records. Record the availability of separate UniProt evidence before any search. Flag hints derived from the reference complex and keep those trials outside the independent comparison. Preserve their coverage and outcomes separately.
+
+Use a single proper rigid transform from matched protein Cα positions to transfer the holo reference into the apo frame. Follow the [existing transfer controls](unbound-states-0150.md) with at least 50 unique noncollinear matches, ≥90% observed-residue coverage on each side, at least three noncollinear matched Cα positions in the 4 Å contact neighborhood and both global and local RMSD ≤2 Å. Verify participating chains and transform direction. No ligand fit, trimming or best-copy choice after scoring. Withhold disputed references and record the reason.
+
+Independently timestamp the roster, prompts, input hashes, code, versions, eligibility and tie rules, attempt limits, seeds, hardware and costs before evaluation. Seal all proposals, ranks, refusals and failures before releasing references. Keep reference construction separate from prediction. Without independent custody the comparison remains exploratory.
+
+### Comparisons
+
+| Method | Role |
+| --- | --- |
+| M1 · Explicit residue | Use the specified atom or default Cα for A. |
+| M2 · Deposited annotations | Search PDB SITE and REMARK 800 or mmCIF sites alone. |
+| M3 · UniProt-assisted | Add local UniProtKB features only through verified direct residue-level SIFTS correspondences. No inferred offsets or copy transfer. |
+| M4 · Existing void search | Measure geometry alone on E and retain obstruction checks. |
+| M5 · P2Rank | Optional offline comparator after approval. Score blind pockets separately from refinement around a supported anchor. |
+| M6 · Guided workflow | Primary baseline on B and C. Identify the subunit, inspect deposited evidence, add eligible mapped features, review the specific member and box in 3D, then apply or abstain. |
+
+For M6 record the first explicit selection before any feedback. For ranked lists score the first eligible proposal in original order and report top-three recovery separately. Retain raw ranks and blocked proposals. No retries using the answer key.
+
+For the refinement study, compare direct residue centering with the mean of the unique mapped site Cα positions, an associated void and, if approved, an associated P2Rank pocket. Hold the anchor and box policy fixed. Freeze the association distance, copy constraints, ordering and tie handling on pilot data before independent scoring. Report unsupported refinements as unavailable. Keep these experimental methods separate from the [shipped controls](evidence-0211.md).
+
+### Scoring and acceptance
+
+**Primary endpoint** · Fraction of reference-assessable B and C apo cases delivering a usable guided box on the first M6 selection. Require the correct target, assembly, permitted copy and functional region. A correct center alone cannot rescue a wrong anchor. Require localization, containment and eligibility to apply the center and advance to input review without manual XYZ entry or bypassing holds. Report downstream preparation blockers visible at review separately. No docking is required.
+
+Score an axis-aligned **24 Å cube** in the input frame for every controlled comparison. Localization requires a center within **6 Å** of the unweighted reference ligand heavy-atom centroid. Containment requires **every ligand heavy atom at least 2 Å inside every face**. Score each criterion and their intersection. Flag ligands that cannot fit even at optimal translation under this policy. Retain them in the fixed-box results. Report the actual workflow box dimensions and results separately. Do not resize from the hidden reference.
+
+| Independent evaluation measure | Development target |
+| --- | ---: |
+| Correct exact lookup among resolvable A tasks | ≥99% |
+| Correct named site among B tasks with independently sufficient annotations | ≥95% |
+| Correct subunit among uniquely identifiable C tasks | ≥98% |
+| Correct biological anchor and localized center across assessable B and C apo cases | ≥85% |
+| Full containment among correctly anchored and localized cases | ≥95% |
+| **Usable guided box across assessable B and C apo cases** | **≥80%** |
+| Silent software identity or mapping errors | Zero observed |
+| Manual XYZ entries in successful selections | Zero |
+| Median time to correct selection in a separate human study | ≤60 seconds |
+
+**Pilot exit.** Require an auditable disposition for every locked case, an assessable B and C task in every category, correct recovery of a known synthetic transform and rejection of wrong-copy, disputed and inadequate-coverage controls. Stop for leakage, lost failures, silent identity errors or unresolved discrepancies. Record any shortfall and revisit feasibility before proceeding. Keep failed records, version corrections and repeat affected development checks before locking the independent design. Pilot rates are descriptive. They cannot satisfy the independent targets.
+
+**Accounting.** Show all scheduled cases, reference-assessable cases, delivered proposals and successes side by side. Use the same eligible references for paired methods. Count import failures, timeouts, abstentions, holds and missing proposals as no delivered success on assessable cases. A missing reference prevents accuracy scoring. Preserve all reasons and first blocker per case.
+
+| Code | Failure | Code | Failure |
+| --- | --- | --- | --- |
+| F01 | Import unsupported | F07 | Insufficient box margin |
+| F02 | Missing annotation | F08 | Unresolved obstruction |
+| F03 | Ambiguous or incorrect mapping | F09 | No proposal |
+| F04 | Wrong chain or copy | F10 | Preparation unsupported at review |
+| F05 | Wrong functional site | F11 | Incorrect assignment presented as reliable |
+| F06 | Correct site, missed center | F12 | Reference unassessable |
+
+Report per-task and per-category counts, annotation coverage, conditional accuracy, false assignments, safe refusals, paired wins, losses and ties, and 95% intervals resampling whole target-family groups. Compare each point estimate with its target and show uncertainty alongside it. In later human testing record elapsed time from task presentation to correct application, searches, errors, interventions, failures and timeouts. Keep automated timings separate. An untested endpoint remains unassessed.
+
+**P2Rank decision.** Compare M6 with and without P2Rank on the same prompts. Require a gain in usable boxes of **≥5 percentage points overall** or **≥10 points in the preclassified annotation-deficient subset**. For the qualifying contrast require a positive lower bound on the paired difference using a two-sided 97.5% interval per contrast (Bonferroni adjustment for two comparisons). Require zero silent identity errors and no material increase in wrong selections. A blind hit without biological support stays a discovery result.
+
+Before the independent lock specify acceptable error increases, local time, memory and installation limits, verify licensing and require offline operation. A qualifying result supports further investigation only. Retain the simpler workflow if evidence is insufficient. No affinity, pose, release or scientific promotion claim follows.
 
 ## 0.211.0 · Find named regions in the current model
 

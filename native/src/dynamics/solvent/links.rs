@@ -13,6 +13,19 @@ enum Pose {
         formula: String,
     },
 }
+// Recheck the locator at the transition. The report has already compared the
+// chemistry, mapped graph, protocol and input digests against this same archive.
+impl Study {
+    pub(crate) fn pose_matches(a:&J,index:usize,archive:&J,id:&J)->bool{
+        let point=|v:&J|list(v).len()==3 && list(v).iter().all(|x|x.as_f64().is_some_and(|n|n.abs()<100000.));
+        let atoms=list(&a["poses"][index]["atoms"]);
+        a["archiveSHA256"]==*archive && a["poses"][index]["id"]==*id
+            && Pose::custom(a,index).is_some() && point(&a["center"])
+            && a["size"].as_f64().is_some_and(|size|(8.0..=32.).contains(&size))
+            && !atoms.is_empty() && atoms.iter().all(|atom|
+                atom[0].as_str().is_some_and(|s|!s.trim().is_empty()) && point(&atom[1]))
+    }
+}
 impl Pose {
     fn custom(a: &J, index: usize) -> Option<Self> {
         let p = &a["poses"][index];
@@ -365,4 +378,27 @@ fn picker_routes_an_open_study_without_promising_a_hidden_file_action() {
         assert!(std::mem::take(&mut s.link.go_saved));
         assert!(s.session.is_none() && s.link.pending.is_none() && !s.approved);
     }
+}
+
+#[test]
+fn handoff_requires_same_archive_index_and_unique_identity(){
+    let sha=json!("d".repeat(64));
+    let id=json!("p2");
+    let mut a=json!({"action":"dock","schema":"oxiranyl-mac-study/3","archiveSHA256":sha,
+        "center":[0,0,0],"size":20,
+        "poses":[{"id":"p1","rank":1,"run":1,"score":0.},{"id":id,"rank":2,"run":1,"score":1.,"atoms":[["C",[0,1,2]]]}]});
+    assert!(Study::pose_matches(&a,1,&sha,&id));
+    for key in ["center","size","poses"] {
+        let mut broken=a.clone();
+        if key=="poses" {broken["poses"][1]["atoms"][0][1]=json!([1,2]);}
+        else {broken[key]=J::Null;}
+        assert!(!Study::pose_matches(&broken,1,&sha,&id));
+    }
+    assert!(!Study::pose_matches(&a,0,&sha,&id));
+    assert!(!Study::pose_matches(&a,1,&json!("a".repeat(64)),&id));
+    assert!(!Study::pose_matches(&a,3,&sha,&J::Null));
+    a["poses"][0]["id"]=id.clone();
+    assert!(!Study::pose_matches(&a,1,&sha,&id));
+    a["poses"][1]["id"]=J::Null;
+    assert!(!Study::pose_matches(&a,1,&sha,&J::Null));
 }

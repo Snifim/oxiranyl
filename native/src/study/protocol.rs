@@ -69,6 +69,7 @@ impl Default for Protocol {
     }
 }
 impl Protocol {
+    #[cfg(test)]
     pub(super) fn focus_chain(&mut self,model:&J,id:String) {
         self.query.clear();
         self.finder.index(model);

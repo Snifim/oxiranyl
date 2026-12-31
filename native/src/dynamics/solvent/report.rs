@@ -165,7 +165,7 @@ impl Study {
                 && rank > 0
                 && ui
                     .add_enabled(
-                        self.session.is_none() && !jobs.busy(),
+                        !self.link.return_blocked && self.session.is_none() && !jobs.busy(),
                         egui::Button::new(format!(
                             "Show 1IEP starting pose · run {run}, rank {rank}"
                         )),

@@ -208,7 +208,7 @@ impl Wizard {
         t.effort=s["effort"].as_u64().unwrap_or(4) as u32;
         t.cpu=s["cpu"].as_u64().unwrap_or(2) as u32;
         t.cutoff=data_cutoff(r);
-        self.box_tools.resume(t);
+        self.box_tools.resume(t,true);
     }
     pub fn export_subject(&self, data: &J) -> String {
         let mut items = vec!["Custom study".to_owned()];
@@ -259,7 +259,7 @@ impl Wizard {
         };
         if !valid {p.anchor=None;p.site="manual";}
         if p.site!="atom" { p.atom=None; }
-        self.box_tools.resume(p);
+        self.box_tools.resume(p,false);
     }
     fn require_chain_review(&mut self) {
         self.scope=Default::default();
@@ -548,6 +548,7 @@ impl App {
                         .is_some();
                 }
                 self.study.comparison.clear();
+                self.custom_selection=None;
                 self.study.catalog = Some(pocket::Catalog::custom(model));
                 if !result {
                     if self.study.scope.applied != model["receptorScope"]["selection"] {
@@ -561,6 +562,7 @@ impl App {
                     self.study.model_count=model["modelCount"].as_u64().unwrap_or(1) as usize;
                     self.jobs.center = p.center.to_array();
                     self.jobs.size = 20.;
+                    self.study.protocol.clear_proposal();
                     self.study.box_tools = Default::default();
                 }
                 self.leave_chain_preview();
@@ -936,22 +938,44 @@ impl App {
             let help=ui.button("Site guide");
             if help.clicked() {self.task_help(Some(help.id));}
         });
-        #[cfg(target_os="macos")]
-        self.remembered_site(ui);
-        #[cfg(target_os="macos")]
-        self.void_panel(ui);
-        // Searches narrow the preview only. A chain choice never changes the receptor.
-        egui::CollapsingHeader::new("Subunit or chain")
-            .default_open(!self.study.subunit_query.is_empty()).show(ui,|ui|self.guided_sites(ui));
+        if self.study.box_tools.ready(&self.study.protocol,&self.jobs.custom,self.jobs.center){
+            self.current_site(ui);
+        }
+        let was_pending=self.study.protocol.has_proposal();
         self.site_controls(ui);
-        ui.collapsing("Component suggestions",|ui|self.suggest_sites(ui));
+        if !self.study.protocol.has_proposal() && self.study.chain_preview().is_none(){
+            #[cfg(target_os="macos")]
+            self.remembered_site(ui);
+            if !self.study.protocol.has_proposal() && !list(&self.jobs.custom["components"]).is_empty(){
+                ui.collapsing("Rank component sites",|ui|self.suggest_sites(ui));
+            }
+        }
+        if self.study.protocol.has_proposal(){
+            if !was_pending {
+                #[cfg(target_os="macos")]
+                self.study.clear_site_marker();
+                self.v.reset();
+                ui.ctx().request_repaint();
+            } else {
+                self.current_site(ui);
+            }
+            return;
+        }
         if self.study.chain_preview().is_some() {
             small(ui, "Select a residue or return to the full receptor to edit and review the box.");
             return;
         }
+        #[cfg(target_os="macos")]
+        self.void_panel(ui);
+        ui.separator();
         let valid_box = self.box_controls(ui);
         let mut changed = false;
         ui.collapsing("Manual coordinates",|ui|{
+            if ui.button("Use whole-model center").clicked(){
+                if let Some(model)=self.custom.as_ref(){
+                    self.apply_center("model",None,model.center.to_array());
+                }
+            }
             for (i,label) in ["X","Y","Z"].iter().enumerate(){
                 ui.horizontal(|ui|{
                     ui.strong(*label);
@@ -964,6 +988,10 @@ impl App {
             self.study.protocol.anchor=None;
             self.study.protocol.site="manual";
             self.select_box_source("manual", None, None);
+        }
+        if !self.study.box_tools.ready(&self.study.protocol,&self.jobs.custom,self.jobs.center){
+            small(ui,"Choose a site, load a box or set a manual center to continue.");
+            return;
         }
         let resized = ui
             .add(

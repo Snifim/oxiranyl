@@ -15,8 +15,15 @@ pub(super) fn matches(id: &str, annotation: &J, q: &str) -> bool {
     if q.is_empty() {
         return true;
     }
-    if let Some(name) = q.strip_prefix("chain:").or_else(||q.strip_prefix("chain ")).or_else(||q.strip_prefix("Chain ")) {
+    if let Some(name) = q
+        .strip_prefix("chain:")
+        .or_else(|| q.strip_prefix("chain "))
+        .or_else(|| q.strip_prefix("Chain "))
+    {
         return id == name.trim();
+    }
+    if q.chars().count() == 1 {
+        return id == q;
     }
     let text = words(annotation["name"].as_str().unwrap_or_default());
     let query = words(q);
@@ -83,89 +90,34 @@ pub(super) fn search(ui: &mut Ui, query: &mut String, m: &J) -> String {
     query.trim().to_owned()
 }
 
-fn candidates(m: &J, query: &str) -> BTreeMap<String, usize> {
+pub(super) fn candidates(m: &J, query: &str) -> BTreeMap<String, usize> {
     let mut hits = BTreeMap::new();
     if query.is_empty() {
         return hits;
     }
     for (index, r) in list(&m["rows"]).iter().enumerate() {
         let Some(id) = r[0].as_str() else { continue };
-        let roles=&m["receptorScope"]["selection"]["roles"];
-        if roles.is_object() && roles[id] != "retain" {continue}
+        let roles = &m["receptorScope"]["selection"]["roles"];
+        if roles.is_object() && roles[id] != "retain" {
+            continue;
+        }
         hits.entry(id.to_owned()).or_insert(index);
     }
     hits.retain(|id, _| matches(id, &m["chainAnnotations"][id.as_str()], query));
     hits
 }
-impl App {
-    pub(super) fn guided_sites(&mut self, ui: &mut Ui) {
-        let m = &self.jobs.custom;
-        let previous=self.study.subunit_query.clone();
-        let q = search(ui, &mut self.study.subunit_query, m);
-        if self.study.subunit_query!=previous {self.study.protocol.clear_proposal();}
-        if q.is_empty() {
-            return;
-        }
-        let hits = candidates(m, &q);
-        if hits.is_empty() {
-            small(
-                ui,
-                "No retained chain matches. Check the Protein step or choose an anchor below.",
-            );
-            return;
-        }
-        ui.strong(format!("Matching chains   {}", hits.len()));
-        let adduct = list(&m["components"]).iter().any(|c| c["name"] == "X5C");
-        let mut pick = None;
-        let mut focus = None;
-        egui::ScrollArea::vertical()
-            .id_salt("subunit_candidates")
-            .max_height(210.)
-            .show(ui, |ui| {
-                for (id, i) in hits {
-                    ui.push_id(&id, |ui| {
-                        ui.label(description(m, &id));
-                        ui.horizontal_wrapped(|ui| {
-                            if ui.button("Browse residues").clicked() {
-                                focus = Some(id.clone());
-                            }
-                            let names = list(&m["labels"][i]);
-                            if names.first().is_some_and(|s| s == "THR") && !adduct {
-                                if let Some(j) = names.iter().skip(1).position(|a| a == "OG1") {
-                                    let title = format!("Review Thr {} OG1", m["rows"][i][1]);
-                                    if ui.button(title).clicked() {
-                                        pick = Some((i, j));
-                                    }
-                                }
-                            }
-                        });
-                    });
-                }
-            });
-        if adduct {
-            ui.label("X5C adduct present. Free receptor chemistry is unresolved. Use for inspection only.");
-        }
-
-        if let Some(id) = focus {
-            let p = &mut self.study.protocol;
-            p.focus_chain(m, id);
-            self.leave_chain_preview();
-        } else if let Some((i, j)) = pick {
-            self.study.protocol.review_thr(m,i,j);
-            self.leave_chain_preview();
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn excluded_copy_is_never_an_anchor(){
-        let m=json!({"rows":[["L",1],["Z",1]],"chainAnnotations":{"L":{"name":"beta 5"},"Z":{"name":"beta 5"}},
+    fn excluded_copy_is_never_an_anchor() {
+        let m = json!({"rows":[["L",1],["Z",1]],"chainAnnotations":{"L":{"name":"beta 5"},"Z":{"name":"beta 5"}},
           "receptorScope":{"selection":{"roles":{"L":"retain","Z":"exclude"}}}});
-        assert_eq!(candidates(&m,"β5").keys().cloned().collect::<Vec<_>>(),["L"]);
-        assert!(candidates(&m,"chain Z").is_empty());
+        assert_eq!(
+            candidates(&m, "β5").keys().cloned().collect::<Vec<_>>(),
+            ["L"]
+        );
+        assert!(candidates(&m, "chain Z").is_empty());
     }
     #[test]
     fn annotation_search_keeps_copies_separate_and_never_guesses_from_number() {

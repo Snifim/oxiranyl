@@ -28,10 +28,14 @@ impl Entry {
             return false;
         }
         let token = token.trim();
-        if let Some((lo,hi))=token.trim_start_matches("residues ").trim_start_matches("Residues ").split_once(['-','–']) {
-            if !lo.trim().is_empty(){
+        if let Some((lo, hi)) = token
+            .trim_start_matches("residues ")
+            .trim_start_matches("Residues ")
+            .split_once(['-', '–'])
+        {
+            if !lo.trim().is_empty() {
                 return matches!((lo.trim().parse::<i32>(),hi.trim().parse::<i32>(),self.number.parse::<i32>()),
-                    (Ok(a),Ok(b),Ok(n)) if a<=n && n<=b)
+                    (Ok(a),Ok(b),Ok(n)) if a<=n && n<=b);
             }
         }
         if token.is_empty() {
@@ -63,8 +67,14 @@ struct Preview {
 }
 impl Preview {
     fn build(m: &J, id: &str) -> Option<Self> {
-        let rows:Vec<_>=list(&m["rows"]).iter().filter(|row|row[0]==id).cloned().collect();
-        if !rows.iter().any(|r|!list(&r[2]).is_empty()){return None;}
+        let rows: Vec<_> = list(&m["rows"])
+            .iter()
+            .filter(|row| row[0] == id)
+            .cloned()
+            .collect();
+        if !rows.iter().any(|r| !list(&r[2]).is_empty()) {
+            return None;
+        }
         let protein = Arc::new(Protein::read(&J::Array(rows), &m["ranges"]));
         Some(Self {
             id: id.to_owned(),
@@ -82,9 +92,13 @@ pub(super) struct Finder {
     components: Vec<Entry>,
     use_components: bool,
     hits: Vec<usize>,
+    other_hits: Vec<usize>,
+    matched_chains: BTreeMap<String, usize>,
+    suggested_fit: bool,
+    provisional_thr: bool,
     changed: bool,
     previous_query: String,
-    pending: Option<(Site,usize,Option<usize>)>,
+    pending: Option<(Site, usize, Option<usize>)>,
     preview: Option<Preview>,
 }
 
@@ -102,41 +116,145 @@ fn site_xyz(m: &J, site: Site, i: usize) -> Option<[f32; 3]> {
 }
 
 impl Protocol {
-    pub(in crate::study) fn clear_proposal(&mut self){ self.finder.pending=None; }
-    pub(in crate::study) fn review_thr(&mut self, m:&J, row:usize, atom:usize) {
+    pub(in crate::study) fn has_proposal(&self) -> bool {
+        self.finder.pending.is_some()
+    }
+    pub(in crate::study) fn propose_component(&mut self, m: &J, i: usize) {
+        self.finder.index(m);
+        self.finder.propose(("component", i, None), true, false);
+    }
+    pub(in crate::study) fn clear_proposal(&mut self) {
+        self.finder.pending = None;
+    }
+    #[cfg(test)]
+    fn review_thr(&mut self, m: &J, row: usize, atom: usize) {
         self.clear_proposal();
-        let Some(chain)=m["rows"][row][0].as_str() else {return;};
-        if m["labels"][row][0]!="THR" || m["labels"][row][atom+1]!="OG1"
-            || box_tools::Source::Atom(row,atom).bounds(m).is_none() {return;}
-        self.focus_chain(m,chain.into());
+        let Some(chain) = m["rows"][row][0].as_str() else {
+            return;
+        };
+        self.focus_chain(m, chain.into());
         self.finder.refresh("");
-        if self.finder.hits.first().is_some_and(|&k|self.finder.residues[k].index==row) {
-            self.finder.pending=Some(("atom",row,Some(atom)));
-        }
+        self.finder.stage_thr(m, row, atom);
     }
 }
 impl Finder {
-    pub(super) fn filter_residues(&mut self,id:String){
-        self.chain=Some(id);
-        self.use_components=false;
-        self.changed=true;
+    fn stage_thr(&mut self, m: &J, row: usize, atom: usize) {
+        if m["labels"][row][0] == "THR"
+            && m["labels"][row][atom + 1] == "OG1"
+            && box_tools::Source::Atom(row, atom).bounds(m).is_some()
+            && self
+                .hits
+                .first()
+                .is_some_and(|&k| self.residues[k].index == row)
+        {
+            self.propose(("atom", row, Some(atom)), false, true);
+        }
+    }
+    fn propose(&mut self, site: (Site, usize, Option<usize>), fit: bool, provisional: bool) {
+        self.pending = Some(site);
+        self.provisional_thr = provisional;
+        self.suggested_fit = fit;
+    }
+    fn source(&self) -> Option<box_tools::Source> {
+        let (site, i, atom) = self.pending?;
+        box_tools::Source::from_site(site, Some(i), atom)
+    }
+    fn proposal(&mut self, ui: &mut Ui, m: &J) -> Option<(Site, usize, Option<usize>)> {
+        let (kind, i, atom) = self.pending?;
+        ui.strong("Proposed center");
+        if kind != "component" {
+            ui.label(subunits::description(
+                m,
+                m["rows"][i][0].as_str().unwrap_or(""),
+            ));
+            let title = self.source()?.label(m);
+            appearance::dropdown(ui, "proposal atom", ui.available_width(), title, |ui| {
+                if ui
+                    .selectable_label(atom.is_none(), "Whole residue · Cα center")
+                    .clicked()
+                {
+                    self.propose(("residue", i, None), false, false);
+                }
+                for (j, name) in list(&m["labels"][i]).iter().skip(1).enumerate() {
+                    if ui
+                        .selectable_label(atom == Some(j), name.as_str().unwrap_or("?"))
+                        .clicked()
+                    {
+                        self.propose(
+                            ("atom", i, Some(j)),
+                            false,
+                            self.provisional_thr && atom == Some(j),
+                        );
+                    }
+                }
+            });
+            if self.provisional_thr {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    "First observed Thr · verify gaps and the mature terminus.",
+                );
+            }
+        } else {
+            ui.label(self.source()?.label(m));
+            small(
+                ui,
+                "Excluded component · verify identity and retained neighbors.",
+            );
+        }
+        let point = self.source()?.bounds(m);
+        if let Some(([x, y, z], span)) = point {
+            ui.label(format!("{x:.2}   {y:.2}   {z:.2} Å"));
+            if self.suggested_fit {
+                if let Ok(length) = box_tools::fit(span, 6.) {
+                    small(
+                        ui,
+                        &format!("Fit side {length:.1} Å · resets padding to 6 Å"),
+                    );
+                }
+            }
+        } else {
+            ui.colored_label(
+                ui.visuals().error_fg_color,
+                "Unavailable in this selection. Check chain, atom and geometry.",
+            );
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(point.is_some(), primary_button(ui, "Apply center"))
+                .clicked()
+            {
+                return self.pending.take();
+            }
+            if ui.button("Cancel").clicked() {
+                self.pending = None;
+            }
+            None
+        })
+        .inner
+    }
+
+    pub(super) fn filter_residues(&mut self, id: String) {
+        self.chain = Some(id);
+        self.use_components = false;
+        self.changed = true;
     }
     pub(super) fn index(&mut self, m: &J) {
-        let digest = m["fileSHA256"]
+        let digest = m["sha256"]
             .as_str()
-            .or_else(|| m["sha256"].as_str())
+            .or_else(|| m["fileSHA256"].as_str())
             .unwrap_or("");
         let model = m["modelIndex"].as_u64().unwrap_or(0) as usize;
-        if self
-            .key
-            .as_ref()
-            .is_some_and(|(s, n, selection)| s == digest && *n == model
-                && selection == &m["receptorScope"]["selection"])
-        {
+        if self.key.as_ref().is_some_and(|(s, n, selection)| {
+            s == digest && *n == model && selection == &m["receptorScope"]["selection"]
+        }) {
             return;
         }
         *self = Self {
-            key: Some((digest.to_owned(), model, m["receptorScope"]["selection"].clone())),
+            key: Some((
+                digest.to_owned(),
+                model,
+                m["receptorScope"]["selection"].clone(),
+            )),
             changed: true,
             ..Self::default()
         };
@@ -145,8 +263,10 @@ impl Finder {
                 continue;
             };
             let chain = r[0].as_str().unwrap_or("").to_string();
-            let roles=&m["receptorScope"]["selection"]["roles"];
-            if roles.is_object() && roles[chain.as_str()] != "retain" {continue}
+            let roles = &m["receptorScope"]["selection"]["roles"];
+            if roles.is_object() && roles[chain.as_str()] != "retain" {
+                continue;
+            }
             self.chains.entry(chain.clone()).or_default().residues += 1;
             self.residues.push(Entry {
                 index: i,
@@ -160,7 +280,7 @@ impl Finder {
         }
         for (i, c) in list(&m["components"]).iter().enumerate() {
             let heavy = c["heavy"].as_u64().unwrap_or(0);
-            if heavy <= 1 {
+            if heavy <= 1 || c["name"] == "X5C" {
                 continue;
             }
             let Some(point) = site_xyz(m, "component", i) else {
@@ -185,22 +305,30 @@ impl Finder {
         if !self.changed && self.previous_query == query {
             return;
         }
-        self.pending=None;
+        self.pending = None;
         self.previous_query = query.to_owned();
         self.changed = false;
-        let entries = if self.use_components {
-            &self.components
+        let (primary, other) = if self.use_components {
+            (&self.components, &self.residues)
         } else {
-            &self.residues
+            (&self.residues, &self.components)
         };
-        self.hits = entries
-            .iter()
-            .enumerate()
-            .filter_map(|(i, e)| {
-                (self.chain.as_ref().is_none_or(|c| c == &e.chain) && e.matches(query.trim()))
-                    .then_some(i)
-            })
-            .collect();
+        let filter = |entries: &[Entry]| {
+            entries
+                .iter()
+                .enumerate()
+                .filter_map(|(i, e)| {
+                    (self.chain.as_ref().is_none_or(|c| c == &e.chain) && e.matches(query.trim()))
+                        .then_some(i)
+                })
+                .collect::<Vec<_>>()
+        };
+        self.hits = filter(primary);
+        self.other_hits = if query.trim().is_empty() {
+            Vec::new()
+        } else {
+            filter(other)
+        };
     }
     fn chain_summary(&self, center: [f32; 3], side: f32) -> String {
         let mut counts = BTreeMap::<&str, usize>::new();
@@ -223,9 +351,15 @@ impl Finder {
         if sites.len() > 5 {
             text.push_str(&format!("  +{}", sites.len() - 5));
         }
-        let roles=self.key.as_ref().and_then(|(_,_,s)|s["roles"].as_object());
+        let roles = self
+            .key
+            .as_ref()
+            .and_then(|(_, _, s)| s["roles"].as_object());
         match roles {
-            Some(map) => format!("Retained Cα atoms in box   {text} · {} chains excluded from model",map.values().filter(|v| **v=="exclude").count()),
+            Some(map) => format!(
+                "Retained Cα atoms in box   {text} · {} chains excluded from model",
+                map.values().filter(|v| **v == "exclude").count()
+            ),
             None => format!("Source Cα atoms in box   {text} · chain roles unverified"),
         }
     }
@@ -239,27 +373,36 @@ impl Finder {
         anchor: Option<usize>,
     ) -> Option<(Site, usize, Option<usize>)> {
         self.index(m);
-        let mut chosen = None;
-        use crate::appearance::Pane;
-        if let Some(mode)=appearance::views(ui,"anchor-source","Anchor",usize::from(self.use_components),&[
-            Pane::new(0,"Residues","Search by residue, chain or range"),
-            Pane::new(1,"Ligands & extras","Search excluded components by code")
-        ]) {
-            if self.use_components != (mode==1) {
-                self.pending=None;
-                query.clear();
-                self.use_components=mode==1;
-                self.changed=true;
+        if self.pending.is_some() {
+            return self.proposal(ui, m);
+        }
+        appearance::entry(
+            ui,
+            ui.available_width(),
+            egui::TextEdit::singleline(query).char_limit(80),
+            "β5, chain:A, A:318, MET318 or STI",
+            false,
+        );
+        if query.trim().is_empty() && !self.components.is_empty() && !self.residues.is_empty() {
+            use crate::appearance::Pane;
+            if let Some(mode) = appearance::views(
+                ui,
+                "anchor-source",
+                "Browse",
+                usize::from(self.use_components),
+                &[
+                    Pane::new(0, "Residues", "Search by residue, chain or range"),
+                    Pane::new(1, "Components", "Excluded components by size"),
+                ],
+            ) {
+                if self.use_components != (mode == 1) {
+                    self.use_components = mode == 1;
+                    self.changed = true;
+                }
             }
         }
-        if !self.use_components {
-        if ui.button("Find Thr numbered 1").on_hover_text("Search all chains for THR numbered 1. Confirm mature β1, β2 or β5 from annotation.").clicked() {
-            *query = "THR1".into();
-            self.chain = None;
-            self.use_components = false;
-            self.changed = true;
-        }
-        if query.eq_ignore_ascii_case("THR1") { small(ui,"Numbering alone cannot identify a catalytic subunit. Verify the mature chain and assembly."); }
+        if query.eq_ignore_ascii_case("THR1") {
+            small(ui, "Numbering alone cannot identify a catalytic subunit.");
         }
         let title = self
             .chain
@@ -306,7 +449,7 @@ impl Finder {
         if let Some(id) = self
             .chain
             .as_deref()
-            .filter(|id| self.chains.get(*id).is_some_and(|chain|chain.residues>0))
+            .filter(|id| self.chains.get(*id).is_some_and(|chain| chain.residues > 0))
         {
             if self.preview.is_some() {
                 ui.horizontal_wrapped(|ui| {
@@ -322,55 +465,108 @@ impl Finder {
                 self.preview = Preview::build(m, id);
             }
         }
-        appearance::entry(
-            ui,
-            ui.available_width(),
-            egui::TextEdit::singleline(query).char_limit(80),
-            if self.use_components {
-                "Ligand code or chain:number"
-            } else {
-                "MET 318, A:318 or A:310–325"
-            },
-            false,
-        );
-        self.refresh(query);
-        if self.use_components {
-            small(ui,"Excluded components with a usable center. Largest first. Verify identity before selecting.");
+        let key = query.trim();
+        if self.changed || self.previous_query != *query {
+            self.matched_chains = subunits::candidates(m, key);
+            if let Some(id) = &self.chain {
+                self.matched_chains.retain(|k, _| k == id);
+            }
         }
-        if self.hits.is_empty() {
-            small(ui, "No matches. Try All chains or another search.");
+        self.refresh(query);
+        if !self.matched_chains.is_empty() {
+            let mut action = None;
+            let adduct = list(&m["components"]).iter().any(|c| c["name"] == "X5C");
+            ui.strong(format!("Matching chains · {}", self.matched_chains.len()));
+            egui::ScrollArea::vertical()
+                .id_salt(("subunit_candidates", key))
+                .max_height(184.)
+                .show(ui, |ui| {
+                    for (id, &i) in &self.matched_chains {
+                        ui.push_id(id, |ui| {
+                            ui.label(subunits::description(m, id));
+                            ui.horizontal_wrapped(|ui| {
+                                if ui.button("Browse residues").clicked() {
+                                    action = Some((id.clone(), i, None));
+                                }
+                                let names = list(&m["labels"][i]);
+                                if !adduct && names.first().is_some_and(|n| n == "THR") {
+                                    if let Some(j) = names.iter().skip(1).position(|n| n == "OG1") {
+                                        if ui
+                                            .button(format!("Review Thr {} OG1", m["rows"][i][1]))
+                                            .clicked()
+                                        {
+                                            action = Some((id.clone(), i, Some(j)));
+                                        }
+                                    }
+                                }
+                            });
+                        });
+                    }
+                });
+            if let Some((id, i, atom)) = action {
+                self.preview = None;
+                query.clear();
+                self.filter_residues(id);
+                self.refresh("");
+                self.matched_chains.clear();
+                if let Some(j) = atom {
+                    self.stage_thr(m, i, j);
+                }
+                return None;
+            }
+        }
+        let count = self.hits.len() + self.other_hits.len();
+        if count == 0 && self.matched_chains.is_empty() {
+            small(
+                ui,
+                "No match. Check the chain filter or try a residue number or range.",
+            );
         }
         if self.chain.is_some() || !query.is_empty() {
             ui.horizontal_wrapped(|ui| {
-                small(ui, &format!("{} matches", self.hits.len()));
+                if count > 0 {
+                    small(ui, &format!("{count} anchors"));
+                }
                 if ui.button("Clear filters").clicked() {
                     self.chain = None;
                     query.clear();
                     self.preview = None;
                     self.changed = true;
+                    self.matched_chains.clear();
                     self.refresh(query);
                 }
             });
         }
-        let kind = if self.use_components {
-            "component"
-        } else {
-            "residue"
-        };
-        let entries = if self.use_components {
-            &self.components
-        } else {
-            &self.residues
-        };
-        if !self.hits.is_empty() {
+        // Clear filters can change both lists in this same frame.
+        let count = self.hits.len() + self.other_hits.len();
+        if count > 0 {
             egui::ScrollArea::vertical()
-                .id_salt(("study sites", kind, &self.chain, &self.previous_query))
-                .max_height(120.)
-                .show_rows(ui, 29., self.hits.len(), |ui, range| {
+                .id_salt((
+                    "study sites",
+                    self.use_components,
+                    &self.chain,
+                    &self.previous_query,
+                ))
+                .max_height(145.)
+                .show_rows(ui, 29., count, |ui, range| {
                     for n in range {
-                        let e = &entries[self.hits[n]];
+                        let primary = n < self.hits.len();
+                        let component = self.use_components == primary;
+                        let k = if primary {
+                            self.hits[n]
+                        } else {
+                            self.other_hits[n - self.hits.len()]
+                        };
+                        let (kind, e) = if component {
+                            ("component", &self.components[k])
+                        } else {
+                            ("residue", &self.residues[k])
+                        };
                         let btn = egui::Button::new(&e.label)
-                            .selected((site == kind || (site == "atom" && kind == "residue")) && anchor == Some(e.index))
+                            .selected(
+                                (site == kind || (site == "atom" && !component))
+                                    && anchor == Some(e.index),
+                            )
                             .corner_radius(appearance::CONTROL_RADIUS)
                             .stroke(egui::Stroke::NONE)
                             .truncate();
@@ -379,33 +575,12 @@ impl Finder {
                             .on_hover_text(format!("Review {}", e.label))
                             .clicked()
                         {
-                            self.pending = Some((kind, e.index, None));
+                            self.propose((kind, e.index, None), false, false);
                         }
                     }
                 });
         }
-        if let Some((source,i,atom))=self.pending {
-            if source==kind || (source=="atom" && kind=="residue") {
-                let selected=atom.map(|j|box_tools::Source::Atom(i,j));
-                let proposal=match selected {
-                    Some(s)=>s.bounds(m).map(|(center,_)|center),
-                    None=>site_xyz(m,source,i)
-                };
-                if let Some([x,y,z])=proposal {
-                    if let Some(s)=selected {
-                        ui.strong(s.label(m));
-                        ui.colored_label(ui.visuals().warn_fg_color,"Provisional · First observed Thr may follow a gap. Verify the mature terminus.");
-                    }else{ui.strong(site_name(m,source,Some(i)));}
-                    ui.label(format!("Proposed · {x:.2}, {y:.2}, {z:.2} Å"));
-                    if source=="component" {small(ui,"Excluded component · verify its identity and retained neighbors.");}
-                    ui.horizontal_wrapped(|ui|{
-                        if ui.button("Apply center").clicked(){chosen=self.pending.take();}
-                        if ui.button("Cancel").clicked(){self.pending=None;}
-                    });
-                }
-            }
-        }
-        chosen
+        None
     }
 }
 
@@ -418,6 +593,26 @@ fn display_chain(id: &str) -> &str {
 }
 
 impl Wizard {
+    pub(crate) fn previewing_center(&self) -> bool {
+        self.page == 2 && self.protocol.has_proposal()
+    }
+    pub(crate) fn displayed_box(&self, jobs: &Jobs) -> Option<([f32; 3], f32)> {
+        if self.previewing_center() {
+            let finder = &self.protocol.finder;
+            let (center, span) = finder.source()?.bounds(&jobs.custom)?;
+            let settings = if finder.suggested_fit {
+                box_tools::BoxTools::default()
+            } else {
+                self.box_tools
+            };
+            return Some((center, settings.preview_side(span, jobs.size)?));
+        }
+        (self.page == 3
+            || self
+                .box_tools
+                .ready(&self.protocol, &jobs.custom, jobs.center))
+        .then_some((jobs.center, jobs.size))
+    }
     pub(crate) fn chain_preview(&self) -> Option<&Arc<Protein>> {
         self.protocol
             .finder
@@ -428,6 +623,57 @@ impl Wizard {
     }
 }
 impl App {
+    // Used solely by the isolated window check. No worker, real study or file dialog.
+    pub(crate) fn capture_site_step(&mut self, step: usize) {
+        if step == 0 {
+            let mut record: J = serde_json::from_str(include_str!(
+                "../../../../examples/tutorial/04-saved-study.json"
+            ))
+            .unwrap();
+            let mut model = record["model"].take();
+            model["action"] = json!("structure");
+            model["receptorScope"] = json!({"selection":{"roles":{"A":"retain"}}});
+            self.custom = Some(Arc::new(Protein::read(&model["rows"], &model["ranges"])));
+            self.jobs.custom = model;
+            self.study = Wizard::default();
+            self.study.page = 2;
+            self.study.box_visible = true;
+            self.study.protocol.query = "A:1–2".into();
+            self.jobs.center = [0.; 3];
+            self.jobs.size = 20.;
+            self.v.style = 0;
+            self.v.reset();
+            self.v.revision += 1;
+            assert!(self.study.displayed_box(&self.jobs).is_none());
+        } else if step == 1 {
+            self.anchor_site("residue", 0);
+            self.study.protocol.finder.index(&self.jobs.custom);
+            self.study
+                .protocol
+                .finder
+                .propose(("atom", 1, Some(3)), false, false);
+            let shown = self.study.displayed_box(&self.jobs).unwrap();
+            assert_ne!(shown.0, self.jobs.center);
+            assert!(!self.study.box_tools.ready(
+                &self.study.protocol,
+                &self.jobs.custom,
+                self.jobs.center
+            ));
+        } else {
+            let preview = self.study.displayed_box(&self.jobs).unwrap();
+            self.commit_proposal("atom", 1, Some(3));
+            assert_eq!(preview, (self.jobs.center, self.jobs.size));
+            let payload = self.study.payload(&self.jobs, "study_review");
+            assert_eq!(payload["anchor"], 1);
+            assert_eq!(payload["atomIndex"], 3);
+            assert_eq!(payload["confirmed"], false);
+            assert!(self.study.box_tools.ready(
+                &self.study.protocol,
+                &self.jobs.custom,
+                self.jobs.center
+            ));
+        }
+    }
     pub(in crate::study) fn leave_chain_preview(&mut self) {
         if self.study.protocol.finder.preview.take().is_some() {
             self.v.revision += 1;
@@ -440,7 +686,16 @@ impl App {
         };
         self.apply_center(site, Some(i), center);
     }
-    pub(in crate::study) fn apply_center(&mut self, site: Site, index: Option<usize>, center: [f32; 3]) {
+    pub(in crate::study) fn apply_center(
+        &mut self,
+        site: Site,
+        index: Option<usize>,
+        center: [f32; 3],
+    ) {
+        #[cfg(target_os = "macos")]
+        if site != "cavity" {
+            self.study.clear_site_marker();
+        }
         self.study.protocol.clear_proposal();
         self.leave_chain_preview();
         self.jobs.center = center;
@@ -455,11 +710,22 @@ impl App {
         self.pocket.recenter();
         self.v.pivot = None;
     }
+    fn commit_proposal(&mut self, kind: Site, i: usize, atom: Option<usize>) {
+        let source = box_tools::Source::from_site(kind, Some(i), atom);
+        if let Some((xyz, _)) = source.and_then(|s| s.bounds(&self.jobs.custom)) {
+            if self.study.protocol.finder.suggested_fit {
+                self.study.box_tools = Default::default();
+            }
+            self.apply_center(kind, Some(i), xyz);
+            if atom.is_some() {
+                self.select_box_source(kind, Some(i), atom);
+            }
+        }
+    }
     pub(in crate::study) fn site_controls(&mut self, ui: &mut Ui) {
         let m = &self.jobs.custom;
         let p = &mut self.study.protocol;
-        ui.label(site_name(m, p.site, p.anchor));
-        small(ui,"Review a labeled anchor, then apply. Chain previews keep the full receptor.");
+        let previous = p.finder.pending;
         let before = p.finder.preview.as_ref().map(|p| p.id.clone());
         let chosen = p.finder.show(ui, m, &mut p.query, p.site, p.anchor);
         if before.as_ref() != p.finder.preview.as_ref().map(|p| &p.id) {
@@ -472,31 +738,56 @@ impl App {
             ui.ctx().request_repaint();
         }
         if let Some((kind, i, atom)) = chosen {
-            if let Some(j)=atom {
-                if let Some((xyz,_))=box_tools::Source::Atom(i,j).bounds(m) {
-                    self.apply_center("atom",Some(i),xyz);
-                    self.select_box_source("atom",Some(i),Some(j));
-                }
-            }else{self.anchor_site(kind,i);}
+            self.commit_proposal(kind, i, atom);
+        } else if previous != p.finder.pending {
+            // Focus the proposal without writing it into jobs or the recovery snapshot.
+            self.leave_chain_preview();
+            #[cfg(target_os = "macos")]
+            self.study.clear_site_marker();
+            self.v.focus_residue();
+            self.v.pivot = None;
+            self.v.full = false;
+            self.v.camera.zoom = 1.;
+            self.v.camera.pan = egui::Vec2::ZERO;
+            ui.ctx().request_repaint();
         }
-        let [x, y, z] = self.jobs.center;
-        ui.label(format!("Center   {x:.2}   {y:.2}   {z:.2} Å"));
-        small(
-            ui,
-            &self
-                .study
-                .protocol
-                .finder
-                .chain_summary(self.jobs.center, self.jobs.size),
-        );
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("Model center").clicked() {
-                if let Some(model) = self.custom.as_ref() {
-                    self.apply_center("model", None, model.center.to_array());
+        if self.study.previewing_center() {
+            match self.study.displayed_box(&self.jobs) {
+                Some((center, side)) => {
+                    small(ui, &format!("Preview · {side:.1} Å side"));
+                    small(ui, &self.study.protocol.finder.chain_summary(center, side));
                 }
+                None => small(
+                    ui,
+                    "Box preview unavailable. Verify site and padding before review.",
+                ),
             }
-            small(ui, "Residues anchor at Cα. Drag a box corner to resize.");
-        });
+        }
+    }
+    pub(in crate::study) fn current_site(&mut self, ui: &mut Ui) {
+        self.study.protocol.finder.index(&self.jobs.custom);
+        let p = &self.study.protocol;
+        let m = &self.jobs.custom;
+        let active = &self.study.box_tools;
+        if p.has_proposal() {
+            ui.separator();
+        }
+        if !active.applied(p, m, self.jobs.center) {
+            small(ui, "No applied center");
+            return;
+        }
+        let label = box_tools::Source::from_site(p.site, p.anchor, p.atom)
+            .map(|s| s.label(m))
+            .unwrap_or_else(|| site_name(m, p.site, p.anchor));
+        ui.strong(format!("Applied · {label}"));
+        let [x, y, z] = self.jobs.center;
+        ui.label(format!("{x:.2}   {y:.2}   {z:.2} Å"));
+        if !p.has_proposal() {
+            small(
+                ui,
+                &p.finder.chain_summary(self.jobs.center, self.jobs.size),
+            );
+        }
     }
 }
 
@@ -540,45 +831,124 @@ mod tests {
         assert!(f.chain_summary([0.; 3], 20.).contains("A (1)"));
         assert!(f.chain_summary([0.; 3], 20.).contains("a (1)"));
         assert!(f.chain_summary([90.; 3], 20.).contains("No Cα"));
-        let mut scoped=m.clone();
-        scoped["receptorScope"]=J::Null;
+        let mut scoped = m.clone();
+        scoped["receptorScope"] = J::Null;
         f.index(&scoped);
-        assert!(f.chain_summary([0.;3],20.).contains("roles unverified"));
-        scoped["receptorScope"]=json!({"selection":{"roles":{"A":"retain","a":"exclude"}}});
+        assert!(f.chain_summary([0.; 3], 20.).contains("roles unverified"));
+        scoped["receptorScope"] = json!({"selection":{"roles":{"A":"retain","a":"exclude"}}});
         f.index(&scoped);
-        let coverage=f.chain_summary([0.;3],20.);
+        let coverage = f.chain_summary([0.; 3], 20.);
         assert!(coverage.contains("A (1)") && !coverage.contains("a (1)"));
-        assert_eq!(f.residues.len(),1);
-        scoped["receptorScope"]["selection"]["roles"]=json!({"A":"exclude","a":"retain"});
+        assert_eq!(f.residues.len(), 1);
+        scoped["receptorScope"]["selection"]["roles"] = json!({"A":"exclude","a":"retain"});
         f.index(&scoped);
-        assert_eq!(f.residues[0].index,1);
+        assert_eq!(f.residues[0].index, 1);
     }
     #[test]
-    fn thr_proposal_does_not_commit_an_inferred_atom(){
-        let mut m=model();
+    fn thr_proposal_does_not_commit_an_inferred_atom() {
+        let mut m = model();
         for i in 0..2 {
-            m["labels"][i][0]=json!("THR");
-            m["labels"][i][4]=json!("OG1");
+            m["labels"][i][0] = json!("THR");
+            m["labels"][i][4] = json!("OG1");
         }
-        let mut p=Protocol::default();
-        let mut ui=crate::ui_test::Panel::new(298.);
-        let mut selected=None;
-        for action in ["Cancel","Apply center"] {
-            p.review_thr(&m,1,3);
-            assert_eq!(p.finder.pending,Some(("atom",1,Some(3))));
-            assert_eq!(p.anchor,None);
-            ui.click(action,|ui|{
-                selected=p.finder.show(ui,&m,&mut p.query,p.site,p.anchor).or(selected);
+        let mut p = Protocol::default();
+        let mut ui = crate::ui_test::Panel::new(298.);
+        let mut selected = None;
+        for action in ["Cancel", "Apply center"] {
+            p.review_thr(&m, 1, 3);
+            assert_eq!(p.finder.pending, Some(("atom", 1, Some(3))));
+            assert_eq!(p.anchor, None);
+            ui.click(action, |ui| {
+                selected = p
+                    .finder
+                    .show(ui, &m, &mut p.query, p.site, p.anchor)
+                    .or(selected);
             });
             assert!(p.finder.pending.is_none());
-            assert_eq!(selected,if action=="Cancel"{None}else{Some(("atom",1,Some(3)))});
+            assert_eq!(
+                selected,
+                if action == "Cancel" {
+                    None
+                } else {
+                    Some(("atom", 1, Some(3)))
+                }
+            );
         }
-        p.review_thr(&m,1,3);
-        p.focus_chain(&m,"A".into());
+        p.review_thr(&m, 1, 3);
+        p.focus_chain(&m, "A".into());
         p.finder.refresh("");
         assert!(p.finder.pending.is_none());
-        p.review_thr(&m,1,2);
+        p.review_thr(&m, 1, 2);
         assert!(p.finder.pending.is_none());
+    }
+    #[test]
+    fn typed_search_covers_both_kinds_and_selects_the_exact_retained_copy() {
+        let mut m = model();
+        let mut f = Finder::default();
+        f.index(&m);
+        f.refresh("ASP1");
+        assert!(f.hits.is_empty() && f.other_hits == [1]);
+        f.use_components = false;
+        f.refresh("EX2");
+        assert!(f.hits.is_empty() && f.other_hits == [0]);
+        for (i, id) in ["L", "Z"].iter().enumerate() {
+            m["rows"][i][0] = json!(id);
+            m["labels"][i][0] = json!("THR");
+            m["labels"][i][4] = json!("OG1");
+        }
+        m["chainAnnotations"] = json!({"L":{"name":"beta 5"},"Z":{"name":"beta 5"}});
+        m["receptorScope"] = json!({"selection":{"roles":{"L":"retain","Z":"retain"}}});
+        let mut jobs = Jobs::default();
+        jobs.custom = m;
+        let mut w = Wizard::default();
+        w.page = 2;
+        w.protocol.query = "chain:Z".into();
+        let mut panel = crate::ui_test::Panel::new(285.);
+        let mut result = None;
+        let draw = |ui: &mut Ui, w: &mut Wizard| {
+            let p = &mut w.protocol;
+            p.finder
+                .show(ui, &jobs.custom, &mut p.query, p.site, p.anchor)
+        };
+        let original = jobs.center;
+        assert!(w.displayed_box(&jobs).is_none());
+        panel.click("Review Thr 1 OG1", |ui| assert!(draw(ui, &mut w).is_none()));
+        let expected = box_tools::Source::Atom(1, 3)
+            .bounds(&jobs.custom)
+            .unwrap()
+            .0;
+        assert_eq!(w.displayed_box(&jobs), Some((expected, 12.)));
+        assert_eq!(jobs.center, original);
+        assert_eq!(w.protocol.anchor, None);
+        panel.click("Apply center", |ui| result = draw(ui, &mut w).or(result));
+        assert_eq!(result, Some(("atom", 1, Some(3))));
+        w.protocol.review_thr(&jobs.custom, 1, 3);
+        jobs.custom["receptorScope"]["selection"]["roles"]["Z"] = json!("exclude");
+        assert_eq!(w.displayed_box(&jobs), None);
+        w.protocol.finder.index(&jobs.custom);
+        assert!(!w.protocol.has_proposal());
+    }
+    #[test]
+    fn clearing_a_mixed_search_reindexes_before_drawing() {
+        for components in [true, false] {
+            let mut m = model();
+            if components {
+                m["components"][3]["heavy"] = json!(1);
+            } else {
+                m["rows"].as_array_mut().unwrap().truncate(1);
+                m["components"][3]["insertion"] = json!("");
+            }
+            let mut f = Finder::default();
+            f.index(&m);
+            f.use_components = components;
+            let mut q = if components { "1" } else { "6" }.to_owned();
+            let mut panel = crate::ui_test::Panel::new(283.);
+            panel.click("Clear filters", |ui| {
+                assert_eq!(f.show(ui, &m, &mut q, "residue", Some(0)), None);
+            });
+            assert!(q.is_empty() && f.pending.is_none());
+            assert_eq!((f.hits.len(), f.other_hits.len()), (1, 0));
+        }
     }
     #[test]
     fn subunit_preview_maps_hits_back_to_unfiltered_model() {
@@ -611,7 +981,7 @@ mod tests {
         p.click("a ASP 1", |ui| {
             selected = f.show(ui, &m, &mut q, "model", None).or(selected);
         });
-        assert_eq!(selected,None);
+        assert_eq!(selected, None);
         p.click("Apply center", |ui| {
             selected = f.show(ui, &m, &mut q, "model", None).or(selected);
         });

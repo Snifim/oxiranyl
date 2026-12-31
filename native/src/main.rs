@@ -183,6 +183,7 @@ struct App {
     v: View,
     tab: usize,
     system: usize,
+    custom_selection: Option<(usize,J,J)>,
     pose: usize,
     trial: usize,
     edit: usize,
@@ -287,6 +288,7 @@ impl App {
             } else {
                 0
             },
+            custom_selection: None,
             pose: 0,
             trial: 0,
             edit: 0,
@@ -564,37 +566,83 @@ impl App {
             .frame(egui::Frame::new().fill(ctx.style().visuals.panel_fill)
                 .inner_margin(egui::Margin { left: 16, right: 16, top: 8, bottom: 8 }))
             .show(ctx, |ui| {
-                let old = self.system;
-                let ready = self.study.page == 4 && self.jobs.custom["action"] == "dock";
-                study_heading(ui, &mut self.system, ready, self.display_font);
-                if old!=self.system {
-                    if self.allow_study_change() {self.changed_docking_system();} else {self.system=old;}
-                }
+                let mut target=self.system;
+                let ready=self.study.page==4 && self.jobs.custom["action"]=="dock";
+                study_heading(ui,&mut target,ready,self.display_font);
+                if target!=self.system { self.switch_study(target); }
             });
     }
-    fn return_to_custom_study(&mut self) {
+    fn return_to_custom_study(&mut self) -> bool {
+        if !self.switch_study(4) {return false;}
         self.tab=0;
         self.studies_open=false;
-        if self.system!=4 {
-            self.system=4;
-            self.changed_docking_system();
-        }
         self.inspector=true;
+        true
     }
     fn allow_study_change(&mut self) -> bool {
         if self.study.preview.active() {
             self.jobs.status="Close the pose preview before switching studies.".into();
             return false;
         }
-        !self.jobs.busy()
+        if self.jobs.busy() || self.motion.refine.in_progress() || self.motion.solvent.locked(){
+            self.jobs.status="Finish the active task before switching studies.".into();
+            return false;
+        }
+        true
+    }
+    fn switch_study(&mut self,target:usize)->bool{
+        if target>=SYSTEMS.len() || !self.allow_study_change(){return false;}
+        if target==self.system{return true;}
+        if self.system==4 {
+            let a=&self.jobs.custom;
+            self.custom_selection=if self.study.page==4 && a["action"]=="dock"{
+                Some((self.pose,a["archiveSHA256"].clone(),a["poses"][self.pose]["id"].clone()))
+            }else{None};
+        }
+        self.system=target;
+        self.changed_docking_system();
+        if target==4 {
+            if let Some((i,archive,id))=self.custom_selection.take() {
+                if self.study.page==4 && dynamics::solvent::Study::pose_matches(&self.jobs.custom,i,&archive,&id){
+                    self.pose=i;
+                }else{
+                    self.jobs.status="Previous selection unavailable. Check the open study and choose a pose.".into();
+                }
+            }
+        }
+        true
+    }
+    fn show_source_pose(&mut self,target:usize,trial:usize,i:usize,source:Option<(&J,&J)>){
+        let valid=match (target,source){
+            (2,None)=>self.d.abl["results"]["runs"][trial]["poses"][i].is_object(),
+            (4,Some((archive,id)))=>self.study.page==4 && self.custom.is_some()
+                && dynamics::solvent::Study::pose_matches(&self.jobs.custom,i,archive,id),
+            _=>false
+        };
+        if !valid {self.jobs.status="Starting pose unavailable. Reopen the matching docking archive.".into();return;}
+        if !self.switch_study(target){return;}
+        self.tab=0;
+        self.trial=trial;
+        self.pose=i;
+        self.inspector=true;
+        self.heatmap=false;
+        self.show_field=false;
+        self.study.edit_visible=false;
+        if target==4 {self.study.cloud=false;}
+        self.show_selected=true;
+        self.v.stack.close_comparison();
+        self.v.reset();
+        self.v.revision+=1;
     }
     fn changed_docking_system(&mut self) {
+        self.v.stack.close_comparison();
+        self.study.approved=false;
+        self.study.site_confirmed=false;
         self.heatmap=false;
         self.cp_check=false;
         if self.system==4 {
             self.pocket.active=false;
             self.inspector=true;
-            self.study.approved=false;
         }
         self.sterics.clear_selection();
         self.scope=orientations::Scope::All;
@@ -1171,8 +1219,8 @@ impl App {
                         model = chain.clone();
                         center = model.center;
                         radius = model.extent.max(1.);
-                    } else if self.study.page>=2 {
-                        center=glam::Vec3::from_array(self.jobs.center);
+                    } else if let Some((point,_))=self.study.displayed_box(&self.jobs) {
+                        center=glam::Vec3::from_array(point);
                         radius=if self.study.page == 2 {22.} else {self.jobs.size*0.96};
                     } else {
                         center=model.center;
@@ -1198,7 +1246,7 @@ impl App {
         let preview=self.system==4 && self.study.page==4 && self.study.preview.active();
         let selecting=self.system==4 && self.study.page==4 && self.study.edit_visible && (self.inspector || self.shell.right_open()) && !preview && !self.jobs.busy();
         self.v.pick_pose=selecting && self.v.style==2;
-        self.v.pick_site=self.system==4 && self.study.page==2 && (self.inspector || self.shell.right_open()) && !self.jobs.busy();
+        self.v.pick_site=self.system==4 && self.study.page==2 && !self.study.previewing_center() && (self.inspector || self.shell.right_open()) && !self.jobs.busy();
         #[cfg(target_os="macos")]
         {
             self.v.site_marker=if self.system==4 && (self.inspector || self.shell.right_open()) && self.tab==0 {
@@ -1282,20 +1330,10 @@ impl App {
                         pocket::compare::Evidence::builtin(label, self.system, self.edit)
                     };
                     self.v.stack.controls(ui,&e,&m);
-                    ui.menu_button("Compare", |ui| {
-                        if self.v.stack.compare_button(ui, &e, &m) {
-                            self.inspector = true;
-                            self.v.layers_open = false;
-                        }
-                        if ui.add_enabled(self.can_jump(60), egui::Button::new("Fragment analysis…"))
-                            .on_disabled_hover_text("Finish or pause active work and close examples first.")
-                            .on_hover_text("Select the saved study and reference explicitly")
-                            .clicked()
-                        {
-                            self.jump(60);
-                            ui.close_menu();
-                        }
-                    });
+                    if self.v.stack.compare_button(ui, &e, &m) {
+                        self.inspector=true;
+                        self.v.layers_open=false;
+                    }
                     let catalog=if self.system==4 {self.study.catalog.as_ref()}else{Some(&self.d.catalogs[usize::from(self.system==2)])};
                     self.v.stack.refresh(catalog,&m,e);
                 }else{self.v.stack.comparison.clear();}
@@ -1305,8 +1343,8 @@ impl App {
             self.v.toolbar(ui, focus.is_some(), !m.xyz.is_empty(), &mut self.pocket, &mut self.inspector);
         }
         let custom_result=self.system==4 && self.study.page==4 && !list(&self.jobs.custom["poses"]).is_empty();
-        self.v.search_box=if self.system==4 && self.study.chain_preview().is_none() && self.study.box_visible && matches!(self.study.page,2|3){
-            Some((glam::Vec3::from_array(self.jobs.center),self.jobs.size))
+        self.v.search_box=if self.system==4 && self.study.chain_preview().is_none() && (self.study.box_visible || self.study.previewing_center()) && matches!(self.study.page,2|3){
+            self.study.displayed_box(&self.jobs).map(|(c,size)|(glam::Vec3::from_array(c),size))
         } else {None};
         let comparison = if custom_result && self.study.cloud {
             Some(orientations::Comparison {
@@ -1791,19 +1829,10 @@ impl eframe::App for App {
                     if self.tab == 8 {
                         self.motion.ui(ui, &mut self.jobs, &self.v.renderer,&mut self.shell.layout);
                         if let Some((trial,i))=self.motion.solvent.return_abl.take() {
-                            if self.d.abl["results"]["runs"][trial]["poses"][i].is_object(){
-                                self.tab=0;self.system=2;self.trial=trial;self.pose=i;
-                                self.inspector=true;self.heatmap=false;self.show_field=false;self.v.reset();self.v.revision+=1;
-                            }
+                            self.show_source_pose(2,trial,i,None);
                         }
                         if let Some((i,archive,pose))=self.motion.solvent.return_pose.take(){
-                            if !self.allow_study_change() || !archive.is_string() ||
-                                self.jobs.custom["archiveSHA256"]!=archive || self.jobs.custom["poses"][i]["id"]!=pose {
-                                self.jobs.status="Docking source changed. Reopen the exact archive and close edits.".into();
-                            } else {
-                                self.tab=0;self.system=4;self.study.page=4;self.pose=i;
-                                self.study.edit_visible=false;self.v.revision+=1;
-                            }
+                            self.show_source_pose(4,0,i,Some((&archive,&pose)));
                         }
                         if std::mem::take(&mut self.motion.refine.back){self.tab=0;}
                         return;
@@ -1864,8 +1893,14 @@ impl eframe::App for App {
                                 self.dashboard.controls(ui,&mut self.jobs);
                                 if self.dashboard.panel {return;}
                                 if let Some((system, index)) = self.dashboard.show(ui, &mut self.jobs.status) {
+                                    let valid=match system {
+                                        0=>self.d.cp["variants"][EDITS[0]]["runs"][index].is_object(),
+                                        2=>self.d.abl["results"]["runs"][index]["poses"][0].is_object(),
+                                        _=>false,
+                                    };
+                                    if !valid {self.jobs.status="Example selection unavailable.".into();return;}
+                                    if !self.switch_study(system){return;}
                                     self.tab=0;
-                                    self.system=system;
                                     self.inspector=true;
                                     self.pose=if system==0 {index} else {0};
                                     self.trial=if system==2 {index} else {0};

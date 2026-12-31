@@ -6,6 +6,8 @@ Development branch `codex/integrated-research-0900`. Verify HEAD, worktree state
 
 ## Delivery record
 
+* **0.210.0 (88)** · [Site and handoff guide](../docs/evidence-0210.md). Base `39edbc4b9ed1bf2ef2ed292fd1fec295961ac05f`. Keep the verified 0.202.0 app as a unit for rollback. The local record covers Mac checks, frozen revision, installation and unresolved gates. The advisory waves addressed site geometry, selection identity, displayed results and duplicated actions. No docking or model change. Independent release and scientific promotion remain on hold.
+
 * **0.202.0 (87)** · [Selection and viewer guide](../docs/evidence-0202.md). Base `6ac2b18c0289dbd823044c4fd09a1b7f22a3c039`. Two advisory waves covered QA, visualization and interaction. Scope includes the worker’s research report selection context. Keep native and worker code together. Retain 0.201.0 with its runtime as one rollback unit. The local verification record identifies the published revision, repeat, bundle checks and any unresolved work. Software checks only. The 0.24 classifier and independent review holds remain in place.
 
 * **0.201.0 (86)** · [Navigation and colors](../docs/evidence-0201.md). Based on `c248e879fe1edc58a34b79628cd508b81a15a040`. Three advisers covered interaction, reliability and graphics. Keep the verified build 85 rollback and the clean-revision software inventory. No scientific or independent release approval. See the [verification notes](../docs/ROADMAP.md#build-86-verification) for gates and test limits.

@@ -6,6 +6,8 @@ Oxiranyl opens as a native Rust desktop application. The Windows build renders i
 
 For the Mac, start with the [illustrated Structure Library and Thermal Cloud guide](docs/structure-library.md). The [verification record](docs/validation-library.md) separates display checks from scientific claims.
 
+**0.210.0 Mac development build 88** · [Find a site and return to the right pose](docs/evidence-0210.md). Search chain annotations, residues, ranges or components in one field. Inspect the proposed box before applying it. Verified Dynamics links return to a visible pose. Docking → Switch study holds the examples. The docking engine and scoring method are unchanged.
+
 **0.202.0 Mac development build 87** · [Selection, docking and comparison controls](docs/evidence-0202.md). Check which chemical state an action uses, choose a reference observation in project SAR, and inspect contacts alongside a compact score picker. Use **Help** or **F1** for the active task.
 
 **0.201.0 Mac development build 86** · [Navigation and viewer colors](docs/evidence-0201.md). Related views share one switch that becomes a menu on narrow screens. In Docking open **Layers**, in Molecules expand **3D colors**, or in Structure Library choose **Custom**. Use the swatch or a six-digit RGB code. Ribbons and tubes share a backbone color. **Reset colors** preserves opacity. Heteroatoms, comparison marks and quantitative overlays retain their colors.

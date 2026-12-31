@@ -7,10 +7,10 @@
 | Item | Current position |
 | --- | --- |
 | Goal | Follow one molecule from a drawing through a defensible experimental comparison. Make the common path usable without coordinate entry, scripting or repeated file imports. |
-| Rollback baseline | [0.201.0 build 86](evidence-0201.md). Preserve the running session and verify the backup before installing. |
-| Working target | 0.202.0 · build 87 · scientific context and viewer usability |
-| Current work | Verify the integrated [0.202.0 changes](evidence-0202.md) against the frozen revision and record the development installation separately from release approval. |
-| Next action | After local delivery, compare selection errors and completion times for matched tasks with researchers. Include VoiceOver and keyboard-only navigation. Preserve the release holds. |
+| Rollback baseline | [0.202.0 build 87](evidence-0202.md). Preserve the running session and verify the backup. |
+| Working target | 0.210.0 · build 88 · explicit site selection and study continuity |
+| Current work | Verify the integrated [site and study changes](evidence-0210.md) on the frozen revision. |
+| Next action | Before evaluating additional engines, settle the provenance, independence, resource budget and decision thresholds below. Measure investigator errors on matched site-selection tasks. |
 | Blocking limits | Use public or invented records only. The primary BBB predictor is 0.24. CP-17 chemistry, independent release and scientific promotion remain on hold. No authorization carries over from this document. |
 
 **Working agreement.** Discuss as scientific peers. Challenge proposals with evidence, retain failures and distinguish measured outcomes from hypotheses. Main owns implementation and troubleshooting. Use short scientific walkthroughs after meaningful changes. Prefer fewer visible controls, a restrained charcoal Mac interface, discoverable actions, legible units and an accessible alternative to hover. Avoid repeated confirmations for routine navigation. Keep decisions that require researcher input explicit.
@@ -18,6 +18,28 @@
 **Read selectively.** Start here, then use the [build cycle](build-cycle.md), [operating contract](../AGENTS.md), [repository map](../agents/MAP.md), [handoff](../agents/HANDOFF.md) and [validation gates](validation.md). Verify Git HEAD, the worktree and live coordination status before resuming. The board manages assignments, Git records changes, and evidence records establish what happened. They serve different purposes. This page cannot grant access, lift a hold or substitute for primary evidence.
 
 [Acceptance checklist](#definition-of-success) · [Integration order](#integration-order) · [Research priorities](#beyond-consolidation) · [Updating this plan](#updating-this-plan)
+
+## 0.210.0 · From site search to the correct result
+
+Scope agreed against 39edbc4. Reduce duplicate workflow choices. Preserve saved records, all explicit safety holds, the 0.24 classifier and separate approval for science. Test only invented controls and bundled public example handoffs offline. No new docking, simulations, models or data retrieval.
+
+1. **Find the site without coordinates.** One search for named subunits, chain IDs, residues, ranges and component codes. Keep copies separate and offer explicit Cα or named atom selection. Keep geometric voids and manual input as alternatives. Surface provenance and blockers at the choice. Confirm against retained chains and the current model. The structure adviser found that a pending site could silently give way to the previous center. Require a resolved choice before review. Test untouched, canceled, excluded and stale anchors and missing atoms.
+2. **Keep identity through navigation.** QA found that dashboard and ABL returns could bypass busy or edit guards. One transition policy must preserve the open study and its actual pose. Validate archive and pose identity before leaving Dynamics. Test failed and successful transitions as well as same-study comparisons.
+3. **Remove misleading choices.** UX identified duplicate example and fragment routes, synthetic water labeled as AMBER, and saved results taking the current tool's identity. Retain distinct setup and replay, identify results from their records, bind exports and keep the prior result on failure. Check focused layouts and signed Mac packaging. Main owns these three accepted changes. No human usability or scientific validation claim follows from software checks.
+
+### Integration findings
+
+The second advisory wave identified a stale row count after clearing a mixed site search, a valid source pose that could remain hidden in a cloud and a warning cleared by navigation. Recount after filtering, leave the cloud on explicit source return, and preserve feedback. Remove the second example picker in Saved Studies and its orphaned heading. A hypothesized project preview mix-up depended on two busy checks disagreeing. Both currently read the same session flag. Invalidate prepared previews on fresh replies and failures as a precaution. The first Mac navigation fixture also left an incomplete mock pose for rendering after its assertions. Exercise full synthetic coordinates, reject incomplete returns and restore the fixture before teardown.
+
+Check the exact published tree with the root suite twice, native release tests, isolated Metal windows (including the site flow), existing web checks and a signed inventory. Preserve prior failures in the local record. Human navigation and VoiceOver remain unmeasured. This change addresses selection reliability only.
+
+### Decision before adding another docking engine
+
+Keep one viewer and one study format. A future 0.220 investigation would implement adapters outside the standard install. Compare the existing site method and Vina against P2Rank plus Vina, DiffDock-L alone and any separately specified proposal plus Vina refinement arm. A method must solve an observed failure cheaply enough to justify maintaining it. No model or service is part of 0.210.0.
+
+* Freeze the roster, licenses, model and database versions, exclusions, seeds, attempt budgets, hardware, pose counts and a minimum worthwhile paired improvement before loading outcomes. Separate unknown-pocket tests from known-pocket redocking. No reference ligand or box in blind input. Keep apo and bound structures separate. Group related receptors and ligand series together. Audit training overlap and publication dates. Treat uncertain independence and previously examined panels as exploratory.
+* Record every attempt including failed preparation, unsupported chemistry, timeout and refusal. Score localization at ≤6 Å centroid error and report full ligand coverage with ≥2 Å margin per face separately. For each arm report rank-one and best-of-equal-K heavy-atom recovery at ≤2 Å in the aligned receptor frame with symmetry handled and no ligand fit. Require chemical identity, stereochemistry, geometry and protein clash checks. Retain invalid poses in the denominator. Report raw and valid recovery, coverage, resource use and paired target-group uncertainty.
+* Keep native confidence, docking score and any independent reranking separate. No affinity inference. Require a held-out gain over the simpler working method, acceptable validity and failure rates, feasible local cost, distribution rights and independent review before promotion. Otherwise retain the simpler workflow. Defer any downstream dynamics comparisons until comparable pose inputs exist.
 
 ## 0.202.0 · Scientific context and viewer usability
 

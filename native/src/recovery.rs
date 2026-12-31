@@ -870,8 +870,6 @@ impl App {
                         .into();
             }
         }
-        ui.separator();
-        ui.heading("Saved studies");
     }
 }
 

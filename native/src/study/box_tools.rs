@@ -10,6 +10,14 @@ pub(super) enum Source {
     Component(usize),
 }
 impl Source {
+    pub(super) fn from_site(site: &str, index: Option<usize>, atom: Option<usize>) -> Option<Self> {
+        match (site, index, atom) {
+            ("residue", Some(i), None) => Some(Self::Residue(i)),
+            ("component", Some(i), None) => Some(Self::Component(i)),
+            ("atom", Some(i), Some(j)) => Some(Self::Atom(i, j)),
+            _ => None,
+        }
+    }
     fn row(self) -> Option<usize> {
         match self {
             Self::Residue(i) | Self::Atom(i, _) => Some(i),
@@ -19,21 +27,29 @@ impl Source {
     pub(super) fn bounds(self, m: &J) -> Option<([f32; 3], f32)> {
         if let Self::Component(i) = self {
             let c = &m["components"][i];
-            if c["heavy"].as_u64()? < 2 {
+            if c["heavy"].as_u64()? < 2 || c["name"] == "X5C" {
                 return None;
             }
             let center: [f32; 3] = serde_json::from_value(c["center"].clone()).ok()?;
             let extent = c["extent"].as_f64()? as f32;
-            return (extent.is_finite() && extent >= 0.).then_some((center, extent));
+            return (extent.is_finite() && extent >= 0. && valid_center(center))
+                .then_some((center, extent));
         }
         let i = self.row()?;
         let row = list(&m["rows"][i]);
+        let roles = &m["receptorScope"]["selection"]["roles"];
+        if roles.is_object() && roles[row.first()?.as_str()?] != "retain" {
+            return None;
+        }
         let n = list(row.get(2)?).len();
         if n < 2 || row.len() != 3 + 3 * n || list(&m["labels"][i]).len() != n + 1 {
             return None;
         }
         let atom = if let Self::Atom(_, j) = self { j } else { 1 };
-        if atom >= n {
+        if atom >= n
+            || m["labels"][i][atom + 1].as_str()?.trim().is_empty()
+            || (matches!(self, Self::Residue(_)) && m["labels"][i][atom + 1] != "CA")
+        {
             return None;
         }
         let mut center = [0.; 3];
@@ -46,7 +62,7 @@ impl Source {
                 span = span.max(((x.as_f64()? - row[6 + k % 3].as_f64()?).abs() * 0.001) as f32);
             }
         }
-        Some((center, span))
+        (valid_center(center) && span.is_finite()).then_some((center, span))
     }
     pub(super) fn label(self, m: &J) -> String {
         match self {
@@ -61,8 +77,13 @@ impl Source {
     }
 }
 
+fn valid_center(center: [f32; 3]) -> bool {
+    center.iter().all(|x| x.is_finite() && x.abs() < 100000.)
+}
 #[derive(Clone, Copy)]
 pub(super) struct BoxTools {
+    // Session only. Neither a default model center nor a recovered draft is consent.
+    chosen: bool,
     source: Option<Source>,
     auto: bool,
     padding: f32,
@@ -70,6 +91,7 @@ pub(super) struct BoxTools {
 impl Default for BoxTools {
     fn default() -> Self {
         Self {
+            chosen: false,
             source: None,
             auto: true,
             padding: 6.,
@@ -159,14 +181,32 @@ impl Preset {
     }
 }
 impl BoxTools {
-    pub(super) fn resume(&mut self, p: &protocol::Protocol) {
+    pub(super) fn resume(&mut self, p: &protocol::Protocol, verified: bool) {
         self.auto = false;
-        self.source = match (p.site, p.anchor, p.atom) {
-            ("residue", Some(i), None) => Some(Source::Residue(i)),
-            ("component", Some(i), None) => Some(Source::Component(i)),
-            ("atom", Some(i), Some(j)) => Some(Source::Atom(i, j)),
-            _ => None,
-        };
+        self.chosen = verified;
+        self.source = Source::from_site(p.site, p.anchor, p.atom);
+    }
+    pub(super) fn preview_side(&self, span: f32, manual: f32) -> Option<f32> {
+        if self.auto {
+            fit(span, self.padding).ok()
+        } else {
+            Some(manual)
+        }
+    }
+    pub(super) fn ready(&self, p: &protocol::Protocol, model: &J, center: [f32; 3]) -> bool {
+        !p.has_proposal() && self.applied(p, model, center)
+    }
+    pub(super) fn applied(&self, p: &protocol::Protocol, model: &J, center: [f32; 3]) -> bool {
+        if !self.chosen || !valid_center(center) {
+            return false;
+        }
+        match (self.source, p.site, p.anchor, p.atom) {
+            (None, "model" | "manual", None, None) | (None, "cavity", Some(_), None) => true,
+            (Some(s), kind, i, j) if Source::from_site(kind, i, j) == Some(s) => {
+                s.bounds(model).is_some_and(|(point, _)| point == center)
+            }
+            _ => false,
+        }
     }
 }
 impl App {
@@ -178,12 +218,8 @@ impl App {
     ) {
         self.study.protocol.atom = atom;
         let t = &mut self.study.box_tools;
-        t.source = match (site, index, atom) {
-            ("residue", Some(i), None) => Some(Source::Residue(i)),
-            ("component", Some(i), None) => Some(Source::Component(i)),
-            ("atom", Some(i), Some(j)) => Some(Source::Atom(i, j)),
-            _ => None,
-        };
+        t.chosen = true;
+        t.source = Source::from_site(site, index, atom);
         if let Some(s) = t.source {
             if let Some((center, span)) = s.bounds(&self.jobs.custom) {
                 self.jobs.center = center;
@@ -196,7 +232,7 @@ impl App {
         }
     }
     pub fn resize_box(&mut self, side: f32) {
-        if side.is_finite() {
+        if side.is_finite() && !self.study.protocol.has_proposal() {
             self.study.box_tools.auto = false;
             self.jobs.size = side.clamp(8., 32.);
             self.study.invalidate();
@@ -207,6 +243,7 @@ impl App {
             || self.study.page != 2
             || self.jobs.busy()
             || self.study.chain_preview().is_some()
+            || self.study.protocol.has_proposal()
         {
             return Err("Return to the full receptor on the Box step.".into());
         }
@@ -223,6 +260,7 @@ impl App {
             self.study.protocol.atom = Some(j);
         }
         self.study.box_tools = BoxTools {
+            chosen: true,
             source: p.source,
             auto: p.padding.is_some(),
             padding: p.padding.unwrap_or(6.),
@@ -231,46 +269,6 @@ impl App {
         Ok(())
     }
     pub(super) fn box_controls(&mut self, ui: &mut Ui) -> bool {
-        let source = self.study.box_tools.source;
-        if let Some(i) = source.and_then(Source::row) {
-            let m = &self.jobs.custom;
-            let mut chosen = None;
-            let title = match source {
-                Some(s @ Source::Atom(..)) => s.label(m),
-                _ => "Center on an atom…".into(),
-            };
-            appearance::dropdown(ui, "site atom", ui.available_width(), title, |ui| {
-                if ui
-                    .selectable_label(
-                        source == Some(Source::Residue(i)),
-                        "Whole residue · Cα center",
-                    )
-                    .clicked()
-                {
-                    chosen = Some(Source::Residue(i));
-                }
-                for (j, name) in list(&m["labels"][i]).iter().skip(1).enumerate() {
-                    let s = Source::Atom(i, j);
-                    if ui
-                        .selectable_label(Some(s) == source, name.as_str().unwrap_or("?"))
-                        .clicked()
-                    {
-                        chosen = Some(s);
-                    }
-                }
-            });
-            if let Some(s) = chosen {
-                if let Some((xyz, _)) = s.bounds(m) {
-                    match s {
-                        Source::Atom(i, j) => {
-                            self.apply_center("atom", Some(i), xyz);
-                            self.select_box_source("atom", Some(i), Some(j));
-                        }
-                        _ => self.apply_center("residue", Some(i), xyz),
-                    }
-                }
-            }
-        }
         let mut valid = true;
         let t = &mut self.study.box_tools;
         let mut edited = false;
@@ -315,11 +313,22 @@ impl App {
         if edited {
             self.study.invalidate();
         }
-        if self.study.protocol.site=="cavity" {small(ui,"Save this proposal with the portable study. A box preset cannot store void provenance.");}
-        small(ui,"Drag an amber corner to resize. Check ligand coverage and adjacent chains. A fitted box is a geometric starting point.");
+        if self.study.protocol.site == "cavity" {
+            small(ui,"Save this proposal with the portable study. A box preset cannot store void provenance.");
+        }
+
         ui.horizontal_wrapped(|ui| {
             if ui
-                .add_enabled(valid && self.study.protocol.site!="cavity", egui::Button::new("Save box…"))
+                .add_enabled(
+                    valid
+                        && self.study.box_tools.ready(
+                            &self.study.protocol,
+                            &self.jobs.custom,
+                            self.jobs.center,
+                        )
+                        && self.study.protocol.site != "cavity",
+                    egui::Button::new("Save box…"),
+                )
                 .clicked()
             {
                 match Preset::create(&self.jobs, self.study.box_tools) {
@@ -374,6 +383,38 @@ mod tests {
         assert_eq!(fit(10., 6.).unwrap(), 32.);
         assert!(fit(10.001, 6.).is_err());
         assert!(fit(f32::NAN, 0.).is_err());
+    }
+    #[test]
+    fn center_requires_choice_and_matching_geometry_at_review() {
+        let mut model = fixture().custom;
+        let mut tool = BoxTools::default();
+        let mut p = protocol::Protocol::default();
+        let center = [2., -0.5, 0.];
+        assert!(!tool.ready(&p, &model, center));
+        tool.resume(&p, true);
+        assert!(tool.ready(&p, &model, center));
+        p.site = "atom";
+        p.anchor = Some(0);
+        p.atom = Some(1);
+        tool.resume(&p, true);
+        assert!(tool.ready(&p, &model, center));
+        assert!(!tool.ready(&p, &model, [0.; 3]));
+        p.propose_component(&model, 0);
+        assert!(tool.applied(&p, &model, center));
+        assert!(!tool.ready(&p, &model, center));
+        p.clear_proposal();
+        assert!(tool.ready(&p, &model, center));
+        model["receptorScope"] = json!({"selection":{"roles":{"B":"exclude"}}});
+        assert!(!tool.ready(&p, &model, center));
+        model["receptorScope"]["selection"]["roles"]["B"] = json!("retain");
+        tool.resume(&p, false);
+        assert!(!tool.ready(&p, &model, center));
+        p.site = "manual";
+        p.anchor = None;
+        p.atom = None;
+        tool.resume(&p, true);
+        assert!(tool.ready(&p, &model, center));
+        assert!(!tool.ready(&p, &model, [f32::NAN; 3]));
     }
     #[test]
     fn preset_round_trip_is_bound_to_the_source_and_contains_no_authority() {

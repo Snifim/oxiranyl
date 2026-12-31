@@ -149,6 +149,7 @@ ASSAY_FILES = (
     "tests/usage_0200.json",
     "tests/test_workspace_0200.py",
     "docs/evidence-0200.md", "docs/evidence-0201.md", "docs/evidence-0202.md",
+    "docs/evidence-0210.md", "native/src/dynamics/solvent/links.rs",
     "chemflow/local_bbb.py",
     "chemflow/bbb_panel.py",
     "chemflow/project_report.py",

@@ -495,9 +495,8 @@ impl App {
         ui.strong(label);
         match remembered(site,m){
             Some((index,size))=>{
-                if ui.button(format!("Center {size:.1} Å box here")).clicked(){
-                    self.study.box_tools=Default::default();
-                    self.anchor_site("component",index);
+                if ui.button(format!("Preview {size:.1} Å box")).clicked(){
+                    self.study.protocol.propose_component(m,index);
                 }
             }
             None=>small(ui,"Check the retained contacting chains, component identity, occupancy and box size before using this site.")

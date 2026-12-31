@@ -46,39 +46,123 @@ const PAGES: &[(&str, usize)] = &[
     ("atom-freeze", 8),
 ];
 impl App {
+    fn verify_pose_routes(&mut self) {
+        use serde_json::json;
+        let hash = json!("a".repeat(64));
+        self.study.page = 4;
+        self.pose = 1;
+        let previous_model = self.jobs.custom.take();
+        let mut sample: crate::J = serde_json::from_str(include_str!(
+            "../../../examples/tutorial/04-saved-study.json"
+        ))
+        .unwrap();
+        sample["schema"] = json!("oxiranyl-mac-study/3");
+        sample["archiveSHA256"] = hash.clone();
+        for (i, p) in sample["poses"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .enumerate()
+        {
+            p["id"] = json!(format!("p{}", i + 1));
+            p["run"] = json!(1);
+            p["rank"] = json!(i + 1);
+        }
+        self.jobs.custom = sample;
+        let original = self.jobs.custom.clone();
+        self.study.preview.preview = json!({"pose":1});
+        self.show_source_pose(2, 0, 0, None);
+        assert_eq!((self.system, self.pose), (4, 1));
+        assert!(self.study.preview.active());
+        self.study.preview.clear();
+        self.show_source_pose(2, 0, 0, None);
+        assert_eq!((self.system, self.pose), (2, 0));
+        self.study.cloud = true;
+        self.show_selected = false;
+        self.show_source_pose(4, 0, 0, Some((&hash, &json!("p2"))));
+        assert!(self.study.cloud && !self.show_selected);
+        assert_eq!(self.system, 2);
+        assert!(self.return_to_custom_study());
+        assert_eq!(self.pose, 1);
+        self.show_source_pose(4, 0, 0, Some((&hash, &json!("p1"))));
+        assert_eq!((self.system, self.pose), (4, 0));
+        assert!(!self.study.cloud && self.show_selected);
+        assert_eq!(self.jobs.custom, original);
+        self.jobs.custom = previous_model;
+        self.study.page = 2;
+        println!("Site geometry and study return checks passed");
+    }
     pub(super) fn design_check(&mut self, ctx: &egui::Context) {
+        let site = std::env::args_os().any(|s| s == "--site-flow");
+        if site {
+            if let Some(step) = self
+                .capture
+                .as_ref()
+                .filter(|c| c.frames == 0)
+                .map(|c| c.step)
+            {
+                self.capture_site_step(step);
+            }
+        }
         let Some(c) = self.capture.as_mut() else {
             return;
         };
         let flag = |s: &str| std::env::args_os().any(|a| a == s);
         let saved = flag("--saved-display");
-        let (name, tab) = PAGES[c.step];
+        let (name, tab) = if site {
+            (["find", "proposed", "applied"][c.step], 0)
+        } else {
+            PAGES[c.step]
+        };
         let now = ctx.input(|i| i.time);
         if c.frames == 0 {
             c.phase_start = Some(now);
             self.tab = tab;
             self.shell.layout.expanded = matches!(
                 name,
-                "compare" | "binding" | "geometry" | "regions" | "conditions" | "focus" | "overlay" | "motion-original" | "motion-centered" | "motion-fit" | "atom-vectors" | "atom-axis" | "docking"
+                "compare"
+                    | "binding"
+                    | "geometry"
+                    | "regions"
+                    | "conditions"
+                    | "focus"
+                    | "overlay"
+                    | "motion-original"
+                    | "motion-centered"
+                    | "motion-fit"
+                    | "atom-vectors"
+                    | "atom-axis"
+                    | "docking"
             );
             if name == "binding" && flag("--analysis-off") {
                 self.shell.layout.expanded = false;
             }
             self.shell.layout.compact = flag("--small-window") && name != "docking";
-            self.system = if name == "new-study" { 4 } else { 2 };
+            self.system = if site || name == "new-study" { 4 } else { 2 };
             self.pocket.active = name == "binding";
             self.studies_open = name == "studies";
             self.guide = name == "guide";
             self.motion.page = c.step.saturating_sub(10).min(5);
-            if name == "simulate" { self.motion.amber = true; }
-            if name == "docking" {
-                self.v.style = 3;
-                if flag("--custom-colors") {
+            if name == "simulate" {
+                self.motion.amber = true;
+            }
+            if site {
+                self.inspector = true;
+                self.sidebar = false;
+            }
+            if name == "docking" || (site && c.step == 0) {
+                if !site {
+                    self.v.style = 3;
+                }
+                if !site && flag("--custom-colors") {
                     self.inspector = true;
                     self.v.layers_open = true;
                     self.v.camera.surface = 0.35;
                     self.v.camera.custom_colors = [
-                        Some([57,138,130]), Some([205,132,224]), None, Some([255,201,47]),
+                        Some([57, 138, 130]),
+                        Some([205, 132, 224]),
+                        None,
+                        Some([255, 201, 47]),
                     ];
                 }
                 ctx.set_theme(if flag("--day") {
@@ -87,7 +171,11 @@ impl App {
                     egui::Theme::Dark
                 });
                 let compact = flag("--small-window");
-                ctx.set_zoom_factor(if compact ^ flag("--alternate-scale") { 1.15 } else { 1. });
+                ctx.set_zoom_factor(if compact ^ flag("--alternate-scale") {
+                    1.15
+                } else {
+                    1.
+                });
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(if compact {
                     egui::vec2(980., 660.)
                 } else {
@@ -196,17 +284,38 @@ impl App {
             if name == "binding" {
                 let rect = self.v.rect.expect("Contacts viewer was not drawn");
                 let fraction = rect.height() / ctx.screen_rect().height();
-                println!("Contacts viewport {:.1} × {:.1} pt, {:.2}% of height, analysis {}",
-                    rect.width(), rect.height(), fraction * 100., self.shell.layout.expanded);
+                println!(
+                    "Contacts viewport {:.1} × {:.1} pt, {:.2}% of height, analysis {}",
+                    rect.width(),
+                    rect.height(),
+                    fraction * 100.,
+                    self.shell.layout.expanded
+                );
                 if flag("--small-window") && flag("--custom-colors") {
-                    assert!(fraction >= 0.5, "Compact Contacts needs half the window height");
+                    assert!(
+                        fraction >= 0.5,
+                        "Compact Contacts needs half the window height"
+                    );
                 }
             }
             c.step += 1;
             c.pending = false;
             c.frames = 0;
-            if c.step == if flag("--viewer-only") { 2 } else if saved { PAGES.len() } else { 19 } {
+            if c.step
+                == if site {
+                    3
+                } else if flag("--viewer-only") {
+                    2
+                } else if saved {
+                    PAGES.len()
+                } else {
+                    19
+                }
+            {
                 self.capture = None;
+                if site {
+                    self.verify_pose_routes();
+                }
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         }

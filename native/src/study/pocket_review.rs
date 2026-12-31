@@ -191,14 +191,14 @@ impl App {
             ui.label(format!("{} sites · {} of {total} components eligible · {} examined",result.sites.len(),result.eligible,result.eligible.min(32)));
             small(ui,"Largest 32 eligible components first. Ordered by source model residues within 8 Å of each center. Includes possible additives. Check the identity and biological assembly.");
             small(ui,"Requires ≥6 heavy atoms, full recorded occupancy, no alternate sites and a box ≤32 Å with 6 Å padding. X5C excluded. Using a site resets padding and requires fresh review.");
-            if result.sites.is_empty(){ui.label("No nearby site passed. Try the residue search below.");}
+            if result.sites.is_empty(){ui.label("No nearby site passed. Try a residue search.");}
             egui::ScrollArea::vertical().id_salt("suggested_pockets").max_height(196.).show(ui,|ui|{
                 for site in &result.sites{
                     ui.push_id(site.index,|ui|{
                         ui.strong(protocol::site_name(m,"component",Some(site.index)));
                         ui.label(format!("{} residues · chains {}",site.count,site.chains));
                         small(ui,&format!("Closest to center  {}",site.nearest));
-                        if ui.button(format!("Use {:.1} Å box",site.size)).clicked(){selected=Some(site.index);}
+                        if ui.button(format!("Preview {:.1} Å box",site.size)).clicked(){selected=Some(site.index);}
                         ui.separator();
                     });
                 }
@@ -209,8 +209,7 @@ impl App {
             *cache = None
         }
         if let Some(index) = selected {
-            self.study.box_tools = Default::default();
-            self.anchor_site("component", index);
+            self.study.protocol.propose_component(m,index);
         }
     }
 }

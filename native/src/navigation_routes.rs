@@ -222,12 +222,11 @@ impl App {
                 self.destination(DYNAMICS.id);
             }
             50 | 51 => {
-                self.destination(0);
-                let system = if id == 50 { 3 } else { 4 };
-                if self.system != system {
-                    self.system = system;
-                    self.changed_docking_system();
-                }
+                if !self.switch_study(if id==50{3}else{4}){return;}
+                self.tab=0;
+                self.shell.close_left();
+                self.pocket.active=false;
+                if self.system==4 && self.study.page==4 {self.study.labels=false;}
                 if id == 50 {
                     self.site = 0;
                     self.pocket.active = false;

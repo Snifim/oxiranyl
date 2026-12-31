@@ -10,7 +10,7 @@ mod hydrogen;
 mod movie;
 mod refine;
 mod session;
-mod solvent;
+pub(crate) mod solvent;
 const SAVED_WATER: &str = include_str!("../../examples/tutorial/Water-350K.json");
 use movie::Movie;
 
@@ -50,7 +50,7 @@ impl Default for Motion {
             amplitude: 2.,
             mode: 1,
             model: None,
-            amber: false,
+            amber: true,
             topology: None,
             positions: None,
             confirmed: false,
@@ -71,6 +71,7 @@ fn start(jobs: &mut Jobs, mut request: J) {
 
 impl Motion {
     pub(crate) fn example(&mut self, choice: crate::guide::Example, jobs: &mut Jobs) {
+        self.confirmed=false;
         match choice {
             crate::guide::Example::Water => self.replay_water(jobs),
             crate::guide::Example::Helix => {
@@ -97,8 +98,14 @@ impl Motion {
             self.error = status.to_owned();
             return;
         }
+        let Some(page)=result_page(&result["record"]) else {
+            self.error="Unknown result type. Check the original motion record.".into();
+            return;
+        };
         self.error.clear();
-        self.movie_page = self.page;
+        self.confirmed=false;
+        self.movie_page=page;
+        self.page=page;
         self.movie = Some(Movie::new(result));
     }
     fn open(&mut self, slot: usize) {
@@ -163,6 +170,10 @@ impl Motion {
                     let s=&jobs.custom;
                     let poses=list(&s["poses"]);
                     let leaders=poses.iter().filter(|p|p["rank"]==1).count();
+                    if poses.len()>1 {
+                        let key=s["archiveSHA256"].as_str().and_then(|s|s.get(..10)).unwrap_or("legacy");
+                        ui.label(format!("{} · {} poses · {key}",s["review"]["formula"].as_str().unwrap_or("Open study"),poses.len()));
+                    }
                     let all=ui.add_enabled(poses.len()>1,egui::Button::new("Current study · all"))
                         .on_disabled_hover_text("Open a docking result with at least two poses first.").clicked();
                     let top=leaders>1 && ui.button(format!("Current study · {leaders} leaders")).clicked();
@@ -223,7 +234,8 @@ impl Motion {
             if ui.button("Reopen JSON…").clicked() {
                 self.open(4);
             }
-            if let Some(m) = &self.movie {
+            if let Some(m) = self.movie.as_ref().filter(|_|self.page==self.movie_page) {
+                ui.label(m.doc["record"]["title"].as_str().unwrap_or("Current result"));
                 if ui.button("Save JSON").clicked() {
                     jobs.status = save("motion.json", &serde_json::to_vec(&m.doc).unwrap());
                 }
@@ -234,7 +246,7 @@ impl Motion {
         });
     }
     fn simulate(&mut self, ui: &mut Ui, jobs: &mut Jobs) {
-        ui.strong("OpenMM 8.6.1 · CPU");
+        ui.strong(if self.amber{"AMBER files · OpenMM 8.6.1 · CPU"}else{"Synthetic water · OpenMM 8.6.1 · CPU"});
         if self.amber {
             small(ui,"Public or synthetic systems only. Verify matching atom order, parameters and explicit H. No periodic cells, velocities or covalent ligands.");
             ui.horizontal_wrapped(|ui| {
@@ -376,19 +388,21 @@ impl Motion {
                 // Secondary tools share one picker, independent of the phase control.
                 let options: &[(usize,&str)] = match phase {
                     0 => &[(5,"Solvent MD"),(4,"Refine complex"),(3,"Advanced AMBER")],
-                    2 if self.solvent.has_summary() => &[(5,"Batch results"),(2,"Import trajectory"),(0,"Fragments"),(1,"Elastic modes")],
-                    2 => &[(2,"Import trajectory"),(0,"Fragments"),(1,"Elastic modes")],
+                    2 if self.solvent.has_summary() => &[(5,"Batch results"),(2,"Trajectories"),(0,"Fragments"),(1,"Elastic modes")],
+                    2 => &[(2,"Trajectories"),(0,"Fragments"),(1,"Elastic modes")],
                     _ => &[],
                 };
                 if let Some(&(_,label)) = options.iter().find(|v| v.0==self.page) {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(if phase == 0 {"Setup"} else {"Analysis"});
-                        appearance::dropdown(ui, "dynamics_tool", 184., label, |ui| {
+                        let water=self.page==3 && !self.amber;
+                        let title=if water {"Synthetic water"}else{label};
+                        appearance::dropdown(ui, "dynamics_tool", 184., title, |ui| {
                             for &(page, title) in options {
-                                if ui.selectable_label(self.page==page,title).clicked() {
-                                    if page != self.page {
+                                if ui.selectable_label(self.page==page && !water,title).clicked() {
+                                    if page != self.page || water {
                                         self.page=page;
-                                        if page==3 { self.amber=true; }
+                                        if page==3 { self.amber=true; self.confirmed=false; }
                                         if page==5 { self.solvent.enter(phase); }
                                     }
                                     ui.memory_mut(|m|m.close_popup());
@@ -433,14 +447,9 @@ impl Motion {
             return;
         }
         if self.movie.is_some() && self.movie_page != self.page {
-            let label = match self.movie_page {
-                0 => "Fragment comparison",
-                1 => "Elastic mode",
-                3 => "Simulation",
-                _ => "Trajectory",
-            };
+            let label=self.movie.as_ref().and_then(|m|m.doc["record"]["title"].as_str()).unwrap_or("Previous result");
             ui.horizontal_wrapped(|ui| {
-                ui.label(format!("{label} retained in its own view"));
+                ui.label(format!("Previous result · {label}"));
                 if ui
                     .add_enabled(!jobs.busy(), egui::Button::new("Return to result"))
                     .clicked()
@@ -503,6 +512,17 @@ impl Motion {
     }
 }
 
+// A result's scientific meaning is independent of the open picker. Both
+// recorded MD and imported coordinate series belong to trajectory analysis.
+fn result_page(record:&J)->Option<usize>{
+    match record["kind"].as_str()?{
+        "poses"=>Some(0),
+        "mode"=>Some(1),
+        "md"|"trajectory"=>Some(2),
+        _=>None
+    }
+}
+
 fn running_page(page: usize, locked: bool) -> usize {
     if locked {
         5
@@ -517,4 +537,32 @@ fn active_run_controls_take_priority_over_fragments() {
         assert_eq!(running_page(requested, true), 5);
         assert_eq!(running_page(requested, false), requested);
     }
+}
+
+#[test]
+fn reopen_routes_by_kind_and_preserves_the_previous_movie_on_error() {
+    let mut m=Motion::default();
+    for (kind,page) in [("poses",0),("mode",1),("trajectory",2),("md",2)]{
+        m.page=3;
+        m.confirmed=true;
+        let doc=json!({"record":{"kind":kind,"frames":[[[0,0,0]],[[1,0,0]]],"groups":{"All atoms":[0]},"atoms":[["C","C","A"]]}});
+        m.ready(doc.clone(),"");
+        assert_eq!((m.page,m.movie_page,m.confirmed),(page,page,false));
+        m.movie.as_mut().unwrap().frame=1;
+        m.ready(J::Null,"Failed");
+        assert_eq!(m.movie.as_ref().unwrap().frame,1);
+        m.ready(json!({"record":{"kind":"other"}}),"");
+        assert_eq!(m.movie.as_ref().unwrap().doc,doc);
+        assert!(!m.error.is_empty());
+    }
+}
+#[test]
+fn synthetic_setup_never_runs_or_reuses_consent(){
+    let mut m=Motion::default();
+    let mut jobs=Jobs::default();
+    assert!(m.amber);
+    m.confirmed=true;
+    m.example(crate::guide::Example::WaterSetup,&mut jobs);
+    assert!(!m.confirmed && !m.amber && !jobs.busy());
+    assert_eq!(m.page,3);
 }

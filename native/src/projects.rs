@@ -441,6 +441,8 @@ impl Projects {
                 return;
             }
         }
+        // Never satisfy a fresh reply with the preview cached for an earlier modal.
+        if op=="open" || op=="pose" || op=="resolve" {self.prepared=None;}
         if op == "open" && !self.matches_open(&r) {
             self.pending = J::Null;
             self.prepared = None;
@@ -1582,6 +1584,7 @@ impl App {
         } else if confirmed {
             let mut r = self.projects.pending.take();
             if let Err(e) = self.load_project_record(ctx, &mut r) {
+                self.projects.prepared=None;
                 self.jobs.status = e.clone();
                 self.projects.status = e;
             }
@@ -1589,6 +1592,9 @@ impl App {
     }
 
     fn load_project_record(&mut self, ctx: &egui::Context, r: &mut J) -> Result<(), String> {
+        if (r["op"]!="open" || r["destination"]=="docking") && !self.allow_study_change(){
+            return Err("Finish the active task or close the pose preview before entering Docking.".into());
+        }
         if r["op"] == "open" {
             if !self.projects.matches_open(r) {
                 self.projects.prepared = None;
@@ -1656,7 +1662,7 @@ impl App {
                 }
                 i
             };
-            self.return_to_custom_study();
+            if !self.return_to_custom_study(){return Err("Docking is busy.".into());}
             self.study_reply("study_restore", a);
             self.study.origin = r["origin"].clone();
             self.pose = pose;

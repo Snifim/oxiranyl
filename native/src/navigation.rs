@@ -504,7 +504,6 @@ impl App {
                     }
                     let related: &[usize] = match entry.id {
                         8 => &[59],
-                        0 => &[60],
                         13 => &[44, 61],
                         14 => &[58, 43],
                         5 => &[40, 47],
@@ -607,10 +606,9 @@ impl App {
                     if jobs::extended_reader()
                         && self.custom.is_none()
                         && !self.jobs.busy()
-                        && ui.button("Open local study JSON…").clicked()
+                        && ui.button("Open local study JSON…").clicked() && self.switch_study(4)
                     {
                         self.open_tab(0);
-                        self.system = 4;
                         self.pocket.active = false;
                         self.heatmap = false;
                         self.studies_open = false;
@@ -618,24 +616,6 @@ impl App {
                     }
                     ui.separator();
                     self.recovery_panel(ui);
-                    ui.separator();
-                    ui.strong("Bundled examples");
-                    for (i, s) in SYSTEMS[..4].iter().enumerate() {
-                        if ui.button(*s).clicked() && self.allow_study_change() {
-                            self.open_tab(0);
-                            self.system = i;
-                            self.cp_check = false;
-                            self.pose = 0;
-                            self.trial = 0;
-                            self.v.overlay = false;
-                            self.show_field = false;
-                            self.heatmap = false;
-                            self.sterics.clear_selection();
-                            self.scope = orientations::Scope::All;
-                            self.v.reset();
-                            self.studies_open = false;
-                        }
-                    }
                 });
             self.studies_open &= open;
         }
